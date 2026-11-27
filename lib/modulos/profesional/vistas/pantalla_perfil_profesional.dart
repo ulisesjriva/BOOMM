@@ -16,6 +16,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_avisos_telegram.dart
 import 'package:boom/modulos/profesional/servicios/servicio_cobro_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_perfil_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
@@ -410,92 +411,110 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
 
   @override
   Widget build(BuildContext context) {
-    final contenido = _controlador.estaCargando
-        ? const Center(
-            child: CircularProgressIndicator(
-              color: TemaPsicobloom.colorPrincipal,
+    final contenido = (_controlador.estaCargando && _controlador.perfil == null)
+        ? ContenedorRecargaBloom(
+            alRecargar: _inicializarDatos,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              children: const [
+                SizedBox(height: 180),
+                Center(
+                  child: CircularProgressIndicator(
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                ),
+              ],
             ),
           )
         : Form(
             key: _claveFormulario,
-            child: SingleChildScrollView(
-              key: const Key('listaPerfilProfesional'),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.esVistaIntegrada) ...[
-                    _construirBarraSuperiorIntegrada(),
-                    const SizedBox(height: 12),
-                  ],
-                  _construirInsigniaEstadoAprobacionPerfil(),
-                  const SizedBox(height: 16),
-                  if (_controlador.motivoRechazo != null &&
-                      _controlador.motivoRechazo!.isNotEmpty) ...[
-                    _construirAvisoRechazo(_controlador.motivoRechazo!),
+            child: ContenedorRecargaBloom(
+              alRecargar: _inicializarDatos,
+              child: SingleChildScrollView(
+                key: const Key('listaPerfilProfesional'),
+                physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.esVistaIntegrada) ...[
+                      _construirBarraSuperiorIntegrada(),
+                      const SizedBox(height: 12),
+                    ],
+                    _construirInsigniaEstadoAprobacionPerfil(),
                     const SizedBox(height: 16),
-                  ],
-                  _construirSeccionFotografia(),
-                  const SizedBox(height: 16),
-                  _construirSeccionAvisosTelegram(),
-                  const SizedBox(height: 16),
-                  _construirSeccionDatosProfesionales(),
-                  const SizedBox(height: 16),
-                  _construirSeccionEspecialidadesYServicios(),
-                  const SizedBox(height: 16),
-                  _construirSeccionModalidadYConsultorio(),
-                  const SizedBox(height: 18),
-                  if (_controlador.mensajeError != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorFondoError,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _controlador.mensajeError!,
-                        style: const TextStyle(
-                          color: TemaPsicobloom.colorError,
-                          fontSize: 13,
+                    if (_controlador.motivoRechazo != null &&
+                        _controlador.motivoRechazo!.isNotEmpty) ...[
+                      _construirAvisoRechazo(_controlador.motivoRechazo!),
+                      const SizedBox(height: 16),
+                    ],
+                    _construirSeccionFotografia(),
+                    const SizedBox(height: 16),
+                    _construirSeccionAvisosTelegram(),
+                    const SizedBox(height: 16),
+                    _construirSeccionDatosProfesionales(),
+                    const SizedBox(height: 16),
+                    _construirSeccionEspecialidadesYServicios(),
+                    const SizedBox(height: 16),
+                    _construirSeccionModalidadYConsultorio(),
+                    const SizedBox(height: 18),
+                    if (_controlador.mensajeError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: TemaPsicobloom.colorFondoError,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _controlador.mensajeError!,
+                          style: const TextStyle(
+                            color: TemaPsicobloom.colorError,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 12),
+                    ],
+                    ElevatedButton.icon(
+                      key: const Key('botonGuardarPerfilProfesional'),
+                      onPressed: _controlador.ocupado
+                          ? null
+                          : _guardarFormulario,
+                      icon: _controlador.estaGuardando
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.save_outlined),
+                      label: Text(
+                        _controlador.estaGuardando
+                            ? 'Guardando perfil...'
+                            : 'Guardar perfil profesional',
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  ElevatedButton.icon(
-                    key: const Key('botonGuardarPerfilProfesional'),
-                    onPressed: _controlador.ocupado ? null : _guardarFormulario,
-                    icon: _controlador.estaGuardando
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.save_outlined),
-                    label: Text(
-                      _controlador.estaGuardando
-                          ? 'Guardando perfil...'
-                          : 'Guardar perfil profesional',
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const Key('botonPrevisualizarPerfilPublico'),
+                      onPressed: _previsualizarPerfilPublico,
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: const Text('Previsualizar perfil público'),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    key: const Key('botonPrevisualizarPerfilPublico'),
-                    onPressed: _previsualizarPerfilPublico,
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Previsualizar perfil público'),
-                  ),
-                  const SizedBox(height: 18),
-                  _construirSeccionCobroYAdelantos(),
-                  if (widget.alCerrarSesion != null) ...[
                     const SizedBox(height: 18),
-                    _construirSeccionCierreSesion(),
+                    _construirSeccionCobroYAdelantos(),
+                    if (widget.alCerrarSesion != null) ...[
+                      const SizedBox(height: 18),
+                      _construirSeccionCierreSesion(),
+                    ],
+                    const SizedBox(height: 24),
                   ],
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             ),
           );

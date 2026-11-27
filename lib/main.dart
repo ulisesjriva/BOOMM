@@ -11,6 +11,7 @@ import 'modulos/autenticacion/controladores/controlador_enlaces_autenticacion.da
 import 'modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'modulos/autenticacion/vistas/navegador_roles.dart';
 import 'modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
+import 'nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'nucleo/tema/tema_psicobloom.dart';
 import 'modulos/autenticacion/vistas/pantalla_carga.dart';
 import 'modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
@@ -278,6 +279,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     return MaterialApp(
       title: 'PsicoBloom',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const ComportamientoDesplazamientoBloom(),
       navigatorKey: _navegador,
       scaffoldMessengerKey: _mensajero,
       theme: TemaPsicobloom.obtenerTema(),

@@ -1,10 +1,12 @@
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -57,12 +59,17 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       _esControladorPropio = true;
     }
     _controlador.addListener(_actualizarVista);
-    if (_esControladorPropio ||
-        (_controlador.citas.isEmpty && !_controlador.estaCargando)) {
-      unawaited(_recargarTodo());
-    } else {
-      unawaited(_cargarAdelantos());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (_esControladorPropio ||
+          (_controlador.citas.isEmpty && !_controlador.estaCargando)) {
+        unawaited(_recargarTodo());
+      } else {
+        unawaited(_cargarAdelantos());
+      }
+    });
   }
 
   Future<void> _recargarTodo() async {
@@ -200,10 +207,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
   @override
   Widget build(BuildContext context) {
-    final cuerpo = RefreshIndicator(
-      color: TemaPsicobloom.colorPrincipal,
-      onRefresh: _recargarTodo,
+    final cuerpo = ContenedorRecargaBloom(
+      alRecargar: _recargarTodo,
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         children: [
           _construirCabeceraCompacta(),
@@ -230,20 +237,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
     return Scaffold(
       backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(
-        title: const Text('Solicitudes'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar solicitudes',
-            onPressed:
-                (_controlador.estaCargando ||
-                    _controlador.estaProcesandoRespuesta)
-                ? null
-                : () => unawaited(_recargarTodo()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Solicitudes')),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -253,45 +247,25 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   }
 
   Widget _construirCabeceraCompacta() {
-    return Row(
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Solicitudes de citas',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Horario de Ecuador (America/Guayaquil)',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                ),
-              ),
-            ],
+        Text(
+          'Solicitudes de citas',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: TemaPsicobloom.colorTexto,
           ),
         ),
-        if (widget.esVistaIntegrada)
-          IconButton(
-            key: const Key('botonActualizarSolicitudesProfesional'),
-            tooltip: 'Actualizar solicitudes',
-            onPressed:
-                (_controlador.estaCargando ||
-                    _controlador.estaProcesandoRespuesta)
-                ? null
-                : () => unawaited(_recargarTodo()),
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: TemaPsicobloom.colorPrincipal,
-            ),
+        SizedBox(height: 2),
+        Text(
+          'Horario de Ecuador (America/Guayaquil)',
+          style: TextStyle(
+            fontSize: 12.5,
+            color: TemaPsicobloom.colorTextoSecundario,
           ),
+        ),
       ],
     );
   }
@@ -837,9 +811,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             ),
           ],
           if (cita.esPendiente || cita.esConfirmada || cita.esCancelada)
-            BotonGestionCancelacion(idCita: cita.idCita,
+            BotonGestionCancelacion(
+              idCita: cita.idCita,
               servicioAdelantos: widget.servicioAdelantos,
-              alActualizar: () { if (mounted) unawaited(_recargarTodo()); }),
+              alActualizar: () {
+                if (mounted) unawaited(_recargarTodo());
+              },
+            ),
           if (puedeResponder &&
               _errorAdelantos == null &&
               !_cargandoAdelantos &&

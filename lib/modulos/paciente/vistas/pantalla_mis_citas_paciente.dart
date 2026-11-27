@@ -10,6 +10,7 @@ import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
@@ -237,19 +238,23 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
+              child: ContenedorRecargaBloom(
+                alRecargar: _recargarTodo,
+                child: ListView(
+                  physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
+                  children: [
+                    _construirEncabezado(puedeVolver: puedeVolver),
+                    const SizedBox(height: 16),
+                    _construirSelectorSecciones(),
+                    const SizedBox(height: 16),
+                    _construirContenidoPrincipal(),
+                    const SizedBox(height: 24),
+                  ],
                 ),
-                children: [
-                  _construirEncabezado(puedeVolver: puedeVolver),
-                  const SizedBox(height: 16),
-                  _construirSelectorSecciones(),
-                  const SizedBox(height: 16),
-                  _construirContenidoPrincipal(),
-                  const SizedBox(height: 24),
-                ],
               ),
             ),
           ),
@@ -298,17 +303,6 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 ),
               ),
             ],
-          ),
-        ),
-        IconButton(
-          key: const Key('botonActualizarMisCitas'),
-          tooltip: 'Actualizar solicitudes',
-          onPressed: _controlador.estaCargandoCitasPropias
-              ? null
-              : () => unawaited(_recargarTodo()),
-          icon: const Icon(
-            Icons.refresh_rounded,
-            color: TemaPsicobloom.colorPrincipal,
           ),
         ),
       ],
