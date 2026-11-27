@@ -11,6 +11,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -224,50 +225,42 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20.0,
-              vertical: 16.0,
-            ),
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Mi perfil',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorTexto,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
-                    tooltip: 'Recargar perfil',
-                    onPressed: _controlador.ocupado
-                        ? null
-                        : _cargarDesdeServidor,
-                  ),
-                ],
+          child: ContenedorRecargaBloom(
+            alRecargar: _cargarDesdeServidor,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 16.0,
               ),
-              const SizedBox(height: 16),
-              if (_controlador.estaCargando)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: TemaPsicobloom.colorPrincipal,
-                    ),
+              children: [
+                const Text(
+                  'Mi perfil',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorTexto,
                   ),
-                )
-              else ...[
-                _construirTarjetaEncabezado(perfil, correoMostrado),
-                const SizedBox(height: 20),
-                _construirFormularioDatos(correoMostrado),
-                const SizedBox(height: 20),
-                _construirSeccionSesion(),
+                ),
+                const SizedBox(height: 16),
+                if (_controlador.estaCargando && _controlador.perfil == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: TemaPsicobloom.colorPrincipal,
+                      ),
+                    ),
+                  )
+                else ...[
+                  _construirTarjetaEncabezado(perfil, correoMostrado),
+                  const SizedBox(height: 20),
+                  _construirFormularioDatos(correoMostrado),
+                  const SizedBox(height: 20),
+                  _construirSeccionSesion(),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -41,10 +42,15 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       _esControladorPropio = true;
     }
     _controlador.addListener(_actualizarVista);
-    if (_esControladorPropio ||
-        (_controlador.citas.isEmpty && !_controlador.estaCargando)) {
-      unawaited(_controlador.cargarCitasPropias());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (_esControladorPropio ||
+          (_controlador.citas.isEmpty && !_controlador.estaCargando)) {
+        unawaited(_controlador.cargarCitasPropias());
+      }
+    });
   }
 
   void _actualizarVista() {
@@ -130,10 +136,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
   @override
   Widget build(BuildContext context) {
-    final cuerpo = RefreshIndicator(
-      color: TemaPsicobloom.colorPrincipal,
-      onRefresh: () => _controlador.cargarCitasPropias(),
+    final cuerpo = ContenedorRecargaBloom(
+      alRecargar: () => _controlador.cargarCitasPropias(),
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         children: [
           _construirCabeceraCompacta(),
@@ -160,20 +166,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
     return Scaffold(
       backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(
-        title: const Text('Solicitudes'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar solicitudes',
-            onPressed:
-                (_controlador.estaCargando ||
-                    _controlador.estaProcesandoRespuesta)
-                ? null
-                : () => unawaited(_controlador.cargarCitasPropias()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Solicitudes')),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -183,45 +176,25 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   }
 
   Widget _construirCabeceraCompacta() {
-    return Row(
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Solicitudes de citas',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Horario de Ecuador (America/Guayaquil)',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                ),
-              ),
-            ],
+        Text(
+          'Solicitudes de citas',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: TemaPsicobloom.colorTexto,
           ),
         ),
-        if (widget.esVistaIntegrada)
-          IconButton(
-            key: const Key('botonActualizarSolicitudesProfesional'),
-            tooltip: 'Actualizar solicitudes',
-            onPressed:
-                (_controlador.estaCargando ||
-                    _controlador.estaProcesandoRespuesta)
-                ? null
-                : () => unawaited(_controlador.cargarCitasPropias()),
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: TemaPsicobloom.colorPrincipal,
-            ),
+        SizedBox(height: 2),
+        Text(
+          'Horario de Ecuador (America/Guayaquil)',
+          style: TextStyle(
+            fontSize: 12.5,
+            color: TemaPsicobloom.colorTextoSecundario,
           ),
+        ),
       ],
     );
   }

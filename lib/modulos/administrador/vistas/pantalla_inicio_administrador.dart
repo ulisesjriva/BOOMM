@@ -13,6 +13,7 @@ import 'package:boom/modulos/administrador/vistas/componentes_administracion.dar
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -790,9 +791,10 @@ class _PantallaInicioAdministradorState
   Widget _construirPestanaInicio() {
     final resumen = _controlador.resumen;
 
-    return RefreshIndicator(
-      onRefresh: _inicializarInicio,
+    return ContenedorRecargaBloom(
+      alRecargar: _inicializarInicio,
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           const Text(
@@ -1044,9 +1046,10 @@ class _PantallaInicioAdministradorState
   }
 
   Widget _construirPestanaUsuarios() {
-    return RefreshIndicator(
-      onRefresh: () => _controlador.cargarUsuarios(reiniciar: true),
+    return ContenedorRecargaBloom(
+      alRecargar: () => _controlador.cargarUsuarios(reiniciar: true),
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           const Text(
@@ -1239,9 +1242,10 @@ class _PantallaInicioAdministradorState
   }
 
   Widget _construirPestanaProfesionales() {
-    return RefreshIndicator(
-      onRefresh: () => _controlador.cargarProfesionales(),
+    return ContenedorRecargaBloom(
+      alRecargar: () => _controlador.cargarProfesionales(),
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           const Text(
@@ -1432,9 +1436,10 @@ class _PantallaInicioAdministradorState
   }
 
   Widget _construirPestanaEspecialidades() {
-    return RefreshIndicator(
-      onRefresh: _controlador.cargarEspecialidades,
+    return ContenedorRecargaBloom(
+      alRecargar: _controlador.cargarEspecialidades,
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           Row(
@@ -1577,9 +1582,10 @@ class _PantallaInicioAdministradorState
   }
 
   Widget _construirPestanaCitas() {
-    return RefreshIndicator(
-      onRefresh: () => _controlador.cargarCitas(reiniciar: true),
+    return ContenedorRecargaBloom(
+      alRecargar: () => _controlador.cargarCitas(reiniciar: true),
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           Row(

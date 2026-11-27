@@ -8,6 +8,7 @@ import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -115,18 +116,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(
-        title: const Text('Mis citas'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar solicitudes',
-            onPressed: _controlador.estaCargandoCitasPropias
-                ? null
-                : () => unawaited(_controlador.cargarCitasPropias()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Mis citas')),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: 3,
         alCambiarPestana: _gestionarCambioPestana,
@@ -135,14 +125,18 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente> {
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              _construirEncabezadoInformativo(),
-              const SizedBox(height: 16),
-              _construirContenidoPrincipal(),
-              const SizedBox(height: 24),
-            ],
+          child: ContenedorRecargaBloom(
+            alRecargar: _controlador.cargarCitasPropias,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.all(20),
+              children: [
+                _construirEncabezadoInformativo(),
+                const SizedBox(height: 16),
+                _construirContenidoPrincipal(),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),

@@ -7,6 +7,7 @@ import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.d
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -78,50 +79,38 @@ class _PantallaHorariosProfesionalPacienteState
 
     return Scaffold(
       backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(
-        title: const Text('Consultar horarios'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar horarios',
-            onPressed:
-                (_controlador.estaCargandoHorarios ||
-                    _controlador.estaEnviandoSolicitud)
-                ? null
-                : () => unawaited(
-                    _controlador.cargarHorariosDisponibles(
-                      _idProfesionalEfectivo,
-                    ),
-                  ),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Consultar horarios')),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              _construirTarjetaProfesional(prof),
-              const SizedBox(height: 16),
-              if (citaSolicitada != null) ...[
-                _construirConfirmacionSolicitud(citaSolicitada),
+          child: ContenedorRecargaBloom(
+            alRecargar: () =>
+                _controlador.cargarHorariosDisponibles(_idProfesionalEfectivo),
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.all(20),
+              children: [
+                _construirTarjetaProfesional(prof),
                 const SizedBox(height: 16),
+                if (citaSolicitada != null) ...[
+                  _construirConfirmacionSolicitud(citaSolicitada),
+                  const SizedBox(height: 16),
+                ],
+                if (_controlador.mensajeErrorSolicitud != null) ...[
+                  _construirBannerErrorSolicitud(
+                    _controlador.mensajeErrorSolicitud!,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (horarioSeleccionado != null) ...[
+                  _construirResumenSolicitud(prof, horarioSeleccionado),
+                  const SizedBox(height: 16),
+                ],
+                _construirSeccionListaHorarios(),
+                const SizedBox(height: 24),
               ],
-              if (_controlador.mensajeErrorSolicitud != null) ...[
-                _construirBannerErrorSolicitud(
-                  _controlador.mensajeErrorSolicitud!,
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (horarioSeleccionado != null) ...[
-                _construirResumenSolicitud(prof, horarioSeleccionado),
-                const SizedBox(height: 16),
-              ],
-              _construirSeccionListaHorarios(),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
@@ -207,25 +208,29 @@ class _PantallaBuscarProfesionalesState
           child: Column(
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20.0,
-                    vertical: 16.0,
+                child: ContenedorRecargaBloom(
+                  alRecargar: _controlador.inicializar,
+                  child: ListView(
+                    physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20.0,
+                      vertical: 16.0,
+                    ),
+                    children: [
+                      _construirCabeceraSuperior(),
+                      const SizedBox(height: 18),
+                      _construirSeccionTitulo(),
+                      const SizedBox(height: 18),
+                      _construirCampoBusqueda(),
+                      const SizedBox(height: 16),
+                      _construirFilaFiltros(),
+                      const SizedBox(height: 20),
+                      _construirBarraResultadosYOrden(),
+                      const SizedBox(height: 12),
+                      _construirCuerpoResultados(),
+                      const SizedBox(height: 20),
+                    ],
                   ),
-                  children: [
-                    _construirCabeceraSuperior(),
-                    const SizedBox(height: 18),
-                    _construirSeccionTitulo(),
-                    const SizedBox(height: 18),
-                    _construirCampoBusqueda(),
-                    const SizedBox(height: 16),
-                    _construirFilaFiltros(),
-                    const SizedBox(height: 20),
-                    _construirBarraResultadosYOrden(),
-                    const SizedBox(height: 12),
-                    _construirCuerpoResultados(),
-                    const SizedBox(height: 20),
-                  ],
                 ),
               ),
             ],

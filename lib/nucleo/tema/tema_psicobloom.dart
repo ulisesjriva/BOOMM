@@ -124,6 +124,10 @@ class TemaPsicobloom {
           side: const BorderSide(color: colorBorde, width: 1),
         ),
       ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: colorPrincipal,
+        refreshBackgroundColor: colorSuperficie,
+      ),
     );
   }
 }

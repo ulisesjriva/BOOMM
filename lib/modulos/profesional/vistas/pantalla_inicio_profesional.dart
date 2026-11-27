@@ -20,6 +20,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultori
 import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
@@ -612,10 +613,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   }
 
   Widget _construirVistaResumenInicio(PerfilUsuario perfilValido) {
-    return RefreshIndicator(
-      color: TemaPsicobloom.colorPrincipal,
-      onRefresh: _cargarDatosInicialesResumen,
+    return ContenedorRecargaBloom(
+      alRecargar: _cargarDatosInicialesResumen,
       child: ListView(
+        physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         children: [
           _construirCabeceraSuperiorMarca(),
@@ -836,32 +837,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Tu semana',
-              key: Key('tituloTuSemanaProfesional'),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
-              ),
-            ),
-            IconButton(
-              key: const Key('botonActualizarCitasInicioProfesional'),
-              tooltip: 'Actualizar citas',
-              visualDensity: VisualDensity.compact,
-              onPressed: _controladorCitas.estaCargando
-                  ? null
-                  : () => _controladorCitas.cargarCitasPropias(),
-              icon: const Icon(
-                Icons.refresh_rounded,
-                size: 20,
-                color: TemaPsicobloom.colorPrincipal,
-              ),
-            ),
-          ],
+        const Text(
+          'Tu semana',
+          key: Key('tituloTuSemanaProfesional'),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: TemaPsicobloom.colorPrincipalOscuro,
+          ),
         ),
         const SizedBox(height: 6),
         _construirBarraRangoSemana(),
