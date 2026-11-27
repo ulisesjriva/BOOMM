@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
@@ -50,6 +51,19 @@ class ResultadoResolucionSesion {
 class ServicioSesion {
   const ServicioSesion();
 
+  /// Canal ligero en memoria para mantener sincronizados los cambios del perfil
+  /// del paciente (nombre, apellido y fotografia) entre Perfil e Inicio.
+  static final ValueNotifier<PerfilUsuario?> perfilPacienteSincronizado =
+      ValueNotifier<PerfilUsuario?>(null);
+
+  static void notificarPerfilPacienteActualizado(PerfilUsuario perfil) {
+    perfilPacienteSincronizado.value = perfil;
+  }
+
+  static void limpiarPerfilPacienteSincronizado() {
+    perfilPacienteSincronizado.value = null;
+  }
+
   /// Comprueba si existe una sesion persistente y obtiene el perfil desde el backend.
   /// No confunde un fallo de red con una cuenta inactiva.
   Future<ResultadoResolucionSesion> resolverSesionActual() async {
@@ -79,9 +93,40 @@ class ServicioSesion {
         );
       }
 
-      final perfil = PerfilUsuario.desdeMapa(
+      var perfilBase = PerfilUsuario.desdeMapa(
         Map<String, dynamic>.from(datos.first as Map),
       );
+
+      // Si el usuario es un paciente activo, consulta su fotografia personalizada
+      // almacenada en Supabase cuando la migracion 24 esta aplicada.
+      if (perfilBase.rol == 'paciente' && perfilBase.cuentaActiva) {
+        try {
+          final datosPaciente = await cliente.rpc(
+            'obtener_perfil_paciente_propio',
+          );
+          if (datosPaciente is List &&
+              datosPaciente.length == 1 &&
+              datosPaciente.first is Map) {
+            perfilBase = PerfilUsuario.desdeMapa(
+              Map<String, dynamic>.from(datosPaciente.first as Map),
+            );
+          }
+        } catch (_) {
+          // Mantiene compatibilidad si la RPC dedicada aun no esta desplegada.
+        }
+      }
+
+      final fotoSesion = extraerFotoDesdeMetadatos(usuario.userMetadata);
+      final perfil =
+          !perfilBase.tieneFotoPersonalizada &&
+              (perfilBase.fotoUrl == null ||
+                  perfilBase.fotoUrl!.trim().isEmpty) &&
+              fotoSesion != null
+          ? perfilBase.copiarCon(
+              fotoUrl: fotoSesion,
+              tieneFotoPersonalizada: false,
+            )
+          : perfilBase;
       if (perfil.id != usuario.id) {
         await cerrarSesionLocalSilencioso(cliente);
         return const ResultadoResolucionSesion.sinSesion(
@@ -92,6 +137,10 @@ class ServicioSesion {
       if (!perfil.cuentaActiva) {
         await cerrarSesionLocalSilencioso(cliente);
         return ResultadoResolucionSesion.cuentaInactiva(perfil: perfil);
+      }
+
+      if (perfil.rol == 'paciente') {
+        notificarPerfilPacienteActualizado(perfil);
       }
 
       return ResultadoResolucionSesion.autenticado(perfil);
@@ -114,10 +163,37 @@ class ServicioSesion {
     }
   }
 
+  /// Extrae una URL de foto valida desde los metadatos de sesion (ej. Google OAuth).
+  static String? extraerFotoDesdeMetadatos(Map<String, dynamic>? metadatos) {
+    if (metadatos == null) return null;
+    for (final clave in const ['foto_url', 'avatar_url', 'picture']) {
+      final valor = metadatos[clave];
+      if (valor is String && valor.trim().isNotEmpty) {
+        return valor.trim();
+      }
+    }
+    return null;
+  }
+
+  /// Obtiene la foto disponible en la sesion activa (por ejemplo, avatar de Google)
+  /// sin realizar llamadas de red ni requerir cambios en el esquema de base de datos.
+  String? obtenerFotoUsuarioActual() {
+    if (!ConfiguracionSupabase.estaConfigurado) {
+      return null;
+    }
+    try {
+      final usuario = Supabase.instance.client.auth.currentUser;
+      return extraerFotoDesdeMetadatos(usuario?.userMetadata);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Cierra la sesion del usuario y limpia el estado privado en memoria.
   Future<void> cerrarSesion() async {
     GestorFavoritos.instancia.limpiar();
     GestorResultadoOrientacion.instancia.limpiar();
+    limpiarPerfilPacienteSincronizado();
     if (!ConfiguracionSupabase.estaConfigurado) {
       return;
     }
@@ -134,6 +210,7 @@ class ServicioSesion {
   ) async {
     GestorFavoritos.instancia.limpiar();
     GestorResultadoOrientacion.instancia.limpiar();
+    limpiarPerfilPacienteSincronizado();
     try {
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
