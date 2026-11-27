@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
+import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
@@ -14,7 +16,7 @@ import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
-/// Pantalla de consulta y edicion del perfil basico del paciente autenticado.
+/// Pantalla de consulta y edicion del perfil basico y fotografia del paciente autenticado.
 class PantallaPerfilPaciente extends StatefulWidget {
   final PerfilUsuario? perfilInicial;
   final ServicioPerfilPaciente servicio;
@@ -106,6 +108,222 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       );
     } else if (_controlador.mensajeError != null) {
       _mostrarMensaje(_controlador.mensajeError!, esError: true);
+    }
+  }
+
+  Future<void> _abrirMenuFotografia() async {
+    if (_controlador.ocupado) return;
+    FocusScope.of(context).unfocus();
+
+    final mostrarEliminar = _controlador.tieneFotoPersonalizada;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: TemaPsicobloom.colorSuperficie,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (contextoHoja) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: TemaPsicobloom.colorBorde,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'Cambiar foto',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  key: const Key('opcionFotoGaleria'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: TemaPsicobloom.colorLavanda,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.photo_library_outlined,
+                      color: TemaPsicobloom.colorPrincipal,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Elegir de la galería',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(contextoHoja);
+                    unawaited(_cambiarFotoDesde(ImageSource.gallery));
+                  },
+                ),
+                ListTile(
+                  key: const Key('opcionFotoCamara'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: TemaPsicobloom.colorLavanda,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.photo_camera_outlined,
+                      color: TemaPsicobloom.colorPrincipal,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Tomar foto',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(contextoHoja);
+                    unawaited(_cambiarFotoDesde(ImageSource.camera));
+                  },
+                ),
+                if (mostrarEliminar) ...[
+                  const Divider(height: 12, color: TemaPsicobloom.colorBorde),
+                  ListTile(
+                    key: const Key('opcionFotoEliminar'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        color: TemaPsicobloom.colorFondoError,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: TemaPsicobloom.colorError,
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text(
+                      'Eliminar foto',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: TemaPsicobloom.colorError,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(contextoHoja);
+                      unawaited(_confirmarEliminacionFoto());
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _cambiarFotoDesde(ImageSource origen) async {
+    final resultado = await _controlador.cambiarFotografia(origen: origen);
+    if (!mounted) return;
+
+    if (resultado.estado == EstadoOperacionFotoPaciente.actualizada) {
+      final perfilActualizado = _controlador.perfil;
+      if (perfilActualizado != null) {
+        widget.alActualizarPerfil?.call(perfilActualizado);
+      }
+      _mostrarMensaje(resultado.mensaje ?? 'Foto actualizada', esError: false);
+    } else if (resultado.esError) {
+      _mostrarMensaje(
+        resultado.mensaje ?? 'No se pudo actualizar la foto',
+        esError: true,
+      );
+    }
+  }
+
+  Future<void> _confirmarEliminacionFoto() async {
+    if (_controlador.ocupado || !_controlador.tieneFotoPersonalizada) return;
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) => AlertDialog(
+        backgroundColor: TemaPsicobloom.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('¿Eliminar tu foto de perfil?'),
+        content: const Text(
+          'Se quitará tu fotografía guardada y se mostrará tu foto de Google o tus iniciales.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('botonCancelarEliminarFoto'),
+            onPressed: () => Navigator.pop(contextoDialogo, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            key: const Key('botonConfirmarEliminarFoto'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TemaPsicobloom.colorError,
+              minimumSize: const Size(110, 42),
+            ),
+            onPressed: () => Navigator.pop(contextoDialogo, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    final resultado = await _controlador.eliminarFotografia();
+    if (!mounted) return;
+
+    if (resultado.estado == EstadoOperacionFotoPaciente.eliminada) {
+      final perfilActualizado = _controlador.perfil;
+      if (perfilActualizado != null) {
+        widget.alActualizarPerfil?.call(perfilActualizado);
+      }
+      _mostrarMensaje(resultado.mensaje ?? 'Foto eliminada', esError: false);
+    } else if (resultado.esError) {
+      _mostrarMensaje(
+        resultado.mensaje ?? 'No se pudo eliminar la foto',
+        esError: true,
+      );
     }
   }
 
@@ -274,6 +492,19 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     );
   }
 
+  /// Prioriza la fotografia guardada del paciente y, si no existe, usa la de Google OAuth.
+  String? _resolverFotoActual(PerfilUsuario? perfil) {
+    final fotoPerfil = perfil?.fotoUrl?.trim();
+    if (fotoPerfil != null && fotoPerfil.isNotEmpty) {
+      return fotoPerfil;
+    }
+    final fotoSesion = widget.servicioSesion.obtenerFotoUsuarioActual()?.trim();
+    if (fotoSesion != null && fotoSesion.isNotEmpty) {
+      return fotoSesion;
+    }
+    return null;
+  }
+
   Widget _construirTarjetaEncabezado(
     PerfilUsuario? perfil,
     String correoMostrado,
@@ -281,76 +512,113 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     final nombre = perfil?.nombreCompleto.isNotEmpty == true
         ? perfil!.nombreCompleto
         : 'Paciente PsicoBloom';
-    final iniciales = _obtenerIniciales(nombre);
+    final fotoActual = _resolverFotoActual(perfil);
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: TemaPsicobloom.colorBorde),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 62,
-            height: 62,
-            decoration: const BoxDecoration(
-              color: TemaPsicobloom.colorLavanda,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                iniciales,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(
+            width: 108,
+            height: 108,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
               children: [
-                Text(
-                  nombre,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                AvatarPaciente(
+                  key: const Key('avatarPacientePerfil'),
+                  nombreCompleto: nombre,
+                  fotoUrl: fotoActual,
+                  bytesVistaPrevia: _controlador.fotoTemporal?.bytes,
+                  diametro: 104,
+                  anchoBorde: 3,
+                  colorBorde: TemaPsicobloom.colorPrincipal.withValues(
+                    alpha: 0.22,
                   ),
+                  estaCargando: _controlador.estaProcesandoFoto,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  correoMostrado,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: TemaPsicobloom.colorTextoSecundario,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorFondoExito,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'Rol: Paciente • Cuenta activa',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorExito,
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Tooltip(
+                    message: 'Cambiar foto',
+                    child: Material(
+                      color: TemaPsicobloom.colorSuperficie,
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: TemaPsicobloom.colorBorde.withValues(
+                            alpha: 0.9,
+                          ),
+                          width: 1.2,
+                        ),
+                      ),
+                      elevation: 3,
+                      shadowColor: TemaPsicobloom.colorPrincipal.withValues(
+                        alpha: 0.22,
+                      ),
+                      child: InkWell(
+                        key: const Key('botonCambiarFotoPaciente'),
+                        customBorder: const CircleBorder(),
+                        onTap: _controlador.ocupado
+                            ? null
+                            : _abrirMenuFotografia,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(
+                            Icons.photo_camera_outlined,
+                            size: 19,
+                            color: _controlador.ocupado
+                                ? TemaPsicobloom.colorTextoSecundario
+                                : TemaPsicobloom.colorPrincipal,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            nombre,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            correoMostrado,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: TemaPsicobloom.colorTextoSecundario,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: TemaPsicobloom.colorFondoExito,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Rol: Paciente · Cuenta activa',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: TemaPsicobloom.colorExito,
+              ),
             ),
           ),
         ],
@@ -381,7 +649,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Actualiza tu nombre y apellido. Los cambios se guardan directamente en Supabase.',
+              'Actualiza tu nombre y apellido',
               style: TextStyle(
                 fontSize: 13,
                 color: TemaPsicobloom.colorTextoSecundario,
@@ -437,7 +705,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Correo electrónico (gestionado por Supabase Auth)',
+              'Correo electrónico',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -604,16 +872,5 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
         ],
       ),
     );
-  }
-
-  String _obtenerIniciales(String nombreCompleto) {
-    final partes = nombreCompleto.trim().split(RegExp(r'\s+'));
-    if (partes.length >= 2 && partes[0].isNotEmpty && partes[1].isNotEmpty) {
-      return '${partes[0][0]}${partes[1][0]}'.toUpperCase();
-    }
-    if (partes.isNotEmpty && partes[0].isNotEmpty) {
-      return partes[0][0].toUpperCase();
-    }
-    return 'PB';
   }
 }
