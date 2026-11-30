@@ -425,6 +425,7 @@ void main() {
   late _BackendRespuestaCitasFalso backend;
 
   setUp(() {
+    ServicioCitasProfesional.limpiarCitasOcultasMemoriaParaPruebas();
     backend = _BackendRespuestaCitasFalso(ahoraUtc: referenciaUtcBase);
 
     backend.filasDisponibilidad.addAll(<Map<String, dynamic>>[
@@ -1458,6 +1459,209 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Todo al día por aquí'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'muestra icono intuitivo de historial y boton Eliminar solo en citas vencidas, canceladas o atendidas, ocultandolo mientras la cita esta en curso o futura',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 960);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Hora de referencia: 2026-11-15 10:00 en Ecuador (15:00 UTC)
+        backend.filasDisponibilidad
+          ..clear()
+          ..addAll(<Map<String, dynamic>>[
+            // 1. Pendiente futura -> NO debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-pend-futura',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-16',
+              'hora_inicio': '09:00',
+              'hora_fin': '10:00',
+              'estado': 'reservada',
+            },
+            // 2. Pendiente vencida sin confirmar -> SI debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-pend-vencida',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-14',
+              'hora_inicio': '11:00',
+              'hora_fin': '12:00',
+              'estado': 'reservada',
+            },
+            // 3. Confirmada EN CURSO (09:30 a 10:30, ahora 10:00) -> NO debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-conf-encurso',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-15',
+              'hora_inicio': '09:30',
+              'hora_fin': '10:30',
+              'estado': 'reservada',
+            },
+            // 4. Confirmada YA ATENDIDA (08:00 a 09:00, ahora 10:00) -> SI debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-conf-atendida',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-15',
+              'hora_inicio': '08:00',
+              'hora_fin': '09:00',
+              'estado': 'reservada',
+            },
+            // 5. Cancelada -> SI debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-cancelada',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-17',
+              'hora_inicio': '15:00',
+              'hora_fin': '16:00',
+              'estado': 'disponible',
+            },
+          ]);
+
+        backend.filasCitas
+          ..clear()
+          ..addAll(<Map<String, dynamic>>[
+            <String, dynamic>{
+              'id_cita': 'cita-pend-futura',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-pend-futura',
+              'nombre_paciente': 'Lucia Andrade',
+              'estado': 'pendiente',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-pend-vencida',
+              'id_paciente': 'pac-distinto-202',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-pend-vencida',
+              'nombre_paciente': 'John Chimbolema',
+              'estado': 'pendiente',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-conf-encurso',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-conf-encurso',
+              'nombre_paciente': 'Paciente En Curso',
+              'estado': 'confirmada',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-conf-atendida',
+              'id_paciente': 'pac-distinto-202',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-conf-atendida',
+              'nombre_paciente': 'Paciente Atendido',
+              'estado': 'confirmada',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-cancelada',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-cancelada',
+              'nombre_paciente': 'Paciente Cancelado',
+              'estado': 'cancelada',
+            },
+          ]);
+
+        final servicio = backend.crearServicioProfesional('usr-prof-1');
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Icono antiguo de pluma/pergamino ya no existe; se usa Icons.history_rounded
+        expect(find.byIcon(Icons.history_edu_outlined), findsNothing);
+        expect(find.byIcon(Icons.history_rounded), findsWidgets);
+
+        // En Pendientes: futura NO tiene Eliminar; vencida SI tiene Eliminar alineado a la derecha
+        expect(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-pend-futura'),
+          ),
+          findsNothing,
+        );
+        final botonEliminarVencida = find.byKey(
+          const Key('botonEliminarCitaProfesional_cita-pend-vencida'),
+        );
+        expect(botonEliminarVencida, findsOneWidget);
+        final xHistorial = tester
+            .getTopLeft(
+              find.byKey(const Key('gestionCancelacion_cita-pend-vencida')),
+            )
+            .dx;
+        final xEliminar = tester.getTopLeft(botonEliminarVencida).dx;
+        expect(xEliminar, greaterThan(xHistorial));
+
+        // Elimina la solicitud vencida -> confirma en dialogo -> desaparece y permite Deshacer
+        await tester.ensureVisible(botonEliminarVencida);
+        await tester.pumpAndSettle();
+        await tester.tap(botonEliminarVencida);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('dialogoConfirmarEliminarCitaProfesional')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-pend-vencida')),
+          findsNothing,
+        );
+
+        // En Confirmadas: la cita EN CURSO NO muestra Eliminar; la cita ATENDIDA SI muestra Eliminar
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_confirmada')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('En curso ahora'), findsOneWidget);
+        expect(find.text('Atendida'), findsOneWidget);
+        expect(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-conf-encurso'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-conf-atendida'),
+          ),
+          findsOneWidget,
+        );
+
+        // En Canceladas: SI muestra Eliminar y al eliminar permanece oculta tras recargar
+        final pestanaCanceladas = find.byKey(
+          const Key('filtroCitasProfesional_cancelada'),
+        );
+        await tester.ensureVisible(pestanaCanceladas);
+        await tester.pumpAndSettle();
+        await tester.tap(pestanaCanceladas);
+        await tester.pumpAndSettle();
+
+        final botonEliminarCancelada = find.byKey(
+          const Key('botonEliminarCitaProfesional_cita-cancelada'),
+        );
+        expect(botonEliminarCancelada, findsOneWidget);
+        await tester.tap(botonEliminarCancelada);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-cancelada')),
+          findsNothing,
+        );
         expect(tester.takeException(), isNull);
       },
     );

@@ -287,6 +287,93 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     await _cargarAdelantos();
   }
 
+  Future<void> _confirmarYEliminarCitaDeBandeja(CitaProfesional cita) async {
+    if (_controlador.estaProcesandoRespuesta) {
+      return;
+    }
+
+    final String descripcionContexto;
+    if (cita.esPendiente) {
+      descripcionContexto =
+          'Se quitará de tu bandeja la solicitud vencida de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}) para mantener tu lista limpia.';
+    } else if (cita.esCancelada) {
+      descripcionContexto =
+          'Se quitará de tu bandeja la cita cancelada de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
+    } else if (cita.esConfirmada) {
+      descripcionContexto =
+          'Se quitará de tu bandeja la sesión ya atendida con ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
+    } else {
+      descripcionContexto =
+          'Se quitará de tu bandeja el registro de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
+    }
+
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) {
+        return AlertDialog(
+          key: const Key('dialogoConfirmarEliminarCitaProfesional'),
+          backgroundColor: TemaPsicobloom.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Text('¿Eliminar cita de tu lista?'),
+          content: Text(
+            descripcionContexto,
+            style: const TextStyle(height: 1.35),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('botonCancelarEliminarCitaProfesional'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton.icon(
+              key: const Key('botonConfirmarEliminarCitaProfesional'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: TemaPsicobloom.colorError,
+                minimumSize: const Size(124, 42),
+              ),
+              onPressed: () => Navigator.of(contextoDialogo).pop(true),
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmado != true || !mounted) {
+      return;
+    }
+
+    final eliminada = await _controlador.eliminarCitaDeBandeja(cita.idCita);
+    if (!eliminada || !mounted) {
+      return;
+    }
+
+    final mensajero = ScaffoldMessenger.of(context);
+    mensajero.removeCurrentSnackBar();
+    mensajero.showSnackBar(
+      SnackBar(
+        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
+        content: const Text(
+          'Cita eliminada de tu lista.',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        ),
+        action: SnackBarAction(
+          label: 'Deshacer',
+          textColor: TemaPsicobloom.colorLavanda,
+          onPressed: () {
+            unawaited(_controlador.restaurarCitaEnBandeja(cita));
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cuerpo = ContenedorRecargaBloom(
@@ -1412,7 +1499,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   if (estaEnCurso || yaConcluyo) ...[
                     const SizedBox(height: 4),
                     Text(
-                      estaEnCurso ? 'En curso ahora' : 'Sesión concluida',
+                      estaEnCurso ? 'En curso ahora' : 'Atendida',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -1552,26 +1639,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               _adelantosPorCita[cita.idCita]!,
             ),
           ],
-          if (cita.esPendiente || cita.esConfirmada || cita.esCancelada)
-            BotonGestionCancelacion(
-              idCita: cita.idCita,
-              servicioAdelantos: widget.servicioAdelantos,
-              etiquetaBoton: etiquetaBotonGestion,
-              iconoBoton: permiteCancelarAun
-                  ? Icons.event_busy_outlined
-                  : Icons.history_edu_outlined,
-              resumenCita: ResumenCitaParaHistorial(
-                nombrePersona: cita.nombrePaciente,
-                rolPersona: 'Paciente',
-                fechaLegible: cita.fechaLegible,
-                rangoHorario:
-                    '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
-                modalidad: cita.modalidadProfesional,
-                fechaSolicitudUtc: cita.fechaSolicitud,
-              ),
-              alActualizar: () {
-                if (mounted) unawaited(_recargarTodo());
-              },
+          if (cita.esPendiente ||
+              cita.esConfirmada ||
+              cita.esCancelada ||
+              cita.esRechazada)
+            _construirFilaInferiorHistorialYEliminar(
+              cita: cita,
+              etiquetaBotonGestion: etiquetaBotonGestion,
+              permiteCancelarAun: permiteCancelarAun,
             ),
           if (puedeResponder &&
               _errorAdelantos == null &&
@@ -1628,6 +1703,91 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _construirFilaInferiorHistorialYEliminar({
+    required CitaProfesional cita,
+    required String etiquetaBotonGestion,
+    required bool permiteCancelarAun,
+  }) {
+    final adelanto = _adelantosPorCita[cita.idCita];
+    final tieneRevisionAdelantoPendiente =
+        adelanto != null && adelanto.requiereRevisionProfesional;
+    final mostrarBotonEliminar =
+        _controlador.puedeEliminarCita(cita) && !tieneRevisionAdelantoPendiente;
+    final mostrarBotonHistorial =
+        cita.esPendiente || cita.esConfirmada || cita.esCancelada;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        mainAxisAlignment: mostrarBotonHistorial
+            ? MainAxisAlignment.spaceBetween
+            : MainAxisAlignment.end,
+        children: [
+          if (mostrarBotonHistorial)
+            Flexible(
+              child: BotonGestionCancelacion(
+                idCita: cita.idCita,
+                servicioAdelantos: widget.servicioAdelantos,
+                etiquetaBoton: etiquetaBotonGestion,
+                rellenoSuperior: 0,
+                iconoBoton: permiteCancelarAun
+                    ? Icons.event_busy_outlined
+                    : Icons.history_rounded,
+                resumenCita: ResumenCitaParaHistorial(
+                  nombrePersona: cita.nombrePaciente,
+                  rolPersona: 'Paciente',
+                  fechaLegible: cita.fechaLegible,
+                  rangoHorario:
+                      '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
+                  modalidad: cita.modalidadProfesional,
+                  fechaSolicitudUtc: cita.fechaSolicitud,
+                ),
+                alActualizar: () {
+                  if (mounted) unawaited(_recargarTodo());
+                },
+              ),
+            ),
+          if (mostrarBotonHistorial && mostrarBotonEliminar)
+            const SizedBox(width: 8),
+          if (mostrarBotonEliminar)
+            Semantics(
+              button: true,
+              label: 'Eliminar cita de ${cita.nombrePaciente} de la lista',
+              child: TextButton.icon(
+                key: Key('botonEliminarCitaProfesional_${cita.idCita}'),
+                onPressed: _controlador.estaProcesandoRespuesta
+                    ? null
+                    : () => unawaited(_confirmarYEliminarCitaDeBandeja(cita)),
+                style: TextButton.styleFrom(
+                  foregroundColor: TemaPsicobloom.colorError,
+                  backgroundColor: TemaPsicobloom.colorFondoError.withValues(
+                    alpha: 0.55,
+                  ),
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: TemaPsicobloom.colorError.withValues(alpha: 0.28),
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                label: const Text(
+                  'Eliminar',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
         ],
       ),
     );

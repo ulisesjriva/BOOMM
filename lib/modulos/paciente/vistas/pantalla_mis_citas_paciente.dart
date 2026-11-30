@@ -864,8 +864,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             )
                         ? 'Ver historial de la reserva'
                         : 'Cancelar o ver historial'),
-              iconoBoton: cita.esCancelada || esVencida
-                  ? Icons.history_edu_outlined
+              iconoBoton:
+                  (cita.esCancelada ||
+                      esVencida ||
+                      estaEnCurso ||
+                      cita.haFinalizadoEnEcuador(referenciaUtc: referenciaUtc))
+                  ? Icons.history_rounded
                   : Icons.event_busy_outlined,
               resumenCita: ResumenCitaParaHistorial(
                 nombrePersona: cita.nombreProfesional,

@@ -381,6 +381,49 @@ class ControladorCitasProfesional extends ChangeNotifier {
     return _responderSolicitud(idCita: idCita, decision: 'rechazada');
   }
 
+  bool puedeEliminarCita(CitaProfesional cita) {
+    return cita.puedeEliminarDeBandeja(referenciaUtc: obtenerAhoraUtc());
+  }
+
+  Future<bool> eliminarCitaDeBandeja(String idCita) async {
+    final idLimpio = idCita.trim();
+    final indice = _citas.indexWhere((c) => c.idCita == idLimpio);
+    if (indice < 0) {
+      return false;
+    }
+
+    final citaObjetivo = _citas[indice];
+    if (!puedeEliminarCita(citaObjetivo)) {
+      _mensajeErrorOperacion =
+          citaObjetivo.estaEnCursoEnEcuador(referenciaUtc: obtenerAhoraUtc())
+          ? 'No puedes eliminar una cita mientras se encuentra en curso.'
+          : 'Solo puedes eliminar citas vencidas, canceladas, rechazadas o ya atendidas.';
+      notifyListeners();
+      return false;
+    }
+
+    final nuevaLista = List<CitaProfesional>.from(_citas)..removeAt(indice);
+    _citas = List<CitaProfesional>.unmodifiable(nuevaLista);
+    _paginaActual = _paginaActual.clamp(1, totalPaginas);
+    _mensajeErrorOperacion = null;
+    notifyListeners();
+
+    await _servicio.ocultarCitaDeBandeja(idLimpio);
+    return true;
+  }
+
+  Future<void> restaurarCitaEnBandeja(CitaProfesional cita) async {
+    await _servicio.restaurarCitaEnBandeja(cita.idCita);
+    if (_citas.any((c) => c.idCita == cita.idCita)) {
+      return;
+    }
+    final nuevaLista = List<CitaProfesional>.from(_citas)..add(cita);
+    nuevaLista.sort(_compararAscendenteFechaHora);
+    _citas = List<CitaProfesional>.unmodifiable(nuevaLista);
+    _paginaActual = _paginaActual.clamp(1, totalPaginas);
+    notifyListeners();
+  }
+
   Future<bool> _responderSolicitud({
     required String idCita,
     required String decision,

@@ -16,6 +16,7 @@ class BotonGestionCancelacion extends StatelessWidget {
     this.etiquetaBoton,
     this.iconoBoton,
     this.resumenCita,
+    this.rellenoSuperior = 6.0,
   });
 
   final String idCita;
@@ -24,25 +25,28 @@ class BotonGestionCancelacion extends StatelessWidget {
   final String? etiquetaBoton;
   final IconData? iconoBoton;
   final ResumenCitaParaHistorial? resumenCita;
+  final double rellenoSuperior;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: EdgeInsets.only(top: rellenoSuperior),
       child: TextButton.icon(
         key: Key('gestionCancelacion_$idCita'),
         style: TextButton.styleFrom(
           foregroundColor: TemaPsicobloom.colorPrincipalOscuro,
-          minimumSize: const Size(0, 38),
+          minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
         ),
-        icon: Icon(iconoBoton ?? Icons.history_edu_outlined, size: 17),
+        icon: Icon(iconoBoton ?? Icons.history_rounded, size: 18),
         label: Text(
           etiquetaBoton ?? 'Cancelación e historial',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
         onPressed: () async {

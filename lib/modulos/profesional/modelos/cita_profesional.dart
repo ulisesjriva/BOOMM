@@ -258,6 +258,24 @@ class CitaProfesional {
     return esPendiente && esFuturoEnEcuador(referenciaUtc: referenciaUtc);
   }
 
+  /// Determina si el profesional puede retirar esta cita de su bandeja para evitar
+  /// acumulados: solo solicitudes vencidas sin confirmar, citas canceladas/rechazadas
+  /// o citas confirmadas que ya concluyeron. Nunca mientras una cita este en curso
+  /// ni cuando sea una cita futura activa.
+  bool puedeEliminarDeBandeja({DateTime? referenciaUtc}) {
+    if (esConfirmada && estaEnCursoEnEcuador(referenciaUtc: referenciaUtc)) {
+      return false;
+    }
+    if (esPendiente) {
+      return !puedeResponder(referenciaUtc: referenciaUtc);
+    }
+    if (esConfirmada) {
+      return yaConcluyoEnEcuador(referenciaUtc: referenciaUtc);
+    }
+    final estadoLimpio = estado.trim().toLowerCase();
+    return esCancelada || esRechazada || estadoLimpio == 'finalizada';
+  }
+
   factory CitaProfesional.desdeMapa(Map<String, dynamic> mapa) {
     final fechaCruda = (mapa['fecha'] ?? '').toString().trim();
     final partesFecha = fechaCruda.split('-');
