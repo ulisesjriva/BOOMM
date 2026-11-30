@@ -2016,6 +2016,10 @@ void main() {
         );
         expect(find.byKey(const Key('resumenSemanalAgenda')), findsOneWidget);
         expect(find.byKey(const Key('barraDiasRapidosAgenda')), findsOneWidget);
+        expect(
+          find.byKey(const Key('ilustracionEncabezadoAgenda')),
+          findsOneWidget,
+        );
 
         // Simulamos un nuevo horario creado externamente en servidor y estiramos la pantalla desde arriba
         backend.filasDisponibilidad.add(<String, dynamic>{

@@ -225,6 +225,35 @@ class CitaProfesional {
     );
   }
 
+  bool estaEnCursoEnEcuador({DateTime? referenciaUtc}) {
+    final ahoraEc = HorarioDisponibilidad.obtenerAhoraEnEcuador(
+      referenciaUtc: referenciaUtc,
+    );
+    final hoyEc = DateTime(ahoraEc.year, ahoraEc.month, ahoraEc.day);
+    final diaCita = DateTime(fecha.year, fecha.month, fecha.day);
+    if (diaCita != hoyEc) {
+      return false;
+    }
+    final minutosActuales = ahoraEc.hour * 60 + ahoraEc.minute;
+    return minutosActuales >= minutosInicio && minutosActuales < minutosFin;
+  }
+
+  bool yaConcluyoEnEcuador({DateTime? referenciaUtc}) {
+    final ahoraEc = HorarioDisponibilidad.obtenerAhoraEnEcuador(
+      referenciaUtc: referenciaUtc,
+    );
+    final hoyEc = DateTime(ahoraEc.year, ahoraEc.month, ahoraEc.day);
+    final diaCita = DateTime(fecha.year, fecha.month, fecha.day);
+    if (diaCita.isBefore(hoyEc)) {
+      return true;
+    }
+    if (diaCita.isAfter(hoyEc)) {
+      return false;
+    }
+    final minutosActuales = ahoraEc.hour * 60 + ahoraEc.minute;
+    return minutosActuales >= minutosFin;
+  }
+
   bool puedeResponder({DateTime? referenciaUtc}) {
     return esPendiente && esFuturoEnEcuador(referenciaUtc: referenciaUtc);
   }

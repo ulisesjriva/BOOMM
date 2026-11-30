@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
+import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
@@ -39,10 +40,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   late final bool _esControladorPropio;
   final TextEditingController _controladorCampoBusqueda =
       TextEditingController();
+  final ScrollController _controladorScrollLista = ScrollController();
 
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
   bool _cargandoAdelantos = false;
   String? _errorAdelantos;
+  int _direccionDesplazamientoPagina = 1;
+  int _ultimaPaginaRenderizada = 1;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -61,6 +65,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       _esControladorPropio = true;
     }
     _controladorCampoBusqueda.text = _controlador.textoBusqueda;
+    _ultimaPaginaRenderizada = _controlador.paginaActual;
     _controlador.addListener(_actualizarVista);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
@@ -133,6 +138,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         ),
       );
     }
+    final nuevaPagina = _controlador.paginaActual;
+    if (nuevaPagina != _ultimaPaginaRenderizada) {
+      _direccionDesplazamientoPagina = nuevaPagina >= _ultimaPaginaRenderizada
+          ? 1
+          : -1;
+      _ultimaPaginaRenderizada = nuevaPagina;
+    }
     setState(() {});
   }
 
@@ -140,10 +152,36 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   void dispose() {
     _controlador.removeListener(_actualizarVista);
     _controladorCampoBusqueda.dispose();
+    _controladorScrollLista.dispose();
     if (_esControladorPropio) {
       _controlador.dispose();
     }
     super.dispose();
+  }
+
+  void _cambiarAPagina(int destino) {
+    final total = _controlador.totalPaginas;
+    final paginaObjetivo = destino.clamp(1, total);
+    if (paginaObjetivo == _controlador.paginaActual) {
+      return;
+    }
+    setState(() {
+      _direccionDesplazamientoPagina =
+          paginaObjetivo > _controlador.paginaActual ? 1 : -1;
+      _ultimaPaginaRenderizada = paginaObjetivo;
+    });
+    _controlador.irAPagina(paginaObjetivo);
+
+    if (_controladorScrollLista.hasClients &&
+        _controladorScrollLista.offset > 140) {
+      unawaited(
+        _controladorScrollLista.animateTo(
+          0,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
   }
 
   void _limpiarTodoBusquedaYFiltros() {
@@ -254,6 +292,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final cuerpo = ContenedorRecargaBloom(
       alRecargar: _recargarTodo,
       child: ListView(
+        controller: _controladorScrollLista,
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         children: [
@@ -761,10 +800,16 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return _construirEstadoVacioAmigable();
     }
 
+    final citasPagina = _controlador.citasPaginaActual;
+    final paginaActual = _controlador.paginaActual;
+    final totalPaginas = _controlador.totalPaginas;
     final totalResultados = citasFiltradas.length;
     final textoConteo = totalResultados == 1
         ? 'Mostrando 1 resultado'
         : 'Mostrando $totalResultados resultados';
+    final claveBloquePagina = ValueKey<String>(
+      'pagina_${_controlador.filtroSeleccionado.valorEstado}_$paginaActual',
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -783,17 +828,300 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             ),
           ),
         ],
-        ...citasFiltradas.map(
-          (cita) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _construirTarjetaCitaProfesional(cita),
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: totalPaginas <= 1
+              ? null
+              : (detalles) {
+                  final velocidad = detalles.primaryVelocity ?? 0;
+                  if (velocidad < -260 && paginaActual < totalPaginas) {
+                    _cambiarAPagina(paginaActual + 1);
+                  } else if (velocidad > 260 && paginaActual > 1) {
+                    _cambiarAPagina(paginaActual - 1);
+                  }
+                },
+          child: ClipRect(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (hijoActual, hijosPrevios) {
+                return Stack(
+                  alignment: Alignment.topCenter,
+                  children: <Widget>[...hijosPrevios, ?hijoActual],
+                );
+              },
+              transitionBuilder: (hijo, animacion) {
+                final esEntrante = hijo.key == claveBloquePagina;
+                final signo = _direccionDesplazamientoPagina.toDouble();
+                // Al avanzar de pagina, el bloque anterior se desplaza a la derecha
+                // mientras entra suavemente el nuevo grupo de citas.
+                final desplazamiento = esEntrante
+                    ? Tween<Offset>(
+                        begin: Offset(-0.22 * signo, 0),
+                        end: Offset.zero,
+                      ).animate(animacion)
+                    : Tween<Offset>(
+                        begin: Offset(0.28 * signo, 0),
+                        end: Offset.zero,
+                      ).animate(ReverseAnimation(animacion));
+
+                return FadeTransition(
+                  opacity: animacion,
+                  child: SlideTransition(position: desplazamiento, child: hijo),
+                );
+              },
+              child: Column(
+                key: claveBloquePagina,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: citasPagina
+                    .map(
+                      (cita) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _construirTarjetaCitaProfesional(cita),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
           ),
         ),
+        if (totalPaginas > 1) ...[
+          const SizedBox(height: 6),
+          _construirPaginadorCircular(
+            paginaActual: paginaActual,
+            totalPaginas: totalPaginas,
+            totalResultados: totalResultados,
+          ),
+        ],
       ],
     );
   }
 
-  /// Estado vacio ilustrado: distingue entre filtros sin coincidencias y bandeja al dia.
+  /// Paginador circular numerado W3C/UX (1, 2, 3...) para navegar bloques de 3 citas.
+  Widget _construirPaginadorCircular({
+    required int paginaActual,
+    required int totalPaginas,
+    required int totalResultados,
+  }) {
+    final inicio = _controlador.indiceInicioPaginaActual;
+    final fin = _controlador.indiceFinPaginaActual;
+    final numerosVisibles = _calcularNumerosPaginador(
+      paginaActual: paginaActual,
+      totalPaginas: totalPaginas,
+    );
+
+    return Semantics(
+      container: true,
+      label: 'Paginación de solicitudes, página $paginaActual de $totalPaginas',
+      child: Container(
+        key: const Key('barraPaginacionSolicitudes'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: TemaPsicobloom.colorSuperficie,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: TemaPsicobloom.colorBorde),
+        ),
+        child: Column(
+          children: [
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _construirBotonFlechaPagina(
+                  clave: const Key('botonPaginaAnteriorSolicitudes'),
+                  icono: Icons.chevron_left_rounded,
+                  etiquetaSemantica: 'Página anterior',
+                  habilitado: paginaActual > 1,
+                  alTocar: () => _cambiarAPagina(paginaActual - 1),
+                ),
+                ...numerosVisibles.map((numero) {
+                  if (numero == -1) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '…',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: TemaPsicobloom.colorTextoSecundario,
+                        ),
+                      ),
+                    );
+                  }
+                  final seleccionado = numero == paginaActual;
+                  return _construirBotonNumeroCircular(
+                    numero: numero,
+                    seleccionado: seleccionado,
+                  );
+                }),
+                _construirBotonFlechaPagina(
+                  clave: const Key('botonPaginaSiguienteSolicitudes'),
+                  icono: Icons.chevron_right_rounded,
+                  etiquetaSemantica: 'Página siguiente',
+                  habilitado: paginaActual < totalPaginas,
+                  alTocar: () => _cambiarAPagina(paginaActual + 1),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Página $paginaActual de $totalPaginas · Citas $inicio–$fin de $totalResultados',
+              key: const Key('textoResumenPaginacionSolicitudes'),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: TemaPsicobloom.colorTextoSecundario,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<int> _calcularNumerosPaginador({
+    required int paginaActual,
+    required int totalPaginas,
+  }) {
+    if (totalPaginas <= 5) {
+      return List<int>.generate(totalPaginas, (i) => i + 1);
+    }
+    final lista = <int>[1];
+    final desde = (paginaActual - 1).clamp(2, totalPaginas - 2);
+    final hasta = (paginaActual + 1).clamp(3, totalPaginas - 1);
+    if (desde > 2) {
+      lista.add(-1);
+    }
+    for (var n = desde; n <= hasta; n++) {
+      lista.add(n);
+    }
+    if (hasta < totalPaginas - 1) {
+      lista.add(-1);
+    }
+    lista.add(totalPaginas);
+    return lista;
+  }
+
+  Widget _construirBotonNumeroCircular({
+    required int numero,
+    required bool seleccionado,
+  }) {
+    return Semantics(
+      button: true,
+      selected: seleccionado,
+      label: seleccionado ? 'Página $numero, actual' : 'Ir a página $numero',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('botonPaginaSolicitudes_$numero'),
+          customBorder: const CircleBorder(),
+          onTap: seleccionado ? null : () => _cambiarAPagina(numero),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: seleccionado
+                      ? TemaPsicobloom.colorPrincipal
+                      : TemaPsicobloom.colorFondo,
+                  border: Border.all(
+                    color: seleccionado
+                        ? TemaPsicobloom.colorPrincipal
+                        : TemaPsicobloom.colorBorde,
+                    width: seleccionado ? 1.5 : 1.0,
+                  ),
+                  boxShadow: seleccionado
+                      ? [
+                          BoxShadow(
+                            color: TemaPsicobloom.colorPrincipal.withValues(
+                              alpha: 0.25,
+                            ),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  '$numero',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: seleccionado
+                        ? Colors.white
+                        : TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _construirBotonFlechaPagina({
+    required Key clave,
+    required IconData icono,
+    required String etiquetaSemantica,
+    required bool habilitado,
+    required VoidCallback alTocar,
+  }) {
+    return Semantics(
+      button: true,
+      enabled: habilitado,
+      label: etiquetaSemantica,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: clave,
+          customBorder: const CircleBorder(),
+          onTap: habilitado ? alTocar : null,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: habilitado
+                      ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.65)
+                      : TemaPsicobloom.colorFondo.withValues(alpha: 0.5),
+                  border: Border.all(
+                    color: habilitado
+                        ? TemaPsicobloom.colorBorde
+                        : TemaPsicobloom.colorBorde.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Icon(
+                  icono,
+                  size: 20,
+                  color: habilitado
+                      ? TemaPsicobloom.colorPrincipalOscuro
+                      : TemaPsicobloom.colorTextoSecundario.withValues(
+                          alpha: 0.4,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Estado vacio ilustrado con 3 imagenes diferenciadas para Pendientes, Confirmadas y Rechazadas.
   Widget _construirEstadoVacioAmigable() {
     if (_controlador.tieneBusquedaOFiltrosActivos) {
       return Container(
@@ -859,19 +1187,36 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       );
     }
 
+    final String rutaIlustracion;
+    final Key claveIlustracion;
+    final String tituloEstado;
     final String descripcionEstado;
+
     switch (_controlador.filtroSeleccionado) {
       case FiltroEstadoCitaProfesional.pendientes:
-        descripcionEstado = 'No tienes solicitudes pendientes en este momento. Te avisaremos cuando llegue una nueva.';
+        rutaIlustracion = 'assets/imagenes/ilustracion_pendientes_vacio.png';
+        claveIlustracion = const Key('ilustracionSolicitudesAlDia');
+        tituloEstado = 'Todo al día por aquí';
+        descripcionEstado = 'No tienes solicitudes pendientes por responder. Te avisaremos cuando llegue una nueva reserva.';
         break;
       case FiltroEstadoCitaProfesional.confirmadas:
-        descripcionEstado = 'No tienes citas confirmadas en este momento. Cuando aceptes una solicitud aparecerá aquí.';
+        rutaIlustracion = 'assets/imagenes/ilustracion_confirmadas_vacio.png';
+        claveIlustracion = const Key('ilustracionConfirmadasVacio');
+        tituloEstado = 'Sin sesiones confirmadas aún';
+        descripcionEstado = 'Cuando aceptes una solicitud de tus pacientes, tus próximas sesiones aparecerán organizadas aquí.';
         break;
       case FiltroEstadoCitaProfesional.rechazadas:
-        descripcionEstado = 'No tienes solicitudes rechazadas en este momento.';
+        rutaIlustracion = 'assets/imagenes/ilustracion_rechazadas_vacio.png';
+        claveIlustracion = const Key('ilustracionRechazadasVacio');
+        tituloEstado = 'Sin solicitudes rechazadas';
+        descripcionEstado = 'Tu registro está despejado. Aquí se archivarán las solicitudes que decidas no aceptar.';
         break;
       case FiltroEstadoCitaProfesional.canceladas:
-        descripcionEstado = 'No tienes citas canceladas en este momento.';
+        rutaIlustracion = 'assets/imagenes/ilustracion_rechazadas_vacio.png';
+        claveIlustracion = const Key('ilustracionCanceladasVacio');
+        tituloEstado = 'Sin citas canceladas';
+        descripcionEstado =
+            'No tienes reservas canceladas registradas en tu historial.';
         break;
     }
 
@@ -886,11 +1231,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       child: Column(
         children: [
           Image.asset(
-            'assets/imagenes/ilustracion_solicitudes_al_dia.png',
-            key: const Key('ilustracionSolicitudesAlDia'),
-            height: 176,
+            rutaIlustracion,
+            key: claveIlustracion,
+            height: 168,
             fit: BoxFit.contain,
-            semanticLabel: 'Ilustración de solicitudes al día',
+            semanticLabel: tituloEstado,
             errorBuilder: (_, _, _) => const Icon(
               Icons.spa_outlined,
               size: 64,
@@ -898,10 +1243,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Todo al día por aquí',
+          Text(
+            tituloEstado,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
               color: TemaPsicobloom.colorTexto,
@@ -925,6 +1270,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   Widget _construirTarjetaCitaProfesional(CitaProfesional cita) {
     final ahoraUtc = _controlador.obtenerAhoraUtc();
     final puedeResponder = cita.puedeResponder(referenciaUtc: ahoraUtc);
+    final esPendienteVencida = cita.esPendiente && !puedeResponder;
+    final estaEnCurso =
+        cita.esConfirmada && cita.estaEnCursoEnEcuador(referenciaUtc: ahoraUtc);
+    final yaConcluyo =
+        cita.esConfirmada && cita.yaConcluyoEnEcuador(referenciaUtc: ahoraUtc);
     final estaEnProceso =
         _controlador.estaProcesandoRespuesta &&
         _controlador.idCitaEnProceso == cita.idCita;
@@ -932,19 +1282,38 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final Color colorFondoEstado;
     final Color colorTextoEstado;
     final IconData iconoEstado;
-    if (cita.esPendiente) {
+    final String etiquetaVisibleEstado;
+
+    if (esPendienteVencida) {
+      colorFondoEstado = const Color(0xFFF1EEF7);
+      colorTextoEstado = TemaPsicobloom.colorTextoSecundario;
+      iconoEstado = Icons.event_busy_rounded;
+      etiquetaVisibleEstado = 'Vencida';
+    } else if (cita.esPendiente) {
       colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
       colorTextoEstado = TemaPsicobloom.colorAdvertencia;
       iconoEstado = Icons.hourglass_top_rounded;
+      etiquetaVisibleEstado = cita.etiquetaEstado;
     } else if (cita.esConfirmada) {
       colorFondoEstado = TemaPsicobloom.colorMenta;
       colorTextoEstado = TemaPsicobloom.colorSecundario;
       iconoEstado = Icons.check_circle_outline_rounded;
+      etiquetaVisibleEstado = cita.etiquetaEstado;
     } else {
       colorFondoEstado = TemaPsicobloom.colorFondoError;
       colorTextoEstado = TemaPsicobloom.colorError;
       iconoEstado = Icons.cancel_outlined;
+      etiquetaVisibleEstado = cita.etiquetaEstado;
     }
+
+    final bool permiteCancelarAun =
+        (cita.esPendiente && puedeResponder) ||
+        (cita.esConfirmada && !yaConcluyo && !estaEnCurso);
+    final String etiquetaBotonGestion = cita.esCancelada
+        ? 'Historial y devolución'
+        : (permiteCancelarAun
+              ? 'Cancelar o ver historial'
+              : 'Ver historial de la reserva');
 
     return Container(
       key: Key('tarjetaCitaProfesional_${cita.idCita}'),
@@ -952,7 +1321,12 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(
+          color: estaEnCurso
+              ? TemaPsicobloom.colorSecundario.withValues(alpha: 0.5)
+              : TemaPsicobloom.colorBorde,
+          width: estaEnCurso ? 1.3 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
@@ -1006,31 +1380,49 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                key: Key('chipEstadoCitaProfesional_${cita.idCita}'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: colorFondoEstado,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(iconoEstado, size: 14, color: colorTextoEstado),
-                    const SizedBox(width: 4),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    key: Key('chipEstadoCitaProfesional_${cita.idCita}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorFondoEstado,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(iconoEstado, size: 14, color: colorTextoEstado),
+                        const SizedBox(width: 4),
+                        Text(
+                          etiquetaVisibleEstado,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: colorTextoEstado,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (estaEnCurso || yaConcluyo) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      cita.etiquetaEstado,
+                      estaEnCurso ? 'En curso ahora' : 'Sesión concluida',
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: colorTextoEstado,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: estaEnCurso
+                            ? TemaPsicobloom.colorSecundario
+                            : TemaPsicobloom.colorTextoSecundario,
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
             ],
           ),
@@ -1091,28 +1483,31 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               ],
             ),
           ),
-          if (cita.esPendiente && !puedeResponder) ...[
+          if (esPendienteVencida) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoAdvertencia,
+                color: const Color(0xFFF5F3FA),
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                ),
               ),
               child: const Row(
                 children: [
                   Icon(
                     Icons.history_toggle_off_rounded,
                     size: 16,
-                    color: TemaPsicobloom.colorAdvertencia,
+                    color: TemaPsicobloom.colorTextoSecundario,
                   ),
                   SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'El horario de esta solicitud ya comenzó o pertenece al pasado (hora de Ecuador), por lo que no admite respuesta.',
+                      'Solicitud expirada · La fecha programada ya pasó sin confirmarse.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: TemaPsicobloom.colorTextoSecundario,
                         height: 1.3,
                       ),
                     ),
@@ -1161,6 +1556,19 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             BotonGestionCancelacion(
               idCita: cita.idCita,
               servicioAdelantos: widget.servicioAdelantos,
+              etiquetaBoton: etiquetaBotonGestion,
+              iconoBoton: permiteCancelarAun
+                  ? Icons.event_busy_outlined
+                  : Icons.history_edu_outlined,
+              resumenCita: ResumenCitaParaHistorial(
+                nombrePersona: cita.nombrePaciente,
+                rolPersona: 'Paciente',
+                fechaLegible: cita.fechaLegible,
+                rangoHorario:
+                    '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
+                modalidad: cita.modalidadProfesional,
+                fechaSolicitudUtc: cita.fechaSolicitud,
+              ),
               alActualizar: () {
                 if (mounted) unawaited(_recargarTodo());
               },

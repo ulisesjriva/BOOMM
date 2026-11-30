@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
+import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
@@ -854,6 +855,28 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             BotonGestionCancelacion(
               idCita: cita.idCita,
               servicioAdelantos: widget.servicioAdelantos,
+              etiquetaBoton: cita.esCancelada
+                  ? 'Historial y devolución'
+                  : (esVencida ||
+                            estaEnCurso ||
+                            cita.haFinalizadoEnEcuador(
+                              referenciaUtc: referenciaUtc,
+                            )
+                        ? 'Ver historial de la reserva'
+                        : 'Cancelar o ver historial'),
+              iconoBoton: cita.esCancelada || esVencida
+                  ? Icons.history_edu_outlined
+                  : Icons.event_busy_outlined,
+              resumenCita: ResumenCitaParaHistorial(
+                nombrePersona: cita.nombreProfesional,
+                rolPersona: 'Profesional',
+                fechaLegible: cita.fechaLegible,
+                rangoHorario: cita.duracionMinutos > 0
+                    ? '${cita.rangoHorarioTexto} (${cita.duracionMinutos} min)'
+                    : cita.rangoHorarioTexto,
+                modalidad: cita.modalidadProfesional,
+                fechaSolicitudUtc: cita.fechaSolicitud,
+              ),
               alActualizar: () {
                 if (mounted) unawaited(_recargarTodo());
               },

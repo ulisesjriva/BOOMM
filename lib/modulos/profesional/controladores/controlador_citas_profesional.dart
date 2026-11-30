@@ -8,6 +8,8 @@ class ControladorCitasProfesional extends ChangeNotifier {
   ControladorCitasProfesional({ServicioCitasProfesional? servicio})
     : _servicio = servicio ?? const ServicioCitasProfesional();
 
+  static const int citasPorPagina = 3;
+
   final ServicioCitasProfesional _servicio;
 
   List<CitaProfesional> _citas = const <CitaProfesional>[];
@@ -16,6 +18,7 @@ class ControladorCitasProfesional extends ChangeNotifier {
   String _textoBusqueda = '';
   FiltroAvanzadoCitasProfesional _filtroAvanzado =
       FiltroAvanzadoCitasProfesional.vacio;
+  int _paginaActual = 1;
 
   bool _estaCargando = false;
   bool _estaProcesandoRespuesta = false;
@@ -50,15 +53,110 @@ class ControladorCitasProfesional extends ChangeNotifier {
 
   List<CitaProfesional> get citasFiltradas {
     final estadoFiltro = _filtroSeleccionado.valorEstado;
-    return List<CitaProfesional>.unmodifiable(
-      _citas
-          .where(
-            (cita) =>
-                cita.estado.trim().toLowerCase() == estadoFiltro &&
-                _cumpleBusquedaYFiltrosAvanzados(cita),
-          )
-          .toList(),
-    );
+    final ahoraUtc = obtenerAhoraUtc();
+    final resultado = _citas
+        .where(
+          (cita) =>
+              cita.estado.trim().toLowerCase() == estadoFiltro &&
+              _cumpleBusquedaYFiltrosAvanzados(cita),
+        )
+        .toList();
+
+    resultado.sort((a, b) => _compararCitasParaVista(a, b, ahoraUtc));
+    return List<CitaProfesional>.unmodifiable(resultado);
+  }
+
+  int get totalPaginas {
+    final total = citasFiltradas.length;
+    if (total <= 0) {
+      return 1;
+    }
+    return ((total - 1) ~/ citasPorPagina) + 1;
+  }
+
+  int get paginaActual => _paginaActual.clamp(1, totalPaginas);
+
+  List<CitaProfesional> get citasPaginaActual {
+    final todas = citasFiltradas;
+    if (todas.isEmpty) {
+      return const <CitaProfesional>[];
+    }
+    final inicio = (paginaActual - 1) * citasPorPagina;
+    if (inicio >= todas.length) {
+      return const <CitaProfesional>[];
+    }
+    final fin = (inicio + citasPorPagina) > todas.length
+        ? todas.length
+        : (inicio + citasPorPagina);
+    return List<CitaProfesional>.unmodifiable(todas.sublist(inicio, fin));
+  }
+
+  int get indiceInicioPaginaActual {
+    if (citasFiltradas.isEmpty) {
+      return 0;
+    }
+    return ((paginaActual - 1) * citasPorPagina) + 1;
+  }
+
+  int get indiceFinPaginaActual {
+    if (citasFiltradas.isEmpty) {
+      return 0;
+    }
+    return indiceInicioPaginaActual + citasPaginaActual.length - 1;
+  }
+
+  void irAPagina(int nuevaPagina) {
+    final destino = nuevaPagina.clamp(1, totalPaginas);
+    if (_paginaActual == destino) {
+      return;
+    }
+    _paginaActual = destino;
+    notifyListeners();
+  }
+
+  int _compararCitasParaVista(
+    CitaProfesional a,
+    CitaProfesional b,
+    DateTime ahoraUtc,
+  ) {
+    if (_filtroSeleccionado == FiltroEstadoCitaProfesional.pendientes) {
+      // Primero las solicitudes activas por confirmar (de la mas cercana a la mas lejana),
+      // y al final las ya vencidas (de la mas reciente a la mas antigua).
+      final aActiva = a.puedeResponder(referenciaUtc: ahoraUtc);
+      final bActiva = b.puedeResponder(referenciaUtc: ahoraUtc);
+      if (aActiva != bActiva) {
+        return aActiva ? -1 : 1;
+      }
+      if (aActiva) {
+        return _compararAscendenteFechaHora(a, b);
+      }
+      return _compararAscendenteFechaHora(b, a);
+    }
+
+    if (_filtroSeleccionado == FiltroEstadoCitaProfesional.confirmadas) {
+      // Primero las sesiones en curso o futuras (de la mas proxima a la mas lejana),
+      // y al final las sesiones ya concluidas.
+      final aConcluida = a.yaConcluyoEnEcuador(referenciaUtc: ahoraUtc);
+      final bConcluida = b.yaConcluyoEnEcuador(referenciaUtc: ahoraUtc);
+      if (aConcluida != bConcluida) {
+        return aConcluida ? 1 : -1;
+      }
+      if (!aConcluida) {
+        return _compararAscendenteFechaHora(a, b);
+      }
+      return _compararAscendenteFechaHora(b, a);
+    }
+
+    // En Rechazadas y Canceladas mostramos primero las mas recientes.
+    return _compararAscendenteFechaHora(b, a);
+  }
+
+  int _compararAscendenteFechaHora(CitaProfesional a, CitaProfesional b) {
+    final cmpFecha = a.fechaIso.compareTo(b.fechaIso);
+    if (cmpFecha != 0) {
+      return cmpFecha;
+    }
+    return a.minutosInicio.compareTo(b.minutosInicio);
   }
 
   int cantidadFiltradaPorEstado(FiltroEstadoCitaProfesional filtro) {
@@ -104,6 +202,7 @@ class ControladorCitasProfesional extends ChangeNotifier {
       return;
     }
     _filtroSeleccionado = nuevoFiltro;
+    _paginaActual = 1;
     _mensajeErrorOperacion = null;
     _mensajeExito = null;
     notifyListeners();
@@ -114,11 +213,13 @@ class ControladorCitasProfesional extends ChangeNotifier {
       return;
     }
     _textoBusqueda = valor;
+    _paginaActual = 1;
     notifyListeners();
   }
 
   void aplicarFiltroAvanzado(FiltroAvanzadoCitasProfesional nuevoFiltro) {
     _filtroAvanzado = nuevoFiltro;
+    _paginaActual = 1;
     notifyListeners();
   }
 
@@ -129,6 +230,7 @@ class ControladorCitasProfesional extends ChangeNotifier {
     _filtroAvanzado = _filtroAvanzado.copiarCon(
       modalidad: FiltroAvanzadoCitasProfesional.opcionTodasModalidades,
     );
+    _paginaActual = 1;
     notifyListeners();
   }
 
@@ -140,6 +242,7 @@ class ControladorCitasProfesional extends ChangeNotifier {
       rangoFecha: FiltroRangoFechaCitaProfesional.todos,
       limpiarFechasPersonalizadas: true,
     );
+    _paginaActual = 1;
     notifyListeners();
   }
 
@@ -148,15 +251,17 @@ class ControladorCitasProfesional extends ChangeNotifier {
       return;
     }
     _filtroAvanzado = _filtroAvanzado.copiarCon(limpiarDuracion: true);
+    _paginaActual = 1;
     notifyListeners();
   }
 
   void limpiarBusquedaYFiltros() {
-    if (!tieneBusquedaOFiltrosActivos) {
+    if (!tieneBusquedaOFiltrosActivos && _paginaActual == 1) {
       return;
     }
     _textoBusqueda = '';
     _filtroAvanzado = FiltroAvanzadoCitasProfesional.vacio;
+    _paginaActual = 1;
     notifyListeners();
   }
 

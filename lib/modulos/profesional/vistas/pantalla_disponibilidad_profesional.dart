@@ -1813,6 +1813,30 @@ class _PantallaDisponibilidadProfesionalState
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
+        Container(
+          width: 46,
+          height: 46,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+            ),
+          ),
+          child: Image.asset(
+            'assets/imagenes/ilustracion_agenda_horarios.png',
+            key: const Key('ilustracionEncabezadoAgenda'),
+            fit: BoxFit.contain,
+            semanticLabel: 'Ilustración de agenda de horarios',
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.calendar_month_rounded,
+              color: TemaPsicobloom.colorPrincipal,
+              size: 24,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2923,35 +2947,60 @@ class _PantallaDisponibilidadProfesionalState
         )
         .toList(growable: false);
 
+    final tieneHorariosEnSemanaVisible = diasVisibles.any(
+      (fechaDia) => _controlador.horariosPorFecha(fechaDia).isNotEmpty,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!_controlador.tieneHorarios)
+        if (!_controlador.tieneHorarios || !tieneHorariosEnSemanaVisible)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Container(
-              key: const Key('estadoListaVaciaHorarios'),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              key: !_controlador.tieneHorarios
+                  ? const Key('estadoListaVaciaHorarios')
+                  : const Key('bannerSemanaSinHorariosAgenda'),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
                 color: TemaPsicobloom.colorSuperficie,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: TemaPsicobloom.colorBorde),
               ),
-              child: const Row(
+              child: Column(
                 children: <Widget>[
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 18,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                  Image.asset(
+                    'assets/imagenes/ilustracion_agenda_horarios.png',
+                    key: const Key('ilustracionEstadoAgendaHorarios'),
+                    height: 132,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Ilustración de planificación semanal',
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.edit_calendar_rounded,
+                      size: 48,
+                      color: TemaPsicobloom.colorPrincipal,
+                    ),
                   ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Sin horarios registrados. Pulsa + en cualquier día para agregar.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
-                      ),
+                  const SizedBox(height: 10),
+                  Text(
+                    !_controlador.tieneHorarios
+                        ? 'Organiza tus primeros horarios'
+                        : 'Aún no tienes turnos en esta semana',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: TemaPsicobloom.colorPrincipalOscuro,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Pulsa "+ Nuevo horario" arriba o toca "Configurar día" en cualquier fecha para habilitar turnos.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                      height: 1.35,
                     ),
                   ),
                 ],

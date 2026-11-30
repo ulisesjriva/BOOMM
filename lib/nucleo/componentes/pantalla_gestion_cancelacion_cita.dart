@@ -1,43 +1,94 @@
 import 'package:flutter/material.dart';
+
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
-import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
+import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 class BotonGestionCancelacion extends StatelessWidget {
+  const BotonGestionCancelacion({
+    super.key,
+    required this.idCita,
+    required this.servicioAdelantos,
+    required this.alActualizar,
+    this.etiquetaBoton,
+    this.iconoBoton,
+    this.resumenCita,
+  });
+
   final String idCita;
   final ServicioAdelantosCitas servicioAdelantos;
   final VoidCallback alActualizar;
-  const BotonGestionCancelacion({super.key, required this.idCita,
-    required this.servicioAdelantos, required this.alActualizar});
+  final String? etiquetaBoton;
+  final IconData? iconoBoton;
+  final ResumenCitaParaHistorial? resumenCita;
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-    key: Key('gestionCancelacion_$idCita'),
-    icon: const Icon(Icons.event_busy_outlined),
-    label: const Text('Cancelación y devolución'),
-    onPressed: () async {
-      await Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) =>
-        PantallaGestionCancelacionCita(idCita: idCita,
-          servicio: ServicioCancelacionesCitas(ejecutorRpc: servicioAdelantos.ejecutorRpc,
-            lectorUsuarioActualId: servicioAdelantos.lectorUsuarioActualId))));
-      alActualizar();
-    },
-  );
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: TextButton.icon(
+        key: Key('gestionCancelacion_$idCita'),
+        style: TextButton.styleFrom(
+          foregroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          minimumSize: const Size(0, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        icon: Icon(iconoBoton ?? Icons.history_edu_outlined, size: 17),
+        label: Text(
+          etiquetaBoton ?? 'Cancelación e historial',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        onPressed: () async {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => PantallaGestionCancelacionCita(
+                idCita: idCita,
+                resumenCita: resumenCita,
+                servicio: ServicioCancelacionesCitas(
+                  ejecutorRpc: servicioAdelantos.ejecutorRpc,
+                  lectorUsuarioActualId:
+                      servicioAdelantos.lectorUsuarioActualId,
+                ),
+              ),
+            ),
+          );
+          alActualizar();
+        },
+      ),
+    );
+  }
 }
 
 class PantallaGestionCancelacionCita extends StatefulWidget {
+  const PantallaGestionCancelacionCita({
+    super.key,
+    required this.idCita,
+    this.servicio = const ServicioCancelacionesCitas(),
+    this.resumenCita,
+  });
+
   final String idCita;
   final ServicioCancelacionesCitas servicio;
-  const PantallaGestionCancelacionCita({super.key, required this.idCita,
-    this.servicio = const ServicioCancelacionesCitas()});
+  final ResumenCitaParaHistorial? resumenCita;
+
   @override
-  State<PantallaGestionCancelacionCita> createState() => _PantallaGestionCancelacionCitaState();
+  State<PantallaGestionCancelacionCita> createState() =>
+      _PantallaGestionCancelacionCitaState();
 }
 
-class _PantallaGestionCancelacionCitaState extends State<PantallaGestionCancelacionCita> {
+class _PantallaGestionCancelacionCitaState
+    extends State<PantallaGestionCancelacionCita> {
   final _motivo = TextEditingController();
   final _revision = TextEditingController();
   final _referencia = TextEditingController();
+
   GestionCancelacionCita? _gestion;
   bool _ocupada = false;
   bool _pagoReportado = false;
@@ -46,179 +97,1110 @@ class _PantallaGestionCancelacionCitaState extends State<PantallaGestionCancelac
   String? _url;
   String? _rutaPendiente;
   String? _referenciaPendiente;
-  // Retiene el archivo ya subido al volver a abrir; clave separada por sesión/cita.
+
+  // Retiene el archivo ya subido al volver a abrir; clave separada por sesion/cita.
   static final Map<String, ({String ruta, String referencia})> _pendientes = {};
 
   @override
-  void initState() { super.initState(); _cargar(); }
-  @override
-  void dispose() { _motivo.dispose(); _revision.dispose(); _referencia.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+    _cargar();
+  }
 
-  String _explicar(Object error) => error is FormatException ? error.message.toString() :
-      ServicioAdelantosCitas.explicarError(error);
+  @override
+  void dispose() {
+    _motivo.dispose();
+    _revision.dispose();
+    _referencia.dispose();
+    super.dispose();
+  }
+
+  String _explicar(Object error) => error is FormatException
+      ? error.message.toString()
+      : ServicioAdelantosCitas.explicarError(error);
 
   Future<void> _mostrar(GestionCancelacionCita gestion) async {
     String? url;
     String? errorImagen;
     if (gestion.rutaComprobante != null) {
-      try { url = await widget.servicio.obtenerUrlDevolucion(gestion.rutaComprobante!); }
-      catch (_) { errorImagen = 'La devolución está registrada. No se pudo cargar su imagen; pulsa Actualizar.'; }
+      try {
+        url = await widget.servicio.obtenerUrlDevolucion(
+          gestion.rutaComprobante!,
+        );
+      } catch (_) {
+        errorImagen = 'La devolución está registrada. Desliza hacia abajo para renovar la vista del comprobante.';
+      }
     }
     if (!mounted) return;
     final clave = widget.servicio.claveSesion(widget.idCita);
-    if (gestion.estadoDevolucion == 'registrada') _pendientes.remove(clave);
+    if (gestion.estadoDevolucion == 'registrada') {
+      _pendientes.remove(clave);
+    }
     final pendiente = gestion.rol == 'profesional' ? _pendientes[clave] : null;
     setState(() {
-      _gestion = gestion; _url = url;
+      _gestion = gestion;
+      _url = url;
       _rutaPendiente = pendiente?.ruta;
       _referenciaPendiente = pendiente?.referencia;
-      if (pendiente != null) _referencia.text = pendiente.referencia;
-      if (errorImagen != null) _aviso = errorImagen;
+      if (pendiente != null) {
+        _referencia.text = pendiente.referencia;
+      }
+      if (errorImagen != null) {
+        _aviso = errorImagen;
+      }
     });
   }
 
   Future<void> _cargar() async {
     if (_ocupada) return;
-    setState(() { _ocupada = true; _error = null; });
-    try { await _mostrar(await widget.servicio.obtener(widget.idCita)); }
-    catch (error) { if (mounted) setState(() => _error = _explicar(error)); }
-    finally { if (mounted) setState(() => _ocupada = false); }
+    setState(() {
+      _ocupada = true;
+      _error = null;
+    });
+    try {
+      await _mostrar(await widget.servicio.obtener(widget.idCita));
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = _explicar(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _ocupada = false);
+      }
+    }
   }
 
   Future<void> _operar(Future<GestionCancelacionCita> Function() accion) async {
     if (_ocupada) return;
-    setState(() { _ocupada = true; _error = null; _aviso = null; });
-    try { await _mostrar(await accion()); }
-    catch (error) { if (mounted) setState(() => _error = _explicar(error)); }
-    finally { if (mounted) setState(() => _ocupada = false); }
+    setState(() {
+      _ocupada = true;
+      _error = null;
+      _aviso = null;
+    });
+    try {
+      await _mostrar(await accion());
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = _explicar(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _ocupada = false);
+      }
+    }
   }
 
   Future<void> _cancelar() async {
     if (_ocupada) return;
-    try { ServicioCancelacionesCitas.validarTexto(_motivo.text); }
-    catch (error) { setState(() => _error = _explicar(error)); return; }
-    // Se vuelve a consultar antes de presentar la consecuencia; la RPC valida
-    // además su versión bajo bloqueo, incluso al cruzar el límite de 24 horas.
+    try {
+      ServicioCancelacionesCitas.validarTexto(_motivo.text);
+    } catch (error) {
+      setState(() => _error = _explicar(error));
+      return;
+    }
+
     GestionCancelacionCita previa;
-    setState(() { _ocupada = true; _error = null; });
+    setState(() {
+      _ocupada = true;
+      _error = null;
+    });
     try {
       previa = await widget.servicio.obtener(widget.idCita);
       await _mostrar(previa);
     } catch (error) {
-      if (mounted) setState(() { _ocupada = false; _error = _explicar(error); });
+      if (mounted) {
+        setState(() {
+          _ocupada = false;
+          _error = _explicar(error);
+        });
+      }
       return;
     }
     if (!mounted) return;
     setState(() => _ocupada = false);
     if (!previa.puedeCancelar) return;
-    final confirmar = await showDialog<bool>(context: context, builder: (contexto) => AlertDialog(
-      title: const Text('Confirmar cancelación'),
-      content: SingleChildScrollView(child: Text('Adelanto de la cita: ${previa.textoMonto}.\n\n'
-        '${previa.textoConsecuencia}\n\n'
-        '${_pagoReportado ? "Has indicado una transferencia que deberá verificar el profesional. " : ""}'
-        'La cita se cancelará y el horario quedará liberado. No se realiza ninguna transferencia automática.')),
-      actions: [TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Volver')),
-        FilledButton(onPressed: () => Navigator.pop(contexto, true), child: const Text('Cancelar cita'))],
-    ));
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        backgroundColor: TemaPsicobloom.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Confirmar cancelación'),
+        content: SingleChildScrollView(
+          child: Text(
+            'Adelanto de la cita: ${previa.textoMonto}.\n\n'
+            '${previa.textoConsecuencia}\n\n'
+            '${_pagoReportado ? "Has indicado una transferencia que deberá verificar el profesional. " : ""}'
+            'La cita se cancelará y el horario quedará liberado. No se realiza ninguna transferencia automática.',
+            style: const TextStyle(height: 1.35),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexto, false),
+            child: const Text('Volver'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TemaPsicobloom.colorError,
+              minimumSize: const Size(132, 42),
+            ),
+            onPressed: () => Navigator.pop(contexto, true),
+            child: const Text('Cancelar cita'),
+          ),
+        ],
+      ),
+    );
     if (confirmar != true || !mounted) return;
-    await _operar(() => widget.servicio.cancelar(previa, _motivo.text, pagoReportado: _pagoReportado));
+    await _operar(
+      () => widget.servicio.cancelar(
+        previa,
+        _motivo.text,
+        pagoReportado: _pagoReportado,
+      ),
+    );
   }
 
   Future<void> _revisar(bool recibido) async {
     if (_ocupada) return;
-    try { ServicioCancelacionesCitas.validarTexto(_revision.text); }
-    catch (error) { setState(() => _error = _explicar(error)); return; }
-    final confirmar = await showDialog<bool>(context: context, builder: (contexto) => AlertDialog(
-      title: const Text('Registrar verificación bancaria'),
-      content: Text(recibido
-        ? 'Confirma únicamente si verificaste el ingreso real en tu cuenta. La cita seguirá cancelada.'
-        : 'Registrarás que no recibiste el ingreso reportado. Conservaremos el historial y el motivo. La cita seguirá cancelada.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Volver')),
-        FilledButton(onPressed: () => Navigator.pop(contexto, true), child: const Text('Confirmar resultado'))],
-    ));
+    try {
+      ServicioCancelacionesCitas.validarTexto(_revision.text);
+    } catch (error) {
+      setState(() => _error = _explicar(error));
+      return;
+    }
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        backgroundColor: TemaPsicobloom.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Registrar verificación bancaria'),
+        content: Text(
+          recibido
+              ? 'Confirma únicamente si verificaste el ingreso real en tu cuenta. La cita seguirá cancelada.'
+              : 'Registrarás que no recibiste el ingreso reportado. Conservaremos el historial y el motivo. La cita seguirá cancelada.',
+          style: const TextStyle(height: 1.35),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexto, false),
+            child: const Text('Volver'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(148, 42)),
+            onPressed: () => Navigator.pop(contexto, true),
+            child: const Text('Confirmar resultado'),
+          ),
+        ],
+      ),
+    );
     if (confirmar != true || !mounted) return;
-    await _operar(() => widget.servicio.revisarPago(widget.idCita, recibido, _revision.text));
+    await _operar(
+      () =>
+          widget.servicio.revisarPago(widget.idCita, recibido, _revision.text),
+    );
   }
 
   Future<void> _registrarDevolucion() async {
     if (_ocupada) return;
-    try { ServicioCancelacionesCitas.validarTexto(_referencia.text, maximo: 150); }
-    catch (error) { setState(() => _error = _explicar(error)); return; }
+    try {
+      ServicioCancelacionesCitas.validarTexto(_referencia.text, maximo: 150);
+    } catch (error) {
+      setState(() => _error = _explicar(error));
+      return;
+    }
     final referencia = _referenciaPendiente ?? _referencia.text.trim();
-    final confirmar = await showDialog<bool>(context: context, builder: (contexto) => AlertDialog(
-      title: const Text('Registrar devolución manual'),
-      content: Text('Declaro haber devuelto ${_gestion!.textoMonto}. Adjuntaré su comprobante privado. '
-        'La app registra esta declaración; no ejecuta ni verifica automáticamente una transferencia bancaria.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Volver')),
-        FilledButton(onPressed: () => Navigator.pop(contexto, true), child: const Text('Adjuntar comprobante'))],
-    ));
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        backgroundColor: TemaPsicobloom.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Registrar devolución manual'),
+        content: Text(
+          'Declaro haber devuelto ${_gestion!.textoMonto}. Adjuntaré su comprobante privado. '
+          'La app registra esta declaración; no ejecuta ni verifica automáticamente una transferencia bancaria.',
+          style: const TextStyle(height: 1.35),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contexto, false),
+            child: const Text('Volver'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(156, 42)),
+            onPressed: () => Navigator.pop(contexto, true),
+            child: const Text('Adjuntar comprobante'),
+          ),
+        ],
+      ),
+    );
     if (confirmar != true || !mounted) return;
     await _operar(() async {
       if (_rutaPendiente == null) {
-        final archivo = await const ServicioAdelantosCitas().seleccionarImagenComprobante();
+        final archivo = await const ServicioAdelantosCitas()
+            .seleccionarImagenComprobante();
         if (archivo == null) return widget.servicio.obtener(widget.idCita);
-        final ruta = await widget.servicio.subirDevolucion(widget.idCita, archivo);
-        _rutaPendiente = ruta; _referenciaPendiente = referencia;
-        _pendientes[widget.servicio.claveSesion(widget.idCita)] = (ruta: ruta, referencia: referencia);
+        final ruta = await widget.servicio.subirDevolucion(
+          widget.idCita,
+          archivo,
+        );
+        _rutaPendiente = ruta;
+        _referenciaPendiente = referencia;
+        _pendientes[widget.servicio.claveSesion(widget.idCita)] = (
+          ruta: ruta,
+          referencia: referencia,
+        );
       }
-      return widget.servicio.registrarDevolucion(widget.idCita, _rutaPendiente!, referencia);
+      return widget.servicio.registrarDevolucion(
+        widget.idCita,
+        _rutaPendiente!,
+        referencia,
+      );
     });
   }
 
-  Widget _campo(TextEditingController controlador, String etiqueta, {int maximo = 500, bool habilitado = true}) =>
-    TextField(controller: controlador, enabled: !_ocupada && habilitado, maxLength: maximo,
-      minLines: 2, maxLines: 4, decoration: InputDecoration(labelText: etiqueta, border: const OutlineInputBorder()));
+  Widget _construirCampoTexto(
+    TextEditingController controlador,
+    String etiqueta, {
+    String? sugerencia,
+    int maximo = 500,
+    bool habilitado = true,
+  }) {
+    return TextField(
+      controller: controlador,
+      enabled: !_ocupada && habilitado,
+      maxLength: maximo,
+      minLines: 2,
+      maxLines: 4,
+      decoration: InputDecoration(
+        labelText: etiqueta,
+        hintText: sugerencia,
+        filled: true,
+        fillColor: TemaPsicobloom.colorFondo,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final g = _gestion;
-    return Scaffold(appBar: AppBar(title: const Text('Cancelación y devolución'), actions: [
-      IconButton(tooltip: 'Actualizar', onPressed: _ocupada ? null : _cargar, icon: const Icon(Icons.refresh)),
-    ]), body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-      if (_ocupada) const LinearProgressIndicator(),
-      if (_error != null) ...[Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        TextButton(onPressed: _ocupada ? null : _cargar, child: const Text('Actualizar estado'))],
-      if (_aviso != null) Text(_aviso!),
-      if (g != null) ...[
-        Text('Adelanto: ${g.textoMonto}', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12), Text(g.textoConsecuencia),
-        const SizedBox(height: 16),
-        if (g.estaCancelada) ...[
-          Text('Cita cancelada · ${g.fechaCancelacion ?? ""}'),
-          Text('Motivo: ${g.motivo ?? ""}'), const SizedBox(height: 12),
-          Text(g.etiquetaDevolucion, style: Theme.of(context).textTheme.titleMedium),
-          if (g.motivoRevision != null) Text('Verificación del ingreso: ${g.motivoRevision}'),
-          if (g.referencia != null) Text('Referencia de devolución: ${g.referencia}'),
-        ],
-        if (g.puedeCancelar) ...[
-          _campo(_motivo, 'Motivo de cancelación (5 a 500 caracteres)'),
-          if (g.montoCentavos > 0 && g.estadoPago == 'no_reportado') CheckboxListTile(
-            value: _pagoReportado, onChanged: _ocupada ? null : (valor) => setState(() => _pagoReportado = valor ?? false),
-            title: const Text('Ya se realizó una transferencia, aunque no se adjuntó comprobante'),
-            subtitle: const Text('El ingreso quedará pendiente de verificación.'), controlAffinity: ListTileControlAffinity.leading),
-          FilledButton.icon(onPressed: _ocupada ? null : _cancelar,
-            icon: const Icon(Icons.event_busy), label: const Text('Revisar y cancelar cita')),
-        ],
-        if (g.puedeRevisarPago) ...[
-          const SizedBox(height: 20), const Text('Verifica el ingreso real en tu cuenta bancaria antes de registrar el resultado.'),
-          _campo(_revision, 'Motivo de la verificación'),
-          FilledButton(onPressed: _ocupada ? null : () => _revisar(true), child: const Text('Ingreso recibido')),
-          OutlinedButton(onPressed: _ocupada ? null : () => _revisar(false), child: const Text('Ingreso no recibido')),
-        ],
-        if (g.puedeRegistrarDevolucion) ...[
-          const SizedBox(height: 20), const Text('Realiza la devolución fuera de la app y luego adjunta su comprobante. No vuelvas a transferir si falla el registro.'),
-          _campo(_referencia, 'Referencia de la devolución', maximo: 150, habilitado: _rutaPendiente == null),
-          FilledButton(onPressed: _ocupada ? null : _registrarDevolucion,
-            child: Text(_rutaPendiente == null ? 'Adjuntar y registrar devolución' : 'Reintentar registro del comprobante ya subido')),
-        ],
-        if (g.rutaComprobante != null) ...[
-          const SizedBox(height: 20), const Text('Comprobante privado de devolución'),
-          if (_url != null) Image.network(_url!, errorBuilder: (context, error, stack) =>
-            const Text('No se pudo mostrar la imagen. Pulsa Actualizar para renovar el acceso.')),
-          const Text('Registrada por el profesional. Esto no constituye una verificación bancaria automática.'),
-        ],
-        if (!g.puedeCancelar && !g.estaCancelada) const Text('Esta cita ya no permite cancelación. Su historial se conserva.'),
-      ],
-    ])));
+    final tituloPantalla = (g != null && !g.puedeCancelar && !g.estaCancelada)
+        ? 'Historial de la reserva'
+        : 'Cancelación y devolución';
+
+    return Scaffold(
+      backgroundColor: TemaPsicobloom.colorFondo,
+      appBar: AppBar(title: Text(tituloPantalla)),
+      body: FondoDecorativoBloom(
+        mostrarHojas: false,
+        mostrarCorazones: false,
+        child: SafeArea(
+          child: ContenedorRecargaBloom(
+            alRecargar: _cargar,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              children: [
+                if (_ocupada && g == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: TemaPsicobloom.colorPrincipal,
+                      ),
+                    ),
+                  )
+                else ...[
+                  if (_ocupada)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                        child: LinearProgressIndicator(
+                          color: TemaPsicobloom.colorPrincipal,
+                        ),
+                      ),
+                    ),
+                  if (_error != null) ...[
+                    _construirBannerMensaje(_error!, esError: true),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_aviso != null) ...[
+                    _construirBannerMensaje(_aviso!, esError: false),
+                    const SizedBox(height: 12),
+                  ],
+                  if (g != null) ...[
+                    _construirTarjetaResumenEconomicoYCita(g),
+                    if (g.puedeCancelar) ...[
+                      const SizedBox(height: 14),
+                      _construirTarjetaFormularioCancelacion(g),
+                    ],
+                    if (g.puedeRevisarPago) ...[
+                      const SizedBox(height: 14),
+                      _construirTarjetaRevisionBancaria(),
+                    ],
+                    if (g.puedeRegistrarDevolucion) ...[
+                      const SizedBox(height: 14),
+                      _construirTarjetaRegistroDevolucion(),
+                    ],
+                    const SizedBox(height: 14),
+                    _construirTarjetaHistorialCronologico(g),
+                    if (g.rutaComprobante != null) ...[
+                      const SizedBox(height: 14),
+                      _construirTarjetaComprobanteDevolucion(),
+                    ],
+                  ],
+                ],
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
+
+  Widget _construirBannerMensaje(String texto, {required bool esError}) {
+    final colorBase = esError
+        ? TemaPsicobloom.colorError
+        : TemaPsicobloom.colorAdvertencia;
+    final colorFondo = esError
+        ? TemaPsicobloom.colorFondoError
+        : TemaPsicobloom.colorFondoAdvertencia;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colorFondo,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colorBase.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                esError
+                    ? Icons.error_outline_rounded
+                    : Icons.info_outline_rounded,
+                size: 20,
+                color: colorBase,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  texto,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colorBase,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (esError) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _ocupada ? null : _cargar,
+                style: TextButton.styleFrom(
+                  foregroundColor: colorBase,
+                  minimumSize: const Size(0, 34),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Reintentar'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaResumenEconomicoYCita(GestionCancelacionCita g) {
+    final contexto = widget.resumenCita;
+    final esCancelada = g.estaCancelada || g.estadoCita == 'cancelada';
+    final Color colorFondoChip = esCancelada
+        ? TemaPsicobloom.colorFondoError
+        : (g.puedeCancelar
+              ? TemaPsicobloom.colorLavanda
+              : const Color(0xFFF1EEF7));
+    final Color colorTextoChip = esCancelada
+        ? TemaPsicobloom.colorError
+        : (g.puedeCancelar
+              ? TemaPsicobloom.colorPrincipalOscuro
+              : TemaPsicobloom.colorTextoSecundario);
+
+    return Container(
+      key: const Key('tarjetaResumenGestionCancelacion'),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+        boxShadow: [
+          BoxShadow(
+            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.receipt_long_outlined,
+                size: 20,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Resumen de la reserva',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: TemaPsicobloom.colorTexto,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: colorFondoChip,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  g.etiquetaEstadoCitaLegible,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: colorTextoChip,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (contexto != null &&
+              (contexto.nombrePersona != null ||
+                  contexto.fechaLegible != null)) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorFondo,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (contexto.nombrePersona != null)
+                    Text(
+                      contexto.rolPersona != null
+                          ? '${contexto.rolPersona}: ${contexto.nombrePersona}'
+                          : contexto.nombrePersona!,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: TemaPsicobloom.colorTexto,
+                      ),
+                    ),
+                  if (contexto.fechaLegible != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      contexto.rangoHorario != null
+                          ? '${contexto.fechaLegible} · ${contexto.rangoHorario}'
+                          : contexto.fechaLegible!,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: TemaPsicobloom.colorPrincipalOscuro,
+                      ),
+                    ),
+                  ],
+                  if (contexto.modalidad != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Modalidad: ${contexto.modalidad}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.42),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.payments_outlined,
+                      size: 18,
+                      color: TemaPsicobloom.colorPrincipalOscuro,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Adelanto: ${g.textoMonto}',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: TemaPsicobloom.colorPrincipalOscuro,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      g.etiquetaEstadoPagoLegible,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: TemaPsicobloom.colorPrincipal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  g.textoConsecuencia,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: TemaPsicobloom.colorTexto,
+                    height: 1.35,
+                  ),
+                ),
+                if (g.estaCancelada) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: TemaPsicobloom.colorSuperficie,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                    ),
+                    child: Text(
+                      g.etiquetaDevolucion,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: TemaPsicobloom.colorPrincipalOscuro,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Linea de tiempo clara con todos los hitos reales de la reserva y su devolucion.
+  Widget _construirTarjetaHistorialCronologico(GestionCancelacionCita g) {
+    final hitos = <_HitoHistorialReserva>[];
+    final contexto = widget.resumenCita;
+
+    hitos.add(
+      _HitoHistorialReserva(
+        icono: Icons.event_note_rounded,
+        color: TemaPsicobloom.colorPrincipal,
+        titulo: 'Solicitud registrada',
+        detalle: contexto?.fechaSolicitudEcuador != null
+            ? 'Creada el ${contexto!.fechaSolicitudEcuador} (hora de Ecuador).'
+            : 'Reserva registrada en tu historial de PsicoBloom.',
+      ),
+    );
+
+    hitos.add(
+      _HitoHistorialReserva(
+        icono: g.montoCentavos == 0
+            ? Icons.check_circle_outline_rounded
+            : Icons.account_balance_wallet_outlined,
+        color: g.estadoPago == 'recibido'
+            ? TemaPsicobloom.colorExito
+            : TemaPsicobloom.colorPrincipalOscuro,
+        titulo: g.montoCentavos == 0
+            ? 'Reserva sin adelanto económico'
+            : 'Estado del adelanto (${g.textoMonto})',
+        detalle: g.montoCentavos == 0
+            ? 'No se requirió pago previo para esta cita.'
+            : '${g.etiquetaEstadoPagoLegible}.',
+      ),
+    );
+
+    if (g.estaCancelada) {
+      final autor = g.etiquetaActorCancelacion != null
+          ? 'Cancelada por ${g.etiquetaActorCancelacion}'
+          : 'Cita cancelada';
+      final partesDetalle = <String>[
+        if (g.fechaCancelacion != null) 'Fecha: ${g.fechaCancelacion}',
+        if (g.motivo != null && g.motivo!.trim().isNotEmpty)
+          'Motivo: ${g.motivo!.trim()}',
+      ];
+      hitos.add(
+        _HitoHistorialReserva(
+          icono: Icons.cancel_outlined,
+          color: TemaPsicobloom.colorError,
+          titulo: autor,
+          detalle: partesDetalle.isNotEmpty
+              ? partesDetalle.join('\n')
+              : 'La cita fue cancelada y el horario quedó liberado.',
+        ),
+      );
+    } else if (g.puedeCancelar) {
+      hitos.add(
+        const _HitoHistorialReserva(
+          icono: Icons.schedule_rounded,
+          color: TemaPsicobloom.colorSecundario,
+          titulo: 'Reserva activa',
+          detalle: 'Aún puedes cancelar esta cita antes de su hora de inicio si necesitas liberar el turno.',
+        ),
+      );
+    } else {
+      final esPendienteVencida =
+          g.estadoCita.trim().toLowerCase() == 'pendiente';
+      hitos.add(
+        _HitoHistorialReserva(
+          icono: Icons.inventory_2_outlined,
+          color: TemaPsicobloom.colorTextoSecundario,
+          titulo: esPendienteVencida
+              ? 'Solicitud expirada sin confirmación'
+              : 'Etapa de cancelación cerrada',
+          detalle: esPendienteVencida
+              ? 'La fecha programada ya pasó sin confirmarse. Este registro se conserva como consulta histórica.'
+              : 'La fecha programada ya comenzó o concluyó, por lo que no admite cambios y se conserva en tu historial.',
+        ),
+      );
+    }
+
+    if (g.motivoRevision != null || g.fechaRevisionPago != null) {
+      final partes = <String>[
+        if (g.fechaRevisionPago != null) 'Revisado el ${g.fechaRevisionPago}',
+        if (g.motivoRevision != null && g.motivoRevision!.trim().isNotEmpty)
+          'Verificación del ingreso: ${g.motivoRevision!.trim()}',
+      ];
+      hitos.add(
+        _HitoHistorialReserva(
+          icono: g.estadoPago == 'recibido'
+              ? Icons.verified_outlined
+              : Icons.rule_outlined,
+          color: g.estadoPago == 'recibido'
+              ? TemaPsicobloom.colorExito
+              : TemaPsicobloom.colorAdvertencia,
+          titulo: g.estadoPago == 'recibido'
+              ? 'Ingreso bancario verificado'
+              : 'Revisión bancaria registrada',
+          detalle: partes.join('\n'),
+        ),
+      );
+    }
+
+    if (g.estadoDevolucion == 'pendiente_devolucion' ||
+        g.estadoDevolucion == 'registrada' ||
+        g.referencia != null) {
+      final partesDev = <String>[
+        if (g.fechaRegistroDevolucion != null)
+          'Registrada el ${g.fechaRegistroDevolucion}',
+        if (g.referencia != null && g.referencia!.trim().isNotEmpty)
+          'Referencia de devolución: ${g.referencia!.trim()}',
+        if (g.estadoDevolucion == 'pendiente_devolucion') 'Pendiente de que el profesional registre el comprobante de devolución.',
+      ];
+      hitos.add(
+        _HitoHistorialReserva(
+          icono: g.estadoDevolucion == 'registrada'
+              ? Icons.task_alt_rounded
+              : Icons.hourglass_top_rounded,
+          color: g.estadoDevolucion == 'registrada'
+              ? TemaPsicobloom.colorSecundario
+              : TemaPsicobloom.colorAdvertencia,
+          titulo: g.etiquetaDevolucion,
+          detalle: partesDev.join('\n'),
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('seccionHistorialGestionCita'),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.timeline_rounded,
+                size: 20,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'Historial de la reserva',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: TemaPsicobloom.colorTexto,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...List<Widget>.generate(hitos.length, (indice) {
+            final hito = hitos[indice];
+            final esUltimo = indice == hitos.length - 1;
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: hito.color.withValues(alpha: 0.14),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(hito.icono, size: 15, color: hito.color),
+                        ),
+                        if (!esUltimo)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: 3),
+                              color: TemaPsicobloom.colorBorde,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: esUltimo ? 0 : 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            hito.titulo,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: TemaPsicobloom.colorTexto,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            hito.detalle,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: TemaPsicobloom.colorTextoSecundario,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaFormularioCancelacion(GestionCancelacionCita g) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Cancelar esta cita',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Indica brevemente el motivo para dejar constancia en el historial y liberar el horario.',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _construirCampoTexto(
+            _motivo,
+            'Motivo de cancelación (5 a 500 caracteres)',
+            sugerencia:
+                'Ej.: Surgió un imprevisto laboral y necesito cancelar.',
+          ),
+          if (g.montoCentavos > 0 && g.estadoPago == 'no_reportado') ...[
+            const SizedBox(height: 6),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _pagoReportado,
+              activeColor: TemaPsicobloom.colorPrincipal,
+              onChanged: _ocupada
+                  ? null
+                  : (valor) => setState(() => _pagoReportado = valor ?? false),
+              title: const Text(
+                'Ya realicé la transferencia aunque aún no adjunté comprobante',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'El profesional revisará el ingreso en su cuenta.',
+                style: TextStyle(fontSize: 12),
+              ),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+          ],
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            onPressed: _ocupada ? null : _cancelar,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TemaPsicobloom.colorError,
+              minimumSize: const Size(double.infinity, 46),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.event_busy_outlined, size: 19),
+            label: const Text('Revisar y cancelar cita'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaRevisionBancaria() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Verificación de ingreso bancario',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Comprueba el movimiento real en tu cuenta bancaria antes de registrar el resultado.',
+            style: TextStyle(
+              fontSize: 13,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _construirCampoTexto(_revision, 'Observación de la verificación'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _ocupada ? null : () => _revisar(false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorError,
+                    side: const BorderSide(color: TemaPsicobloom.colorError),
+                    minimumSize: const Size(0, 44),
+                  ),
+                  child: const Text('Ingreso no recibido'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _ocupada ? null : () => _revisar(true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: TemaPsicobloom.colorSecundario,
+                    minimumSize: const Size(0, 44),
+                  ),
+                  child: const Text('Ingreso recibido'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaRegistroDevolucion() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Registrar devolución al paciente',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Realiza la transferencia desde tu banca y luego adjunta aquí el comprobante privado. Si falla el envío, reintenta sin volver a transferir.',
+            style: TextStyle(
+              fontSize: 13,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _construirCampoTexto(
+            _referencia,
+            'Referencia o número de comprobante',
+            maximo: 150,
+            habilitado: _rutaPendiente == null,
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            onPressed: _ocupada ? null : _registrarDevolucion,
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 46),
+            ),
+            icon: const Icon(Icons.upload_file_rounded, size: 19),
+            label: Text(
+              _rutaPendiente == null
+                  ? 'Adjuntar y registrar devolución'
+                  : 'Reintentar registro del comprobante ya subido',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaComprobanteDevolucion() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Comprobante privado de devolución',
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (_url != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                _url!,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stack) => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No se pudo mostrar la imagen. Estira la pantalla hacia abajo para renovar el acceso.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+          const Text(
+            'Declaración registrada por el profesional (no constituye confirmación bancaria automática).',
+            style: TextStyle(
+              fontSize: 12,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HitoHistorialReserva {
+  const _HitoHistorialReserva({
+    required this.icono,
+    required this.color,
+    required this.titulo,
+    required this.detalle,
+  });
+
+  final IconData icono;
+  final Color color;
+  final String titulo;
+  final String detalle;
 }
