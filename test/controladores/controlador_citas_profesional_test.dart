@@ -9,6 +9,7 @@ import 'package:boom/modulos/profesional/controladores/controlador_citas_profesi
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
+import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -1154,6 +1155,162 @@ void main() {
         final posTarde = tester.getTopLeft(find.text('14:00–15:00')).dy;
         expect(posPasada, lessThan(posProxima));
         expect(posProxima, lessThan(posTarde));
+      },
+    );
+
+    testWidgets(
+      'muestra bandera de Ecuador, buscador, panel modal de filtros con chips removibles e ilustraciones amigables en estados vacios',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final servicio = backend.crearServicioProfesional('usr-prof-1');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Cabecera con bandera de Ecuador y sin boton manual de recarga
+        expect(find.text('Solicitudes de citas'), findsOneWidget);
+        expect(
+          find.byKey(const Key('iconoBanderaEcuadorSolicitudes')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Horario de Ecuador (América/Guayaquil)'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonActualizarSolicitudesProfesional')),
+          findsNothing,
+        );
+
+        // 2. En Confirmadas (0 citas) sin filtros muestra ilustracion y mensaje "Todo al día por aquí"
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_confirmada')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ilustracionSolicitudesAlDia')),
+          findsOneWidget,
+        );
+        expect(find.text('Todo al día por aquí'), findsOneWidget);
+
+        // Regresamos a Pendientes (3 citas: disp-pasado 45 min el 15 nov, disp-1 50 min el 16 nov, disp-2 60 min el 17 nov)
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_pendiente')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+
+        // 3. Busqueda por fecha filtra en vivo y muestra conteo de resultados
+        await tester.enterText(
+          find.byKey(const Key('campoBusquedaSolicitudesProfesional')),
+          '17 nov',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mostrando 1 resultado'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsNothing,
+        );
+
+        // Limpia texto de busqueda desde el icono X
+        await tester.tap(
+          find.byKey(const Key('botonLimpiarBusquedaSolicitudes')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+
+        // 4. Abre panel modal de filtros y selecciona Modalidad Híbrida + Duración 60 min
+        await tester.tap(find.byKey(const Key('botonAbrirFiltrosSolicitudes')));
+        await tester.pumpAndSettle();
+        expect(find.text('Filtrar solicitudes'), findsOneWidget);
+        expect(find.text('Limpiar todo'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('opcionModalModalidad_Híbrida')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('opcionModalDuracion_60')));
+        await tester.pump();
+        expect(find.text('Aplicar filtros (2)'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('botonAplicarFiltrosModal')));
+        await tester.pumpAndSettle();
+
+        // Muestra insignia "2", chips removibles y 1 resultado (cita-2 de 60 min)
+        expect(
+          find.byKey(const Key('insigniaCantidadFiltrosSolicitudes')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipFiltroActivo_modalidad')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipFiltroActivo_duracion')),
+          findsOneWidget,
+        );
+        expect(find.text('Mostrando 1 resultado'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+
+        // 5. Si filtramos por Modalidad Virtual (ninguna cita coincide), muestra ilustracion de filtros sin resultados y boton Borrar filtros
+        await tester.tap(find.byKey(const Key('botonAbrirFiltrosSolicitudes')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('opcionModalModalidad_Virtual')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('botonAplicarFiltrosModal')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('ilustracionSinResultadosFiltros')),
+          findsOneWidget,
+        );
+        expect(find.text('Sin resultados para estos filtros'), findsOneWidget);
+        expect(
+          find.text(
+            'Intenta cambiar la modalidad o el rango de fecha para encontrar lo que buscas.',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('botonBorrarFiltrosSolicitudes')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('contenedorChipsFiltrosActivos')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

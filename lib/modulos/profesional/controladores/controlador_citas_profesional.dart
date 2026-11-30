@@ -13,6 +13,9 @@ class ControladorCitasProfesional extends ChangeNotifier {
   List<CitaProfesional> _citas = const <CitaProfesional>[];
   FiltroEstadoCitaProfesional _filtroSeleccionado =
       FiltroEstadoCitaProfesional.pendientes;
+  String _textoBusqueda = '';
+  FiltroAvanzadoCitasProfesional _filtroAvanzado =
+      FiltroAvanzadoCitasProfesional.vacio;
 
   bool _estaCargando = false;
   bool _estaProcesandoRespuesta = false;
@@ -24,19 +27,55 @@ class ControladorCitasProfesional extends ChangeNotifier {
 
   List<CitaProfesional> get citas => _citas;
   FiltroEstadoCitaProfesional get filtroSeleccionado => _filtroSeleccionado;
+  String get textoBusqueda => _textoBusqueda;
+  FiltroAvanzadoCitasProfesional get filtroAvanzado => _filtroAvanzado;
+
+  bool get tieneBusquedaActiva => _textoBusqueda.trim().isNotEmpty;
+
+  bool get tieneBusquedaOFiltrosActivos =>
+      tieneBusquedaActiva || _filtroAvanzado.tieneFiltrosActivos;
+
+  /// Opciones de duracion en minutos basadas en estandares clinicos (45 y 60 min)
+  /// mas cualquier otra duracion real existente en las citas del profesional.
+  List<int> get opcionesDuracionDisponibles {
+    final conjunto = <int>{45, 60};
+    for (final cita in _citas) {
+      if (cita.duracionMinutos > 0) {
+        conjunto.add(cita.duracionMinutos);
+      }
+    }
+    final lista = conjunto.toList()..sort();
+    return List<int>.unmodifiable(lista);
+  }
 
   List<CitaProfesional> get citasFiltradas {
     final estadoFiltro = _filtroSeleccionado.valorEstado;
     return List<CitaProfesional>.unmodifiable(
       _citas
-          .where((cita) => cita.estado.trim().toLowerCase() == estadoFiltro)
+          .where(
+            (cita) =>
+                cita.estado.trim().toLowerCase() == estadoFiltro &&
+                _cumpleBusquedaYFiltrosAvanzados(cita),
+          )
           .toList(),
     );
+  }
+
+  int cantidadFiltradaPorEstado(FiltroEstadoCitaProfesional filtro) {
+    final estadoObjetivo = filtro.valorEstado;
+    return _citas
+        .where(
+          (cita) =>
+              cita.estado.trim().toLowerCase() == estadoObjetivo &&
+              _cumpleBusquedaYFiltrosAvanzados(cita),
+        )
+        .length;
   }
 
   int get totalPendientes => _citas.where((c) => c.esPendiente).length;
   int get totalConfirmadas => _citas.where((c) => c.esConfirmada).length;
   int get totalRechazadas => _citas.where((c) => c.esRechazada).length;
+  int get totalCanceladas => _citas.where((c) => c.esCancelada).length;
 
   bool get estaCargando => _estaCargando;
   bool get estaProcesandoRespuesta => _estaProcesandoRespuesta;
@@ -68,6 +107,140 @@ class ControladorCitasProfesional extends ChangeNotifier {
     _mensajeErrorOperacion = null;
     _mensajeExito = null;
     notifyListeners();
+  }
+
+  void actualizarTextoBusqueda(String valor) {
+    if (_textoBusqueda == valor) {
+      return;
+    }
+    _textoBusqueda = valor;
+    notifyListeners();
+  }
+
+  void aplicarFiltroAvanzado(FiltroAvanzadoCitasProfesional nuevoFiltro) {
+    _filtroAvanzado = nuevoFiltro;
+    notifyListeners();
+  }
+
+  void quitarFiltroModalidad() {
+    if (!_filtroAvanzado.tieneModalidadActiva) {
+      return;
+    }
+    _filtroAvanzado = _filtroAvanzado.copiarCon(
+      modalidad: FiltroAvanzadoCitasProfesional.opcionTodasModalidades,
+    );
+    notifyListeners();
+  }
+
+  void quitarFiltroRangoFecha() {
+    if (!_filtroAvanzado.tieneRangoFechaActivo) {
+      return;
+    }
+    _filtroAvanzado = _filtroAvanzado.copiarCon(
+      rangoFecha: FiltroRangoFechaCitaProfesional.todos,
+      limpiarFechasPersonalizadas: true,
+    );
+    notifyListeners();
+  }
+
+  void quitarFiltroDuracion() {
+    if (!_filtroAvanzado.tieneDuracionActiva) {
+      return;
+    }
+    _filtroAvanzado = _filtroAvanzado.copiarCon(limpiarDuracion: true);
+    notifyListeners();
+  }
+
+  void limpiarBusquedaYFiltros() {
+    if (!tieneBusquedaOFiltrosActivos) {
+      return;
+    }
+    _textoBusqueda = '';
+    _filtroAvanzado = FiltroAvanzadoCitasProfesional.vacio;
+    notifyListeners();
+  }
+
+  bool _cumpleBusquedaYFiltrosAvanzados(CitaProfesional cita) {
+    return _coincideBusqueda(cita) &&
+        _coincideModalidad(cita) &&
+        _coincideRangoFecha(cita) &&
+        _coincideDuracion(cita);
+  }
+
+  bool _coincideBusqueda(CitaProfesional cita) {
+    final consulta = _normalizarTexto(_textoBusqueda);
+    if (consulta.isEmpty) {
+      return true;
+    }
+    final textoIndexado = _normalizarTexto(
+      '${cita.nombrePaciente} ${cita.fechaLegible} ${cita.fechaIso} '
+      '${cita.rangoHorarioTexto} ${cita.modalidadProfesional}',
+    );
+    return textoIndexado.contains(consulta);
+  }
+
+  bool _coincideModalidad(CitaProfesional cita) {
+    if (!_filtroAvanzado.tieneModalidadActiva) {
+      return true;
+    }
+    return _normalizarTexto(cita.modalidadProfesional) ==
+        _normalizarTexto(_filtroAvanzado.modalidad);
+  }
+
+  bool _coincideRangoFecha(CitaProfesional cita) {
+    if (!_filtroAvanzado.tieneRangoFechaActivo) {
+      return true;
+    }
+
+    final fechaCita = DateTime(
+      cita.fecha.year,
+      cita.fecha.month,
+      cita.fecha.day,
+    );
+    final ahoraEc = obtenerAhoraEnEcuador();
+    final hoyEc = DateTime(ahoraEc.year, ahoraEc.month, ahoraEc.day);
+
+    switch (_filtroAvanzado.rangoFecha) {
+      case FiltroRangoFechaCitaProfesional.todos:
+        return true;
+      case FiltroRangoFechaCitaProfesional.hoy:
+        return fechaCita == hoyEc;
+      case FiltroRangoFechaCitaProfesional.estaSemana:
+        final inicioSemana = hoyEc.subtract(Duration(days: hoyEc.weekday - 1));
+        final finSemana = inicioSemana.add(const Duration(days: 6));
+        return !fechaCita.isBefore(inicioSemana) &&
+            !fechaCita.isAfter(finSemana);
+      case FiltroRangoFechaCitaProfesional.mesActual:
+        return fechaCita.year == hoyEc.year && fechaCita.month == hoyEc.month;
+      case FiltroRangoFechaCitaProfesional.personalizado:
+        final inicioRaw = _filtroAvanzado.fechaPersonalizadaInicio;
+        final finRaw = _filtroAvanzado.fechaPersonalizadaFin;
+        if (inicioRaw == null || finRaw == null) {
+          return true;
+        }
+        final inicio = DateTime(inicioRaw.year, inicioRaw.month, inicioRaw.day);
+        final fin = DateTime(finRaw.year, finRaw.month, finRaw.day);
+        return !fechaCita.isBefore(inicio) && !fechaCita.isAfter(fin);
+    }
+  }
+
+  bool _coincideDuracion(CitaProfesional cita) {
+    if (!_filtroAvanzado.tieneDuracionActiva) {
+      return true;
+    }
+    return cita.duracionMinutos == _filtroAvanzado.duracionMinutos;
+  }
+
+  static String _normalizarTexto(String texto) {
+    return texto
+        .trim()
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u');
   }
 
   Future<void> cargarCitasPropias({

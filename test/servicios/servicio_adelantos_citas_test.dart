@@ -154,6 +154,7 @@ class _ServicioAdelantosSimulado extends ServicioAdelantosCitas {
         bancoBeneficiario: detalle.bancoBeneficiario,
         titularBeneficiario: detalle.titularBeneficiario,
         limitePagoEn: detalle.limitePagoEn,
+        horaServidor: detalle.horaServidor,
         comprobantes: [
           ...detalle.comprobantes,
           ComprobanteAdelanto(
@@ -196,6 +197,7 @@ class _ServicioAdelantosSimulado extends ServicioAdelantosCitas {
         bancoBeneficiario: this.detalle.bancoBeneficiario,
         titularBeneficiario: this.detalle.titularBeneficiario,
         limitePagoEn: this.detalle.limitePagoEn,
+        horaServidor: this.detalle.horaServidor,
         comprobantes: this.detalle.comprobantes,
         observaciones: this.detalle.observaciones,
         incidencias: [
@@ -398,6 +400,7 @@ void main() {
             bancoBeneficiario: 'Banco Pichincha',
             titularBeneficiario: 'Dra. Elena Viteri',
             limitePagoEn: DateTime.utc(2026, 11, 28, 15, 0),
+            horaServidor: DateTime.utc(2026, 11, 27, 15, 0),
           ),
         );
 
@@ -767,6 +770,7 @@ void main() {
           bancoBeneficiario: 'Banco Pichincha',
           titularBeneficiario: 'Dra. Elena',
           limitePagoEn: DateTime.utc(2026, 11, 30, 15, 0),
+          horaServidor: DateTime.utc(2026, 11, 29, 15, 0),
         );
 
         final servicio = _ServicioAdelantosRespuestaPerdida(

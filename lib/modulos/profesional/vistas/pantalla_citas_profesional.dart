@@ -1,5 +1,3 @@
-import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +7,7 @@ import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -38,6 +37,9 @@ class PantallaCitasProfesional extends StatefulWidget {
 class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   late final ControladorCitasProfesional _controlador;
   late final bool _esControladorPropio;
+  final TextEditingController _controladorCampoBusqueda =
+      TextEditingController();
+
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
   bool _cargandoAdelantos = false;
   String? _errorAdelantos;
@@ -58,6 +60,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       _controlador = ControladorCitasProfesional(servicio: widget.servicio);
       _esControladorPropio = true;
     }
+    _controladorCampoBusqueda.text = _controlador.textoBusqueda;
     _controlador.addListener(_actualizarVista);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
@@ -119,18 +122,59 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   }
 
   void _actualizarVista() {
-    if (mounted) {
-      setState(() {});
+    if (!mounted) {
+      return;
     }
+    if (_controladorCampoBusqueda.text != _controlador.textoBusqueda) {
+      _controladorCampoBusqueda.value = TextEditingValue(
+        text: _controlador.textoBusqueda,
+        selection: TextSelection.collapsed(
+          offset: _controlador.textoBusqueda.length,
+        ),
+      );
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
     _controlador.removeListener(_actualizarVista);
+    _controladorCampoBusqueda.dispose();
     if (_esControladorPropio) {
       _controlador.dispose();
     }
     super.dispose();
+  }
+
+  void _limpiarTodoBusquedaYFiltros() {
+    FocusScope.of(context).unfocus();
+    _controladorCampoBusqueda.clear();
+    _controlador.limpiarBusquedaYFiltros();
+  }
+
+  Future<void> _abrirPanelFiltros() async {
+    FocusScope.of(context).unfocus();
+    final ahoraEc = _controlador.obtenerAhoraEnEcuador();
+    final resultado =
+        await showModalBottomSheet<FiltroAvanzadoCitasProfesional>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: TemaPsicobloom.colorSuperficie,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          builder: (contextoModal) {
+            return _HojaFiltrosSolicitudesProfesional(
+              filtroInicial: _controlador.filtroAvanzado,
+              opcionesDuracion: _controlador.opcionesDuracionDisponibles,
+              fechaReferenciaEcuador: ahoraEc,
+            );
+          },
+        );
+
+    if (resultado != null && mounted) {
+      _controlador.aplicarFiltroAvanzado(resultado);
+    }
   }
 
   Future<void> _confirmarDecision(
@@ -214,8 +258,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         children: [
           _construirCabeceraCompacta(),
-          const SizedBox(height: 12),
-          _construirBarraFiltros(context),
+          const SizedBox(height: 14),
+          _construirBarraBusquedaYFiltros(),
+          if (_controlador.filtroAvanzado.tieneFiltrosActivos) ...[
+            const SizedBox(height: 10),
+            _construirChipsFiltrosActivos(),
+          ],
+          const SizedBox(height: 14),
+          _construirBarraPestanasEstado(),
           const SizedBox(height: 14),
           if (_controlador.mensajeExito != null) ...[
             _construirBannerExito(_controlador.mensajeExito!),
@@ -246,150 +296,337 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     );
   }
 
+  /// Encabezado limpio sin boton de recarga manual y con insignia de bandera de Ecuador.
   Widget _construirCabeceraCompacta() {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Solicitudes de citas',
           style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
             color: TemaPsicobloom.colorTexto,
+            letterSpacing: -0.3,
           ),
         ),
-        SizedBox(height: 2),
-        Text(
-          'Horario de Ecuador (America/Guayaquil)',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: TemaPsicobloom.colorTextoSecundario,
+        const SizedBox(height: 6),
+        Container(
+          key: const Key('insigniaZonaHorariaSolicitudes'),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+            ),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _IconoBanderaEcuador(key: Key('iconoBanderaEcuadorSolicitudes')),
+              SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  'Horario de Ecuador (América/Guayaquil)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _construirBarraFiltros(BuildContext context) {
-    final escalaTexto = MediaQuery.textScalerOf(context).scale(1.0);
+  /// Buscador instantaneo por paciente o fecha + boton de apertura del modal de filtros.
+  Widget _construirBarraBusquedaYFiltros() {
+    final cantidadFiltros = _controlador.filtroAvanzado.cantidadFiltrosActivos;
+    final tieneFiltros = cantidadFiltros > 0;
 
-    return LayoutBuilder(
-      builder: (context, restricciones) {
-        final usarFilaUnica =
-            restricciones.maxWidth >= 520 && escalaTexto <= 1.25;
-
-        if (usarFilaUnica) {
-          return Container(
-            padding: const EdgeInsets.all(4),
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
             decoration: BoxDecoration(
               color: TemaPsicobloom.colorSuperficie,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.1),
+              boxShadow: [
+                BoxShadow(
+                  color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-            child: Row(
-              children: FiltroEstadoCitaProfesional.values.map((filtro) {
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: _construirBotonFiltroSegmentado(filtro),
+            child: TextField(
+              key: const Key('campoBusquedaSolicitudesProfesional'),
+              controller: _controladorCampoBusqueda,
+              onChanged: _controlador.actualizarTextoBusqueda,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(
+                fontSize: 14,
+                color: TemaPsicobloom.colorTexto,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Buscar paciente o fecha...',
+                hintStyle: const TextStyle(
+                  fontSize: 13.5,
+                  color: TemaPsicobloom.colorTextoSecundario,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: TemaPsicobloom.colorTextoSecundario,
+                ),
+                suffixIcon: _controlador.tieneBusquedaActiva
+                    ? IconButton(
+                        key: const Key('botonLimpiarBusquedaSolicitudes'),
+                        tooltip: 'Borrar búsqueda',
+                        onPressed: () {
+                          _controladorCampoBusqueda.clear();
+                          _controlador.actualizarTextoBusqueda('');
+                        },
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: TemaPsicobloom.colorTextoSecundario,
+                        ),
+                      )
+                    : null,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Semantics(
+          button: true,
+          label: tieneFiltros
+              ? 'Filtrar solicitudes, $cantidadFiltros filtros activos'
+              : 'Filtrar solicitudes',
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: tieneFiltros
+                    ? TemaPsicobloom.colorLavanda
+                    : TemaPsicobloom.colorSuperficie,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: tieneFiltros
+                        ? TemaPsicobloom.colorPrincipal
+                        : TemaPsicobloom.colorBorde,
+                    width: tieneFiltros ? 1.4 : 1.0,
                   ),
-                );
-              }).toList(),
-            ),
-          );
-        }
+                ),
+                child: InkWell(
+                  key: const Key('botonAbrirFiltrosSolicitudes'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _abrirPanelFiltros,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 21,
+                      color: tieneFiltros
+                          ? TemaPsicobloom.colorPrincipalOscuro
+                          : TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                ),
+              ),
+              if (tieneFiltros)
+                Positioned(
+                  right: -4,
+                  top: -4,
+                  child: Container(
+                    key: const Key('insigniaCantidadFiltrosSolicitudes'),
+                    constraints: const BoxConstraints(
+                      minWidth: 19,
+                      minHeight: 19,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: TemaPsicobloom.colorPrincipal,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: TemaPsicobloom.colorSuperficie,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Text(
+                      '$cantidadFiltros',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
+  /// Chips removibles de filtros aplicados (ej. Presencial x, Esta semana x, 45 min x).
+  Widget _construirChipsFiltrosActivos() {
+    final filtro = _controlador.filtroAvanzado;
+    return Wrap(
+      key: const Key('contenedorChipsFiltrosActivos'),
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (filtro.tieneModalidadActiva)
+          _construirChipFiltroRemovible(
+            clave: const Key('chipFiltroActivo_modalidad'),
+            etiqueta: filtro.modalidad,
+            alQuitar: _controlador.quitarFiltroModalidad,
+          ),
+        if (filtro.tieneRangoFechaActivo)
+          _construirChipFiltroRemovible(
+            clave: const Key('chipFiltroActivo_fecha'),
+            etiqueta: filtro.etiquetaChipFecha,
+            alQuitar: _controlador.quitarFiltroRangoFecha,
+          ),
+        if (filtro.tieneDuracionActiva)
+          _construirChipFiltroRemovible(
+            clave: const Key('chipFiltroActivo_duracion'),
+            etiqueta: filtro.etiquetaChipDuracion,
+            alQuitar: _controlador.quitarFiltroDuracion,
+          ),
+      ],
+    );
+  }
+
+  Widget _construirChipFiltroRemovible({
+    required Key clave,
+    required String etiqueta,
+    required VoidCallback alQuitar,
+  }) {
+    return Material(
+      color: TemaPsicobloom.colorLavanda,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        key: clave,
+        borderRadius: BorderRadius.circular(999),
+        onTap: alQuitar,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12, right: 9, top: 6, bottom: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                etiqueta,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ),
+              const SizedBox(width: 5),
+              const Icon(
+                Icons.close_rounded,
+                size: 15,
+                color: TemaPsicobloom.colorPrincipalOscuro,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Pestañas de estado con indicador inferior morado y realce lavanda suave.
+  Widget _construirBarraPestanasEstado() {
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: TemaPsicobloom.colorBorde, width: 1.0),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
           children: FiltroEstadoCitaProfesional.values
-              .map(_construirChipFiltroAdaptable)
+              .map(_construirPestanaEstado)
               .toList(),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  int _cantidadParaFiltro(FiltroEstadoCitaProfesional filtro) {
-    switch (filtro) {
-      case FiltroEstadoCitaProfesional.pendientes:
-        return _controlador.totalPendientes;
-      case FiltroEstadoCitaProfesional.confirmadas:
-        return _controlador.totalConfirmadas;
-      case FiltroEstadoCitaProfesional.rechazadas:
-        return _controlador.totalRechazadas;
-      case FiltroEstadoCitaProfesional.canceladas:
-        return _controlador.citas.where((cita) => cita.esCancelada).length;
-    }
-  }
-
-  Widget _construirBotonFiltroSegmentado(FiltroEstadoCitaProfesional filtro) {
+  Widget _construirPestanaEstado(FiltroEstadoCitaProfesional filtro) {
     final seleccionado = _controlador.filtroSeleccionado == filtro;
-    final cantidad = _cantidadParaFiltro(filtro);
+    final cantidad = _controlador.cantidadFiltradaPorEstado(filtro);
 
-    return InkWell(
-      key: Key('filtroCitasProfesional_${filtro.valorEstado}'),
-      borderRadius: BorderRadius.circular(10),
-      onTap: _controlador.estaProcesandoRespuesta
-          ? null
-          : () => _controlador.cambiarFiltro(filtro),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-        decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Semantics(
+        button: true,
+        selected: seleccionado,
+        label: '${filtro.etiqueta} ($cantidad)',
+        child: Material(
           color: seleccionado
-              ? TemaPsicobloom.colorLavanda
+              ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.85)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: seleccionado
-                ? TemaPsicobloom.colorPrincipal.withValues(alpha: 0.45)
-                : Colors.transparent,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          child: InkWell(
+            key: Key('filtroCitasProfesional_${filtro.valorEstado}'),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            onTap: _controlador.estaProcesandoRespuesta
+                ? null
+                : () => _controlador.cambiarFiltro(filtro),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              constraints: const BoxConstraints(minHeight: 42),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(12),
+                ),
+                border: Border(
+                  bottom: BorderSide(
+                    color: seleccionado
+                        ? TemaPsicobloom.colorPrincipal
+                        : Colors.transparent,
+                    width: 2.6,
+                  ),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '${filtro.etiqueta} ($cantidad)',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: seleccionado ? FontWeight.w700 : FontWeight.w600,
+                  color: seleccionado
+                      ? TemaPsicobloom.colorPrincipalOscuro
+                      : TemaPsicobloom.colorTextoSecundario,
+                ),
+              ),
+            ),
           ),
-        ),
-        child: Text(
-          '${filtro.etiqueta} ($cantidad)',
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.bold,
-            color: seleccionado
-                ? TemaPsicobloom.colorPrincipalOscuro
-                : TemaPsicobloom.colorTextoSecundario,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _construirChipFiltroAdaptable(FiltroEstadoCitaProfesional filtro) {
-    final seleccionado = _controlador.filtroSeleccionado == filtro;
-    final cantidad = _cantidadParaFiltro(filtro);
-
-    return ChoiceChip(
-      key: Key('filtroCitasProfesional_${filtro.valorEstado}'),
-      label: Text('${filtro.etiqueta} ($cantidad)'),
-      selected: seleccionado,
-      onSelected: _controlador.estaProcesandoRespuesta
-          ? null
-          : (_) => _controlador.cambiarFiltro(filtro),
-      selectedColor: TemaPsicobloom.colorLavanda,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
-      labelStyle: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.bold,
-        color: seleccionado
-            ? TemaPsicobloom.colorPrincipalOscuro
-            : TemaPsicobloom.colorTextoSecundario,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: seleccionado
-              ? TemaPsicobloom.colorPrincipal
-              : TemaPsicobloom.colorBorde,
         ),
       ),
     );
@@ -521,57 +758,167 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
     final citasFiltradas = _controlador.citasFiltradas;
     if (citasFiltradas.isEmpty) {
-      final etiquetaFiltro = _controlador.filtroSeleccionado.etiqueta
-          .toLowerCase();
+      return _construirEstadoVacioAmigable();
+    }
+
+    final totalResultados = citasFiltradas.length;
+    final textoConteo = totalResultados == 1
+        ? 'Mostrando 1 resultado'
+        : 'Mostrando $totalResultados resultados';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_controlador.tieneBusquedaOFiltrosActivos) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10, left: 2),
+            child: Text(
+              textoConteo,
+              key: const Key('contadorResultadosFiltradosSolicitudes'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: TemaPsicobloom.colorTextoSecundario,
+              ),
+            ),
+          ),
+        ],
+        ...citasFiltradas.map(
+          (cita) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _construirTarjetaCitaProfesional(cita),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Estado vacio ilustrado: distingue entre filtros sin coincidencias y bandeja al dia.
+  Widget _construirEstadoVacioAmigable() {
+    if (_controlador.tieneBusquedaOFiltrosActivos) {
       return Container(
         key: const Key('estadoSinCitasProfesional'),
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
         decoration: BoxDecoration(
           color: TemaPsicobloom.colorSuperficie,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: TemaPsicobloom.colorBorde),
         ),
         child: Column(
           children: [
-            const Icon(
-              Icons.inbox_outlined,
-              size: 34,
-              color: TemaPsicobloom.colorPrincipal,
+            Image.asset(
+              'assets/imagenes/ilustracion_sin_resultados_filtros.png',
+              key: const Key('ilustracionSinResultadosFiltros'),
+              height: 168,
+              fit: BoxFit.contain,
+              semanticLabel: 'Ilustración de filtros sin resultados',
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.manage_search_rounded,
+                size: 64,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'No tienes solicitudes $etiquetaFiltro en este momento',
+            const SizedBox(height: 14),
+            const Text(
+              'Sin resultados para estos filtros',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
                 color: TemaPsicobloom.colorTexto,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             const Text(
-              'Cambia de filtro o actualiza para consultar nuevas solicitudes.',
+              'Intenta cambiar la modalidad o el rango de fecha para encontrar lo que buscas.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13.5,
                 color: TemaPsicobloom.colorTextoSecundario,
-                height: 1.3,
+                height: 1.35,
               ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              key: const Key('botonBorrarFiltrosSolicitudes'),
+              onPressed: _limpiarTodoBusquedaYFiltros,
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(156, 42),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text('Borrar filtros'),
             ),
           ],
         ),
       );
     }
 
-    return Column(
-      children: citasFiltradas
-          .map(
-            (cita) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _construirTarjetaCitaProfesional(cita),
+    final String descripcionEstado;
+    switch (_controlador.filtroSeleccionado) {
+      case FiltroEstadoCitaProfesional.pendientes:
+        descripcionEstado = 'No tienes solicitudes pendientes en este momento. Te avisaremos cuando llegue una nueva.';
+        break;
+      case FiltroEstadoCitaProfesional.confirmadas:
+        descripcionEstado = 'No tienes citas confirmadas en este momento. Cuando aceptes una solicitud aparecerá aquí.';
+        break;
+      case FiltroEstadoCitaProfesional.rechazadas:
+        descripcionEstado = 'No tienes solicitudes rechazadas en este momento.';
+        break;
+      case FiltroEstadoCitaProfesional.canceladas:
+        descripcionEstado = 'No tienes citas canceladas en este momento.';
+        break;
+    }
+
+    return Container(
+      key: const Key('estadoSinCitasProfesional'),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        children: [
+          Image.asset(
+            'assets/imagenes/ilustracion_solicitudes_al_dia.png',
+            key: const Key('ilustracionSolicitudesAlDia'),
+            height: 176,
+            fit: BoxFit.contain,
+            semanticLabel: 'Ilustración de solicitudes al día',
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.spa_outlined,
+              size: 64,
+              color: TemaPsicobloom.colorPrincipal,
             ),
-          )
-          .toList(),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Todo al día por aquí',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            descripcionEstado,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -994,5 +1341,433 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return partes[0][0].toUpperCase();
     }
     return 'P';
+  }
+}
+
+/// Representacion vectorial nitida de la bandera de Ecuador para evitar que
+/// ciertos entornos de escritorio o fuentes sustituyan el emoji por letras "EC".
+class _IconoBanderaEcuador extends StatelessWidget {
+  const _IconoBanderaEcuador({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Bandera de Ecuador',
+      child: Container(
+        width: 18,
+        height: 13,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(
+            color: Colors.black.withValues(alpha: 0.12),
+            width: 0.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            const Column(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: ColoredBox(
+                    color: Color(0xFFFFDD00),
+                    child: SizedBox.expand(),
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: ColoredBox(
+                    color: Color(0xFF034EA2),
+                    child: SizedBox.expand(),
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: ColoredBox(
+                    color: Color(0xFFED1C24),
+                    child: SizedBox.expand(),
+                  ),
+                ),
+              ],
+            ),
+            Container(
+              width: 3.4,
+              height: 4.2,
+              decoration: BoxDecoration(
+                color: const Color(0xFF8D6E63),
+                borderRadius: BorderRadius.circular(2),
+                border: Border.all(color: const Color(0xFFFFDD00), width: 0.6),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hoja modal inferior de filtros para Solicitudes (Modalidad, Rango de fecha y Duracion).
+class _HojaFiltrosSolicitudesProfesional extends StatefulWidget {
+  const _HojaFiltrosSolicitudesProfesional({
+    required this.filtroInicial,
+    required this.opcionesDuracion,
+    required this.fechaReferenciaEcuador,
+  });
+
+  final FiltroAvanzadoCitasProfesional filtroInicial;
+  final List<int> opcionesDuracion;
+  final DateTime fechaReferenciaEcuador;
+
+  @override
+  State<_HojaFiltrosSolicitudesProfesional> createState() =>
+      _HojaFiltrosSolicitudesProfesionalState();
+}
+
+class _HojaFiltrosSolicitudesProfesionalState
+    extends State<_HojaFiltrosSolicitudesProfesional> {
+  late FiltroAvanzadoCitasProfesional _borrador;
+
+  @override
+  void initState() {
+    super.initState();
+    _borrador = widget.filtroInicial;
+  }
+
+  Future<void> _seleccionarRangoPersonalizado() async {
+    final base = DateTime(
+      widget.fechaReferenciaEcuador.year,
+      widget.fechaReferenciaEcuador.month,
+      widget.fechaReferenciaEcuador.day,
+    );
+    final rangoInicial =
+        (_borrador.fechaPersonalizadaInicio != null &&
+            _borrador.fechaPersonalizadaFin != null)
+        ? DateTimeRange(
+            start: _borrador.fechaPersonalizadaInicio!,
+            end: _borrador.fechaPersonalizadaFin!,
+          )
+        : DateTimeRange(start: base, end: base.add(const Duration(days: 6)));
+
+    final elegido = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(base.year - 2, 1, 1),
+      lastDate: DateTime(base.year + 2, 12, 31),
+      initialDateRange: rangoInicial,
+      helpText: 'Selecciona el rango de fechas',
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+      saveText: 'Listo',
+    );
+
+    if (elegido != null && mounted) {
+      setState(() {
+        _borrador = _borrador.copiarCon(
+          rangoFecha: FiltroRangoFechaCitaProfesional.personalizado,
+          fechaPersonalizadaInicio: elegido.start,
+          fechaPersonalizadaFin: elegido.end,
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cantidadActiva = _borrador.cantidadFiltrosActivos;
+    final textoBotonAplicar = cantidadActiva > 0
+        ? 'Aplicar filtros ($cantidadActiva)'
+        : 'Aplicar filtros';
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: TemaPsicobloom.colorBorde,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Filtrar solicitudes',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const Key('botonLimpiarTodoModalFiltros'),
+                  onPressed: () {
+                    setState(() {
+                      _borrador = FiltroAvanzadoCitasProfesional.vacio;
+                    });
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorPrincipal,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text(
+                    'Limpiar todo',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Modalidad',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: TemaPsicobloom.colorTexto,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: FiltroAvanzadoCitasProfesional.opcionesModalidad.map((
+                opcion,
+              ) {
+                final esPorDefecto =
+                    opcion ==
+                    FiltroAvanzadoCitasProfesional.opcionTodasModalidades;
+                final seleccionado = _borrador.modalidad == opcion;
+                return _ChipSeleccionModal(
+                  key: Key('opcionModalModalidad_$opcion'),
+                  etiqueta: opcion,
+                  seleccionado: seleccionado,
+                  esOpcionBase: esPorDefecto,
+                  alTocar: () {
+                    setState(() {
+                      _borrador = _borrador.copiarCon(modalidad: opcion);
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Rango de fecha',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: TemaPsicobloom.colorTexto,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: FiltroRangoFechaCitaProfesional.values.map((rango) {
+                final esPorDefecto =
+                    rango == FiltroRangoFechaCitaProfesional.todos;
+                final seleccionado = _borrador.rangoFecha == rango;
+                final etiquetaMostrada =
+                    (rango == FiltroRangoFechaCitaProfesional.personalizado &&
+                        seleccionado &&
+                        _borrador.tieneRangoFechaActivo)
+                    ? _borrador.etiquetaChipFecha
+                    : rango.etiqueta;
+
+                return _ChipSeleccionModal(
+                  key: Key('opcionModalFecha_${rango.codigo}'),
+                  etiqueta: etiquetaMostrada,
+                  seleccionado: seleccionado,
+                  esOpcionBase: esPorDefecto,
+                  alTocar: () {
+                    if (rango ==
+                        FiltroRangoFechaCitaProfesional.personalizado) {
+                      unawaited(_seleccionarRangoPersonalizado());
+                      return;
+                    }
+                    setState(() {
+                      _borrador = _borrador.copiarCon(
+                        rangoFecha: rango,
+                        limpiarFechasPersonalizadas: true,
+                      );
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Duración',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: TemaPsicobloom.colorTexto,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _ChipSeleccionModal(
+                  key: const Key('opcionModalDuracion_todas'),
+                  etiqueta: 'Todas',
+                  seleccionado: !_borrador.tieneDuracionActiva,
+                  esOpcionBase: true,
+                  alTocar: () {
+                    setState(() {
+                      _borrador = _borrador.copiarCon(limpiarDuracion: true);
+                    });
+                  },
+                ),
+                ...widget.opcionesDuracion.map((minutos) {
+                  final seleccionado = _borrador.duracionMinutos == minutos;
+                  return _ChipSeleccionModal(
+                    key: Key('opcionModalDuracion_$minutos'),
+                    etiqueta: '$minutos min',
+                    seleccionado: seleccionado,
+                    esOpcionBase: false,
+                    alTocar: () {
+                      setState(() {
+                        _borrador = _borrador.copiarCon(
+                          duracionMinutos: minutos,
+                        );
+                      });
+                    },
+                  );
+                }),
+              ],
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                key: const Key('botonAplicarFiltrosModal'),
+                onPressed: () => Navigator.of(context).pop(_borrador),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  textoBotonAplicar,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChipSeleccionModal extends StatelessWidget {
+  const _ChipSeleccionModal({
+    super.key,
+    required this.etiqueta,
+    required this.seleccionado,
+    required this.esOpcionBase,
+    required this.alTocar,
+  });
+
+  final String etiqueta;
+  final bool seleccionado;
+  final bool esOpcionBase;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool estiloPrimarioOscuro = seleccionado && !esOpcionBase;
+    final bool estiloBaseSeleccionado = seleccionado && esOpcionBase;
+
+    final Color colorFondo = estiloPrimarioOscuro
+        ? TemaPsicobloom.colorPrincipalOscuro
+        : estiloBaseSeleccionado
+        ? TemaPsicobloom.colorLavanda
+        : TemaPsicobloom.colorSuperficie;
+
+    final Color colorTexto = estiloPrimarioOscuro
+        ? Colors.white
+        : estiloBaseSeleccionado
+        ? TemaPsicobloom.colorPrincipalOscuro
+        : TemaPsicobloom.colorTexto;
+
+    final Color colorBorde = estiloPrimarioOscuro
+        ? TemaPsicobloom.colorPrincipalOscuro
+        : estiloBaseSeleccionado
+        ? TemaPsicobloom.colorPrincipal.withValues(alpha: 0.45)
+        : TemaPsicobloom.colorBorde;
+
+    return Semantics(
+      button: true,
+      selected: seleccionado,
+      label: etiqueta,
+      child: Material(
+        color: colorFondo,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: alTocar,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 38),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: colorBorde, width: 1.1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  etiqueta,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: seleccionado
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: colorTexto,
+                  ),
+                ),
+                if (estiloPrimarioOscuro) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
