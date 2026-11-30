@@ -1601,7 +1601,7 @@ void main() {
         final xEliminar = tester.getTopLeft(botonEliminarVencida).dx;
         expect(xEliminar, greaterThan(xHistorial));
 
-        // Elimina la solicitud vencida -> confirma en dialogo -> desaparece y permite Deshacer
+        // Elimina la solicitud vencida -> confirma en dialogo -> muestra aviso limpio sin Deshacer que desaparece solo en pocos segundos
         await tester.ensureVisible(botonEliminarVencida);
         await tester.pumpAndSettle();
         await tester.tap(botonEliminarVencida);
@@ -1613,11 +1613,22 @@ void main() {
         await tester.tap(
           find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(
           find.byKey(const Key('tarjetaCitaProfesional_cita-pend-vencida')),
           findsNothing,
         );
+        expect(
+          find.byKey(const Key('avisoCitaEliminadaLista')),
+          findsOneWidget,
+        );
+        expect(find.text('Deshacer'), findsNothing);
+
+        // Pasados ~2.4s el aviso desaparece automaticamente sin quedarse fijo
+        await tester.pump(const Duration(milliseconds: 2500));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('avisoCitaEliminadaLista')), findsNothing);
 
         // En Confirmadas: la cita EN CURSO NO muestra Eliminar; la cita ATENDIDA SI muestra Eliminar
         await tester.tap(
@@ -1657,11 +1668,20 @@ void main() {
         await tester.tap(
           find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(
           find.byKey(const Key('tarjetaCitaProfesional_cita-cancelada')),
           findsNothing,
         );
+        // Tambien permite descartar el aviso deslizando horizontalmente
+        await tester.drag(
+          find.byKey(const Key('avisoCitaEliminadaLista')),
+          const Offset(360, 0),
+        );
+        await tester.pump(const Duration(milliseconds: 2500));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('avisoCitaEliminadaLista')), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

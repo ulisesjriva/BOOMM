@@ -47,6 +47,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   String? _errorAdelantos;
   int _direccionDesplazamientoPagina = 1;
   int _ultimaPaginaRenderizada = 1;
+  Timer? _temporizadorCierreAviso;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -150,6 +151,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
   @override
   void dispose() {
+    _temporizadorCierreAviso?.cancel();
     _controlador.removeListener(_actualizarVista);
     _controladorCampoBusqueda.dispose();
     _controladorScrollLista.dispose();
@@ -352,25 +354,51 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
 
     final mensajero = ScaffoldMessenger.of(context);
+    _temporizadorCierreAviso?.cancel();
     mensajero.removeCurrentSnackBar();
-    mensajero.showSnackBar(
+    final controladorAviso = mensajero.showSnackBar(
       SnackBar(
+        key: const Key('avisoCitaEliminadaLista'),
         backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        content: const Text(
-          'Cita eliminada de tu lista.',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        dismissDirection: DismissDirection.horizontal,
+        duration: const Duration(milliseconds: 2200),
+        elevation: 3,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+          ),
         ),
-        action: SnackBarAction(
-          label: 'Deshacer',
-          textColor: TemaPsicobloom.colorLavanda,
-          onPressed: () {
-            unawaited(_controlador.restaurarCitaEnBandeja(cita));
-          },
+        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
+        content: const Row(
+          children: [
+            Icon(
+              Icons.check_circle_outline_rounded,
+              color: TemaPsicobloom.colorMenta,
+              size: 19,
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Cita eliminada de tu lista',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
+    );
+    // Garantiza que el aviso desaparezca en pocos segundos incluso si Android
+    // tiene activado tiempo extendido de accesibilidad en el sistema.
+    _temporizadorCierreAviso = Timer(
+      const Duration(milliseconds: 2300),
+      controladorAviso.close,
     );
   }
 

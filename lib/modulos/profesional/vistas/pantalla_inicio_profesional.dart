@@ -207,6 +207,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void _cambiarPestana(int nuevoIndice) {
     final indiceNormalizado = nuevoIndice.clamp(0, 3);
     if (_indicePestana == indiceNormalizado) return;
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     final pestanaAnterior = _indicePestana;
     setState(() {
       _indicePestana = indiceNormalizado;
