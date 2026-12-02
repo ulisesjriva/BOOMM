@@ -157,17 +157,29 @@ class GestionCancelacionCita {
     if (montoCentavos == 0) {
       return 'Esta cita se registró sin cobro de adelanto, por lo que no requiere devolución económica.';
     }
-    final regla = correspondeDevolucion
-        ? 'Corresponde devolver $textoMonto si el ingreso está verificado.'
-        : 'Según la anticipación o la reprogramación previa, no corresponde devolución del adelanto.';
+    if (estadoPago == 'no_reportado') {
+      if (rol == 'paciente') {
+        if (puedeCancelar) {
+          return 'No hay ningún pago reportado ni verificado para esta reserva, por lo que no se genera ninguna devolución. Si ya transferiste el adelanto configurado ($textoMonto), indícalo antes de cancelar para que el profesional revise el ingreso.';
+        }
+        return 'No se registró ningún pago ni ingreso verificado para esta reserva, por lo que no corresponde devolución económica.';
+      }
+      if (puedeCancelar) {
+        return 'El paciente no ha reportado ningún pago para esta reserva, por lo que no hay devolución pendiente. Si el paciente informa posteriormente una transferencia, podrás revisarla en tu cuenta bancaria.';
+      }
+      return 'No se registró ningún pago ni ingreso verificado por parte del paciente para esta reserva, por lo que no corresponde devolución económica.';
+    }
     if (estadoPago == 'pendiente_verificacion') {
-      return 'El ingreso está pendiente de verificación. $regla Cancelar no confirma el pago.';
+      if (correspondeDevolucion) {
+        return 'El pago reportado por $textoMonto sigue pendiente de verificación bancaria; aún no figura como ingreso recibido ni genera devolución automática. Cancelar no confirma el pago: solo corresponderá devolución si el profesional verifica el ingreso real.';
+      }
+      return 'El pago reportado por $textoMonto sigue pendiente de verificación bancaria; aún no figura como ingreso recibido. Según la anticipación o la reprogramación previa, no corresponde devolución. Cancelar no confirma el pago.';
     }
     if (estadoPago == 'no_recibido') {
       return 'El profesional registró que no recibió el ingreso. No se genera devolución.';
     }
-    if (estadoPago == 'no_reportado') {
-      return 'No hay un pago reportado. $regla Si ya transferiste, indícalo antes de cancelar.';
+    if (estadoDevolucion == 'registrada') {
+      return 'El profesional registró la devolución del adelanto verificado ($textoMonto). Esta constancia refleja su declaración y no constituye una verificación bancaria automática.';
     }
     return correspondeDevolucion
         ? 'Corresponde la devolución completa del adelanto recibido: $textoMonto.'

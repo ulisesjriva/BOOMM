@@ -743,7 +743,7 @@ class _PantallaGestionCancelacionCitaState
         color: TemaPsicobloom.colorPrincipal,
         titulo: 'Solicitud registrada',
         detalle: contexto?.fechaSolicitudEcuador != null
-            ? 'Creada el ${contexto!.fechaSolicitudEcuador} (hora de Ecuador).'
+            ? 'Creada el ${contexto!.fechaSolicitudEcuador}.'
             : 'Reserva registrada en tu historial de PsicoBloom.',
       ),
     );
@@ -791,6 +791,25 @@ class _PantallaGestionCancelacionCitaState
           color: TemaPsicobloom.colorSecundario,
           titulo: 'Reserva activa',
           detalle: 'Aún puedes cancelar esta cita antes de su hora de inicio si necesitas liberar el turno.',
+        ),
+      );
+    } else if (g.estadoCita.trim().toLowerCase() == 'rechazada') {
+      hitos.add(
+        const _HitoHistorialReserva(
+          icono: Icons.highlight_off_rounded,
+          color: TemaPsicobloom.colorError,
+          titulo: 'Solicitud rechazada',
+          detalle: 'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
+        ),
+      );
+    } else if (g.estadoCita.trim().toLowerCase() == 'rechazada') {
+      hitos.add(
+        const _HitoHistorialReserva(
+          icono: Icons.highlight_off_rounded,
+          color: TemaPsicobloom.colorError,
+          titulo: 'Solicitud rechazada',
+          detalle:
+              'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
         ),
       );
     } else {
@@ -989,7 +1008,9 @@ class _PantallaGestionCancelacionCitaState
             sugerencia:
                 'Ej.: Surgió un imprevisto laboral y necesito cancelar.',
           ),
-          if (g.montoCentavos > 0 && g.estadoPago == 'no_reportado') ...[
+          if (g.rol == 'paciente' &&
+              g.montoCentavos > 0 &&
+              g.estadoPago == 'no_reportado') ...[
             const SizedBox(height: 6),
             Material(
               color: TemaPsicobloom.colorSuperficie,

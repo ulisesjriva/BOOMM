@@ -288,4 +288,256 @@ void main() {
       expect(find.byIcon(Icons.refresh), findsNothing);
     },
   );
+
+  test('Mensajes económicos distinguen pago no reportado por rol/estado, pago pendiente de verificación e ingreso verificado', () {
+    // Paciente con adelanto no reportado y cancelación aún disponible
+    final pacientePuedeCancelar = GestionCancelacionCita.desdeMapa(
+      datos(
+        cancelada: false,
+        pago: 'no_reportado',
+        devolucion: 'no_aplica',
+        criterio: true,
+        rol: 'paciente',
+      ),
+    );
+    expect(
+      pacientePuedeCancelar.textoConsecuencia,
+      contains('Si ya transferiste'),
+    );
+    expect(
+      pacientePuedeCancelar.textoConsecuencia,
+      isNot(contains('Corresponde devolver')),
+    );
+    expect(
+      pacientePuedeCancelar.textoConsecuencia,
+      isNot(contains('adelanto recibido')),
+    );
+
+    // Paciente con adelanto no reportado cuando ya no puede cancelar (p. ej. rechazada)
+    final pacienteSinCancelar = GestionCancelacionCita.desdeMapa({
+      ...datos(
+        cancelada: false,
+        pago: 'no_reportado',
+        devolucion: 'no_aplica',
+        criterio: true,
+        rol: 'paciente',
+      ),
+      'estado_cita': 'rechazada',
+      'puede_cancelar': false,
+    });
+    expect(
+      pacienteSinCancelar.textoConsecuencia,
+      isNot(contains('Si ya transferiste')),
+    );
+    expect(
+      pacienteSinCancelar.textoConsecuencia,
+      isNot(contains('Corresponde devolver')),
+    );
+
+    // Profesional con adelanto no reportado (puede cancelar y ya cerrada)
+    final profesionalPuedeCancelar = GestionCancelacionCita.desdeMapa(
+      datos(
+        cancelada: false,
+        pago: 'no_reportado',
+        devolucion: 'no_aplica',
+        criterio: true,
+        rol: 'profesional',
+      ),
+    );
+    expect(
+      profesionalPuedeCancelar.textoConsecuencia,
+      isNot(contains('Si ya transferiste')),
+    );
+    expect(
+      profesionalPuedeCancelar.textoConsecuencia,
+      contains('no ha reportado ningún pago'),
+    );
+    expect(
+      profesionalPuedeCancelar.textoConsecuencia,
+      isNot(contains('Corresponde devolver')),
+    );
+
+    // Pago reportado pendiente de verificación
+    final pagoEnRevision = GestionCancelacionCita.desdeMapa(
+      datos(
+        cancelada: false,
+        pago: 'pendiente_verificacion',
+        devolucion: 'pendiente_verificacion',
+        criterio: true,
+        rol: 'paciente',
+      ),
+    );
+    expect(
+      pagoEnRevision.textoConsecuencia,
+      contains('pendiente de verificación'),
+    );
+    expect(
+      pagoEnRevision.textoConsecuencia,
+      contains('aún no figura como ingreso recibido'),
+    );
+    expect(
+      pagoEnRevision.textoConsecuencia,
+      contains('Cancelar no confirma el pago'),
+    );
+
+    // Ingreso verificado con devolución pendiente y con devolución registrada
+    final recibidoPendiente = GestionCancelacionCita.desdeMapa(
+      datos(
+        cancelada: true,
+        pago: 'recibido',
+        devolucion: 'pendiente_devolucion',
+        criterio: true,
+      ),
+    );
+    expect(
+      recibidoPendiente.textoConsecuencia,
+      contains('devolución completa del adelanto recibido: \$5.00'),
+    );
+
+    final recibidoRegistrada = GestionCancelacionCita.desdeMapa(
+      datos(
+        cancelada: true,
+        pago: 'recibido',
+        devolucion: 'registrada',
+        criterio: true,
+      ),
+    );
+    expect(
+      recibidoRegistrada.textoConsecuencia,
+      contains('registró la devolución del adelanto verificado (\$5.00)'),
+    );
+  });
+
+  testWidgets(
+    'Historial de solicitud rechazada con fecha futura muestra título y detalle de rechazo y no duplica Ecuador en la fecha',
+    (tester) async {
+      final servicio = ServicioCancelacionesCitas(
+        lectorUsuarioActualId: () => 'paciente',
+        ejecutorRpc: (nombre, {parametros}) async => {
+          'id_cita': 'cita-rechazada-futura',
+          'rol': 'paciente',
+          'estado_cita': 'rechazada',
+          'puede_cancelar': false,
+          'version_previa': '',
+          'monto_adelanto': '5.00',
+          'moneda': 'USD',
+          'corresponde_devolucion': true,
+          'estado_pago': 'no_reportado',
+          'estado_devolucion': 'no_aplica',
+          'cancelada_en': null,
+          'actor': null,
+          'motivo': null,
+          'puede_revisar_pago': false,
+          'puede_registrar_devolucion': false,
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PantallaGestionCancelacionCita(
+            idCita: 'cita-rechazada-futura',
+            servicio: servicio,
+            resumenCita: ResumenCitaParaHistorial(
+              nombrePersona: 'Dra. Elena Viteri',
+              rolPersona: 'Profesional',
+              fechaLegible: 'Miércoles 16 dic 2026',
+              rangoHorario: '10:00 - 11:00 (60 min)',
+              modalidad: 'Presencial',
+              fechaSolicitudUtc: DateTime.utc(2026, 12, 10, 15, 30),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Chip y bloque cronológico muestran Solicitud rechazada, nunca Etapa de cancelación cerrada
+      expect(find.text('Solicitud rechazada'), findsNWidgets(2));
+      expect(
+        find.text(
+          'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Etapa de cancelación cerrada'), findsNothing);
+      expect(find.textContaining('comenzó o concluyó'), findsNothing);
+      expect(find.textContaining('Si ya transferiste'), findsNothing);
+
+      // Fecha del historial contiene "Ecuador" una sola vez
+      const textoFechaEsperado = 'Creada el 10/12/2026 10:30 (Ecuador).';
+      expect(find.text(textoFechaEsperado), findsOneWidget);
+      expect(RegExp('Ecuador').allMatches(textoFechaEsperado).length, 1);
+    },
+  );
+
+  testWidgets(
+    'La casilla de pago ya transferido se muestra al paciente y se oculta al profesional con adelanto sin pago reportado',
+    (tester) async {
+      // 1. Paciente: casilla visible y operativa (envuelta en Material)
+      final servicioPaciente = ServicioCancelacionesCitas(
+        lectorUsuarioActualId: () => 'paciente',
+        ejecutorRpc: (nombre, {parametros}) async => datos(
+          cancelada: false,
+          pago: 'no_reportado',
+          devolucion: 'no_aplica',
+          criterio: true,
+          rol: 'paciente',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PantallaGestionCancelacionCita(
+            key: const ValueKey('casilla-paciente'),
+            idCita: 'cita-casilla-pac',
+            servicio: servicioPaciente,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final casillaFinder = find.byType(CheckboxListTile);
+      expect(casillaFinder, findsOneWidget);
+      expect(
+        find.text(
+          'Ya realicé la transferencia aunque aún no adjunté comprobante',
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(casillaFinder);
+      await tester.tap(casillaFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(casillaFinder).value, isTrue);
+
+      // 2. Profesional: casilla oculta aunque exista adelanto sin pago reportado
+      final servicioProfesional = ServicioCancelacionesCitas(
+        lectorUsuarioActualId: () => 'profesional',
+        ejecutorRpc: (nombre, {parametros}) async => datos(
+          cancelada: false,
+          pago: 'no_reportado',
+          devolucion: 'no_aplica',
+          criterio: true,
+          rol: 'profesional',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PantallaGestionCancelacionCita(
+            key: const ValueKey('casilla-profesional'),
+            idCita: 'cita-casilla-prof',
+            servicio: servicioProfesional,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(
+        find.text(
+          'Ya realicé la transferencia aunque aún no adjunté comprobante',
+        ),
+        findsNothing,
+      );
+    },
+  );
 }
