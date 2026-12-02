@@ -398,6 +398,7 @@ void main() {
             bancoBeneficiario: 'Banco Pichincha',
             titularBeneficiario: 'Dra. Elena Viteri',
             limitePagoEn: DateTime.utc(2026, 11, 28, 15, 0),
+            horaServidor: DateTime.utc(2026, 11, 27, 15, 0),
           ),
         );
 
@@ -767,6 +768,7 @@ void main() {
           bancoBeneficiario: 'Banco Pichincha',
           titularBeneficiario: 'Dra. Elena',
           limitePagoEn: DateTime.utc(2026, 11, 30, 15, 0),
+          horaServidor: DateTime.utc(2026, 11, 29, 15, 0),
         );
 
         final servicio = _ServicioAdelantosRespuestaPerdida(

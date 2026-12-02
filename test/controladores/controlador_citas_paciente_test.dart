@@ -962,6 +962,8 @@ void main() {
           final botonVerMas = find.byKey(const Key('botonVerMasCitas'));
           await tester.drag(find.byType(ListView), const Offset(0, -500));
           await tester.pumpAndSettle();
+          await tester.ensureVisible(botonVerMas);
+          await tester.pumpAndSettle();
           await tester.tap(botonVerMas);
           await tester.pumpAndSettle();
 
@@ -980,6 +982,8 @@ void main() {
 
           // Pulsa "Ver 2 más" -> muestra las 12 citas y oculta el boton
           await tester.drag(find.byType(ListView), const Offset(0, -1200));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(botonVerMas);
           await tester.pumpAndSettle();
           await tester.tap(botonVerMas);
           await tester.pumpAndSettle();
