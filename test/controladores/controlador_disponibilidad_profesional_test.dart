@@ -1955,5 +1955,141 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'retira botones manuales de recarga, recarga al estirar hacia abajo (pull-to-refresh) y ofrece navegacion rapida semanal y atajos de jornada',
+      (tester) async {
+        tester.view.physicalSize = const Size(420, 920);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final backend = _BackendDisponibilidadFalso(
+          ahoraUtc: referenciaUtcFija,
+        );
+        const perfilAprobado = PerfilUsuario(
+          id: 'usr-prof-1',
+          nombre: 'Carlos',
+          apellido: 'Pérez',
+          correo: 'carlos@psicobloom.ec',
+          rol: 'profesional',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: perfilAprobado,
+              servicioSesion: const _ServicioSesionFalso(),
+              servicioDisponibilidad: backend.crearServicio(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // En Inicio no debe existir el antiguo boton manual de recarga
+        expect(
+          find.byKey(const Key('botonActualizarCitasInicioProfesional')),
+          findsNothing,
+        );
+
+        // En Solicitudes no debe existir el antiguo boton manual de recarga
+        await tester.tap(
+          find.byKey(const Key('pestanaProfesional_solicitudes')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('botonActualizarSolicitudesProfesional')),
+          findsNothing,
+        );
+
+        // En Agenda tampoco existe el boton manual de recarga y si estan los controles nuevos
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('botonActualizarListaHorarios')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('resumenSemanalAgenda')), findsOneWidget);
+        expect(find.byKey(const Key('barraDiasRapidosAgenda')), findsOneWidget);
+        expect(
+          find.byKey(const Key('ilustracionEncabezadoAgenda')),
+          findsOneWidget,
+        );
+
+        // Simulamos un nuevo horario creado externamente en servidor y estiramos la pantalla desde arriba
+        backend.filasDisponibilidad.add(<String, dynamic>{
+          'id_disponibilidad': 'disp-recargado-pull',
+          'id_profesional': 'prof-distinto-101',
+          'fecha': '2026-11-15',
+          'hora_inicio': '16:00',
+          'hora_fin': '17:00',
+          'estado': 'disponible',
+          'tiene_cita_vinculada': false,
+        });
+
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-recargado-pull')),
+          findsNothing,
+        );
+
+        final gestoEstirar = await tester.startGesture(
+          tester.getCenter(find.byKey(const Key('tituloMisHorariosAgenda'))),
+        );
+        await gestoEstirar.moveBy(const Offset(0, 24));
+        await tester.pump();
+        await gestoEstirar.moveBy(const Offset(0, 240));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+
+        await gestoEstirar.up();
+        await tester.pumpAndSettle();
+
+        // Al terminar la recarga desaparece el indicador y aparece el horario nuevo
+        expect(find.byType(RefreshProgressIndicator), findsNothing);
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-recargado-pull')),
+          findsOneWidget,
+        );
+
+        // Avanzamos a la semana siguiente y usamos el area vacia de un dia + atajo rapido de Tarde
+        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('accesoRapidoDiaAgenda_2026-11-17')),
+        );
+        await tester.pumpAndSettle();
+
+        final areaVaciaMartes = find.byKey(
+          const Key('areaVaciaAgregarDia_2026-11-17'),
+        );
+        await tester.ensureVisible(areaVaciaMartes);
+        await tester.pumpAndSettle();
+        await tester.tap(areaVaciaMartes);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('atajoJornada_tarde')));
+        await tester.pumpAndSettle();
+
+        final campoInicio = tester.widget<TextFormField>(
+          find.byKey(const Key('campoHoraInicioHorario')),
+        );
+        final campoFin = tester.widget<TextFormField>(
+          find.byKey(const Key('campoHoraFinHorario')),
+        );
+        expect(campoInicio.controller?.text, '14:00');
+        expect(campoFin.controller?.text, '18:00');
+
+        await tester.tap(
+          find.byKey(const Key('botonCancelarFormularioHorario')),
+        );
+        await tester.pumpAndSettle();
+      },
+    );
   });
 }

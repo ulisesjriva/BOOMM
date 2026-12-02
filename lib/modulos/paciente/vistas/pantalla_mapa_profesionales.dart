@@ -13,6 +13,7 @@ import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -267,25 +268,29 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20.0,
-              vertical: 16.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _construirCabeceraSuperior(),
-                const SizedBox(height: 18),
-                _construirEncabezadoPantalla(),
-                const SizedBox(height: 18),
-                _construirAreaPreliminarMapa(),
-                const SizedBox(height: 22),
-                _construirEncabezadoSeccionProfesionales(),
-                const SizedBox(height: 12),
-                _construirContenidoProfesionales(),
-                const SizedBox(height: 24),
-              ],
+          child: ContenedorRecargaBloom(
+            alRecargar: _cargarProfesionalesDisponibles,
+            child: SingleChildScrollView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 16.0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _construirCabeceraSuperior(),
+                  const SizedBox(height: 18),
+                  _construirEncabezadoPantalla(),
+                  const SizedBox(height: 18),
+                  _construirAreaPreliminarMapa(),
+                  const SizedBox(height: 22),
+                  _construirEncabezadoSeccionProfesionales(),
+                  const SizedBox(height: 12),
+                  _construirContenidoProfesionales(),
+                  const SizedBox(height: 24),
+                ],
+              ),
             ),
           ),
         ),

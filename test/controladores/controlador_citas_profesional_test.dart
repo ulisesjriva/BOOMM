@@ -9,6 +9,7 @@ import 'package:boom/modulos/profesional/controladores/controlador_citas_profesi
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
+import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -424,6 +425,7 @@ void main() {
   late _BackendRespuestaCitasFalso backend;
 
   setUp(() {
+    ServicioCitasProfesional.limpiarCitasOcultasMemoriaParaPruebas();
     backend = _BackendRespuestaCitasFalso(ahoraUtc: referenciaUtcBase);
 
     backend.filasDisponibilidad.addAll(<Map<String, dynamic>>[
@@ -900,9 +902,12 @@ void main() {
         );
 
         // Cambia al filtro Rechazadas
-        await tester.tap(
-          find.byKey(const Key('filtroCitasProfesional_rechazada')),
+        final pestanaRechazadas = find.byKey(
+          const Key('filtroCitasProfesional_rechazada'),
         );
+        await tester.ensureVisible(pestanaRechazadas);
+        await tester.pumpAndSettle();
+        await tester.tap(pestanaRechazadas);
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
@@ -1154,6 +1159,530 @@ void main() {
         final posTarde = tester.getTopLeft(find.text('14:00–15:00')).dy;
         expect(posPasada, lessThan(posProxima));
         expect(posProxima, lessThan(posTarde));
+      },
+    );
+
+    testWidgets(
+      'muestra bandera de Ecuador, buscador, panel modal de filtros con chips removibles e ilustraciones amigables en estados vacios',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final servicio = backend.crearServicioProfesional('usr-prof-1');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Cabecera con bandera de Ecuador y sin boton manual de recarga
+        expect(find.text('Solicitudes de citas'), findsOneWidget);
+        expect(
+          find.byKey(const Key('iconoBanderaEcuadorSolicitudes')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Horario de Ecuador (América/Guayaquil)'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonActualizarSolicitudesProfesional')),
+          findsNothing,
+        );
+
+        // 2. En Confirmadas y Rechazadas (0 citas) muestra ilustraciones diferenciadas
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_confirmada')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ilustracionConfirmadasVacio')),
+          findsOneWidget,
+        );
+        expect(find.text('Sin sesiones confirmadas aún'), findsOneWidget);
+
+        final pestanaRechazadas = find.byKey(
+          const Key('filtroCitasProfesional_rechazada'),
+        );
+        await tester.ensureVisible(pestanaRechazadas);
+        await tester.pumpAndSettle();
+        await tester.tap(pestanaRechazadas);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ilustracionRechazadasVacio')),
+          findsOneWidget,
+        );
+        expect(find.text('Sin solicitudes rechazadas'), findsOneWidget);
+
+        // Regresamos a Pendientes (3 citas: primero activas cita-1 y cita-2, y al final cita-pasada como Vencida)
+        final pestanaPendientes = find.byKey(
+          const Key('filtroCitasProfesional_pendiente'),
+        );
+        await tester.ensureVisible(pestanaPendientes);
+        await tester.pumpAndSettle();
+        await tester.tap(pestanaPendientes);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+
+        // 3. Busqueda por fecha filtra en vivo y muestra conteo de resultados
+        await tester.enterText(
+          find.byKey(const Key('campoBusquedaSolicitudesProfesional')),
+          '17 nov',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mostrando 1 resultado'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsNothing,
+        );
+
+        // Limpia texto de busqueda desde el icono X
+        await tester.tap(
+          find.byKey(const Key('botonLimpiarBusquedaSolicitudes')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+
+        // 4. Abre panel modal de filtros y selecciona Modalidad Híbrida + Duración 60 min
+        await tester.tap(find.byKey(const Key('botonAbrirFiltrosSolicitudes')));
+        await tester.pumpAndSettle();
+        expect(find.text('Filtrar solicitudes'), findsOneWidget);
+        expect(find.text('Limpiar todo'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('opcionModalModalidad_Híbrida')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('opcionModalDuracion_60')));
+        await tester.pump();
+        expect(find.text('Aplicar filtros (2)'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('botonAplicarFiltrosModal')));
+        await tester.pumpAndSettle();
+
+        // Muestra insignia "2", chips removibles y 1 resultado (cita-2 de 60 min)
+        expect(
+          find.byKey(const Key('insigniaCantidadFiltrosSolicitudes')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipFiltroActivo_modalidad')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipFiltroActivo_duracion')),
+          findsOneWidget,
+        );
+        expect(find.text('Mostrando 1 resultado'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+
+        // 5. Si filtramos por Modalidad Virtual (ninguna cita coincide), muestra ilustracion de filtros sin resultados y boton Borrar filtros
+        await tester.tap(find.byKey(const Key('botonAbrirFiltrosSolicitudes')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('opcionModalModalidad_Virtual')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('botonAplicarFiltrosModal')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('ilustracionSinResultadosFiltros')),
+          findsOneWidget,
+        );
+        expect(find.text('Sin resultados para estos filtros'), findsOneWidget);
+        expect(
+          find.text(
+            'Intenta cambiar la modalidad o el rango de fecha para encontrar lo que buscas.',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('botonBorrarFiltrosSolicitudes')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('contenedorChipsFiltrosActivos')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'pagina de 3 en 3 con botones circulares numerados (1, 2, 3), prioriza solicitudes activas antes de vencidas y muestra ilustracion de Pendientes vacio',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 960);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Agregamos 4 solicitudes futuras adicionales para tener 7 pendientes en total (3 paginas: 3 + 3 + 1)
+        for (var i = 3; i <= 6; i++) {
+          final idDisp = 'disp-extra-$i';
+          backend.filasDisponibilidad.add(<String, dynamic>{
+            'id_disponibilidad': idDisp,
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-11-${16 + i}',
+            'hora_inicio': '10:00',
+            'hora_fin': '11:00',
+            'estado': 'reservada',
+          });
+          backend.filasCitas.add(<String, dynamic>{
+            'id_cita': 'cita-extra-$i',
+            'id_paciente': 'pac-distinto-202',
+            'id_profesional': 'prof-distinto-101',
+            'id_disponibilidad': idDisp,
+            'nombre_paciente': 'Paciente Pagina $i',
+            'estado': 'pendiente',
+            'fecha_solicitud': '2026-11-14T15:00:00Z',
+          });
+        }
+
+        final servicio = backend.crearServicioProfesional('usr-prof-1');
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Pagina 1 muestra exactamente las 3 primeras activas y los botones circulares 1, 2 y 3
+        expect(
+          find.byKey(const Key('barraPaginacionSolicitudes')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonPaginaSolicitudes_1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonPaginaSolicitudes_2')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonPaginaSolicitudes_3')),
+          findsOneWidget,
+        );
+        expect(find.text('Página 1 de 3 · Citas 1–3 de 7'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-2')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-extra-3')),
+          findsOneWidget,
+        );
+        // La solicitud vencida (cita-pasada) NO ensucia la primera pagina
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-pasada')),
+          findsNothing,
+        );
+
+        // Clic en el circulo "2": desplaza al segundo grupo (citas 4-6)
+        final botonPagina2 = find.byKey(const Key('botonPaginaSolicitudes_2'));
+        await tester.ensureVisible(botonPagina2);
+        await tester.pumpAndSettle();
+        await tester.tap(botonPagina2);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Página 2 de 3 · Citas 4–6 de 7'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-extra-4')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-extra-6')),
+          findsOneWidget,
+        );
+
+        // Clic en el circulo "3": muestra la 7ma cita (la solicitud vencida etiquetada como "Vencida")
+        final botonPagina3 = find.byKey(const Key('botonPaginaSolicitudes_3'));
+        await tester.ensureVisible(botonPagina3);
+        await tester.pumpAndSettle();
+        await tester.tap(botonPagina3);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Página 3 de 3 · Citas 7–7 de 7'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-pasada')),
+          findsOneWidget,
+        );
+        expect(find.text('Vencida'), findsOneWidget);
+
+        // Si no hay solicitudes pendientes, muestra la ilustracion propia de Pendientes al dia
+        backend.filasCitas.clear();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(
+              key: const ValueKey<String>('bandeja-vacia'),
+              servicio: servicio,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ilustracionSolicitudesAlDia')),
+          findsOneWidget,
+        );
+        expect(find.text('Todo al día por aquí'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'muestra icono intuitivo de historial y boton Eliminar solo en citas vencidas, canceladas o atendidas, ocultandolo mientras la cita esta en curso o futura',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 960);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Hora de referencia: 2026-11-15 10:00 en Ecuador (15:00 UTC)
+        backend.filasDisponibilidad
+          ..clear()
+          ..addAll(<Map<String, dynamic>>[
+            // 1. Pendiente futura -> NO debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-pend-futura',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-16',
+              'hora_inicio': '09:00',
+              'hora_fin': '10:00',
+              'estado': 'reservada',
+            },
+            // 2. Pendiente vencida sin confirmar -> SI debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-pend-vencida',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-14',
+              'hora_inicio': '11:00',
+              'hora_fin': '12:00',
+              'estado': 'reservada',
+            },
+            // 3. Confirmada EN CURSO (09:30 a 10:30, ahora 10:00) -> NO debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-conf-encurso',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-15',
+              'hora_inicio': '09:30',
+              'hora_fin': '10:30',
+              'estado': 'reservada',
+            },
+            // 4. Confirmada YA ATENDIDA (08:00 a 09:00, ahora 10:00) -> SI debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-conf-atendida',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-15',
+              'hora_inicio': '08:00',
+              'hora_fin': '09:00',
+              'estado': 'reservada',
+            },
+            // 5. Cancelada -> SI debe mostrar Eliminar
+            <String, dynamic>{
+              'id_disponibilidad': 'disp-cancelada',
+              'id_profesional': 'prof-distinto-101',
+              'fecha': '2026-11-17',
+              'hora_inicio': '15:00',
+              'hora_fin': '16:00',
+              'estado': 'disponible',
+            },
+          ]);
+
+        backend.filasCitas
+          ..clear()
+          ..addAll(<Map<String, dynamic>>[
+            <String, dynamic>{
+              'id_cita': 'cita-pend-futura',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-pend-futura',
+              'nombre_paciente': 'Lucia Andrade',
+              'estado': 'pendiente',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-pend-vencida',
+              'id_paciente': 'pac-distinto-202',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-pend-vencida',
+              'nombre_paciente': 'John Chimbolema',
+              'estado': 'pendiente',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-conf-encurso',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-conf-encurso',
+              'nombre_paciente': 'Paciente En Curso',
+              'estado': 'confirmada',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-conf-atendida',
+              'id_paciente': 'pac-distinto-202',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-conf-atendida',
+              'nombre_paciente': 'Paciente Atendido',
+              'estado': 'confirmada',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-cancelada',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-cancelada',
+              'nombre_paciente': 'Paciente Cancelado',
+              'estado': 'cancelada',
+            },
+          ]);
+
+        final servicio = backend.crearServicioProfesional('usr-prof-1');
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Icono antiguo de pluma/pergamino ya no existe; se usa Icons.history_rounded
+        expect(find.byIcon(Icons.history_edu_outlined), findsNothing);
+        expect(find.byIcon(Icons.history_rounded), findsWidgets);
+
+        // En Pendientes: futura NO tiene Eliminar; vencida SI tiene Eliminar alineado a la derecha
+        expect(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-pend-futura'),
+          ),
+          findsNothing,
+        );
+        final botonEliminarVencida = find.byKey(
+          const Key('botonEliminarCitaProfesional_cita-pend-vencida'),
+        );
+        expect(botonEliminarVencida, findsOneWidget);
+        final xHistorial = tester
+            .getTopLeft(
+              find.byKey(const Key('gestionCancelacion_cita-pend-vencida')),
+            )
+            .dx;
+        final xEliminar = tester.getTopLeft(botonEliminarVencida).dx;
+        expect(xEliminar, greaterThan(xHistorial));
+
+        // Elimina la solicitud vencida -> confirma en dialogo -> muestra aviso limpio sin Deshacer que desaparece solo en pocos segundos
+        await tester.ensureVisible(botonEliminarVencida);
+        await tester.pumpAndSettle();
+        await tester.tap(botonEliminarVencida);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('dialogoConfirmarEliminarCitaProfesional')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-pend-vencida')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('avisoCitaEliminadaLista')),
+          findsOneWidget,
+        );
+        expect(find.text('Deshacer'), findsNothing);
+
+        // Pasados ~2.4s el aviso desaparece automaticamente sin quedarse fijo
+        await tester.pump(const Duration(milliseconds: 2500));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('avisoCitaEliminadaLista')), findsNothing);
+
+        // En Confirmadas: la cita EN CURSO NO muestra Eliminar; la cita ATENDIDA SI muestra Eliminar
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_confirmada')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('En curso ahora'), findsOneWidget);
+        expect(find.text('Atendida'), findsOneWidget);
+        expect(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-conf-encurso'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-conf-atendida'),
+          ),
+          findsOneWidget,
+        );
+
+        // En Canceladas: SI muestra Eliminar y al eliminar permanece oculta tras recargar
+        final pestanaCanceladas = find.byKey(
+          const Key('filtroCitasProfesional_cancelada'),
+        );
+        await tester.ensureVisible(pestanaCanceladas);
+        await tester.pumpAndSettle();
+        await tester.tap(pestanaCanceladas);
+        await tester.pumpAndSettle();
+
+        final botonEliminarCancelada = find.byKey(
+          const Key('botonEliminarCitaProfesional_cita-cancelada'),
+        );
+        expect(botonEliminarCancelada, findsOneWidget);
+        await tester.tap(botonEliminarCancelada);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-cancelada')),
+          findsNothing,
+        );
+        // Tambien permite descartar el aviso deslizando horizontalmente
+        await tester.drag(
+          find.byKey(const Key('avisoCitaEliminadaLista')),
+          const Offset(360, 0),
+        );
+        await tester.pump(const Duration(milliseconds: 2500));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('avisoCitaEliminadaLista')), findsNothing);
+        expect(tester.takeException(), isNull);
       },
     );
   });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -292,6 +293,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
   }
 
+  Future<void> _recargarInicioPaciente() async {
+    if (_usaDatosReales) {
+      await _cargarProfesionalesReales();
+      return;
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -304,27 +315,31 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20.0,
-              vertical: 16.0,
-            ),
-            children: [
-              _construirCabeceraSuperior(),
-              const SizedBox(height: 20),
-              _construirSeccionBienvenida(),
-              const SizedBox(height: 22),
-              _construirTarjetasAccionRapida(),
-              const SizedBox(height: 26),
-              _construirEncabezadoSeccionProfesionales(),
-              const SizedBox(height: 12),
-              if (!_usaDatosReales) ...[
-                _construirAvisoDemostracion(),
-                const SizedBox(height: 14),
+          child: ContenedorRecargaBloom(
+            alRecargar: _recargarInicioPaciente,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 16.0,
+              ),
+              children: [
+                _construirCabeceraSuperior(),
+                const SizedBox(height: 20),
+                _construirSeccionBienvenida(),
+                const SizedBox(height: 22),
+                _construirTarjetasAccionRapida(),
+                const SizedBox(height: 26),
+                _construirEncabezadoSeccionProfesionales(),
+                const SizedBox(height: 12),
+                if (!_usaDatosReales) ...[
+                  _construirAvisoDemostracion(),
+                  const SizedBox(height: 14),
+                ],
+                _construirListaProfesionales(),
+                const SizedBox(height: 24),
               ],
-              _construirListaProfesionales(),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),

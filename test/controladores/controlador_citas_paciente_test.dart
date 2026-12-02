@@ -960,7 +960,7 @@ void main() {
 
           // Pulsa "Ver 5 más" -> muestra 10 citas sin recargar red ni duplicar y ofrece "Ver 2 más"
           final botonVerMas = find.byKey(const Key('botonVerMasCitas'));
-          await tester.drag(find.byType(ListView), const Offset(0, -500));
+          await tester.ensureVisible(botonVerMas);
           await tester.pumpAndSettle();
           await tester.ensureVisible(botonVerMas);
           await tester.pumpAndSettle();
@@ -981,7 +981,7 @@ void main() {
           expect(find.text('Ver 2 más'), findsOneWidget);
 
           // Pulsa "Ver 2 más" -> muestra las 12 citas y oculta el boton
-          await tester.drag(find.byType(ListView), const Offset(0, -1200));
+          await tester.ensureVisible(botonVerMas);
           await tester.pumpAndSettle();
           await tester.ensureVisible(botonVerMas);
           await tester.pumpAndSettle();
@@ -995,7 +995,7 @@ void main() {
           expect(find.byKey(const Key('botonVerMasCitas')), findsNothing);
 
           // Cambiar a Pendientes y regresar a Proximas restablece el limite a 5 citas
-          await tester.drag(find.byType(ListView), const Offset(0, 2000));
+          await tester.drag(find.byType(ListView), const Offset(0, 3500));
           await tester.pumpAndSettle();
           final pestanaPendientes = find.byKey(
             const Key('pestanaCitasPendientes'),
@@ -1085,7 +1085,9 @@ void main() {
             ),
           ]);
 
-          await tester.tap(find.byKey(const Key('botonActualizarMisCitas')));
+          await tester.fling(find.byType(ListView), const Offset(0, 350), 1000);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
           await tester.pumpAndSettle();
 
           // En Historial aparece la solicitud vencida con etiqueta "Vencida"

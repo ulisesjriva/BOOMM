@@ -154,6 +154,7 @@ class _ServicioAdelantosSimulado extends ServicioAdelantosCitas {
         bancoBeneficiario: detalle.bancoBeneficiario,
         titularBeneficiario: detalle.titularBeneficiario,
         limitePagoEn: detalle.limitePagoEn,
+        horaServidor: detalle.horaServidor,
         comprobantes: [
           ...detalle.comprobantes,
           ComprobanteAdelanto(
@@ -196,6 +197,7 @@ class _ServicioAdelantosSimulado extends ServicioAdelantosCitas {
         bancoBeneficiario: this.detalle.bancoBeneficiario,
         titularBeneficiario: this.detalle.titularBeneficiario,
         limitePagoEn: this.detalle.limitePagoEn,
+        horaServidor: this.detalle.horaServidor,
         comprobantes: this.detalle.comprobantes,
         observaciones: this.detalle.observaciones,
         incidencias: [

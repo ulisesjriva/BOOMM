@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -46,9 +47,12 @@ class _PantallaDisponibilidadProfesionalState
   late final TextEditingController _controladorDescansoMinutos;
   late final TextEditingController _controladorMotivoDiaNoLaborable;
 
+  final ScrollController _controladorScrollAgenda = ScrollController();
   final GlobalKey _claveTarjetaHoy = GlobalKey();
+  final Map<String, GlobalKey> _clavesTarjetasPorFecha = <String, GlobalKey>{};
   late DateTime _lunesSemanaVisible;
   late String _ultimaFechaObservadaIso;
+  String? _fechaEnfocadaIso;
   String? _idHorarioEnEdicion;
   String? _errorFormularioLocal;
   bool _usarIntervaloUnicoLibre = false;
@@ -72,6 +76,7 @@ class _PantallaDisponibilidadProfesionalState
     _ultimaFechaObservadaIso = HorarioDisponibilidad.formatearFechaIso(
       ahoraEcuador,
     );
+    _fechaEnfocadaIso = _ultimaFechaObservadaIso;
     _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
       ahoraEcuador,
     );
@@ -104,6 +109,7 @@ class _PantallaDisponibilidadProfesionalState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _controladorScrollAgenda.dispose();
     _controladorFecha.dispose();
     _controladorHoraInicio.dispose();
     _controladorHoraFin.dispose();
@@ -140,6 +146,9 @@ class _PantallaDisponibilidadProfesionalState
       _ultimaFechaObservadaIso = hoyIsoActual;
       if (semanaVisibleQuedoPasada) {
         _lunesSemanaVisible = lunesActual;
+        _fechaEnfocadaIso = hoyIsoActual;
+      } else if (cambioDia && _lunesSemanaVisible == lunesActual) {
+        _fechaEnfocadaIso = hoyIsoActual;
       }
     });
     if (cambioDia || semanaVisibleQuedoPasada) {
@@ -147,17 +156,55 @@ class _PantallaDisponibilidadProfesionalState
     }
   }
 
+  Future<void> _recargarAgendaDesdeGesto() async {
+    _sincronizarConFechaActualAlReanudar();
+    await _controlador.cargarHorarios();
+  }
+
+  GlobalKey _obtenerClaveTarjetaDia(String fechaIso, {required bool esHoy}) {
+    if (esHoy) {
+      return _claveTarjetaHoy;
+    }
+    return _clavesTarjetasPorFecha.putIfAbsent(fechaIso, GlobalKey.new);
+  }
+
+  void _enfocarDiaDeSemana(DateTime fechaDia, {required bool esHoy}) {
+    final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+    setState(() {
+      _fechaEnfocadaIso = fechaIso;
+    });
+    if (esHoy) {
+      _programarDesplazamientoATarjetaHoy();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final clave = _obtenerClaveTarjetaDia(fechaIso, esHoy: false);
+      final contextoTarjeta = clave.currentContext;
+      if (contextoTarjeta != null) {
+        Scrollable.ensureVisible(
+          contextoTarjeta,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: 0.06,
+        );
+      }
+    });
+  }
+
   void _programarDesplazamientoATarjetaHoy() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      final contextoHoy = _claveTarjetaHoy.currentContext;
-      if (contextoHoy != null) {
-        Scrollable.ensureVisible(
-          contextoHoy,
+      if (_controladorScrollAgenda.hasClients &&
+          _controladorScrollAgenda.offset > 0) {
+        _controladorScrollAgenda.animateTo(
+          0,
           duration: const Duration(milliseconds: 220),
-          alignment: 0.05,
+          curve: Curves.easeOutCubic,
         );
       }
     });
@@ -232,20 +279,28 @@ class _PantallaDisponibilidadProfesionalState
     );
     final destinoFinal = destino.isBefore(lunesActual) ? lunesActual : destino;
 
+    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
+      _controlador.ahoraEnEcuador,
+    );
+    final hoyIso = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
     _controlador.limpiarMensajes();
     setState(() {
       _errorFormularioLocal = null;
       _lunesSemanaVisible = destinoFinal;
+      _fechaEnfocadaIso = destinoFinal == lunesActual
+          ? hoyIso
+          : HorarioDisponibilidad.formatearFechaIso(destinoFinal);
     });
   }
 
   void _irASemanaActual() {
+    final ahora = _controlador.ahoraEnEcuador;
+    final hoyIso = HorarioDisponibilidad.formatearFechaIso(ahora);
     _controlador.limpiarMensajes();
     setState(() {
       _errorFormularioLocal = null;
-      _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
-        _controlador.ahoraEnEcuador,
-      );
+      _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(ahora);
+      _fechaEnfocadaIso = hoyIso;
     });
     _programarDesplazamientoATarjetaHoy();
   }
@@ -1613,15 +1668,14 @@ class _PantallaDisponibilidadProfesionalState
     final cuerpo = AnimatedBuilder(
       animation: _controlador,
       builder: (context, _) {
-        return RefreshIndicator(
-          color: TemaPsicobloom.colorPrincipal,
-          onRefresh: () => _controlador.cargarHorarios(),
+        return ContenedorRecargaBloom(
+          alRecargar: _recargarAgendaDesdeGesto,
           child: ListView(
+            controller: _controladorScrollAgenda,
+            physics: ContenedorRecargaBloom.fisicaDesplazamiento,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             children: <Widget>[
-              _construirEncabezadoAgenda(),
-              const SizedBox(height: 10),
-              _construirSelectorSemana(),
+              _construirPanelSuperiorAgenda(),
               if (widget.estaPendienteAprobacion) ...<Widget>[
                 const SizedBox(height: 12),
                 _construirAvisoProfesionalPendiente(),
@@ -1653,7 +1707,7 @@ class _PantallaDisponibilidadProfesionalState
               ],
               const SizedBox(height: 14),
               _construirSeccionSemanalHorarios(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               _construirPieAgendaYRepetirSemana(),
               const SizedBox(height: 24),
             ],
@@ -1676,64 +1730,281 @@ class _PantallaDisponibilidadProfesionalState
     );
   }
 
-  Widget _construirEncabezadoAgenda() {
+  String _abreviaturaDiaCorto(DateTime fecha) {
+    const abreviaturas = <int, String>{
+      DateTime.monday: 'Lun',
+      DateTime.tuesday: 'Mar',
+      DateTime.wednesday: 'Mié',
+      DateTime.thursday: 'Jue',
+      DateTime.friday: 'Vie',
+      DateTime.saturday: 'Sáb',
+      DateTime.sunday: 'Dom',
+    };
+    return abreviaturas[fecha.weekday] ?? '';
+  }
+
+  Widget _construirPanelSuperiorAgenda() {
     final deshabilitado =
         _controlador.estaProcesandoAccion || _controlador.estaCargando;
+    final diasSemana = HorarioDisponibilidad.obtenerDiasDeSemana(
+      _lunesSemanaVisible,
+    );
+    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
+      _controlador.ahoraEnEcuador,
+    );
 
+    var disponiblesSemana = 0;
+    var reservadosSemana = 0;
+    var bloqueadosONoLabSemana = 0;
+    for (final dia in diasSemana) {
+      final diaNormalizado = HorarioDisponibilidad.normalizarFechaSoloDia(dia);
+      if (diaNormalizado.isBefore(hoySoloDia)) {
+        continue;
+      }
+      final horariosDia = _controlador.horariosPorFecha(dia);
+      disponiblesSemana += horariosDia.where((h) => h.esDisponible).length;
+      reservadosSemana += horariosDia.where((h) => h.esReservada).length;
+      if (_controlador.esDiaNoLaborable(dia)) {
+        bloqueadosONoLabSemana++;
+      } else {
+        bloqueadosONoLabSemana += horariosDia
+            .where((h) => h.esBloqueada)
+            .length;
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _construirEncabezadoAgenda(deshabilitado: deshabilitado),
+          const SizedBox(height: 12),
+          _construirResumenMetricasSemana(
+            disponibles: disponiblesSemana,
+            reservados: reservadosSemana,
+            bloqueadosONoLab: bloqueadosONoLabSemana,
+          ),
+          const SizedBox(height: 12),
+          _construirSelectorSemana(),
+          const SizedBox(height: 10),
+          _construirBarraDiasRapidos(
+            diasSemana: diasSemana,
+            hoySoloDia: hoySoloDia,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirEncabezadoAgenda({required bool deshabilitado}) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        const Expanded(
+        Container(
+          width: 46,
+          height: 46,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+            ),
+          ),
+          child: Image.asset(
+            'assets/imagenes/ilustracion_agenda_horarios.png',
+            key: const Key('ilustracionEncabezadoAgenda'),
+            fit: BoxFit.contain,
+            semanticLabel: 'Ilustración de agenda de horarios',
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.calendar_month_rounded,
+              color: TemaPsicobloom.colorPrincipal,
+              size: 24,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
+              const Text(
                 'Mis horarios',
                 key: Key('tituloMisHorariosAgenda'),
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.bold,
                   color: TemaPsicobloom.colorPrincipalOscuro,
+                  letterSpacing: -0.3,
                 ),
               ),
-              SizedBox(height: 2),
-              Text(
-                'Hora de Ecuador (UTC-05:00)',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.public_rounded,
+                    size: 13.5,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      'Ecuador (UTC-05:00)',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-        IconButton(
-          key: const Key('botonActualizarListaHorarios'),
-          tooltip: 'Actualizar horarios',
-          onPressed: _controlador.estaCargando
-              ? null
-              : () => _controlador.cargarHorarios(),
-          icon: const Icon(
-            Icons.refresh_rounded,
-            size: 20,
-            color: TemaPsicobloom.colorPrincipal,
-          ),
-        ),
-        IconButton(
+        const SizedBox(width: 8),
+        ElevatedButton.icon(
           key: const Key('botonAbrirFormularioHorario'),
-          tooltip: 'Agregar horario',
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           onPressed: deshabilitado
               ? null
               : () {
                   _prepararNuevoHorario();
                   _abrirModalFormularioHorario();
                 },
-          icon: const Icon(
-            Icons.add_circle_outline_rounded,
-            size: 22,
-            color: TemaPsicobloom.colorPrincipal,
-          ),
+          icon: const Icon(Icons.add_rounded, size: 19),
+          label: const Text('Nuevo horario'),
         ),
       ],
+    );
+  }
+
+  Widget _construirResumenMetricasSemana({
+    required int disponibles,
+    required int reservados,
+    required int bloqueadosONoLab,
+  }) {
+    return Container(
+      key: const Key('resumenSemanalAgenda'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorFondo,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.75),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _construirItemMetricaSemanal(
+              valor: disponibles,
+              etiqueta: disponibles == 1 ? 'Disponible' : 'Disponibles',
+              colorTexto: TemaPsicobloom.colorExito,
+              colorPunto: TemaPsicobloom.colorExito,
+            ),
+          ),
+          Container(width: 1, height: 22, color: TemaPsicobloom.colorBorde),
+          Expanded(
+            child: _construirItemMetricaSemanal(
+              valor: reservados,
+              etiqueta: reservados == 1 ? 'Reservado' : 'Reservados',
+              colorTexto: TemaPsicobloom.colorInformacion,
+              colorPunto: TemaPsicobloom.colorInformacion,
+            ),
+          ),
+          Container(width: 1, height: 22, color: TemaPsicobloom.colorBorde),
+          Expanded(
+            child: _construirItemMetricaSemanal(
+              valor: bloqueadosONoLab,
+              etiqueta: 'Pausados',
+              colorTexto: TemaPsicobloom.colorAdvertencia,
+              colorPunto: TemaPsicobloom.colorAdvertencia,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirItemMetricaSemanal({
+    required int valor,
+    required String etiqueta,
+    required Color colorTexto,
+    required Color colorPunto,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: colorPunto,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  '$valor',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: colorTexto,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 1),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              etiqueta,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: TemaPsicobloom.colorTextoSecundario,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1748,11 +2019,13 @@ class _PantallaDisponibilidadProfesionalState
 
     return Container(
       key: const Key('selectorSemanaAgenda'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+        ),
       ),
       child: Row(
         children: <Widget>[
@@ -1769,20 +2042,21 @@ class _PantallaDisponibilidadProfesionalState
             ),
           ),
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                HorarioDisponibilidad.formatearRangoSemana(_lunesSemanaVisible),
-                key: const Key('textoRangoSemanaAgenda'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  HorarioDisponibilidad.formatearRangoSemana(
+                    _lunesSemanaVisible,
+                  ),
+                  key: const Key('textoRangoSemanaAgenda'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
                 ),
               ),
             ),
@@ -1802,16 +2076,181 @@ class _PantallaDisponibilidadProfesionalState
             key: const Key('botonSemanaHoyAgenda'),
             onPressed: estaEnSemanaActual ? null : _irASemanaActual,
             style: OutlinedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorLavanda.withValues(
-                alpha: 0.4,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: const Size(0, 36),
+              backgroundColor: TemaPsicobloom.colorSuperficie,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: const Size(0, 34),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
-            child: const Text('Hoy'),
+            child: const Text('Hoy', style: TextStyle(fontSize: 12.5)),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _construirBarraDiasRapidos({
+    required List<DateTime> diasSemana,
+    required DateTime hoySoloDia,
+  }) {
+    final hoyIso = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
+
+    return Row(
+      key: const Key('barraDiasRapidosAgenda'),
+      children: List<Widget>.generate(diasSemana.length, (indice) {
+        final fechaDia = diasSemana[indice];
+        final fechaNormalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+          fechaDia,
+        );
+        final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+        final esPasado = fechaNormalizada.isBefore(hoySoloDia);
+        final esHoy = fechaIso == hoyIso;
+        final estaEnfocado = _fechaEnfocadaIso == fechaIso;
+        final esNoLaborable = _controlador.esDiaNoLaborable(fechaDia);
+        final horariosDia = _controlador.horariosPorFecha(fechaDia);
+        final cantidadActivos = horariosDia
+            .where((h) => h.esDisponible || h.esReservada)
+            .length;
+
+        final Color colorFondoChip;
+        final Color colorBordeChip;
+        if (esPasado) {
+          colorFondoChip = TemaPsicobloom.colorFondo.withValues(alpha: 0.6);
+          colorBordeChip = TemaPsicobloom.colorBorde.withValues(alpha: 0.45);
+        } else if (estaEnfocado) {
+          colorFondoChip = TemaPsicobloom.colorPrincipal;
+          colorBordeChip = TemaPsicobloom.colorPrincipal;
+        } else if (esHoy) {
+          colorFondoChip = TemaPsicobloom.colorLavanda.withValues(alpha: 0.55);
+          colorBordeChip = TemaPsicobloom.colorPrincipal.withValues(alpha: 0.6);
+        } else {
+          colorFondoChip = TemaPsicobloom.colorFondo;
+          colorBordeChip = TemaPsicobloom.colorBorde;
+        }
+
+        final Color colorTextoPrincipal = esPasado
+            ? TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.45)
+            : (estaEnfocado
+                  ? TemaPsicobloom.colorSobrePrincipal
+                  : TemaPsicobloom.colorTexto);
+
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              right: indice < diasSemana.length - 1 ? 5 : 0,
+            ),
+            child: Material(
+              color: colorFondoChip,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                key: Key('accesoRapidoDiaAgenda_$fechaIso'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: esPasado
+                    ? null
+                    : () => _enfocarDiaDeSemana(fechaDia, esHoy: esHoy),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 7,
+                    horizontal: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colorBordeChip),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _abreviaturaDiaCorto(fechaDia),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: estaEnfocado && !esPasado
+                                ? TemaPsicobloom.colorSobrePrincipal.withValues(
+                                    alpha: 0.9,
+                                  )
+                                : (esPasado
+                                      ? TemaPsicobloom.colorTextoSecundario
+                                            .withValues(alpha: 0.45)
+                                      : TemaPsicobloom.colorTextoSecundario),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${fechaDia.day}',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                            color: colorTextoPrincipal,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _construirIndicadorMiniaturaDia(
+                        esPasado: esPasado,
+                        estaEnfocado: estaEnfocado,
+                        esNoLaborable: esNoLaborable,
+                        cantidadActivos: cantidadActivos,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _construirIndicadorMiniaturaDia({
+    required bool esPasado,
+    required bool estaEnfocado,
+    required bool esNoLaborable,
+    required int cantidadActivos,
+  }) {
+    if (esPasado) {
+      return const SizedBox(height: 6, width: 6);
+    }
+    if (esNoLaborable) {
+      return Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: estaEnfocado
+              ? TemaPsicobloom.colorFondoAdvertencia
+              : TemaPsicobloom.colorAdvertencia,
+          shape: BoxShape.circle,
+        ),
+      );
+    }
+    if (cantidadActivos > 0) {
+      return Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: estaEnfocado
+              ? TemaPsicobloom.colorFondoExito
+              : TemaPsicobloom.colorExito,
+          shape: BoxShape.circle,
+        ),
+      );
+    }
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(
+        color: estaEnfocado
+            ? TemaPsicobloom.colorSobrePrincipal.withValues(alpha: 0.45)
+            : TemaPsicobloom.colorBorde,
+        shape: BoxShape.circle,
       ),
     );
   }
@@ -1971,6 +2410,48 @@ class _PantallaDisponibilidadProfesionalState
           ),
         ),
         const SizedBox(height: 12),
+        if (!estaEditando) ...<Widget>[
+          const Text(
+            'Bloques rápidos sugeridos',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              _construirChipAtajoRango(
+                clave: const Key('atajoJornada_manana'),
+                etiqueta: 'Mañana · 08:00–12:00',
+                inicio: '08:00',
+                fin: '12:00',
+                deshabilitado: deshabilitado,
+                alActualizarModal: alActualizarModal,
+              ),
+              _construirChipAtajoRango(
+                clave: const Key('atajoJornada_mediodia'),
+                etiqueta: 'Media jornada · 09:00–13:00',
+                inicio: '09:00',
+                fin: '13:00',
+                deshabilitado: deshabilitado,
+                alActualizarModal: alActualizarModal,
+              ),
+              _construirChipAtajoRango(
+                clave: const Key('atajoJornada_tarde'),
+                etiqueta: 'Tarde · 14:00–18:00',
+                inicio: '14:00',
+                fin: '18:00',
+                deshabilitado: deshabilitado,
+                alActualizarModal: alActualizarModal,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -2466,35 +2947,60 @@ class _PantallaDisponibilidadProfesionalState
         )
         .toList(growable: false);
 
+    final tieneHorariosEnSemanaVisible = diasVisibles.any(
+      (fechaDia) => _controlador.horariosPorFecha(fechaDia).isNotEmpty,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!_controlador.tieneHorarios)
+        if (!_controlador.tieneHorarios || !tieneHorariosEnSemanaVisible)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Container(
-              key: const Key('estadoListaVaciaHorarios'),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              key: !_controlador.tieneHorarios
+                  ? const Key('estadoListaVaciaHorarios')
+                  : const Key('bannerSemanaSinHorariosAgenda'),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
                 color: TemaPsicobloom.colorSuperficie,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: TemaPsicobloom.colorBorde),
               ),
-              child: const Row(
+              child: Column(
                 children: <Widget>[
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 18,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                  Image.asset(
+                    'assets/imagenes/ilustracion_agenda_horarios.png',
+                    key: const Key('ilustracionEstadoAgendaHorarios'),
+                    height: 132,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Ilustración de planificación semanal',
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.edit_calendar_rounded,
+                      size: 48,
+                      color: TemaPsicobloom.colorPrincipal,
+                    ),
                   ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Sin horarios registrados. Pulsa + en cualquier día para agregar.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
-                      ),
+                  const SizedBox(height: 10),
+                  Text(
+                    !_controlador.tieneHorarios
+                        ? 'Organiza tus primeros horarios'
+                        : 'Aún no tienes turnos en esta semana',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: TemaPsicobloom.colorPrincipalOscuro,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Pulsa "+ Nuevo horario" arriba o toca "Configurar día" en cualquier fecha para habilitar turnos.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                      height: 1.35,
                     ),
                   ),
                 ],
@@ -2505,6 +3011,7 @@ class _PantallaDisponibilidadProfesionalState
           final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
           final esHoy = fechaIso == hoyIso;
           final horariosDelDia = _controlador.horariosPorFecha(fechaDia);
+          final claveTarjeta = _obtenerClaveTarjetaDia(fechaIso, esHoy: esHoy);
           final tarjeta = _construirTarjetaDiaSemana(
             fechaDia: fechaDia,
             fechaIso: fechaIso,
@@ -2512,14 +3019,87 @@ class _PantallaDisponibilidadProfesionalState
             horariosDelDia: horariosDelDia,
           );
           return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: esHoy
-                ? KeyedSubtree(key: _claveTarjetaHoy, child: tarjeta)
-                : tarjeta,
+            padding: const EdgeInsets.only(bottom: 12),
+            child: KeyedSubtree(key: claveTarjeta, child: tarjeta),
           );
         }),
       ],
     );
+  }
+
+  Widget _construirChipAtajoRango({
+    required Key clave,
+    required String etiqueta,
+    required String inicio,
+    required String fin,
+    required bool deshabilitado,
+    required VoidCallback alActualizarModal,
+  }) {
+    final activo =
+        _controladorHoraInicio.text.trim() == inicio &&
+        _controladorHoraFin.text.trim() == fin;
+
+    return ActionChip(
+      key: clave,
+      visualDensity: VisualDensity.compact,
+      backgroundColor: activo
+          ? TemaPsicobloom.colorLavanda
+          : TemaPsicobloom.colorFondo,
+      side: BorderSide(
+        color: activo
+            ? TemaPsicobloom.colorPrincipal
+            : TemaPsicobloom.colorBorde,
+      ),
+      label: Text(
+        etiqueta,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: activo ? FontWeight.w700 : FontWeight.w600,
+          color: activo
+              ? TemaPsicobloom.colorPrincipalOscuro
+              : TemaPsicobloom.colorTexto,
+        ),
+      ),
+      onPressed: deshabilitado
+          ? null
+          : () {
+              setState(() {
+                _controladorHoraInicio.text = inicio;
+                _controladorHoraFin.text = fin;
+                _errorFormularioLocal = null;
+              });
+              alActualizarModal();
+            },
+    );
+  }
+
+  String _construirSubtituloResumenDia({
+    required bool esNoLaborable,
+    required List<HorarioDisponibilidad> horariosDelDia,
+  }) {
+    if (esNoLaborable) {
+      return 'Día marcado sin atención de nuevas citas';
+    }
+    if (horariosDelDia.isEmpty) {
+      return 'Sin disponibilidad configurada';
+    }
+    final disponibles = horariosDelDia.where((h) => h.esDisponible).length;
+    final reservados = horariosDelDia.where((h) => h.esReservada).length;
+    final bloqueados = horariosDelDia.where((h) => h.esBloqueada).length;
+
+    final partes = <String>[];
+    if (disponibles > 0) {
+      partes.add(
+        disponibles == 1 ? '1 disponible' : '$disponibles disponibles',
+      );
+    }
+    if (reservados > 0) {
+      partes.add(reservados == 1 ? '1 reservado' : '$reservados reservados');
+    }
+    if (bloqueados > 0) {
+      partes.add(bloqueados == 1 ? '1 bloqueado' : '$bloqueados bloqueados');
+    }
+    return partes.join(' · ');
   }
 
   Widget _construirTarjetaDiaSemana({
@@ -2543,23 +3123,35 @@ class _PantallaDisponibilidadProfesionalState
     final sinHorasDisponiblesHoy = esHoy && !_quedanHorasDisponiblesHoy();
     final bloquearBotonAgregar =
         deshabilitado || esNoLaborable || sinHorasDisponiblesHoy;
+    final estaEnfocado = _fechaEnfocadaIso == fechaIso;
 
     return Container(
       key: Key('tarjetaDiaAgenda_$fechaIso'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: esNoLaborable
-            ? TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.45)
+            ? TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.42)
             : TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: esHoy
               ? TemaPsicobloom.colorPrincipal
               : (esNoLaborable
                     ? TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.5)
-                    : TemaPsicobloom.colorBorde),
-          width: esHoy ? 1.4 : 1.0,
+                    : (estaEnfocado
+                          ? TemaPsicobloom.colorPrincipal.withValues(
+                              alpha: 0.55,
+                            )
+                          : TemaPsicobloom.colorBorde)),
+          width: esHoy ? 1.5 : (estaEnfocado ? 1.3 : 1.0),
         ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.025),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         key: Key('grupoFechaAgenda_$fechaIso'),
@@ -2582,12 +3174,15 @@ class _PantallaDisponibilidadProfesionalState
                       children: <Widget>[
                         Row(
                           children: <Widget>[
-                            Text(
-                              tituloDiaCorto,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: TemaPsicobloom.colorPrincipalOscuro,
+                            Flexible(
+                              child: Text(
+                                tituloDiaCorto,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: TemaPsicobloom.colorPrincipalOscuro,
+                                ),
                               ),
                             ),
                             if (esHoy) ...<Widget>[
@@ -2595,7 +3190,7 @@ class _PantallaDisponibilidadProfesionalState
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 7,
-                                  vertical: 1.5,
+                                  vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
                                   color: TemaPsicobloom.colorPrincipal,
@@ -2613,31 +3208,81 @@ class _PantallaDisponibilidadProfesionalState
                             ],
                           ],
                         ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _construirSubtituloResumenDia(
+                            esNoLaborable: esNoLaborable,
+                            horariosDelDia: horariosDelDia,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 ),
               ),
-              IconButton(
-                key: Key('botonGestionarDiaNoLaborable_$fechaIso'),
-                tooltip: esNoLaborable
+              const SizedBox(width: 6),
+              Tooltip(
+                message: esNoLaborable
                     ? 'Retirar día no laborable'
-                    : 'Marcar día no laborable',
-                visualDensity: VisualDensity.compact,
-                onPressed: deshabilitado
-                    ? null
-                    : () => _abrirModalDiaNoLaborable(fechaDia),
-                icon: Icon(
-                  esNoLaborable
-                      ? Icons.event_busy_rounded
-                      : Icons.event_available_outlined,
-                  size: 19,
-                  color: esNoLaborable
-                      ? TemaPsicobloom.colorAdvertencia
-                      : TemaPsicobloom.colorTextoSecundario,
+                    : 'Marcar día de descanso / no laborable',
+                child: InkWell(
+                  key: Key('botonGestionarDiaNoLaborable_$fechaIso'),
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: deshabilitado
+                      ? null
+                      : () => _abrirModalDiaNoLaborable(fechaDia),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: esNoLaborable
+                          ? TemaPsicobloom.colorFondoAdvertencia
+                          : TemaPsicobloom.colorFondo,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: esNoLaborable
+                            ? TemaPsicobloom.colorAdvertencia.withValues(
+                                alpha: 0.45,
+                              )
+                            : TemaPsicobloom.colorBorde,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          esNoLaborable
+                              ? Icons.event_busy_rounded
+                              : Icons.free_breakfast_outlined,
+                          size: 15,
+                          color: esNoLaborable
+                              ? TemaPsicobloom.colorAdvertencia
+                              : TemaPsicobloom.colorTextoSecundario,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          esNoLaborable ? 'Habilitar' : 'Descanso',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: esNoLaborable
+                                ? TemaPsicobloom.colorAdvertencia
+                                : TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 6),
               IconButton(
                 key: Key('botonAgregarHorarioDia_$fechaIso'),
                 tooltip: esNoLaborable
@@ -2648,11 +3293,14 @@ class _PantallaDisponibilidadProfesionalState
                 style: IconButton.styleFrom(
                   minimumSize: const Size(38, 38),
                   padding: EdgeInsets.zero,
+                  backgroundColor: bloquearBotonAgregar
+                      ? TemaPsicobloom.colorFondo
+                      : TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
                   side: BorderSide(
                     color: (esNoLaborable || sinHorasDisponiblesHoy)
                         ? TemaPsicobloom.colorBorde
                         : TemaPsicobloom.colorPrincipal,
-                    width: 1.3,
+                    width: 1.2,
                   ),
                   shape: const CircleBorder(),
                 ),
@@ -2666,7 +3314,7 @@ class _PantallaDisponibilidadProfesionalState
                   size: 20,
                   color: (esNoLaborable || sinHorasDisponiblesHoy)
                       ? TemaPsicobloom.colorTextoSecundario
-                      : TemaPsicobloom.colorPrincipal,
+                      : TemaPsicobloom.colorPrincipalOscuro,
                 ),
               ),
             ],
@@ -2682,7 +3330,7 @@ class _PantallaDisponibilidadProfesionalState
             ),
           ],
           if (esNoLaborable) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Container(
               key: Key(
                 tieneCitasPorGestionarEnDia
@@ -2775,18 +3423,71 @@ class _PantallaDisponibilidadProfesionalState
               ),
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (horariosDelDia.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                'Sin horarios',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                ),
-              ),
-            )
+            bloquearBotonAgregar
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      'Sin horarios',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  )
+                : Material(
+                    color: TemaPsicobloom.colorFondo,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      key: Key('areaVaciaAgregarDia_$fechaIso'),
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _abrirModalFormularioHorario(
+                        fechaPreseleccionada: fechaDia,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: TemaPsicobloom.colorBorde.withValues(
+                              alpha: 0.85,
+                            ),
+                          ),
+                        ),
+                        child: const Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.more_time_rounded,
+                              size: 16,
+                              color: TemaPsicobloom.colorPrincipal,
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Sin horarios',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: TemaPsicobloom.colorTextoSecundario,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Configurar día',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: TemaPsicobloom.colorPrincipal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
           else
             Wrap(
               spacing: 8,
@@ -2804,38 +3505,67 @@ class _PantallaDisponibilidadProfesionalState
     final deshabilitado =
         _controlador.estaProcesandoAccion || _controlador.estaCargando;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        OutlinedButton.icon(
-          key: const Key('botonRepetirEstaSemana'),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            side: const BorderSide(
-              color: TemaPsicobloom.colorPrincipal,
-              width: 1.4,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const Row(
+            children: <Widget>[
+              Icon(
+                Icons.repeat_rounded,
+                size: 19,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '¿Mantienes una rutina semanal?',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorTexto,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Duplica los horarios disponibles de esta semana hacia las próximas semanas (elige entre 1 y 4 semanas al continuar).',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.3,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('botonRepetirEstaSemana'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              side: const BorderSide(
+                color: TemaPsicobloom.colorPrincipal,
+                width: 1.4,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: deshabilitado ? null : _abrirModalRepetirEstaSemana,
+            icon: const Icon(Icons.sync_rounded, size: 20),
+            label: const Text(
+              'Repetir esta semana',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),
-          onPressed: deshabilitado ? null : _abrirModalRepetirEstaSemana,
-          icon: const Icon(Icons.sync_rounded, size: 20),
-          label: const Text(
-            'Repetir esta semana',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Elige cuántas semanas al continuar',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12,
-            color: TemaPsicobloom.colorTextoSecundario,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -2894,70 +3624,93 @@ class _PantallaDisponibilidadProfesionalState
   Widget _construirChipIntervaloCompacto(HorarioDisponibilidad horario) {
     final deshabilitado = _controlador.estaProcesandoAccion;
     final estiloEstado = _obtenerEstiloEstado(horario);
+    final Color colorFondoChip = horario.esReservada
+        ? TemaPsicobloom.colorFondoInformacion.withValues(alpha: 0.55)
+        : (horario.esBloqueada
+              ? TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.45)
+              : TemaPsicobloom.colorFondo);
 
     return Material(
-      color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
-      borderRadius: BorderRadius.circular(14),
+      color: colorFondoChip,
+      borderRadius: BorderRadius.circular(13),
       child: InkWell(
         key: Key('tarjetaHorario_${horario.idDisponibilidad}'),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
         onTap: () => _abrirModalDetalleHorario(horario),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
               color: estiloEstado.colorTexto.withValues(alpha: 0.35),
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                horario.rangoHorarioCompacto,
-                key: Key('textoRangoCompacto_${horario.idDisponibilidad}'),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
-                ),
-              ),
-              const SizedBox(width: 6),
-              _construirInsigniaEstado(horario: horario, estilo: estiloEstado),
-              const SizedBox(width: 4),
-              if (horario.puedeEliminar)
-                InkWell(
-                  key: Key('botonEliminarHorario_${horario.idDisponibilidad}'),
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: deshabilitado
-                      ? null
-                      : () => _confirmarYEliminarHorario(horario),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 17,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
-                    ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  horario.rangoHorarioCompacto,
+                  key: Key('textoRangoCompacto_${horario.idDisponibilidad}'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: TemaPsicobloom.colorTexto,
                   ),
-                )
-              else
-                Tooltip(
-                  message:
-                      'Protegido por reserva o historial de citas vinculadas',
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Icon(
-                      Icons.lock_outline_rounded,
-                      key: Key(
-                        'iconoCandadoHorario_${horario.idDisponibilidad}',
+                ),
+                const SizedBox(width: 6),
+                _construirInsigniaEstado(
+                  horario: horario,
+                  estilo: estiloEstado,
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 1,
+                  height: 16,
+                  color: TemaPsicobloom.colorBorde,
+                ),
+                const SizedBox(width: 4),
+                if (horario.puedeEliminar)
+                  InkWell(
+                    key: Key(
+                      'botonEliminarHorario_${horario.idDisponibilidad}',
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: deshabilitado
+                        ? null
+                        : () => _confirmarYEliminarHorario(horario),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: TemaPsicobloom.colorTextoSecundario,
                       ),
-                      size: 16,
-                      color: TemaPsicobloom.colorInformacion,
+                    ),
+                  )
+                else
+                  Tooltip(
+                    message:
+                        'Protegido por reserva o historial de citas vinculadas',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 3,
+                      ),
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        key: Key(
+                          'iconoCandadoHorario_${horario.idDisponibilidad}',
+                        ),
+                        size: 16,
+                        color: TemaPsicobloom.colorInformacion,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
