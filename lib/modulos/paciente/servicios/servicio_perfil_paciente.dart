@@ -101,6 +101,9 @@ class ServicioPerfilPaciente {
           maxWidth: 1024,
           maxHeight: 1024,
           imageQuality: 85,
+          preferredCameraDevice: origen == ImageSource.camera
+              ? CameraDevice.front
+              : CameraDevice.rear,
         );
         if (archivo == null) {
           return null;
@@ -139,6 +142,13 @@ class ServicioPerfilPaciente {
         if (codigo.contains('denied') || codigo.contains('permission')) {
           throw const ErrorPerfilPaciente(
             'Permiso de cámara denegado. Habilítalo en la configuración del dispositivo.',
+          );
+        }
+        if (codigo.contains('no_available_camera') ||
+            codigo.contains('camera_unavailable') ||
+            codigo.contains('no_camera')) {
+          throw const ErrorPerfilPaciente(
+            'No se encontró una cámara disponible en este dispositivo.',
           );
         }
         throw const ErrorPerfilPaciente(

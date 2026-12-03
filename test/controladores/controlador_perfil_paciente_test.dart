@@ -11,7 +11,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/dialogo_camara_web_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/capturador_camara_web.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -154,6 +156,65 @@ class _ServicioSesionFalso extends ServicioSesion {
   Future<void> cerrarSesion() async {
     llamadasCerrar++;
     ServicioSesion.limpiarPerfilPacienteSincronizado();
+  }
+}
+
+class _SesionCamaraWebFalsa implements SesionCamaraWeb {
+  final ErrorCamaraWeb? errorAlIniciar;
+  final ErrorCamaraWeb? errorAlCapturar;
+  final ImagenCrudaPaciente? imagenARetornar;
+  final Completer<void>? esperaInicio;
+  int llamadasIniciar = 0;
+  int llamadasCapturar = 0;
+  int llamadasLiberar = 0;
+
+  _SesionCamaraWebFalsa({
+    this.errorAlIniciar,
+    this.errorAlCapturar,
+    this.imagenARetornar,
+    this.esperaInicio,
+  });
+
+  @override
+  Future<void> iniciar() async {
+    llamadasIniciar++;
+    if (esperaInicio != null) {
+      await esperaInicio!.future;
+    }
+    if (errorAlIniciar != null) {
+      throw errorAlIniciar!;
+    }
+  }
+
+  @override
+  Widget construirVistaPrevia() {
+    return Container(
+      key: const Key('contenidoVideoWebcamSimulado'),
+      color: const Color(0xFF28203E),
+      alignment: Alignment.center,
+      child: const Text(
+        'Webcam en vivo',
+        style: TextStyle(color: Colors.white),
+      ),
+    );
+  }
+
+  @override
+  Future<ImagenCrudaPaciente> capturarFotografia() async {
+    llamadasCapturar++;
+    if (errorAlCapturar != null) {
+      throw errorAlCapturar!;
+    }
+    return imagenARetornar ??
+        ImagenCrudaPaciente(
+          bytes: _crearPngValido(rojo: 120, verde: 84, azul: 210),
+          nombreArchivo: 'foto_camara.png',
+        );
+  }
+
+  @override
+  Future<void> liberar() async {
+    llamadasLiberar++;
   }
 }
 
@@ -555,115 +616,109 @@ void main() {
       expect(perfilEliminado.fotoUrl, isNull);
     });
 
-    test(
-      'Bloquea operaciones concurrentes de subida o eliminacion mientras hay una foto en proceso',
-      () async {
-        final esperaSubida = Completer<void>();
-        final servicio = _ServicioPerfilPacienteFalso(
-          perfilAlmacenado: perfilConFotoPersonalizada,
-          esperaSubidaFoto: esperaSubida,
-          proveedorSeleccionFoto: (_) async => ImagenCrudaPaciente(
-            bytes: _crearPngValido(),
-            nombreArchivo: 'primera.png',
-          ),
-        );
-        final controlador = ControladorPerfilPaciente(
-          servicio: servicio,
-          perfilInicial: perfilConFotoPersonalizada,
-        );
+    test('Bloquea operaciones concurrentes de subida o eliminacion mientras hay una foto en proceso', () async {
+      final esperaSubida = Completer<void>();
+      final servicio = _ServicioPerfilPacienteFalso(
+        perfilAlmacenado: perfilConFotoPersonalizada,
+        esperaSubidaFoto: esperaSubida,
+        proveedorSeleccionFoto: (_) async => ImagenCrudaPaciente(
+          bytes: _crearPngValido(),
+          nombreArchivo: 'primera.png',
+        ),
+      );
+      final controlador = ControladorPerfilPaciente(
+        servicio: servicio,
+        perfilInicial: perfilConFotoPersonalizada,
+      );
 
-        final futuraPrimeraSubida = controlador.cambiarFotografia(
-          origen: ImageSource.gallery,
-        );
-        await Future<void>.delayed(Duration.zero);
+      final futuraPrimeraSubida = controlador.cambiarFotografia(
+        origen: ImageSource.gallery,
+      );
+      await Future<void>.delayed(Duration.zero);
 
-        expect(controlador.estaProcesandoFoto, isTrue);
+      expect(controlador.estaProcesandoFoto, isTrue);
 
-        // Intentos concurrentes de segunda subida o eliminacion deben quedar bloqueados.
-        final segundaSubida = await controlador.cambiarFotografia(
-          origen: ImageSource.camera,
-        );
-        final eliminacionConcurrente = await controlador.eliminarFotografia();
+      // Intentos concurrentes de segunda subida o eliminacion deben quedar bloqueados.
+      final segundaSubida = await controlador.cambiarFotografia(
+        origen: ImageSource.camera,
+      );
+      final eliminacionConcurrente = await controlador.eliminarFotografia();
 
-        expect(
-          segundaSubida.estado,
-          equals(EstadoOperacionFotoPaciente.cancelada),
-        );
-        expect(
-          eliminacionConcurrente.estado,
-          equals(EstadoOperacionFotoPaciente.cancelada),
-        );
-        expect(servicio.llamadasSubirFoto, equals(1));
-        expect(servicio.llamadasEliminarFoto, equals(0));
+      expect(
+        segundaSubida.estado,
+        equals(EstadoOperacionFotoPaciente.cancelada),
+      );
+      expect(
+        eliminacionConcurrente.estado,
+        equals(EstadoOperacionFotoPaciente.cancelada),
+      );
+      expect(servicio.llamadasSubirFoto, equals(1));
+      expect(servicio.llamadasEliminarFoto, equals(0));
 
-        esperaSubida.complete();
-        final resultadoPrimera = await futuraPrimeraSubida;
-        expect(
-          resultadoPrimera.estado,
-          equals(EstadoOperacionFotoPaciente.actualizada),
-        );
-        expect(controlador.estaProcesandoFoto, isFalse);
-      },
-    );
+      esperaSubida.complete();
+      final resultadoPrimera = await futuraPrimeraSubida;
+      expect(
+        resultadoPrimera.estado,
+        equals(EstadoOperacionFotoPaciente.actualizada),
+      );
+      expect(controlador.estaProcesandoFoto, isFalse);
+    });
 
-    test(
-      'ServicioPerfilPaciente hace fallback compatible si obtener_perfil_paciente_propio aun no existe y tolera limpieza pendiente en Cloudinary',
-      () async {
-        final rpcsInvocadas = <String>[];
-        final servicioFallback = ServicioPerfilPaciente(
-          lectorUsuarioActualId: () => 'pac-10',
-          ejecutorRpc: (nombreFuncion, {parametros}) async {
-            rpcsInvocadas.add(nombreFuncion);
-            if (nombreFuncion == 'obtener_perfil_paciente_propio') {
-              throw const PostgrestException(
-                message: 'Could not find the function',
-                code: 'PGRST202',
-              );
-            }
-            return <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 'pac-10',
-                'nombre': 'Lucía',
-                'apellido': 'Mendoza',
-                'correo': 'lucia@ejemplo.com',
-                'rol': 'paciente',
-                'aprobacion': 'no_aplica',
-                'cuenta_activa': true,
-              },
-            ];
-          },
-          invocadorFotoEdge: (nombreFuncion, {required cuerpo}) async {
-            expect(cuerpo['accion'], equals('eliminar'));
-            return const RespuestaFotoPacienteEdge(
-              estado: 200,
-              datos: <String, dynamic>{
-                'eliminada': true,
-                'fotoUrl': null,
-                'tieneFotoPersonalizada': false,
-                'limpiezaAlmacenamientoPendiente': true,
-              },
+    test('ServicioPerfilPaciente hace fallback compatible si obtener_perfil_paciente_propio aun no existe y tolera limpieza pendiente en Cloudinary', () async {
+      final rpcsInvocadas = <String>[];
+      final servicioFallback = ServicioPerfilPaciente(
+        lectorUsuarioActualId: () => 'pac-10',
+        ejecutorRpc: (nombreFuncion, {parametros}) async {
+          rpcsInvocadas.add(nombreFuncion);
+          if (nombreFuncion == 'obtener_perfil_paciente_propio') {
+            throw const PostgrestException(
+              message: 'Could not find the function',
+              code: 'PGRST202',
             );
-          },
-        );
+          }
+          return <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'pac-10',
+              'nombre': 'Lucía',
+              'apellido': 'Mendoza',
+              'correo': 'lucia@ejemplo.com',
+              'rol': 'paciente',
+              'aprobacion': 'no_aplica',
+              'cuenta_activa': true,
+            },
+          ];
+        },
+        invocadorFotoEdge: (nombreFuncion, {required cuerpo}) async {
+          expect(cuerpo['accion'], equals('eliminar'));
+          return const RespuestaFotoPacienteEdge(
+            estado: 200,
+            datos: <String, dynamic>{
+              'eliminada': true,
+              'fotoUrl': null,
+              'tieneFotoPersonalizada': false,
+              'limpiezaAlmacenamientoPendiente': true,
+            },
+          );
+        },
+      );
 
-        final perfilFallback = await servicioFallback.obtenerPerfilPropio();
-        expect(
-          rpcsInvocadas,
-          equals(<String>[
-            'obtener_perfil_paciente_propio',
-            'perfil_del_usuario_actual',
-          ]),
-        );
-        expect(perfilFallback.nombre, equals('Lucía'));
-        expect(perfilFallback.tieneFotoPersonalizada, isFalse);
+      final perfilFallback = await servicioFallback.obtenerPerfilPropio();
+      expect(
+        rpcsInvocadas,
+        equals(<String>[
+          'obtener_perfil_paciente_propio',
+          'perfil_del_usuario_actual',
+        ]),
+      );
+      expect(perfilFallback.nombre, equals('Lucía'));
+      expect(perfilFallback.tieneFotoPersonalizada, isFalse);
 
-        // Si Cloudinary queda pendiente de reintento pero Supabase ya confirmo la eliminacion,
-        // el servicio confirma el perfil sin foto personalizada y sin referencias rotas.
-        final perfilEliminado = await servicioFallback.eliminarFotografia();
-        expect(perfilEliminado.tieneFotoPersonalizada, isFalse);
-        expect(perfilEliminado.fotoUrl, isNull);
-      },
-    );
+      // Si Cloudinary queda pendiente de reintento pero Supabase ya confirmo la eliminacion,
+      // el servicio confirma el perfil sin foto personalizada y sin referencias rotas.
+      final perfilEliminado = await servicioFallback.eliminarFotografia();
+      expect(perfilEliminado.tieneFotoPersonalizada, isFalse);
+      expect(perfilEliminado.fotoUrl, isNull);
+    });
   });
 
   group('PantallaPerfilPaciente - Rediseño, menu emergente y foto automatica', () {
@@ -1059,5 +1114,509 @@ void main() {
         );
       },
     );
+  });
+
+  group('Captura real de camara en Chrome/Web y Android', () {
+    testWidgets(
+      'Web/Chrome: muestra vista previa en vivo, captura JPG, libera webcam y guarda sin abrir galeria',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1280, 900);
+        probador.view.devicePixelRatio = 1.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        final esperaInicio = Completer<void>();
+        final esperaSubida = Completer<void>();
+        final fotoCapturada = _crearPngValido(rojo: 88, verde: 62, azul: 170);
+        final sesionWeb = _SesionCamaraWebFalsa(
+          esperaInicio: esperaInicio,
+          imagenARetornar: ImagenCrudaPaciente(
+            bytes: fotoCapturada,
+            nombreArchivo: 'foto_camara.png',
+          ),
+        );
+        var invocacionesSelectorArchivo = 0;
+        PerfilUsuario? perfilNotificado;
+
+        final servicioPerfil = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilInicial,
+          esperaSubidaFoto: esperaSubida,
+          proveedorSeleccionFoto: (_) async {
+            invocacionesSelectorArchivo++;
+            return null;
+          },
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilInicial,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              alActualizarPerfil: (nuevo) => perfilNotificado = nuevo,
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionWeb,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pump();
+        await probador.pump(const Duration(milliseconds: 50));
+
+        // Muestra estado inicial de solicitud de permiso y nunca abre galeria/archivos.
+        expect(find.byType(DialogoCamaraWebPaciente), findsOneWidget);
+        expect(find.text('Solicitando acceso a la cámara...'), findsOneWidget);
+        expect(invocacionesSelectorArchivo, equals(0));
+        expect(sesionWeb.llamadasIniciar, equals(1));
+
+        // La webcam responde y renderiza la vista previa en vivo.
+        esperaInicio.complete();
+        await probador.pumpAndSettle();
+        expect(find.byKey(const Key('vistaPreviaCamaraWeb')), findsOneWidget);
+        expect(
+          find.byKey(const Key('contenidoVideoWebcamSimulado')),
+          findsOneWidget,
+        );
+
+        // El paciente captura la fotografia -> libera camara y dispara guardado automatico.
+        await probador.tap(find.byKey(const Key('botonCapturarFotoWeb')));
+        await probador.pump();
+        await probador.pump(const Duration(milliseconds: 300));
+
+        expect(sesionWeb.llamadasCapturar, equals(1));
+        expect(sesionWeb.llamadasLiberar, greaterThanOrEqualTo(1));
+        expect(find.byType(DialogoCamaraWebPaciente), findsNothing);
+        expect(
+          find.byKey(const Key('indicadorProgresoFotoPaciente')),
+          findsOneWidget,
+        );
+
+        esperaSubida.complete();
+        await probador.pumpAndSettle();
+
+        expect(invocacionesSelectorArchivo, equals(0));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+        expect(perfilNotificado?.tieneFotoPersonalizada, isTrue);
+        expect(perfilNotificado?.fotoUrl, equals(servicioPerfil.urlFotoSubida));
+        expect(
+          ServicioSesion.perfilPacienteSincronizado.value?.fotoUrl,
+          equals(servicioPerfil.urlFotoSubida),
+        );
+        expect(find.text('Foto actualizada'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Web/Chrome: cancelar libera la camara y no modifica el avatar ni abre galeria',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1280, 900);
+        probador.view.devicePixelRatio = 1.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        final sesionWeb = _SesionCamaraWebFalsa();
+        var invocacionesSelector = 0;
+        final servicioPerfil = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilConFotoPersonalizada,
+          proveedorSeleccionFoto: (_) async {
+            invocacionesSelector++;
+            return null;
+          },
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionWeb,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(find.byKey(const Key('vistaPreviaCamaraWeb')), findsOneWidget);
+        await probador.tap(find.byKey(const Key('botonCancelarCamaraWeb')));
+        await probador.pumpAndSettle();
+
+        expect(find.byType(DialogoCamaraWebPaciente), findsNothing);
+        expect(sesionWeb.llamadasLiberar, greaterThanOrEqualTo(1));
+        expect(invocacionesSelector, equals(0));
+        expect(servicioPerfil.llamadasSubirFoto, equals(0));
+
+        final avatar = probador.widget<AvatarPaciente>(
+          find.byKey(const Key('avatarPacientePerfil')),
+        );
+        expect(avatar.fotoUrl, equals(perfilConFotoPersonalizada.fotoUrl));
+      },
+    );
+
+    testWidgets(
+      'Web/Chrome: permiso denegado y ausencia de camara muestran mensaje claro sin abrir galeria',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1280, 900);
+        probador.view.devicePixelRatio = 1.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        var invocacionesSelector = 0;
+        final servicioPerfil = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilConFotoPersonalizada,
+          proveedorSeleccionFoto: (_) async {
+            invocacionesSelector++;
+            return null;
+          },
+        );
+
+        // 1. Permiso denegado
+        final sesionDenegada = _SesionCamaraWebFalsa(
+          errorAlIniciar: const ErrorCamaraWeb(
+            tipo: TipoErrorCamaraWeb.permisoDenegado,
+            mensaje: 'Permiso de cámara denegado. Habilita el acceso a la cámara en tu navegador e inténtalo de nuevo.',
+          ),
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionDenegada,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(find.byKey(const Key('panelErrorCamaraWeb')), findsOneWidget);
+        expect(find.text('Permiso de cámara denegado'), findsOneWidget);
+        expect(sesionDenegada.llamadasLiberar, greaterThanOrEqualTo(1));
+        expect(invocacionesSelector, equals(0));
+
+        await probador.tap(find.byKey(const Key('botonCerrarErrorCamaraWeb')));
+        await probador.pumpAndSettle();
+
+        // 2. Ausencia de webcam
+        final sesionSinCamara = _SesionCamaraWebFalsa(
+          errorAlIniciar: const ErrorCamaraWeb(
+            tipo: TipoErrorCamaraWeb.sinCamara,
+            mensaje:
+                'No se encontró ninguna cámara conectada en este dispositivo.',
+          ),
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              key: UniqueKey(),
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionSinCamara,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(find.text('No se encontró una cámara'), findsOneWidget);
+        expect(
+          find.text(
+            'No se encontró ninguna cámara conectada en este dispositivo.',
+          ),
+          findsOneWidget,
+        );
+        expect(invocacionesSelector, equals(0));
+        expect(servicioPerfil.llamadasSubirFoto, equals(0));
+
+        await probador.tap(find.byKey(const Key('botonCerrarErrorCamaraWeb')));
+        await probador.pumpAndSettle();
+
+        final avatar = probador.widget<AvatarPaciente>(
+          find.byKey(const Key('avatarPacientePerfil')),
+        );
+        expect(avatar.fotoUrl, equals(perfilConFotoPersonalizada.fotoUrl));
+      },
+    );
+
+    testWidgets(
+      'Web/Chrome: valida formato JPG/PNG y 5 MB y conserva avatar anterior si falla captura o subida',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1280, 900);
+        probador.view.devicePixelRatio = 1.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        // Caso A: imagen capturada supera 5 MB -> rechazada antes de subir
+        final bytesExcedidos =
+            Uint8List(ServicioPerfilPaciente.limiteBytesFotografia + 1)
+              ..[0] = 0xFF
+              ..[1] = 0xD8
+              ..[2] = 0xFF;
+        final sesionPesada = _SesionCamaraWebFalsa(
+          imagenARetornar: ImagenCrudaPaciente(
+            bytes: bytesExcedidos,
+            nombreArchivo: 'grande.jpg',
+          ),
+        );
+        final servicioPerfil = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilConFotoPersonalizada,
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionPesada,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('botonCapturarFotoWeb')));
+        await probador.pumpAndSettle();
+
+        expect(servicioPerfil.llamadasSubirFoto, equals(0));
+        expect(find.textContaining('5 MB'), findsOneWidget);
+        expect(
+          probador
+              .widget<AvatarPaciente>(
+                find.byKey(const Key('avatarPacientePerfil')),
+              )
+              .fotoUrl,
+          equals(perfilConFotoPersonalizada.fotoUrl),
+        );
+
+        // Caso B: falla la captura en el dialogo -> avisa y al cerrar conserva avatar
+        final sesionErrorCaptura = _SesionCamaraWebFalsa(
+          errorAlCapturar: const ErrorCamaraWeb(
+            tipo: TipoErrorCamaraWeb.errorCaptura,
+            mensaje: 'No se pudo capturar el fotograma.',
+          ),
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              key: UniqueKey(),
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionErrorCaptura,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('botonCapturarFotoWeb')));
+        await probador.pumpAndSettle();
+
+        expect(find.text('No se pudo capturar el fotograma.'), findsOneWidget);
+        await probador.tap(find.byKey(const Key('botonCancelarCamaraWeb')));
+        await probador.pumpAndSettle();
+        expect(sesionErrorCaptura.llamadasLiberar, greaterThanOrEqualTo(1));
+
+        // Caso C: captura valida pero falla el guardado en servidor -> recupera avatar anterior
+        final servicioConFallo = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilConFotoPersonalizada,
+          simularErrorSubidaFoto: true,
+        );
+        final sesionValida = _SesionCamaraWebFalsa(
+          imagenARetornar: ImagenCrudaPaciente(
+            bytes: _crearPngValido(),
+            nombreArchivo: 'captura.png',
+          ),
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              key: UniqueKey(),
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioConFallo,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: true,
+              fabricaSesionCamaraWeb: () => sesionValida,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('botonCapturarFotoWeb')));
+        await probador.pumpAndSettle();
+
+        expect(servicioConFallo.llamadasSubirFoto, equals(1));
+        expect(find.text('No se pudo actualizar la foto'), findsOneWidget);
+        final avatarFinal = probador.widget<AvatarPaciente>(
+          find.byKey(const Key('avatarPacientePerfil')),
+        );
+        expect(avatarFinal.bytesVistaPrevia, isNull);
+        expect(avatarFinal.fotoUrl, equals(perfilConFotoPersonalizada.fotoUrl));
+      },
+    );
+
+    testWidgets(
+      'Android: Tomar foto usa la camara del dispositivo, maneja ausencia de camara y guarda automaticamente',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1080, 2400);
+        probador.view.devicePixelRatio = 2.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        // 1. Ausencia de camara en Android
+        final servicioSinCamara = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilConFotoPersonalizada,
+          proveedorSeleccionFoto: (_) async {
+            throw PlatformException(code: 'no_available_camera');
+          },
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilConFotoPersonalizada,
+              servicio: servicioSinCamara,
+              servicioSesion: _ServicioSesionFalso(),
+              usarCamaraWeb: false,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(find.byType(DialogoCamaraWebPaciente), findsNothing);
+        expect(
+          servicioSinCamara.ultimoOrigenSeleccionado,
+          equals(ImageSource.camera),
+        );
+        expect(
+          find.text(
+            'No se encontró una cámara disponible en este dispositivo.',
+          ),
+          findsOneWidget,
+        );
+        expect(servicioSinCamara.llamadasSubirFoto, equals(0));
+
+        // 2. Captura exitosa en Android
+        PerfilUsuario? perfilNotificado;
+        final servicioCamaraOk = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilInicial,
+          proveedorSeleccionFoto: (origen) async {
+            expect(origen, equals(ImageSource.camera));
+            return ImagenCrudaPaciente(
+              bytes: Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 0x00]),
+              nombreArchivo: 'camara_android.jpg',
+            );
+          },
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              key: UniqueKey(),
+              perfilInicial: perfilInicial,
+              servicio: servicioCamaraOk,
+              servicioSesion: _ServicioSesionFalso(),
+              alActualizarPerfil: (nuevo) => perfilNotificado = nuevo,
+              usarCamaraWeb: false,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(find.byType(DialogoCamaraWebPaciente), findsNothing);
+        expect(
+          servicioCamaraOk.ultimoOrigenSeleccionado,
+          equals(ImageSource.camera),
+        );
+        expect(servicioCamaraOk.llamadasSubirFoto, equals(1));
+        expect(perfilNotificado?.tieneFotoPersonalizada, isTrue);
+        expect(find.text('Foto actualizada'), findsOneWidget);
+      },
+    );
+
+    test('ControladorPerfilPaciente.guardarFotografiaCapturada rechaza formato invalido sin alterar perfil', () async {
+      final servicio = _ServicioPerfilPacienteFalso(
+        perfilAlmacenado: perfilConFotoPersonalizada,
+      );
+      final controlador = ControladorPerfilPaciente(
+        servicio: servicio,
+        perfilInicial: perfilConFotoPersonalizada,
+      );
+
+      final resultado = await controlador.guardarFotografiaCapturada(
+        ImagenCrudaPaciente(
+          bytes: Uint8List.fromList(<int>[0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+          nombreArchivo: 'animacion.gif',
+        ),
+      );
+
+      expect(
+        resultado.estado,
+        equals(EstadoOperacionFotoPaciente.errorSeleccion),
+      );
+      expect(resultado.mensaje, contains('JPG o PNG'));
+      expect(servicio.llamadasSubirFoto, equals(0));
+      expect(
+        controlador.perfil?.fotoUrl,
+        equals(perfilConFotoPersonalizada.fotoUrl),
+      );
+    });
   });
 }

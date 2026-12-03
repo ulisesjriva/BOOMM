@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -8,7 +9,9 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/dialogo_camara_web_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/capturador_camara_web.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
@@ -23,6 +26,8 @@ class PantallaPerfilPaciente extends StatefulWidget {
   final ServicioPerfilPaciente servicio;
   final ServicioSesion servicioSesion;
   final ValueChanged<PerfilUsuario>? alActualizarPerfil;
+  final FabricaSesionCamaraWeb? fabricaSesionCamaraWeb;
+  final bool? usarCamaraWeb;
 
   const PantallaPerfilPaciente({
     super.key,
@@ -30,6 +35,8 @@ class PantallaPerfilPaciente extends StatefulWidget {
     this.servicio = const ServicioPerfilPaciente(),
     this.servicioSesion = const ServicioSesion(),
     this.alActualizarPerfil,
+    this.fabricaSesionCamaraWeb,
+    this.usarCamaraWeb,
   });
 
   @override
@@ -215,7 +222,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   ),
                   onTap: () {
                     Navigator.pop(contextoHoja);
-                    unawaited(_cambiarFotoDesde(ImageSource.camera));
+                    unawaited(_tomarFotografia());
                   },
                 ),
                 if (mostrarEliminar) ...[
@@ -260,10 +267,48 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     );
   }
 
+  bool get _debeUsarCamaraWeb {
+    if (widget.usarCamaraWeb != null) {
+      return widget.usarCamaraWeb!;
+    }
+    // En Flutter Web, image_picker abre el selector de archivos al pedir camara.
+    // Abrimos la captura en vivo por webcam salvo que un entorno de prueba inyecte
+    // un proveedor manual sin fabrica de camara web.
+    return kIsWeb &&
+        (widget.fabricaSesionCamaraWeb != null ||
+            widget.servicio.proveedorSeleccionFoto == null);
+  }
+
+  Future<void> _tomarFotografia() async {
+    if (_controlador.ocupado) return;
+    if (_debeUsarCamaraWeb) {
+      await _tomarFotoConCamaraWeb();
+      return;
+    }
+    await _cambiarFotoDesde(ImageSource.camera);
+  }
+
+  Future<void> _tomarFotoConCamaraWeb() async {
+    final imagenCapturada = await DialogoCamaraWebPaciente.mostrar(
+      context,
+      fabricaSesion: widget.fabricaSesionCamaraWeb,
+    );
+    if (!mounted || imagenCapturada == null) return;
+
+    final resultado = await _controlador.guardarFotografiaCapturada(
+      imagenCapturada,
+    );
+    if (!mounted) return;
+    _procesarResultadoCambioFoto(resultado);
+  }
+
   Future<void> _cambiarFotoDesde(ImageSource origen) async {
     final resultado = await _controlador.cambiarFotografia(origen: origen);
     if (!mounted) return;
+    _procesarResultadoCambioFoto(resultado);
+  }
 
+  void _procesarResultadoCambioFoto(ResultadoOperacionFotoPaciente resultado) {
     if (resultado.estado == EstadoOperacionFotoPaciente.actualizada) {
       final perfilActualizado = _controlador.perfil;
       if (perfilActualizado != null) {

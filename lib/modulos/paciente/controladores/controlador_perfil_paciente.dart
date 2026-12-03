@@ -235,6 +235,39 @@ class ControladorPerfilPaciente extends ChangeNotifier {
       );
     }
 
+    return _subirFotografiaValidada(seleccionada);
+  }
+
+  /// Valida y guarda una fotografia capturada desde la camara web en vivo,
+  /// reutilizando exactamente el mismo flujo de validacion local y subida automatica.
+  Future<ResultadoOperacionFotoPaciente> guardarFotografiaCapturada(
+    ImagenCrudaPaciente imagenCruda,
+  ) async {
+    if (_cerrado || ocupado) {
+      return const ResultadoOperacionFotoPaciente(
+        estado: EstadoOperacionFotoPaciente.cancelada,
+      );
+    }
+
+    final ArchivoFotoPacienteSeleccionada validada;
+    try {
+      validada = ServicioPerfilPaciente.validarFotografiaLocal(
+        imagenCruda.bytes,
+        nombreArchivo: imagenCruda.nombreArchivo,
+      );
+    } catch (error) {
+      return ResultadoOperacionFotoPaciente(
+        estado: EstadoOperacionFotoPaciente.errorSeleccion,
+        mensaje: ServicioPerfilPaciente.explicarError(error),
+      );
+    }
+
+    return _subirFotografiaValidada(validada);
+  }
+
+  Future<ResultadoOperacionFotoPaciente> _subirFotografiaValidada(
+    ArchivoFotoPacienteSeleccionada seleccionada,
+  ) async {
     // Muestra la nueva fotografia temporalmente mientras se persiste en servidor.
     _fotoTemporal = seleccionada;
     _estaProcesandoFoto = true;
