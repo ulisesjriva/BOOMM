@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -57,6 +58,7 @@ class _PantallaDisponibilidadProfesionalState
   String? _errorFormularioLocal;
   bool _usarIntervaloUnicoLibre = false;
   bool _hayModalAbierto = false;
+  String? _ultimoMensajeExitoMostrado;
 
   @override
   void initState() {
@@ -90,6 +92,7 @@ class _PantallaDisponibilidadProfesionalState
     _controladorDuracionMinutos = TextEditingController(text: '60');
     _controladorDescansoMinutos = TextEditingController(text: '0');
     _controladorMotivoDiaNoLaborable = TextEditingController();
+    _controlador.addListener(_alCambiarControladorDisponibilidad);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
@@ -106,8 +109,27 @@ class _PantallaDisponibilidadProfesionalState
     });
   }
 
+  void _alCambiarControladorDisponibilidad() {
+    if (!mounted) return;
+    final mensajeExitoActual = _controlador.mensajeExito;
+    if (mensajeExitoActual == null) {
+      _ultimoMensajeExitoMostrado = null;
+    } else if (mensajeExitoActual != _ultimoMensajeExitoMostrado) {
+      _ultimoMensajeExitoMostrado = mensajeExitoActual;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AvisoTemporalBloom.mostrarExito(
+          context,
+          mensaje: mensajeExitoActual,
+          clave: const Key('bannerExitoDisponibilidad'),
+        );
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _controlador.removeListener(_alCambiarControladorDisponibilidad);
     WidgetsBinding.instance.removeObserver(this);
     _controladorScrollAgenda.dispose();
     _controladorFecha.dispose();
@@ -439,7 +461,6 @@ class _PantallaDisponibilidadProfesionalState
         _controladorHoraFin.text = horarioParaEditar.horaFinNormalizada;
         _controladorDuracionMinutos.text = horarioParaEditar.duracionMinutos
             .toString();
-        _controladorDescansoMinutos.text = '0';
         _errorFormularioLocal = null;
       });
     } else if (fechaPreseleccionada != null || _idHorarioEnEdicion != null) {
@@ -702,6 +723,7 @@ class _PantallaDisponibilidadProfesionalState
 
   Future<void> _abrirModalDetalleHorario(HorarioDisponibilidad horario) async {
     _controlador.limpiarMensajes();
+    HorarioDisponibilidad? horarioPendienteEliminar;
     setState(() {
       _hayModalAbierto = true;
     });
@@ -847,6 +869,20 @@ class _PantallaDisponibilidadProfesionalState
                         color: TemaPsicobloom.colorInformacion,
                         texto: 'Horario reservado por una cita activa. No se puede editar, bloquear ni eliminar.',
                       ),
+                      if (widget.alIrASolicitudes != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          key: Key(
+                            'botonIrASolicitudesDesdeHorarioReservado_${horarioActual.idDisponibilidad}',
+                          ),
+                          onPressed: () {
+                            Navigator.of(contextoModal).pop();
+                            widget.alIrASolicitudes?.call();
+                          },
+                          icon: const Icon(Icons.assignment_outlined, size: 18),
+                          label: const Text('Gestionar cita en Solicitudes'),
+                        ),
+                      ],
                     ] else if (horarioActual.tieneCitaVinculada) ...<Widget>[
                       const SizedBox(height: 12),
                       _construirNotaEstadoModal(
@@ -919,9 +955,9 @@ class _PantallaDisponibilidadProfesionalState
                         ),
                         onPressed: deshabilitado
                             ? null
-                            : () async {
+                            : () {
+                                horarioPendienteEliminar = horarioActual;
                                 Navigator.of(contextoModal).pop();
-                                await _confirmarYEliminarHorario(horarioActual);
                               },
                         icon: const Icon(
                           Icons.delete_outline_rounded,
@@ -945,6 +981,10 @@ class _PantallaDisponibilidadProfesionalState
           _hayModalAbierto = false;
         });
       }
+    }
+
+    if (horarioPendienteEliminar != null && mounted) {
+      await _confirmarYEliminarHorario(horarioPendienteEliminar!);
     }
   }
 
@@ -1697,14 +1737,6 @@ class _PantallaDisponibilidadProfesionalState
                   esError: true,
                 ),
               ],
-              if (_controlador.mensajeExito != null) ...<Widget>[
-                const SizedBox(height: 12),
-                _construirBannerMensaje(
-                  clave: const Key('bannerExitoDisponibilidad'),
-                  mensaje: _controlador.mensajeExito!,
-                  esError: false,
-                ),
-              ],
               const SizedBox(height: 14),
               _construirSeccionSemanalHorarios(),
               const SizedBox(height: 14),
@@ -2304,13 +2336,20 @@ class _PantallaDisponibilidadProfesionalState
     final nombreDiaMinuscula =
         HorarioDisponibilidad.formatearNombreDiaMinuscula(fechaSeleccionada);
 
-    final duracionMinutos =
-        int.tryParse(_controladorDuracionMinutos.text.trim()) ?? 0;
-    final descansoMinutos =
-        int.tryParse(_controladorDescansoMinutos.text.trim()) ?? 0;
+    final duracionMinutos = int.tryParse(
+      _controladorDuracionMinutos.text.trim(),
+    );
+    final descansoMinutos = int.tryParse(
+      _controladorDescansoMinutos.text.trim(),
+    );
 
     final intervalosPrevisualizados =
-        (!estaEditando && !_usarIntervaloUnicoLibre)
+        (!estaEditando &&
+            !_usarIntervaloUnicoLibre &&
+            duracionMinutos != null &&
+            duracionMinutos > 0 &&
+            descansoMinutos != null &&
+            descansoMinutos >= 0)
         ? _controlador.previsualizarIntervalosJornada(
             fecha: fechaSeleccionada,
             horaInicio: _controladorHoraInicio.text,

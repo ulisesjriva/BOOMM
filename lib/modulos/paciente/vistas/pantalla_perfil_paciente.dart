@@ -15,6 +15,7 @@ import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart'
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
@@ -394,19 +395,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
   }
 
   void _mostrarMensaje(String texto, {required bool esError}) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: esError
-            ? TemaPsicobloom.colorError
-            : TemaPsicobloom.colorExito,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Text(
-          texto,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-        ),
-      ),
+    AvisoTemporalBloom.mostrar(
+      context,
+      mensaje: texto,
+      tipo: esError ? TipoAvisoTemporal.error : TipoAvisoTemporal.exito,
     );
   }
 
@@ -773,35 +765,6 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                         style: const TextStyle(
                           fontSize: 13,
                           color: TemaPsicobloom.colorError,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (_controlador.mensajeExito != null) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondoExito,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_outline_rounded,
-                      color: TemaPsicobloom.colorExito,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _controlador.mensajeExito!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: TemaPsicobloom.colorExito,
                         ),
                       ),
                     ),

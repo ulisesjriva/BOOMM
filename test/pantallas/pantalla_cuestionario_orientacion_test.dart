@@ -35,7 +35,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Privacidad garantizada'), findsOneWidget);
+      expect(find.text('Uso de tus respuestas y privacidad'), findsOneWidget);
+      expect(find.textContaining('proveedor externo de IA'), findsOneWidget);
       expect(find.text('Entendido y comenzar'), findsOneWidget);
     },
   );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
@@ -219,45 +220,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: TemaPsicobloom.colorLavanda,
-              size: 18,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                mensaje,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        elevation: 3,
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 2200),
-      ),
-    );
+    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
@@ -541,16 +504,18 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (context) =>
-                          const PantallaCuestionarioCompletado(),
+                      builder: (context) => PantallaCuestionarioCompletado(
+                        repositorio: widget.repositorio,
+                      ),
                     ),
                   );
                 } else {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (context) =>
-                          const PantallaCuestionarioOrientacion(),
+                      builder: (context) => PantallaCuestionarioOrientacion(
+                        repositorio: widget.repositorio,
+                      ),
                     ),
                   );
                 }

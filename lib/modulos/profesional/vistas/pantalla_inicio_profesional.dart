@@ -20,6 +20,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultori
 import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -146,6 +147,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   bool get _tieneServicioCitasDisponible =>
       widget.servicioCitas != null || ConfiguracionSupabase.estaConfigurado;
 
+  bool get _tieneServicioDisponibilidadDisponible =>
+      widget.servicioDisponibilidad != null ||
+      ConfiguracionSupabase.estaConfigurado;
+
   bool get _puedeConsultarPerfilDetallado =>
       widget.servicioPerfilProfesional != null ||
       ConfiguracionSupabase.estaConfigurado;
@@ -205,7 +210,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void _cambiarPestana(int nuevoIndice) {
     final indiceNormalizado = nuevoIndice.clamp(0, 3);
     if (_indicePestana == indiceNormalizado) return;
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    AvisoTemporalBloom.ocultarActual(context);
     final pestanaAnterior = _indicePestana;
     setState(() {
       _indicePestana = indiceNormalizado;
@@ -221,6 +226,18 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         (_perfil.aprobacion == 'aprobado' || widget.servicioCitas != null) &&
         !_controladorCitas.estaCargando) {
       unawaited(_controladorCitas.cargarCitasPropias());
+    }
+    if (indiceNormalizado == 2 &&
+        _tieneServicioDisponibilidadDisponible &&
+        !_controladorDisponibilidad.estaCargando) {
+      unawaited(_controladorDisponibilidad.cargarHorarios());
+    }
+  }
+
+  void _sincronizarAgendaTrasCambioCitas() {
+    if (_tieneServicioDisponibilidadDisponible &&
+        !_controladorDisponibilidad.estaCargando) {
+      unawaited(_controladorDisponibilidad.cargarHorarios());
     }
   }
 
@@ -259,45 +276,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   }
 
   void _mostrarAvisoNotificaciones() {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        key: const Key('avisoNotificacionesProximamenteProfesional'),
-        content: const Row(
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              color: TemaPsicobloom.colorLavanda,
-              size: 18,
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Las notificaciones estarán disponibles próximamente',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        elevation: 3,
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 2400),
-      ),
+    AvisoTemporalBloom.mostrarInformacion(
+      context,
+      clave: const Key('avisoNotificacionesProximamenteProfesional'),
+      icono: Icons.notifications_none_rounded,
+      mensaje: 'Las notificaciones estarán disponibles próximamente',
     );
   }
 
@@ -312,6 +295,15 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         .toList();
     confirmadas.sort((a, b) => a.minutosInicio.compareTo(b.minutosInicio));
     return confirmadas;
+  }
+
+  List<CitaProfesional> _obtenerCitasPendientesPorFecha(DateTime fecha) {
+    final fechaIso = HorarioDisponibilidad.formatearFechaIso(fecha);
+    final pendientes = _controladorCitas.citas
+        .where((cita) => cita.esPendiente && cita.fechaIso == fechaIso)
+        .toList();
+    pendientes.sort((a, b) => a.minutosInicio.compareTo(b.minutosInicio));
+    return pendientes;
   }
 
   CitaProfesional? _obtenerProximaCitaConfirmadaFutura() {
@@ -625,6 +617,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         return PantallaCitasProfesional(
           controlador: _controladorCitas,
           esVistaIntegrada: true,
+          alCambiarCitas: _sincronizarAgendaTrasCambioCitas,
         );
       case 2:
         return PantallaDisponibilidadProfesional(
@@ -873,7 +866,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     final citasConfirmadasDelDia = _obtenerCitasConfirmadasPorFecha(
       _fechaSeleccionadaInicio,
     );
+    final citasPendientesDelDia = _obtenerCitasPendientesPorFecha(
+      _fechaSeleccionadaInicio,
+    );
     final totalDelDia = citasConfirmadasDelDia.length;
+    final totalPendientesDelDia = citasPendientesDelDia.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -895,6 +892,49 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           hoyEcuador: hoyEcuador,
         ),
         const SizedBox(height: 8),
+        const Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 8, color: TemaPsicobloom.colorExito),
+                SizedBox(width: 4),
+                Text(
+                  'Confirmadas',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 8,
+                  color: TemaPsicobloom.colorAdvertencia,
+                ),
+                SizedBox(width: 4),
+                Text(
+                  'Pendientes',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
         const Text(
           'Elige un día para consultar tus citas',
           textAlign: TextAlign.center,
@@ -915,6 +955,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   esHoy: esDiaSeleccionadoHoy,
                 ),
                 key: const Key('tituloDiaSeleccionadoInicioProfesional'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
@@ -923,29 +965,68 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               ),
             ),
             const SizedBox(width: 8),
-            Flexible(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Container(
-                  key: const Key('insigniaTotalConfirmadasDiaSeleccionado'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorFondoExito,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    totalDelDia == 1
-                        ? '1 cita confirmada'
-                        : '$totalDelDia citas confirmadas',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: TemaPsicobloom.colorExito,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      key: const Key('insigniaTotalConfirmadasDiaSeleccionado'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: TemaPsicobloom.colorFondoExito,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        totalDelDia == 1
+                            ? '1 cita confirmada'
+                            : '$totalDelDia citas confirmadas',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: TemaPsicobloom.colorExito,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (totalPendientesDelDia > 0) ...[
+                      const SizedBox(width: 6),
+                      InkWell(
+                        key: const Key(
+                          'insigniaTotalPendientesDiaSeleccionado',
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _irASolicitudes(
+                          filtro: FiltroEstadoCitaProfesional.pendientes,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: TemaPsicobloom.colorFondoAdvertencia,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            totalPendientesDelDia == 1
+                                ? '1 pendiente'
+                                : '$totalPendientesDelDia pendientes',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: TemaPsicobloom.colorAdvertencia,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -1126,6 +1207,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     final seleccionado = _esMismoDia(fechaDia, _fechaSeleccionadaInicio);
     final esHoy = _esMismoDia(fechaDia, hoyEcuador);
     final conteoConfirmadas = _obtenerCitasConfirmadasPorFecha(fechaDia).length;
+    final conteoPendientes = _obtenerCitasPendientesPorFecha(fechaDia).length;
 
     final Color colorFondo;
     final Color colorBorde;
@@ -1180,7 +1262,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       button: true,
       selected: seleccionado,
       label:
-          '${_abreviaturaDiaSemana(fechaDia)} ${fechaDia.day} de ${_nombreMesLargo(fechaDia.month)}, $conteoConfirmadas citas confirmadas',
+          '${_abreviaturaDiaSemana(fechaDia)} ${fechaDia.day} de ${_nombreMesLargo(fechaDia.month)}, $conteoConfirmadas citas confirmadas, $conteoPendientes pendientes',
       child: Material(
         color: colorFondo,
         borderRadius: BorderRadius.circular(11),
@@ -1213,24 +1295,60 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Container(
-                    key: Key('conteoConfirmadasDia_$fechaIso'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorFondoBadge,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '$conteoConfirmadas',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: colorTextoBadge,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        key: Key('conteoConfirmadasDia_$fechaIso'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5.5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorFondoBadge,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '$conteoConfirmadas',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: colorTextoBadge,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (conteoPendientes > 0) ...[
+                        const SizedBox(width: 2.5),
+                        Container(
+                          key: Key('conteoPendientesDia_$fechaIso'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: seleccionado
+                                ? TemaPsicobloom.colorFondoAdvertencia
+                                : (esDelMesVisible
+                                      ? TemaPsicobloom.colorFondoAdvertencia
+                                      : TemaPsicobloom.colorFondoAdvertencia
+                                            .withValues(alpha: 0.55)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$conteoPendientes',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: esDelMesVisible || seleccionado
+                                  ? TemaPsicobloom.colorAdvertencia
+                                  : TemaPsicobloom.colorAdvertencia.withValues(
+                                      alpha: 0.55,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

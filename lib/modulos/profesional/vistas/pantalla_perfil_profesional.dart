@@ -20,6 +20,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_avisos_telegram.dart
 import 'package:boom/modulos/profesional/servicios/servicio_cobro_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_perfil_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -529,19 +530,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   }
 
   void _mostrarSnackBar(String mensaje, {required bool esError}) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: esError
-            ? TemaPsicobloom.colorError
-            : TemaPsicobloom.colorExito,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Text(
-          mensaje,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-        ),
-      ),
+    AvisoTemporalBloom.mostrar(
+      context,
+      mensaje: mensaje,
+      tipo: esError ? TipoAvisoTemporal.error : TipoAvisoTemporal.exito,
     );
   }
 

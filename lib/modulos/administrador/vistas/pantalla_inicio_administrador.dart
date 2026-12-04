@@ -14,6 +14,7 @@ import 'package:boom/modulos/administrador/vistas/componentes_administracion.dar
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -50,6 +51,7 @@ class _PantallaInicioAdministradorState
   bool _estaCerrandoSesion = false;
   Map<String, ResumenAdelantoCita> _adelantosCitas = const {};
   String? _errorAdelantosAdmin;
+  String? _ultimoMensajeExitoMostrado;
 
   Future<void> _cargarResumenAdelantosAdmin() async {
     try {
@@ -106,9 +108,22 @@ class _PantallaInicioAdministradorState
   }
 
   void _actualizarVista() {
-    if (mounted) {
-      setState(() {});
+    if (!mounted) return;
+    final mensajeExitoActual = _controlador.mensajeExito;
+    if (mensajeExitoActual == null) {
+      _ultimoMensajeExitoMostrado = null;
+    } else if (mensajeExitoActual != _ultimoMensajeExitoMostrado) {
+      _ultimoMensajeExitoMostrado = mensajeExitoActual;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AvisoTemporalBloom.mostrarExito(
+          context,
+          mensaje: mensajeExitoActual,
+          clave: const Key('avisoExitoAdministrador'),
+        );
+      });
     }
+    setState(() {});
   }
 
   @override
@@ -139,6 +154,7 @@ class _PantallaInicioAdministradorState
 
   void _cambiarPestana(int nuevoIndice) {
     if (_indicePestana == nuevoIndice) return;
+    AvisoTemporalBloom.ocultarActual(context);
     _controlador.limpiarMensajes();
     setState(() => _indicePestana = nuevoIndice);
     if (!_debeCargar) return;
@@ -276,6 +292,247 @@ class _PantallaInicioAdministradorState
     }
   }
 
+  Future<void> _mostrarHistorialEstadoCuenta({
+    required String usuarioId,
+    required String nombreCuenta,
+    required String correoCuenta,
+  }) async {
+    Future<({List<RegistroEstadoCuentaAdmin> registros, String? error})>
+    cargarHistorial() async {
+      try {
+        final lista = await _controlador.consultarHistorialEstadoCuenta(
+          usuarioId: usuarioId,
+        );
+        return (registros: lista, error: null);
+      } catch (error) {
+        return (
+          registros: const <RegistroEstadoCuentaAdmin>[],
+          error: error.toString(),
+        );
+      }
+    }
+
+    var futuraCarga = cargarHistorial();
+
+    await showDialog<void>(
+      context: context,
+      builder: (contextoDialogo) => StatefulBuilder(
+        builder: (contextoEstado, actualizarEstado) => AlertDialog(
+          key: Key('dialogoHistorialEstadoCuenta_$usuarioId'),
+          backgroundColor: TemaPsicobloom.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.history_rounded, color: TemaPsicobloom.colorPrincipal),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Historial de estado de cuenta',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$nombreCuenta ($correoCuenta)',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: TemaPsicobloom.colorTexto,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child:
+                      FutureBuilder<
+                        ({
+                          List<RegistroEstadoCuentaAdmin> registros,
+                          String? error,
+                        })
+                      >(
+                        future: futuraCarga,
+                        builder: (contextoFuturo, snapshot) {
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: TemaPsicobloom.colorPrincipal,
+                                ),
+                              ),
+                            );
+                          }
+                          final resultado = snapshot.data;
+                          if (resultado == null || resultado.error != null) {
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  resultado?.error ?? 'No se pudo consultar el historial de estado de cuenta.',
+                                  style: const TextStyle(
+                                    color: TemaPsicobloom.colorError,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  key: const Key(
+                                    'botonReintentarHistorialCuenta',
+                                  ),
+                                  onPressed: () {
+                                    actualizarEstado(() {
+                                      futuraCarga = cargarHistorial();
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.refresh_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Reintentar'),
+                                ),
+                              ],
+                            );
+                          }
+                          final registros = resultado.registros;
+                          if (registros.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 16),
+                              child: Text(
+                                'Esta cuenta aún no registra eventos de desactivación ni reactivación.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: TemaPsicobloom.colorTextoSecundario,
+                                ),
+                              ),
+                            );
+                          }
+                          return ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 340),
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: registros.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (_, indice) {
+                                final item = registros[indice];
+                                final esReactivacion = item.esReactivacion;
+                                final colorEstado = esReactivacion
+                                    ? TemaPsicobloom.colorExito
+                                    : TemaPsicobloom.colorError;
+                                final colorFondo = esReactivacion
+                                    ? TemaPsicobloom.colorFondoExito
+                                    : TemaPsicobloom.colorFondoError;
+                                final fechaTexto = item.fechaEvento != null
+                                    ? _formatearFechaHoraEvento(
+                                        item.fechaEvento!,
+                                      )
+                                    : 'Fecha no disponible';
+
+                                return Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: TemaPsicobloom.colorFondo,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: TemaPsicobloom.colorBorde,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colorFondo,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              item.accion,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: colorEstado,
+                                              ),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Text(
+                                            fechaTexto,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: TemaPsicobloom
+                                                  .colorTextoSecundario,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Motivo: ${item.motivo}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: TemaPsicobloom.colorTexto,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Administrador: ${item.nombreAdministrador}',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: TemaPsicobloom
+                                              .colorTextoSecundario,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(contextoDialogo).pop(),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatearFechaHoraEvento(DateTime fechaUtc) {
+    final local = fechaUtc.toLocal();
+    final d = local.day.toString().padLeft(2, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final h = local.hour.toString().padLeft(2, '0');
+    final min = local.minute.toString().padLeft(2, '0');
+    return '$d/$m/${local.year} $h:$min';
+  }
+
   Future<void> _confirmarCambioEstadoCuenta({
     required String usuarioId,
     required String nombreCuenta,
@@ -345,6 +602,13 @@ class _PantallaInicioAdministradorState
                   actualizarEstado(
                     () => errorMotivo =
                         'Ingresa un motivo de al menos 5 caracteres.',
+                  );
+                  return;
+                }
+                if (limpio.length > 500) {
+                  actualizarEstado(
+                    () => errorMotivo =
+                        'El motivo no puede superar los 500 caracteres.',
                   );
                   return;
                 }
@@ -676,11 +940,6 @@ class _PantallaInicioAdministradorState
                 _construirBanner(
                   mensaje: _controlador.mensajeError!,
                   esError: true,
-                ),
-              if (_controlador.mensajeExito != null)
-                _construirBanner(
-                  mensaje: _controlador.mensajeExito!,
-                  esError: false,
                 ),
               Expanded(
                 child: IndexedStack(
@@ -1256,6 +1515,29 @@ class _PantallaInicioAdministradorState
                         ),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: Key('botonHistorialCuenta_${usuario.id}'),
+                        onPressed: _controlador.ocupado
+                            ? null
+                            : () => _mostrarHistorialEstadoCuenta(
+                                usuarioId: usuario.id,
+                                nombreCuenta: usuario.nombreCompleto,
+                                correoCuenta: usuario.correo,
+                              ),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                        ),
+                        icon: const Icon(Icons.history_rounded, size: 17),
+                        label: const Text('Ver historial de estado'),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1456,6 +1738,20 @@ class _PantallaInicioAdministradorState
                                 ? 'Desactivar cuenta'
                                 : 'Reactivar cuenta',
                           ),
+                        ),
+                        TextButton.icon(
+                          key: Key(
+                            'botonHistorialCuentaProf_${prof.idUsuario}',
+                          ),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _mostrarHistorialEstadoCuenta(
+                                  usuarioId: prof.idUsuario,
+                                  nombreCuenta: prof.nombreCompleto,
+                                  correoCuenta: prof.correo,
+                                ),
+                          icon: const Icon(Icons.history_rounded, size: 17),
+                          label: const Text('Historial'),
                         ),
                       ],
                     ),
