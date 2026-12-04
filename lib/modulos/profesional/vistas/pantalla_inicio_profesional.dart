@@ -21,8 +21,11 @@ import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart'
 import 'package:boom/modulos/profesional/vistas/pantalla_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
@@ -38,6 +41,8 @@ class PantallaInicioProfesional extends StatefulWidget {
   final ServicioUbicacionConsultorio? servicioUbicacion;
   final Widget? seccionPerfilExtendida;
   final int pestanaInicial;
+  final SelectorArchivosHorarios selectorArchivos;
+  final GuardadorArchivoExportacion guardadorArchivo;
 
   const PantallaInicioProfesional({
     super.key,
@@ -50,6 +55,10 @@ class PantallaInicioProfesional extends StatefulWidget {
     this.servicioUbicacion,
     this.seccionPerfilExtendida,
     this.pestanaInicial = 0,
+    this.selectorArchivos =
+        ServicioImportacionHorarios.seleccionarArchivosCsvOExcel,
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
   });
 
   @override
@@ -70,6 +79,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   late DateTime _ultimoHoyEcuadorConocido;
   late DateTime _fechaSeleccionadaInicio;
   late DateTime _mesVisibleInicio;
+  DateTime? _fechaEnfocadaAgenda;
 
   @override
   void initState() {
@@ -82,12 +92,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     )..addListener(_actualizarVista);
     _controladorDisponibilidad = ControladorDisponibilidadProfesional(
       servicio: widget.servicioDisponibilidad,
-    );
+    )..addListener(_actualizarVista);
 
     final hoyEcuador = _obtenerHoyEnEcuador();
     _ultimoHoyEcuadorConocido = hoyEcuador;
     _fechaSeleccionadaInicio = hoyEcuador;
-    _mesVisibleInicio = DateTime(hoyEcuador.year, hoyEcuador.month, 1);
+    _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      hoyEcuador,
+    );
 
     _cargarDatosInicialesResumen();
   }
@@ -96,6 +108,12 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _revisarActualizacionDeFechaActual(recargarCitas: true);
+      if (_indicePestana == 2 &&
+          _tieneServicioDisponibilidadDisponible &&
+          !_controladorDisponibilidad.estaCargando &&
+          !_controladorDisponibilidad.estaProcesandoAccion) {
+        unawaited(_controladorDisponibilidad.cargarHorarios());
+      }
     }
   }
 
@@ -116,7 +134,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       _ultimoHoyEcuadorConocido = hoyActual;
       if (estabaEnHoyAnterior) {
         _fechaSeleccionadaInicio = hoyActual;
-        _mesVisibleInicio = DateTime(hoyActual.year, hoyActual.month, 1);
+        _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+          hoyActual,
+        );
       }
       if (mounted) {
         setState(() {});
@@ -139,6 +159,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controladorCitas.removeListener(_actualizarVista);
+    _controladorDisponibilidad.removeListener(_actualizarVista);
     _controladorCitas.dispose();
     _controladorDisponibilidad.dispose();
     super.dispose();
@@ -158,6 +179,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   Future<void> _cargarDatosInicialesResumen() async {
     _revisarActualizacionDeFechaActual();
     unawaited(_cargarPerfilProfesionalDetalladoSiCorresponde());
+    if (_tieneServicioDisponibilidadDisponible &&
+        !_controladorDisponibilidad.estaCargando) {
+      unawaited(_controladorDisponibilidad.cargarHorarios());
+    }
     if (_tieneServicioCitasDisponible &&
         (_perfil.aprobacion == 'aprobado' || widget.servicioCitas != null)) {
       await _controladorCitas.cargarCitasPropias();
@@ -227,16 +252,38 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         !_controladorCitas.estaCargando) {
       unawaited(_controladorCitas.cargarCitasPropias());
     }
-    if (indiceNormalizado == 2 &&
+    if ((indiceNormalizado == 0 ||
+            indiceNormalizado == 2 ||
+            indiceNormalizado == 3) &&
         _tieneServicioDisponibilidadDisponible &&
-        !_controladorDisponibilidad.estaCargando) {
+        !_controladorDisponibilidad.estaCargando &&
+        !_controladorDisponibilidad.estaProcesandoAccion &&
+        (indiceNormalizado == 2 ||
+            !_controladorDisponibilidad.cargaInicialRealizada)) {
       unawaited(_controladorDisponibilidad.cargarHorarios());
     }
   }
 
   void _sincronizarAgendaTrasCambioCitas() {
     if (_tieneServicioDisponibilidadDisponible &&
-        !_controladorDisponibilidad.estaCargando) {
+        !_controladorDisponibilidad.estaCargando &&
+        !_controladorDisponibilidad.estaProcesandoAccion) {
+      unawaited(_controladorDisponibilidad.cargarHorarios());
+    }
+  }
+
+  void _irAAgenda({DateTime? fecha}) {
+    setState(() {
+      if (fecha != null) {
+        _fechaEnfocadaAgenda = HorarioDisponibilidad.normalizarFechaSoloDia(
+          fecha,
+        );
+      }
+      _indicePestana = 2;
+    });
+    if (_tieneServicioDisponibilidadDisponible &&
+        !_controladorDisponibilidad.estaCargando &&
+        !_controladorDisponibilidad.cargaInicialRealizada) {
       unawaited(_controladorDisponibilidad.cargarHorarios());
     }
   }
@@ -326,54 +373,36 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     return futurasConfirmadas.first;
   }
 
-  List<DateTime> _construirDiasCuadriculaMensual(DateTime mesVisible) {
-    final primerDiaMes = DateTime(mesVisible.year, mesVisible.month, 1);
-    final ultimoDiaMes = DateTime(mesVisible.year, mesVisible.month + 1, 0);
-    final diasPrevios = primerDiaMes.weekday - DateTime.monday;
-    final diasPosteriores = DateTime.sunday - ultimoDiaMes.weekday;
-    final inicioCuadricula = DateTime(
-      primerDiaMes.year,
-      primerDiaMes.month,
-      1 - diasPrevios,
-    );
-    final totalCeldas = diasPrevios + ultimoDiaMes.day + diasPosteriores;
-    return List<DateTime>.generate(
-      totalCeldas,
-      (indice) => DateTime(
-        inicioCuadricula.year,
-        inicioCuadricula.month,
-        inicioCuadricula.day + indice,
-      ),
-    );
-  }
-
-  void _cambiarMesInicio(int desplazamientoMeses) {
-    final nuevoMes = DateTime(
-      _mesVisibleInicio.year,
-      _mesVisibleInicio.month + desplazamientoMeses,
-      1,
+  void _cambiarMesInicio(DateTime nuevoMes) {
+    final mesNormalizado = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      nuevoMes,
     );
     final hoyEcuador = _obtenerHoyEnEcuador();
-    final ultimoDiaNuevoMes = DateTime(nuevoMes.year, nuevoMes.month + 1, 0);
 
     DateTime nuevoDiaSeleccionado;
-    if (hoyEcuador.year == nuevoMes.year &&
-        hoyEcuador.month == nuevoMes.month) {
+    if (mesNormalizado.year == hoyEcuador.year &&
+        mesNormalizado.month == hoyEcuador.month) {
       nuevoDiaSeleccionado = hoyEcuador;
     } else {
-      DateTime? primerDiaConCitas;
-      for (var dia = 1; dia <= ultimoDiaNuevoMes.day; dia++) {
-        final fecha = DateTime(nuevoMes.year, nuevoMes.month, dia);
-        if (_obtenerCitasConfirmadasPorFecha(fecha).isNotEmpty) {
-          primerDiaConCitas = fecha;
-          break;
-        }
-      }
-      nuevoDiaSeleccionado = primerDiaConCitas ?? nuevoMes;
+      final confirmadasMes =
+          _controladorCitas.citas
+              .where(
+                (c) =>
+                    c.esConfirmada &&
+                    c.fecha.year == mesNormalizado.year &&
+                    c.fecha.month == mesNormalizado.month,
+              )
+              .toList()
+            ..sort((a, b) => a.fechaIso.compareTo(b.fechaIso));
+      nuevoDiaSeleccionado = confirmadasMes.isNotEmpty
+          ? HorarioDisponibilidad.normalizarFechaSoloDia(
+              confirmadasMes.first.fecha,
+            )
+          : mesNormalizado;
     }
 
     setState(() {
-      _mesVisibleInicio = nuevoMes;
+      _mesVisibleInicio = mesNormalizado;
       _fechaSeleccionadaInicio = nuevoDiaSeleccionado;
     });
 
@@ -393,7 +422,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     _ultimoHoyEcuadorConocido = hoyEcuador;
     setState(() {
       _fechaSeleccionadaInicio = hoyEcuador;
-      _mesVisibleInicio = DateTime(hoyEcuador.year, hoyEcuador.month, 1);
+      _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        hoyEcuador,
+      );
     });
     if (cambioDeMes &&
         _tieneServicioCitasDisponible &&
@@ -410,7 +441,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         _mesVisibleInicio.month != normalizada.month;
     setState(() {
       _fechaSeleccionadaInicio = normalizada;
-      _mesVisibleInicio = DateTime(normalizada.year, normalizada.month, 1);
+      _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        normalizada,
+      );
     });
     if (cambioDeMes &&
         _tieneServicioCitasDisponible &&
@@ -555,7 +588,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       _ultimoHoyEcuadorConocido = hoyActual;
       if (estabaEnHoyAnterior) {
         _fechaSeleccionadaInicio = hoyActual;
-        _mesVisibleInicio = DateTime(hoyActual.year, hoyActual.month, 1);
+        _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+          hoyActual,
+        );
       }
     }
 
@@ -622,9 +657,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       case 2:
         return PantallaDisponibilidadProfesional(
           controlador: _controladorDisponibilidad,
+          controladorCitas: _controladorCitas,
+          nombreProfesional: _perfil.nombreCompleto,
+          fechaInicialEnfocada: _fechaEnfocadaAgenda,
           estaPendienteAprobacion: perfilValido.aprobacion != 'aprobado',
           esVistaIntegrada: true,
           alIrASolicitudes: () => _irASolicitudes(),
+          selectorArchivos: widget.selectorArchivos,
+          guardadorArchivo: widget.guardadorArchivo,
         );
       case 3:
         return PantallaPerfilProfesional(
@@ -638,6 +678,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               const RepositorioEspecialidadesSupabase(),
           servicioUbicacion:
               widget.servicioUbicacion ?? const ServicioUbicacionConsultorio(),
+          controladorDisponibilidad: _controladorDisponibilidad,
+          controladorCitas: _controladorCitas,
+          selectorArchivos: widget.selectorArchivos,
+          guardadorArchivo: widget.guardadorArchivo,
+          alIrAAgendaConFecha: (fecha) => _irAAgenda(fecha: fecha),
           esVistaIntegrada: true,
           alActualizarPerfil: _sincronizarPerfilActualizado,
           alCerrarSesion: _cerrarSesion,
@@ -855,9 +900,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     );
   }
 
-  /// 4, 5 y 6. CALENDARIO MENSUAL DE CITAS, TARJETAS CONFIRMADAS Y DIAS SIN CITAS.
+  /// 4, 5 y 6. CALENDARIO MENSUAL DE CITAS E INTEGRACION CON AGENDA Y SOLICITUDES.
   Widget _construirSeccionCalendarioMensual(PerfilUsuario perfil) {
-    final diasCuadricula = _construirDiasCuadriculaMensual(_mesVisibleInicio);
     final hoyEcuador = _obtenerHoyEnEcuador();
     final esDiaSeleccionadoHoy = _esMismoDia(
       _fechaSeleccionadaInicio,
@@ -869,27 +913,130 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     final citasPendientesDelDia = _obtenerCitasPendientesPorFecha(
       _fechaSeleccionadaInicio,
     );
+    final horariosDisponiblesDelDia = _controladorDisponibilidad
+        .contarDisponiblesEnFecha(_fechaSeleccionadaInicio);
     final totalDelDia = citasConfirmadasDelDia.length;
     final totalPendientesDelDia = citasPendientesDelDia.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Tu calendario',
-          key: Key('tituloTuCalendarioProfesional'),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorPrincipalOscuro,
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Tu calendario',
+                key: Key('tituloTuCalendarioProfesional'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('botonIrAAgendaDesdeInicioProfesional'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => _irAAgenda(fecha: _fechaSeleccionadaInicio),
+              icon: const Icon(Icons.edit_calendar_outlined, size: 17),
+              label: const Text(
+                'Ir a Agenda',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
-        _construirBarraMesInicio(),
-        const SizedBox(height: 10),
-        _construirCuadriculaCalendarioMensual(
-          diasCuadricula: diasCuadricula,
-          hoyEcuador: hoyEcuador,
+        const SizedBox(height: 8),
+        CalendarioMensualBloom(
+          claveContenedor: const Key('calendarioMensualInicioProfesional'),
+          claveBarraNavegacion: const Key('barraSelectorMesInicioProfesional'),
+          claveBotonMesAnterior: const Key('botonMesAnteriorInicioProfesional'),
+          claveBotonMesSiguiente: const Key(
+            'botonMesSiguienteInicioProfesional',
+          ),
+          claveBotonHoy: const Key('botonHoyInicioProfesional'),
+          claveTextoMes: const Key('textoMesVisibleInicioProfesional'),
+          prefijoClaveDia: 'selectorDiaInicioProfesional',
+          mesVisible: _mesVisibleInicio,
+          fechaSeleccionada: _fechaSeleccionadaInicio,
+          fechaHoy: hoyEcuador,
+          compacto: true,
+          alSeleccionarFecha: _seleccionarDiaInicio,
+          alCambiarMes: _cambiarMesInicio,
+          alIrAHoy: _irAHoyInicio,
+          constructorEstadoDia: (fechaDia) {
+            final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+            final confirmadas = _obtenerCitasConfirmadasPorFecha(fechaDia)
+                .length;
+            final pendientes = _obtenerCitasPendientesPorFecha(fechaDia).length;
+            final disponibles = _controladorDisponibilidad
+                .contarDisponiblesEnFecha(fechaDia);
+            final esNoLab = _controladorDisponibilidad.esDiaNoLaborable(
+              fechaDia,
+            );
+
+            final indicadores = <IndicadorDiaCalendario>[
+              if (confirmadas > 0)
+                IndicadorDiaCalendario(
+                  color: TemaPsicobloom.colorExito,
+                  etiquetaSemantica: confirmadas == 1
+                      ? '1 cita confirmada'
+                      : '$confirmadas citas confirmadas',
+                  cantidad: confirmadas,
+                ),
+              if (pendientes > 0)
+                IndicadorDiaCalendario(
+                  color: TemaPsicobloom.colorAdvertencia,
+                  etiquetaSemantica: pendientes == 1
+                      ? '1 solicitud pendiente'
+                      : '$pendientes solicitudes pendientes',
+                  cantidad: pendientes,
+                ),
+              if (disponibles > 0)
+                IndicadorDiaCalendario(
+                  color: TemaPsicobloom.colorPrincipal,
+                  etiquetaSemantica: disponibles == 1
+                      ? '1 turno disponible'
+                      : '$disponibles turnos disponibles',
+                  cantidad: disponibles,
+                ),
+            ];
+
+            return EstadoCeldaCalendario(
+              indicadores: indicadores,
+              contadorPrincipal: confirmadas > 0 ? confirmadas : null,
+              claveContador: confirmadas > 0
+                  ? Key('conteoConfirmadasDia_$fechaIso')
+                  : null,
+              contadorSecundario: pendientes > 0 ? pendientes : null,
+              claveContadorSecundario: pendientes > 0
+                  ? Key('conteoPendientesDia_$fechaIso')
+                  : null,
+              colorFondoContadorSecundario:
+                  TemaPsicobloom.colorFondoAdvertencia,
+              colorTextoContadorSecundario: TemaPsicobloom.colorAdvertencia,
+              esNoLaborable: esNoLab,
+              destacado: confirmadas > 0,
+            );
+          },
+          itemsLeyenda: const <ItemLeyendaCalendario>[
+            ItemLeyendaCalendario(
+              color: TemaPsicobloom.colorExito,
+              etiqueta: 'Confirmadas',
+            ),
+            ItemLeyendaCalendario(
+              color: TemaPsicobloom.colorAdvertencia,
+              etiqueta: 'Pendientes',
+            ),
+            ItemLeyendaCalendario(
+              color: TemaPsicobloom.colorPrincipal,
+              etiqueta: 'Turnos libres',
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         const Wrap(
@@ -936,7 +1083,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         ),
         const SizedBox(height: 4),
         const Text(
-          'Elige un día para consultar tus citas',
+          'Elige cualquier día del mes para ver citas, solicitudes y horarios',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
@@ -1037,324 +1184,97 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           perfil: perfil,
           citasConfirmadasDelDia: citasConfirmadasDelDia,
         ),
+        const SizedBox(height: 10),
+        _construirBarraIntegracionDiaInicio(
+          horariosDisponibles: horariosDisponiblesDelDia,
+          pendientesDelDia: citasPendientesDelDia.length,
+        ),
       ],
     );
   }
 
-  Widget _construirBarraMesInicio() {
+  Widget _construirBarraIntegracionDiaInicio({
+    required int horariosDisponibles,
+    required int pendientesDelDia,
+  }) {
     return Container(
-      key: const Key('barraSelectorMesInicioProfesional'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      key: const Key('barraIntegracionDiaInicioProfesional'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: TemaPsicobloom.colorBorde),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
         children: [
-          IconButton(
-            key: const Key('botonMesAnteriorInicioProfesional'),
-            tooltip: 'Mes anterior',
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-            onPressed: () => _cambiarMesInicio(-1),
-            icon: const Icon(
-              Icons.chevron_left_rounded,
-              color: TemaPsicobloom.colorPrincipalOscuro,
-              size: 22,
-            ),
-          ),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.event_note_rounded,
+                size: 16,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
                 child: Text(
-                  _formatearMesYAnio(_mesVisibleInicio),
-                  key: const Key('textoMesAnioInicioProfesional'),
-                  textAlign: TextAlign.center,
+                  horariosDisponibles == 1
+                      ? '1 turno libre ese día'
+                      : '$horariosDisponibles turnos libres ese día',
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                     color: TemaPsicobloom.colorTexto,
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-          IconButton(
-            key: const Key('botonMesSiguienteInicioProfesional'),
-            tooltip: 'Mes siguiente',
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-            onPressed: () => _cambiarMesInicio(1),
-            icon: const Icon(
-              Icons.chevron_right_rounded,
-              color: TemaPsicobloom.colorPrincipalOscuro,
-              size: 22,
-            ),
-          ),
-          Container(
-            width: 1,
-            height: 22,
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            color: TemaPsicobloom.colorBorde,
-          ),
-          Material(
-            color: TemaPsicobloom.colorFondoExito,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              key: const Key('botonHoyInicioProfesional'),
-              borderRadius: BorderRadius.circular(10),
-              onTap: _irAHoyInicio,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Text(
-                  'Hoy',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorExito,
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (pendientesDelDia > 0)
+                TextButton(
+                  key: const Key('botonRevisarPendientesDiaInicio'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
+                  onPressed: () => _irASolicitudes(
+                    filtro: FiltroEstadoCitaProfesional.pendientes,
+                  ),
+                  child: Text(
+                    'Pendientes ($pendientesDelDia)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: TemaPsicobloom.colorAdvertencia,
+                    ),
+                  ),
+                ),
+              TextButton(
+                key: const Key('botonAbrirDiaEnAgendaInicio'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => _irAAgenda(fecha: _fechaSeleccionadaInicio),
+                child: const Text(
+                  'Gestionar horarios',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
-            ),
+            ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _construirCuadriculaCalendarioMensual({
-    required List<DateTime> diasCuadricula,
-    required DateTime hoyEcuador,
-  }) {
-    const encabezadosDias = <String>[
-      'Lun',
-      'Mar',
-      'Mié',
-      'Jue',
-      'Vie',
-      'Sáb',
-      'Dom',
-    ];
-    final totalSemanas = diasCuadricula.length ~/ 7;
-
-    return Container(
-      key: const Key('cuadriculaCalendarioMensualProfesional'),
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-      decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: List<Widget>.generate(encabezadosDias.length, (indice) {
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      encabezadosDias[indice],
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: TemaPsicobloom.colorTextoSecundario,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-          for (var semana = 0; semana < totalSemanas; semana++) ...[
-            if (semana > 0) const SizedBox(height: 4),
-            Row(
-              children: List<Widget>.generate(7, (columna) {
-                final fechaDia = diasCuadricula[(semana * 7) + columna];
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: columna < 6 ? 4 : 0),
-                    child: _construirCeldaDiaCalendario(
-                      fechaDia: fechaDia,
-                      hoyEcuador: hoyEcuador,
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _construirCeldaDiaCalendario({
-    required DateTime fechaDia,
-    required DateTime hoyEcuador,
-  }) {
-    final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
-    final esDelMesVisible =
-        fechaDia.year == _mesVisibleInicio.year &&
-        fechaDia.month == _mesVisibleInicio.month;
-    final seleccionado = _esMismoDia(fechaDia, _fechaSeleccionadaInicio);
-    final esHoy = _esMismoDia(fechaDia, hoyEcuador);
-    final conteoConfirmadas = _obtenerCitasConfirmadasPorFecha(fechaDia).length;
-    final conteoPendientes = _obtenerCitasPendientesPorFecha(fechaDia).length;
-
-    final Color colorFondo;
-    final Color colorBorde;
-    final double anchoBorde;
-    final Color colorNumero;
-
-    if (seleccionado) {
-      colorFondo = TemaPsicobloom.colorPrincipal;
-      colorBorde = TemaPsicobloom.colorPrincipal;
-      anchoBorde = 1.2;
-      colorNumero = Colors.white;
-    } else if (esHoy) {
-      colorFondo = TemaPsicobloom.colorLavanda.withValues(alpha: 0.55);
-      colorBorde = TemaPsicobloom.colorPrincipal;
-      anchoBorde = 1.4;
-      colorNumero = TemaPsicobloom.colorPrincipalOscuro;
-    } else if (!esDelMesVisible) {
-      colorFondo = Colors.transparent;
-      colorBorde = Colors.transparent;
-      anchoBorde = 1.0;
-      colorNumero = TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.42);
-    } else {
-      colorFondo = TemaPsicobloom.colorFondo.withValues(alpha: 0.45);
-      colorBorde = conteoConfirmadas > 0
-          ? TemaPsicobloom.colorBorde
-          : Colors.transparent;
-      anchoBorde = 1.0;
-      colorNumero = TemaPsicobloom.colorTexto;
-    }
-
-    final Color colorFondoBadge;
-    final Color colorTextoBadge;
-    if (seleccionado) {
-      colorFondoBadge = Colors.white;
-      colorTextoBadge = TemaPsicobloom.colorPrincipalOscuro;
-    } else if (!esDelMesVisible) {
-      colorFondoBadge = conteoConfirmadas > 0
-          ? TemaPsicobloom.colorFondoExito.withValues(alpha: 0.55)
-          : TemaPsicobloom.colorBorde.withValues(alpha: 0.28);
-      colorTextoBadge = conteoConfirmadas > 0
-          ? TemaPsicobloom.colorExito.withValues(alpha: 0.55)
-          : TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.45);
-    } else if (conteoConfirmadas > 0) {
-      colorFondoBadge = TemaPsicobloom.colorFondoExito;
-      colorTextoBadge = TemaPsicobloom.colorExito;
-    } else {
-      colorFondoBadge = TemaPsicobloom.colorBorde.withValues(alpha: 0.42);
-      colorTextoBadge = TemaPsicobloom.colorTextoSecundario;
-    }
-
-    return Semantics(
-      button: true,
-      selected: seleccionado,
-      label:
-          '${_abreviaturaDiaSemana(fechaDia)} ${fechaDia.day} de ${_nombreMesLargo(fechaDia.month)}, $conteoConfirmadas citas confirmadas, $conteoPendientes pendientes',
-      child: Material(
-        color: colorFondo,
-        borderRadius: BorderRadius.circular(11),
-        child: InkWell(
-          key: Key('selectorDiaInicioProfesional_$fechaIso'),
-          borderRadius: BorderRadius.circular(11),
-          onTap: () => _seleccionarDiaInicio(fechaDia),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: colorBorde, width: anchoBorde),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${fechaDia.day}',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: (seleccionado || esHoy)
-                          ? FontWeight.bold
-                          : FontWeight.w600,
-                      color: colorNumero,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        key: Key('conteoConfirmadasDia_$fechaIso'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5.5,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorFondoBadge,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$conteoConfirmadas',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: colorTextoBadge,
-                          ),
-                        ),
-                      ),
-                      if (conteoPendientes > 0) ...[
-                        const SizedBox(width: 2.5),
-                        Container(
-                          key: Key('conteoPendientesDia_$fechaIso'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: seleccionado
-                                ? TemaPsicobloom.colorFondoAdvertencia
-                                : (esDelMesVisible
-                                      ? TemaPsicobloom.colorFondoAdvertencia
-                                      : TemaPsicobloom.colorFondoAdvertencia
-                                            .withValues(alpha: 0.55)),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '$conteoPendientes',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: esDelMesVisible || seleccionado
-                                  ? TemaPsicobloom.colorAdvertencia
-                                  : TemaPsicobloom.colorAdvertencia.withValues(
-                                      alpha: 0.55,
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1885,19 +1805,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     return 'Profesional';
   }
 
-  String _abreviaturaDiaSemana(DateTime fecha) {
-    const abreviaturas = <int, String>{
-      DateTime.monday: 'Lun',
-      DateTime.tuesday: 'Mar',
-      DateTime.wednesday: 'Mié',
-      DateTime.thursday: 'Jueves' == '' ? '' : 'Jue',
-      DateTime.friday: 'Vie',
-      DateTime.saturday: 'Sáb',
-      DateTime.sunday: 'Dom',
-    };
-    return abreviaturas[fecha.weekday] ?? '';
-  }
-
   String _nombreDiaSemana(DateTime fecha) {
     const nombres = <int, String>{
       DateTime.monday: 'Lunes',
@@ -1927,16 +1834,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       12: 'diciembre',
     };
     return meses[mes] ?? '';
-  }
-
-  String _formatearMesYAnio(DateTime mes) {
-    final nombreMes = _nombreMesLargo(mes.month);
-    if (nombreMes.isEmpty) {
-      return '${mes.year}';
-    }
-    final capitalizado =
-        '${nombreMes[0].toUpperCase()}${nombreMes.substring(1)}';
-    return '$capitalizado ${mes.year}';
   }
 
   String _formatearTituloDiaSeleccionado(

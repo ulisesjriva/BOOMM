@@ -14,7 +14,11 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
+import 'package:boom/modulos/profesional/controladores/controlador_citas_profesional.dart';
+import 'package:boom/modulos/profesional/controladores/controlador_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_perfil_profesional.dart';
+import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
+import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/modulos/profesional/modelos/perfil_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_avisos_telegram.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_cobro_profesional.dart';
@@ -23,6 +27,9 @@ import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultori
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
@@ -47,6 +54,11 @@ class PantallaPerfilProfesional extends StatefulWidget {
   final ValueChanged<PerfilProfesional>? alActualizarPerfil;
   final VoidCallback? alCerrarSesion;
   final bool estaCerrandoSesion;
+  final ControladorDisponibilidadProfesional? controladorDisponibilidad;
+  final ControladorCitasProfesional? controladorCitas;
+  final SelectorArchivosHorarios selectorArchivos;
+  final GuardadorArchivoExportacion guardadorArchivo;
+  final ValueChanged<DateTime?>? alIrAAgendaConFecha;
 
   const PantallaPerfilProfesional({
     super.key,
@@ -64,6 +76,13 @@ class PantallaPerfilProfesional extends StatefulWidget {
     this.alActualizarPerfil,
     this.alCerrarSesion,
     this.estaCerrandoSesion = false,
+    this.controladorDisponibilidad,
+    this.controladorCitas,
+    this.selectorArchivos =
+        ServicioImportacionHorarios.seleccionarArchivosCsvOExcel,
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
+    this.alIrAAgendaConFecha,
   });
 
   @override
@@ -91,6 +110,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   late final TextEditingController _controladorNumeroCuentaReferencia;
 
   late final ControladorPerfilProfesional _controlador;
+  ControladorDisponibilidadProfesional? _controladorDisponibilidadPropio;
+  bool _estaGestionandoArchivosHorarios = false;
   bool _requiereAdelanto = false;
   bool _buscandoDireccion = false;
   List<DireccionGeoapify> _direccionesEncontradas = const [];
@@ -234,10 +255,19 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     }
   }
 
+  ControladorDisponibilidadProfesional get _controladorDisponibilidadEfectivo {
+    if (widget.controladorDisponibilidad != null) {
+      return widget.controladorDisponibilidad!;
+    }
+    return _controladorDisponibilidadPropio ??=
+        ControladorDisponibilidadProfesional();
+  }
+
   @override
   void dispose() {
     _controlador.removeListener(_sincronizarVista);
     _controlador.dispose();
+    _controladorDisponibilidadPropio?.dispose();
     _controladorNombre.dispose();
     _controladorApellido.dispose();
     _controladorRegistro.dispose();
@@ -529,6 +559,154 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     );
   }
 
+  Future<void> _importarArchivosHorariosDesdePerfil() async {
+    if (_estaGestionandoArchivosHorarios) return;
+    setState(() => _estaGestionandoArchivosHorarios = true);
+    try {
+      final archivos = await widget.selectorArchivos();
+      if (archivos.isEmpty || !mounted) {
+        return;
+      }
+
+      final controladorDisp = _controladorDisponibilidadEfectivo;
+      final resultado = await controladorDisp.importarHorariosDesdeArchivos(
+        archivos,
+      );
+      if (!mounted) return;
+
+      final fechaPrimera = resultado.horariosNuevos.isNotEmpty
+          ? HorarioDisponibilidad.normalizarFechaSoloDia(
+              resultado.horariosNuevos.first.fecha,
+            )
+          : null;
+
+      // Detiene el indicador de carga antes de abrir el resumen modal
+      setState(() => _estaGestionandoArchivosHorarios = false);
+
+      await DialogosArchivosAgendaBloom.mostrarResumenImportacion(
+        context: context,
+        resultado: resultado,
+        alIrAAgenda: widget.alIrAAgendaConFecha != null
+            ? () => widget.alIrAAgendaConFecha!(fechaPrimera)
+            : null,
+      );
+    } catch (_) {
+      if (mounted) {
+        _mostrarSnackBar(
+          'No se pudieron procesar los archivos seleccionados. Verifica que sean CSV o Excel (.xlsx).',
+          esError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _estaGestionandoArchivosHorarios = false);
+      }
+    }
+  }
+
+  Future<void> _descargarPlantillaHorariosDesdePerfil() async {
+    if (_estaGestionandoArchivosHorarios) return;
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoPlantilla(
+          context: context,
+        );
+    if (formato == null || !mounted) return;
+
+    setState(() => _estaGestionandoArchivosHorarios = true);
+    try {
+      final plantilla = ServicioExportacionAgendaCitas.generarPlantillaHorarios(
+        formato: formato,
+        referenciaEcuador: _controladorDisponibilidadEfectivo.ahoraEnEcuador,
+      );
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: plantilla.nombreArchivo,
+        bytes: plantilla.bytes,
+        tipoMime: plantilla.formato.tipoMime,
+        tituloDialogo: 'Guardar plantilla de horarios',
+      );
+      if (mounted && ruta != null) {
+        _mostrarSnackBar(
+          'Plantilla ${plantilla.formato.nombreCorto} guardada (${plantilla.nombreArchivo}).',
+          esError: false,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _mostrarSnackBar(
+          'No se pudo guardar la plantilla en tu dispositivo.',
+          esError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _estaGestionandoArchivosHorarios = false);
+      }
+    }
+  }
+
+  Future<void> _exportarHorariosDesdePerfil() async {
+    if (_estaGestionandoArchivosHorarios) return;
+    final controladorDisp = _controladorDisponibilidadEfectivo;
+    if (!controladorDisp.cargaInicialRealizada &&
+        !controladorDisp.estaCargando &&
+        widget.controladorDisponibilidad != null) {
+      await controladorDisp.cargarHorarios();
+    }
+    if (!mounted) return;
+
+    final citasActuales =
+        widget.controladorCitas?.citas ?? const <CitaProfesional>[];
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
+          context: context,
+          titulo: 'Descargar mis horarios y citas',
+          subtitulo: 'Archivo sincronizado con tus turnos vigentes y citas actualizadas.',
+          totalRegistros: controladorDisp.horarios.length,
+          prefijoClaveOpcion: 'opcionExportarPerfilProfesional',
+        );
+    if (formato == null || !mounted) return;
+
+    setState(() => _estaGestionandoArchivosHorarios = true);
+    try {
+      final nombreProf =
+          '${_controladorNombre.text.trim()} ${_controladorApellido.text.trim()}'
+              .trim();
+      final archivo = ServicioExportacionAgendaCitas.generarReporteProfesional(
+        formato: formato,
+        horarios: controladorDisp.horarios,
+        citas: citasActuales,
+        diasNoLaborables: controladorDisp.mapaDiasNoLaborables,
+        nombreProfesional: nombreProf.isNotEmpty
+            ? nombreProf
+            : (_controlador.perfil?.nombreCompleto ?? 'Profesional PsicoBloom'),
+        referenciaEcuador: controladorDisp.ahoraEnEcuador,
+      );
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: 'Guardar reporte de horarios y citas',
+      );
+      if (mounted && ruta != null) {
+        _mostrarSnackBar(
+          'Archivo ${archivo.formato.nombreCorto} descargado (${archivo.nombreArchivo}).',
+          esError: false,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _mostrarSnackBar(
+          'No se pudo exportar tu archivo de horarios.',
+          esError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _estaGestionandoArchivosHorarios = false);
+      }
+    }
+  }
+
   void _mostrarSnackBar(String mensaje, {required bool esError}) {
     AvisoTemporalBloom.mostrar(
       context,
@@ -634,6 +812,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       icon: const Icon(Icons.visibility_outlined),
                       label: const Text('Previsualizar perfil público'),
                     ),
+                    const SizedBox(height: 18),
+                    _construirSeccionArchivosHorariosProfesional(),
                     const SizedBox(height: 18),
                     _construirSeccionCobroYAdelantos(),
                     if (widget.alCerrarSesion != null) ...[
@@ -1915,6 +2095,168 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _construirSeccionArchivosHorariosProfesional() {
+    final controladorDisp = widget.controladorDisponibilidad;
+    final controladorCitas = widget.controladorCitas;
+    final ocupado =
+        _estaGestionandoArchivosHorarios ||
+        (controladorDisp?.estaProcesandoAccion ?? false);
+
+    Widget construirContenido(int totalHorarios, int totalCitas) {
+      return Container(
+        key: const Key('seccionPerfil_horariosArchivos'),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: TemaPsicobloom.colorSuperficie,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: TemaPsicobloom.colorBorde),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(
+                  Icons.calendar_month_rounded,
+                  size: 20,
+                  color: TemaPsicobloom.colorPrincipal,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Carga masiva y descarga de horarios',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Importa uno o varios archivos CSV o Excel (.xlsx) para integrarlos automáticamente en tu calendario mensual, o descarga tus horarios actualizados en Excel, CSV o PDF.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: TemaPsicobloom.colorTextoSecundario,
+                height: 1.35,
+              ),
+            ),
+            if (controladorDisp != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: TemaPsicobloom.colorFondo,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.sync_rounded,
+                      size: 16,
+                      color: TemaPsicobloom.colorExito,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Estado actual sincronizado: $totalHorarios horario(s) · $totalCitas cita(s)',
+                        key: const Key('resumenSincronizadoHorariosPerfil'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              key: const Key('botonImportarHorariosPerfilProfesional'),
+              onPressed: ocupado ? null : _importarArchivosHorariosDesdePerfil,
+              icon: ocupado
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.upload_file_rounded, size: 19),
+              label: Text(
+                ocupado
+                    ? 'Procesando archivos...'
+                    : 'Subir archivos CSV o Excel (múltiples)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('botonPlantillaHorariosPerfilProfesional'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: ocupado
+                        ? null
+                        : _descargarPlantillaHorariosDesdePerfil,
+                    icon: const Icon(Icons.file_present_outlined, size: 18),
+                    label: const Text('Plantilla'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('botonExportarHorariosPerfilProfesional'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: ocupado ? null : _exportarHorariosDesdePerfil,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Descargar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (controladorDisp == null && controladorCitas == null) {
+      return construirContenido(0, 0);
+    }
+
+    final escuchables = <Listenable>[?controladorDisp, ?controladorCitas];
+    return AnimatedBuilder(
+      animation: Listenable.merge(escuchables),
+      builder: (_, _) => construirContenido(
+        controladorDisp?.horarios.length ?? 0,
+        controladorCitas?.citas.length ?? 0,
       ),
     );
   }

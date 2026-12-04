@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+
 import '../modelos/horario_disponibilidad.dart';
 import '../servicios/servicio_disponibilidad_profesional.dart';
 
@@ -15,6 +17,7 @@ class ControladorDisponibilidadProfesional extends ChangeNotifier {
       const <String, DiaNoLaborableProfesional>{};
   bool _estaCargando = false;
   bool _estaProcesandoAccion = false;
+  bool _cargaInicialRealizada = false;
   String? _mensajeError;
   String? _mensajeExito;
   bool _fueDisposed = false;
@@ -25,8 +28,13 @@ class ControladorDisponibilidadProfesional extends ChangeNotifier {
       List<DiaNoLaborableProfesional>.unmodifiable(
         _diasNoLaborablesPorFecha.values,
       );
+  Map<String, DiaNoLaborableProfesional> get mapaDiasNoLaborables =>
+      Map<String, DiaNoLaborableProfesional>.unmodifiable(
+        _diasNoLaborablesPorFecha,
+      );
   bool get estaCargando => _estaCargando;
   bool get estaProcesandoAccion => _estaProcesandoAccion;
+  bool get cargaInicialRealizada => _cargaInicialRealizada;
   String? get mensajeError => _mensajeError;
   String? get mensajeExito => _mensajeExito;
   bool get tieneHorarios => _horarios.isNotEmpty;
@@ -65,6 +73,24 @@ class ControladorDisponibilidadProfesional extends ChangeNotifier {
     return horariosPorFecha(fecha)
         .where((horario) => horario.esReservada)
         .length;
+  }
+
+  /// Devuelve los horarios pertenecientes al mes y año de [mesReferencia].
+  List<HorarioDisponibilidad> horariosPorMes(DateTime mesReferencia) {
+    return _horarios
+        .where(
+          (horario) =>
+              horario.fecha.year == mesReferencia.year &&
+              horario.fecha.month == mesReferencia.month,
+        )
+        .toList(growable: false);
+  }
+
+  /// Devuelve los horarios eliminables (sin reserva ni cita vinculada) de [fecha].
+  List<HorarioDisponibilidad> horariosEliminablesPorFecha(DateTime fecha) {
+    return horariosPorFecha(fecha)
+        .where((horario) => horario.puedeEliminar)
+        .toList(growable: false);
   }
 
   void limpiarMensajes() {
@@ -248,6 +274,7 @@ class ControladorDisponibilidadProfesional extends ChangeNotifier {
       }
       _horarios = _ordenarHorarios(lista);
       _diasNoLaborablesPorFecha = mapaNoLaborables;
+      _cargaInicialRealizada = true;
       return true;
     } on ErrorDisponibilidadProfesional catch (error) {
       if (!_fueDisposed) {
@@ -631,7 +658,10 @@ class ControladorDisponibilidadProfesional extends ChangeNotifier {
       }
       _horarios = _ordenarHorarios(
         _horarios
-            .where((item) => item.idDisponibilidad != idLimpio)
+            .where(
+              (item) =>
+                  item.idDisponibilidad.toLowerCase() != idLimpio.toLowerCase(),
+            )
             .toList(growable: false),
       );
       _mensajeExito = actual != null
@@ -648,6 +678,238 @@ class ControladorDisponibilidadProfesional extends ChangeNotifier {
         _mensajeError = 'No se pudo eliminar el horario seleccionado. Inténtalo nuevamente.';
       }
       return false;
+    } finally {
+      if (!_fueDisposed) {
+        _estaProcesandoAccion = false;
+        _notificarSeguro();
+      }
+    }
+  }
+
+  /// Elimina en bloque todos los horarios libres (sin reservas ni historial) de [fecha].
+  Future<int> eliminarHorariosLibresEnFecha(DateTime fecha) async {
+    if (_estaProcesandoAccion) {
+      return 0;
+    }
+
+    final candidatos = horariosEliminablesPorFecha(fecha);
+    if (candidatos.isEmpty) {
+      _mensajeError = 'No hay horarios libres sin citas vinculadas para eliminar en esa fecha.';
+      _mensajeExito = null;
+      _notificarSeguro();
+      return 0;
+    }
+
+    _estaProcesandoAccion = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notificarSeguro();
+
+    final idsEliminados = <String>{};
+    String? primerError;
+
+    try {
+      for (final horario in candidatos) {
+        try {
+          await _servicio.eliminarHorarioPropio(horario.idDisponibilidad);
+          idsEliminados.add(horario.idDisponibilidad.toLowerCase());
+        } on ErrorDisponibilidadProfesional catch (error) {
+          primerError ??= error.mensaje;
+        } catch (_) {
+          primerError ??= 'No se pudieron eliminar algunos horarios de la fecha seleccionada.';
+        }
+      }
+
+      if (_fueDisposed) {
+        return idsEliminados.length;
+      }
+
+      if (idsEliminados.isNotEmpty) {
+        _horarios = _ordenarHorarios(
+          _horarios
+              .where(
+                (item) => !idsEliminados.contains(
+                  item.idDisponibilidad.toLowerCase(),
+                ),
+              )
+              .toList(growable: false),
+        );
+      }
+
+      final fechaLegible = HorarioDisponibilidad.formatearFechaLegible(fecha);
+      if (idsEliminados.isNotEmpty && primerError == null) {
+        _mensajeExito =
+            'Se eliminaron ${idsEliminados.length} horario(s) del $fechaLegible correctamente.';
+      } else if (idsEliminados.isNotEmpty && primerError != null) {
+        _mensajeExito =
+            'Se eliminaron ${idsEliminados.length} horario(s) del $fechaLegible.';
+        _mensajeError = primerError;
+      } else {
+        _mensajeError =
+            primerError ??
+            'No se pudo eliminar ningún horario en $fechaLegible.';
+      }
+      return idsEliminados.length;
+    } finally {
+      if (!_fueDisposed) {
+        _estaProcesandoAccion = false;
+        _notificarSeguro();
+      }
+    }
+  }
+
+  /// Procesa e integra automaticamente varios archivos `.csv` o `.xlsx` en la agenda.
+  Future<ResultadoImportacionHorarios> importarHorariosDesdeArchivos(
+    List<ArchivoHorarioEntrada> archivos,
+  ) async {
+    if (archivos.isEmpty) {
+      return const ResultadoImportacionHorarios(
+        archivosProcesados: 0,
+        horariosCreados: 0,
+        horariosOmitidos: 0,
+        horariosNuevos: <HorarioDisponibilidad>[],
+        incidencias: <IncidenciaImportacionHorario>[],
+      );
+    }
+
+    if (!_cargaInicialRealizada && !_estaCargando) {
+      await cargarHorarios();
+    }
+
+    if (_estaProcesandoAccion) {
+      return ResultadoImportacionHorarios(
+        archivosProcesados: archivos.length,
+        horariosCreados: 0,
+        horariosOmitidos: 0,
+        horariosNuevos: const <HorarioDisponibilidad>[],
+        incidencias: const <IncidenciaImportacionHorario>[
+          IncidenciaImportacionHorario(
+            nombreArchivo: 'Importación',
+            numeroFila: 0,
+            motivo: 'Ya hay otra operación en curso. Espera unos segundos.',
+          ),
+        ],
+      );
+    }
+
+    _estaProcesandoAccion = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notificarSeguro();
+
+    try {
+      final extraccion =
+          ServicioImportacionHorarios.extraerCandidatosDesdeArchivos(archivos);
+      final incidencias = List<IncidenciaImportacionHorario>.from(
+        extraccion.incidencias,
+      );
+      final horariosCreados = <HorarioDisponibilidad>[];
+      final horariosEnMemoria = List<HorarioDisponibilidad>.from(_horarios);
+      var omitidos = extraccion.incidencias.length;
+
+      for (final candidato in extraccion.candidatos) {
+        if (esDiaNoLaborable(candidato.fecha)) {
+          omitidos++;
+          incidencias.add(
+            IncidenciaImportacionHorario(
+              nombreArchivo: candidato.nombreArchivo,
+              numeroFila: candidato.numeroFila,
+              motivo:
+                  'La fecha ${candidato.fechaIso} está marcada como día no laborable.',
+            ),
+          );
+          continue;
+        }
+
+        final esFuturo = HorarioDisponibilidad.esIntervaloEnFuturoEcuador(
+          fecha: candidato.fecha,
+          horaInicio: candidato.horaInicio,
+          referenciaUtc: ahoraUtcReferencia,
+        );
+        if (!esFuturo) {
+          omitidos++;
+          incidencias.add(
+            IncidenciaImportacionHorario(
+              nombreArchivo: candidato.nombreArchivo,
+              numeroFila: candidato.numeroFila,
+              motivo:
+                  'El horario ${candidato.rangoCompacto} del ${candidato.fechaIso} pertenece al pasado en hora de Ecuador.',
+            ),
+          );
+          continue;
+        }
+
+        final minIni = candidato.minutosInicio;
+        final minFin = candidato.minutosFin;
+        final seSuperpone = horariosEnMemoria.any(
+          (existente) => existente.seSuperponeCon(
+            otraFecha: candidato.fecha,
+            otroInicioMinutos: minIni,
+            otroFinMinutos: minFin,
+          ),
+        );
+        if (seSuperpone) {
+          omitidos++;
+          incidencias.add(
+            IncidenciaImportacionHorario(
+              nombreArchivo: candidato.nombreArchivo,
+              numeroFila: candidato.numeroFila,
+              motivo:
+                  'Conflicto o duplicado en ${candidato.fechaIso} (${candidato.rangoCompacto}).',
+            ),
+          );
+          continue;
+        }
+
+        try {
+          final creado = await _servicio.crearHorarioPropio(
+            fecha: candidato.fecha,
+            horaInicio: candidato.horaInicio,
+            horaFin: candidato.horaFin,
+          );
+          horariosCreados.add(creado);
+          horariosEnMemoria.add(creado);
+        } on ErrorDisponibilidadProfesional catch (error) {
+          omitidos++;
+          incidencias.add(
+            IncidenciaImportacionHorario(
+              nombreArchivo: candidato.nombreArchivo,
+              numeroFila: candidato.numeroFila,
+              motivo: error.mensaje,
+            ),
+          );
+        } catch (_) {
+          omitidos++;
+          incidencias.add(
+            IncidenciaImportacionHorario(
+              nombreArchivo: candidato.nombreArchivo,
+              numeroFila: candidato.numeroFila,
+              motivo:
+                  'Error inesperado al registrar ${candidato.rangoCompacto} (${candidato.fechaIso}).',
+            ),
+          );
+        }
+      }
+
+      final resultado = ResultadoImportacionHorarios(
+        archivosProcesados: archivos.length,
+        horariosCreados: horariosCreados.length,
+        horariosOmitidos: omitidos,
+        horariosNuevos: horariosCreados,
+        incidencias: incidencias,
+      );
+
+      if (!_fueDisposed) {
+        if (horariosCreados.isNotEmpty) {
+          _horarios = _ordenarHorarios(horariosEnMemoria);
+          _mensajeExito = resultado.mensajeResumen;
+          _mensajeError = null;
+        } else {
+          _mensajeError = resultado.mensajeResumen;
+          _mensajeExito = null;
+        }
+      }
+      return resultado;
     } finally {
       if (!_fueDisposed) {
         _estaProcesandoAccion = false;

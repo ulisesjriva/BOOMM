@@ -430,7 +430,8 @@ class ServicioDisponibilidadProfesional {
     );
 
     final idEliminado = _extraerCampoTextoUnico(respuesta, 'id_disponibilidad');
-    if (idEliminado != idLimpio) {
+    if (idEliminado.isEmpty ||
+        idEliminado.toLowerCase() != idLimpio.toLowerCase()) {
       throw const ErrorDisponibilidadProfesional(
         'El servidor no confirmó la eliminación del horario seleccionado.',
       );
@@ -614,10 +615,16 @@ class ServicioDisponibilidadProfesional {
   }
 
   String _extraerCampoTextoUnico(dynamic respuesta, String nombreCampo) {
+    if (respuesta is String) {
+      return respuesta.trim();
+    }
     if (respuesta is List && respuesta.isNotEmpty) {
       final primero = respuesta.first;
       if (primero is Map) {
         return (primero[nombreCampo] ?? '').toString().trim();
+      }
+      if (primero is String) {
+        return primero.trim();
       }
     }
     if (respuesta is Map) {

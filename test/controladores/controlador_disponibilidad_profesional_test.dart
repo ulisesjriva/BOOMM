@@ -1422,29 +1422,20 @@ void main() {
           find.byKey(const Key('avisoDisponibilidadProfesionalPendiente')),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('selectorSemanaAgenda')), findsOneWidget);
         expect(
-          find.byKey(const Key('botonSemanaAnteriorAgenda')),
+          find.byKey(const Key('calendarioMensualAgenda')),
           findsOneWidget,
         );
+        expect(find.byKey(const Key('botonMesAnteriorAgenda')), findsOneWidget);
         expect(
-          find.byKey(const Key('botonSemanaSiguienteAgenda')),
+          find.byKey(const Key('botonMesSiguienteAgenda')),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('botonSemanaHoyAgenda')), findsOneWidget);
+        expect(find.byKey(const Key('botonMesHoyAgenda')), findsOneWidget);
         expect(find.byKey(const Key('botonRepetirEstaSemana')), findsOneWidget);
+        expect(find.text('Noviembre 2026'), findsOneWidget);
 
-        // En semana actual (sabado 2026-11-14), los dias pasados quedan ocultos.
-        final fechasPasadasSemanaActual = <String>[
-          '2026-11-09',
-          '2026-11-10',
-          '2026-11-11',
-          '2026-11-12',
-          '2026-11-13',
-        ];
-        for (final fechaIso in fechasPasadasSemanaActual) {
-          expect(find.byKey(Key('tarjetaDiaAgenda_$fechaIso')), findsNothing);
-        }
+        // El dia de hoy (sabado 2026-11-14) aparece enfocado y el domingo 15 aparece por tener horario protegido.
         expect(
           find.byKey(const Key('tarjetaDiaAgenda_2026-11-14')),
           findsOneWidget,
@@ -1455,21 +1446,16 @@ void main() {
         );
         expect(find.text('Sábado 14'), findsOneWidget);
         expect(find.text('Domingo 15'), findsOneWidget);
-        expect(find.text('Lunes 9'), findsNothing);
-        expect(find.text('Lunes, 9 de noviembre de 2026'), findsNothing);
-        expect(find.text('Domingo, 15 de noviembre de 2026'), findsNothing);
-        expect(find.text('+ Agregar'), findsNothing);
-        expect(find.text('× Quitar'), findsNothing);
         expect(
           find.byKey(const Key('botonAgregarHorarioDia_2026-11-15')),
           findsOneWidget,
         );
 
-        // La flecha hacia semanas pasadas esta deshabilitada en la semana actual.
-        final botonSemanaAnteriorActual = tester.widget<IconButton>(
-          find.byKey(const Key('botonSemanaAnteriorAgenda')),
+        // La flecha hacia meses pasados esta deshabilitada en el mes actual.
+        final botonMesAnteriorActual = tester.widget<IconButton>(
+          find.byKey(const Key('botonMesAnteriorAgenda')),
         );
-        expect(botonSemanaAnteriorActual.onPressed, isNull);
+        expect(botonMesAnteriorActual.onPressed, isNull);
 
         expect(
           find.byKey(const Key('iconoCandadoHorario_disp-protegido-1')),
@@ -1480,47 +1466,23 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        // Avanza al mes siguiente (Diciembre 2026) y regresa al mes actual.
+        await tester.tap(find.byKey(const Key('botonMesSiguienteAgenda')));
         await tester.pumpAndSettle();
-        final fechasSemanaFutura = <String>[
-          '2026-11-16',
-          '2026-11-17',
-          '2026-11-18',
-          '2026-11-19',
-          '2026-11-20',
-          '2026-11-21',
-          '2026-11-22',
-        ];
-        for (final fechaIso in fechasSemanaFutura) {
-          expect(find.byKey(Key('tarjetaDiaAgenda_$fechaIso')), findsOneWidget);
-        }
-        expect(find.text('Lunes 16'), findsOneWidget);
-        expect(find.text('Lunes, 16 de noviembre de 2026'), findsNothing);
+        expect(find.text('Diciembre 2026'), findsOneWidget);
 
-        // Desde una semana futura debe poder regresarse hasta la semana actual.
-        final botonSemanaAnteriorFutura = tester.widget<IconButton>(
-          find.byKey(const Key('botonSemanaAnteriorAgenda')),
+        final botonMesAnteriorFuturo = tester.widget<IconButton>(
+          find.byKey(const Key('botonMesAnteriorAgenda')),
         );
-        expect(botonSemanaAnteriorFutura.onPressed, isNotNull);
-        await tester.tap(find.byKey(const Key('botonSemanaAnteriorAgenda')));
+        expect(botonMesAnteriorFuturo.onPressed, isNotNull);
+        await tester.tap(find.byKey(const Key('botonMesAnteriorAgenda')));
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('tarjetaDiaAgenda_2026-11-15')),
-          findsOneWidget,
-        );
-        expect(
-          tester
-              .widget<IconButton>(
-                find.byKey(const Key('botonSemanaAnteriorAgenda')),
-              )
-              .onPressed,
-          isNull,
-        );
+        expect(find.text('Noviembre 2026'), findsOneWidget);
 
-        // Vamos a semana siguiente y regresamos con "Hoy".
-        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        // Vamos al mes siguiente y regresamos con "Hoy".
+        await tester.tap(find.byKey(const Key('botonMesSiguienteAgenda')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('botonSemanaHoyAgenda')));
+        await tester.tap(find.byKey(const Key('botonMesHoyAgenda')));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('tarjetaDiaAgenda_2026-11-15')),
@@ -1731,10 +1693,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Vamos a Agenda y avanzamos a la semana del 16 al 22 de noviembre de 2026.
+        // Vamos a Agenda y tocamos lunes 16 de noviembre de 2026 en el calendario mensual.
         await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        await tester.tap(find.byKey(const Key('celdaDiaAgenda_2026-11-16')));
         await tester.pumpAndSettle();
 
         // 1. En lunes 2026-11-16 pulsamos "+" -> por defecto 09:00 a 12:00, 60 min, 0 min -> crea 3 intervalos.
@@ -1931,7 +1893,7 @@ void main() {
         );
 
         // 3. Si cambia el dia a domingo 2026-11-15 (10:00 Ecuador) y se reanuda la app,
-        // sabado 14 se oculta pero su horario historico se conserva en el backend.
+        // el enfoque pasa a domingo 15 y el horario historico del sabado 14 se conserva en el backend.
         backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0);
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         tester.binding.handleAppLifecycleStateChanged(
@@ -1939,10 +1901,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const Key('tarjetaDiaAgenda_2026-11-14')),
-          findsNothing,
-        );
         expect(
           find.byKey(const Key('tarjetaDiaAgenda_2026-11-15')),
           findsOneWidget,
@@ -2015,7 +1973,10 @@ void main() {
           findsNothing,
         );
         expect(find.byKey(const Key('resumenSemanalAgenda')), findsOneWidget);
-        expect(find.byKey(const Key('barraDiasRapidosAgenda')), findsOneWidget);
+        expect(
+          find.byKey(const Key('calendarioMensualAgenda')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key('ilustracionEncabezadoAgenda')),
           findsOneWidget,
@@ -2049,26 +2010,39 @@ void main() {
         await gestoEstirar.up();
         await tester.pumpAndSettle();
 
-        // Al terminar la recarga desaparece el indicador y aparece el horario nuevo
+        // Al terminar la recarga desaparece el indicador y al seleccionar el dia 15 aparece el horario nuevo
         expect(find.byType(RefreshProgressIndicator), findsNothing);
-        expect(
-          find.byKey(const Key('tarjetaHorario_disp-recargado-pull')),
-          findsOneWidget,
-        );
-
-        // Avanzamos a la semana siguiente y usamos el area vacia de un dia + atajo rapido de Tarde
-        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        await tester.tap(find.byKey(const Key('celdaDiaAgenda_2026-11-15')));
         await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.byKey(const Key('accesoRapidoDiaAgenda_2026-11-17')),
+        final tarjetaRecargada = find.byKey(
+          const Key('tarjetaHorario_disp-recargado-pull'),
         );
+        await tester.scrollUntilVisible(
+          tarjetaRecargada,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(tarjetaRecargada, findsOneWidget);
+
+        // Seleccionamos el martes 17 en el calendario mensual y usamos el area vacia + atajo rapido de Tarde
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('celdaDiaAgenda_2026-11-17')),
+          -250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('celdaDiaAgenda_2026-11-17')));
         await tester.pumpAndSettle();
 
         final areaVaciaMartes = find.byKey(
           const Key('areaVaciaAgregarDia_2026-11-17'),
         );
-        await tester.ensureVisible(areaVaciaMartes);
+        await tester.scrollUntilVisible(
+          areaVaciaMartes,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pumpAndSettle();
         await tester.tap(areaVaciaMartes);
         await tester.pumpAndSettle();

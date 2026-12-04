@@ -12,11 +12,15 @@ import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -35,6 +39,9 @@ class PantallaMisCitasPaciente extends StatefulWidget {
     this.servicioSesion = const ServicioSesion(),
     this.repositorio,
     this.seccionInicial,
+    this.fechaInicialSeleccionada,
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
   });
 
   final ServicioCitasPaciente? servicioCitas;
@@ -43,6 +50,8 @@ class PantallaMisCitasPaciente extends StatefulWidget {
   final ServicioSesion servicioSesion;
   final RepositorioProfesionales? repositorio;
   final SeccionMisCitas? seccionInicial;
+  final DateTime? fechaInicialSeleccionada;
+  final GuardadorArchivoExportacion guardadorArchivo;
 
   @override
   State<PantallaMisCitasPaciente> createState() =>
@@ -57,6 +66,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   Map<String, String> _fotosPorProfesional = const {};
   bool _cargandoAdelantos = false;
   String? _errorAdelantos;
+  late DateTime _mesVisibleCalendario;
+  DateTime? _fechaFiltroCalendario;
+  bool _mostrarCalendarioMensual = true;
+  bool _estaExportando = false;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -75,6 +88,20 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       servicio: widget.servicioCitas,
       seccionInicial: widget.seccionInicial,
     )..addListener(_alCambiarControlador);
+    final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+      HorarioDisponibilidad.obtenerAhoraEnEcuador(
+        referenciaUtc: _controlador.obtenerAhoraUtc(),
+      ),
+    );
+    _fechaFiltroCalendario = widget.fechaInicialSeleccionada != null
+        ? HorarioDisponibilidad.normalizarFechaSoloDia(
+            widget.fechaInicialSeleccionada!,
+          )
+        : null;
+    _mostrarCalendarioMensual = widget.fechaInicialSeleccionada != null;
+    _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      _fechaFiltroCalendario ?? hoyEcuador,
+    );
     unawaited(_recargarTodo());
   }
 
@@ -261,6 +288,75 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     }
   }
 
+  Future<void> _exportarMisCitasPaciente() async {
+    if (_estaExportando) return;
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
+          context: context,
+          titulo: 'Descargar mis citas',
+          subtitulo:
+              'Guarda tus horarios agendados actualizados en Excel, CSV o PDF.',
+          totalRegistros: _controlador.citasPropias.length,
+          prefijoClaveOpcion: 'opcionExportarPaciente',
+        );
+    if (formato == null || !mounted) return;
+
+    setState(() => _estaExportando = true);
+    try {
+      final archivo = ServicioExportacionAgendaCitas.generarReportePaciente(
+        formato: formato,
+        citas: _controlador.citasPropias,
+        nombrePaciente:
+            widget.perfilInicial?.nombreCompleto ?? 'Paciente PsicoBloom',
+        referenciaUtc: _controlador.obtenerAhoraUtc(),
+      );
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: 'Guardar mis citas agendadas',
+      );
+      if (!mounted || ruta == null) return;
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+          ),
+          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          behavior: SnackBarBehavior.floating,
+          dismissDirection: DismissDirection.horizontal,
+          duration: const Duration(milliseconds: 2400),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'No se pudo guardar el archivo de tus citas. Inténtalo nuevamente.',
+            style: TextStyle(color: Colors.white, fontSize: 13),
+          ),
+          backgroundColor: TemaPsicobloom.colorError,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(milliseconds: 2400),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _estaExportando = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final puedeVolver = Navigator.of(context).canPop();
@@ -289,9 +385,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   ),
                   children: [
                     _construirEncabezado(puedeVolver: puedeVolver),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _construirSelectorSecciones(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    _construirPanelCalendarioMensualPaciente(),
+                    const SizedBox(height: 14),
                     _construirContenidoPrincipal(),
                     const SizedBox(height: 24),
                   ],
@@ -347,6 +445,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ),
         ),
         IconButton(
+          key: const Key('botonDescargarCitasPaciente'),
+          tooltip: 'Descargar mis citas (Excel, CSV o PDF)',
+          onPressed: (_estaExportando || _controlador.estaCargandoCitasPropias)
+              ? null
+              : _exportarMisCitasPaciente,
+          icon: const Icon(
+            Icons.download_rounded,
+            color: TemaPsicobloom.colorPrincipal,
+          ),
+        ),
+        IconButton(
           key: const Key('botonActualizarMisCitas'),
           tooltip: 'Actualizar solicitudes',
           onPressed: _controlador.estaCargandoCitasPropias || _cargandoAdelantos
@@ -358,6 +467,195 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _construirPanelCalendarioMensualPaciente() {
+    final referenciaUtc = _controlador.obtenerAhoraUtc();
+    final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+      HorarioDisponibilidad.obtenerAhoraEnEcuador(referenciaUtc: referenciaUtc),
+    );
+    final todasLasCitas = _controlador.citasPropias;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_rounded,
+                size: 18,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Calendario mensual',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ),
+              if (_fechaFiltroCalendario != null)
+                TextButton(
+                  key: const Key('botonLimpiarFechaMisCitasPaciente'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 30),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () =>
+                      setState(() => _fechaFiltroCalendario = null),
+                  child: const Text(
+                    'Ver todas',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              IconButton(
+                key: const Key('botonAlternarCalendarioMisCitas'),
+                tooltip: _mostrarCalendarioMensual
+                    ? 'Ocultar calendario'
+                    : 'Mostrar calendario',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                onPressed: () => setState(
+                  () => _mostrarCalendarioMensual = !_mostrarCalendarioMensual,
+                ),
+                icon: Icon(
+                  _mostrarCalendarioMensual
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ),
+            ],
+          ),
+          if (_mostrarCalendarioMensual) ...[
+            const SizedBox(height: 8),
+            CalendarioMensualBloom(
+              claveContenedor: const Key('calendarioMensualMisCitasPaciente'),
+              claveBotonMesAnterior: const Key(
+                'botonMesAnteriorMisCitasPaciente',
+              ),
+              claveBotonMesSiguiente: const Key(
+                'botonMesSiguienteMisCitasPaciente',
+              ),
+              claveBotonHoy: const Key('botonHoyMisCitasPaciente'),
+              claveTextoMes: const Key('textoMesVisibleMisCitasPaciente'),
+              prefijoClaveDia: 'celdaDiaMisCitasPaciente',
+              mesVisible: _mesVisibleCalendario,
+              fechaSeleccionada: _fechaFiltroCalendario,
+              fechaHoy: hoyEcuador,
+              compacto: true,
+              alCambiarMes: (nuevoMes) {
+                setState(() => _mesVisibleCalendario = nuevoMes);
+              },
+              alIrAHoy: () {
+                setState(() {
+                  _mesVisibleCalendario =
+                      CalendarioMensualBloom.obtenerPrimerDiaDelMes(hoyEcuador);
+                  _fechaFiltroCalendario = null;
+                });
+              },
+              alSeleccionarFecha: (fecha) {
+                final normalizada =
+                    HorarioDisponibilidad.normalizarFechaSoloDia(fecha);
+                final iso = HorarioDisponibilidad.formatearFechaIso(
+                  normalizada,
+                );
+                setState(() {
+                  if (_fechaFiltroCalendario != null &&
+                      HorarioDisponibilidad.formatearFechaIso(
+                            _fechaFiltroCalendario!,
+                          ) ==
+                          iso) {
+                    _fechaFiltroCalendario = null;
+                  } else {
+                    _fechaFiltroCalendario = normalizada;
+                    _mesVisibleCalendario =
+                        CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+                          normalizada,
+                        );
+                  }
+                });
+              },
+              constructorEstadoDia: (fechaDia) {
+                final iso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+                final citasDia = todasLasCitas
+                    .where((c) => c.fechaIso == iso)
+                    .toList(growable: false);
+                final proximas = citasDia
+                    .where(
+                      (c) =>
+                          c.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                          SeccionMisCitas.proximas,
+                    )
+                    .length;
+                final pendientes = citasDia
+                    .where(
+                      (c) =>
+                          c.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                          SeccionMisCitas.pendientes,
+                    )
+                    .length;
+                final historial = citasDia.length - proximas - pendientes;
+                return EstadoCeldaCalendario(
+                  destacado: proximas > 0,
+                  indicadores: <IndicadorDiaCalendario>[
+                    if (proximas > 0)
+                      IndicadorDiaCalendario(
+                        color: TemaPsicobloom.colorExito,
+                        etiquetaSemantica: proximas == 1
+                            ? '1 cita próxima'
+                            : '$proximas citas próximas',
+                        cantidad: proximas,
+                      ),
+                    if (pendientes > 0)
+                      IndicadorDiaCalendario(
+                        color: TemaPsicobloom.colorAdvertencia,
+                        etiquetaSemantica: pendientes == 1
+                            ? '1 solicitud pendiente'
+                            : '$pendientes solicitudes pendientes',
+                        cantidad: pendientes,
+                      ),
+                    if (historial > 0)
+                      IndicadorDiaCalendario(
+                        color: TemaPsicobloom.colorTextoSecundario,
+                        etiquetaSemantica: historial == 1
+                            ? '1 registro en historial'
+                            : '$historial registros en historial',
+                        cantidad: historial,
+                      ),
+                  ],
+                );
+              },
+              itemsLeyenda: const <ItemLeyendaCalendario>[
+                ItemLeyendaCalendario(
+                  color: TemaPsicobloom.colorExito,
+                  etiqueta: 'Próximas',
+                ),
+                ItemLeyendaCalendario(
+                  color: TemaPsicobloom.colorAdvertencia,
+                  etiqueta: 'Pendientes',
+                ),
+                ItemLeyendaCalendario(
+                  color: TemaPsicobloom.colorTextoSecundario,
+                  etiqueta: 'Historial',
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -545,8 +843,51 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       );
     }
 
-    final citasVisibles = _controlador.citasVisiblesSeccionActual;
+    final fechaFiltroIso = _fechaFiltroCalendario != null
+        ? HorarioDisponibilidad.formatearFechaIso(_fechaFiltroCalendario!)
+        : null;
+    final citasVisibles = fechaFiltroIso == null
+        ? _controlador.citasVisiblesSeccionActual
+        : _controlador.citasPropias
+              .where((cita) => cita.fechaIso == fechaFiltroIso)
+              .toList(growable: false);
+
     if (citasVisibles.isEmpty) {
+      if (fechaFiltroIso != null) {
+        return Container(
+          key: const Key('estadoSinCitasFechaSeleccionadaPaciente'),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: BoxDecoration(
+            color: TemaPsicobloom.colorSuperficie,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: TemaPsicobloom.colorBorde),
+          ),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.event_available_outlined,
+                size: 32,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'No tienes citas el ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: TemaPsicobloom.colorTexto,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => setState(() => _fechaFiltroCalendario = null),
+                child: const Text('Mostrar todas mis citas'),
+              ),
+            ],
+          ),
+        );
+      }
       return _construirEstadoVacio(_controlador.seccionSeleccionada);
     }
 
@@ -559,13 +900,27 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (fechaFiltroIso != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Mostrando citas del ${HorarioDisponibilidad.formatearFechaCompletaDia(_fechaFiltroCalendario!)}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ),
+            ),
+          ],
           ...citasVisibles.map(
             (cita) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _construirTarjetaCita(cita, referenciaUtc: referenciaUtc),
             ),
           ),
-          if (_controlador.tieneMasCitasEnSeccionActual) ...[
+          if (fechaFiltroIso == null &&
+              _controlador.tieneMasCitasEnSeccionActual) ...[
             const SizedBox(height: 4),
             Center(
               child: OutlinedButton.icon(
