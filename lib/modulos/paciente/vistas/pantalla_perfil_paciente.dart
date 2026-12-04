@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -12,16 +13,22 @@ import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 /// Pantalla de consulta y edicion del perfil basico y fotografia del paciente autenticado.
 class PantallaPerfilPaciente extends StatefulWidget {
   final PerfilUsuario? perfilInicial;
   final ServicioPerfilPaciente servicio;
   final ServicioSesion servicioSesion;
+  final RepositorioProfesionales? repositorio;
+  final Future<ImagenCrudaPaciente?> Function(BuildContext)?
+  capturadorCamaraWeb;
   final ValueChanged<PerfilUsuario>? alActualizarPerfil;
 
   const PantallaPerfilPaciente({
@@ -29,6 +36,8 @@ class PantallaPerfilPaciente extends StatefulWidget {
     this.perfilInicial,
     this.servicio = const ServicioPerfilPaciente(),
     this.servicioSesion = const ServicioSesion(),
+    this.repositorio,
+    this.capturadorCamaraWeb,
     this.alActualizarPerfil,
   });
 
@@ -45,21 +54,29 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
   @override
   void initState() {
     super.initState();
-    _controladorNombre = TextEditingController(
-      text: widget.perfilInicial?.nombre ?? '',
-    );
+    final sincronizado = ServicioSesion.perfilPacienteSincronizado.value;
+    final perfilBase =
+        (sincronizado != null &&
+            widget.perfilInicial != null &&
+            sincronizado.id == widget.perfilInicial!.id &&
+            (sincronizado.fotoUrl?.trim().isNotEmpty ?? false) &&
+            !(widget.perfilInicial!.fotoUrl?.trim().isNotEmpty ?? false))
+        ? sincronizado
+        : (widget.perfilInicial ?? sincronizado);
+
+    _controladorNombre = TextEditingController(text: perfilBase?.nombre ?? '');
     _controladorApellido = TextEditingController(
-      text: widget.perfilInicial?.apellido ?? '',
+      text: perfilBase?.apellido ?? '',
     );
     _controlador = ControladorPerfilPaciente(
       servicio: widget.servicio,
       servicioSesion: widget.servicioSesion,
-      perfilInicial: widget.perfilInicial,
+      perfilInicial: perfilBase,
     );
     _controlador.addListener(_actualizarVista);
-    if (widget.perfilInicial == null) {
-      unawaited(_cargarDesdeServidor());
-    }
+    // Consulta siempre `obtener_perfil_paciente_propio()` al abrir el perfil para
+    // recuperar la fotografia y datos persistidos actualizados desde Supabase.
+    unawaited(_cargarDesdeServidor());
   }
 
   Future<void> _cargarDesdeServidor() async {
@@ -261,7 +278,20 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
   }
 
   Future<void> _cambiarFotoDesde(ImageSource origen) async {
-    final resultado = await _controlador.cambiarFotografia(origen: origen);
+    final usarCamaraWeb =
+        origen == ImageSource.camera &&
+        (widget.capturadorCamaraWeb != null ||
+            (kIsWeb && widget.servicio.proveedorSeleccionFoto == null));
+
+    final ResultadoOperacionFotoPaciente resultado;
+    if (usarCamaraWeb) {
+      final capturador = widget.capturadorCamaraWeb ?? mostrarDialogoCamaraWeb;
+      resultado = await _controlador.cambiarFotografiaDesdeCaptura(
+        () => capturador(context),
+      );
+    } else {
+      resultado = await _controlador.cambiarFotografia(origen: origen);
+    }
     if (!mounted) return;
 
     if (resultado.estado == EstadoOperacionFotoPaciente.actualizada) {
@@ -408,9 +438,14 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
         );
         break;
       case 2:
-        _mostrarMensaje(
-          'El Mapa interactivo de profesionales se encuentra en la pestaña de consulta.',
-          esError: false,
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => PantallaMapaProfesionales(
+              perfilInicial: perfil,
+              servicioSesion: widget.servicioSesion,
+              repositorio: widget.repositorio,
+            ),
+          ),
         );
         break;
       case 3:
@@ -508,7 +543,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     final fotoActual = _resolverFotoActual(perfil);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
@@ -595,23 +630,6 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             style: const TextStyle(
               fontSize: 13.5,
               color: TemaPsicobloom.colorTextoSecundario,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondoExito,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'Rol: Paciente · Cuenta activa',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorExito,
-              ),
             ),
           ),
         ],
@@ -819,7 +837,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
 
   Widget _construirSeccionSesion() {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
@@ -836,15 +854,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               color: TemaPsicobloom.colorTexto,
             ),
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Al cerrar sesión se limpiarán tus datos temporales en este dispositivo.',
-            style: TextStyle(
-              fontSize: 13,
-              color: TemaPsicobloom.colorTextoSecundario,
-            ),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             key: const Key('botonCerrarSesionPaciente'),
             onPressed: _controlador.ocupado ? null : _confirmarCierreSesion,

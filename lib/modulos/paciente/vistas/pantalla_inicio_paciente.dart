@@ -22,6 +22,7 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
@@ -86,8 +87,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     _perfilActual = widget.perfilInicial;
     final sincronizado = ServicioSesion.perfilPacienteSincronizado.value;
     if (sincronizado != null &&
-        _perfilActual != null &&
-        sincronizado.id == _perfilActual!.id) {
+        (_perfilActual == null || sincronizado.id == _perfilActual!.id)) {
       _perfilActual = sincronizado;
     }
     ServicioSesion.perfilPacienteSincronizado.addListener(
@@ -116,6 +116,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         hoyEcuador,
       );
     }
+    if (ConfiguracionSupabase.estaConfigurado &&
+        (_perfilActual == null ||
+            !(_perfilActual!.fotoUrl?.trim().isNotEmpty ?? false))) {
+      unawaited(_sincronizarPerfilDesdeServidor());
+    }
     if (_usaDatosReales) {
       _cargarProfesionalesReales();
     }
@@ -127,6 +132,23 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
   }
 
+  Future<void> _sincronizarPerfilDesdeServidor() async {
+    try {
+      final perfilServidor = await const ServicioPerfilPaciente()
+          .obtenerPerfilPropio();
+      if (!mounted) return;
+      if (_perfilActual != null && perfilServidor.id != _perfilActual!.id) {
+        return;
+      }
+      setState(() {
+        _perfilActual = perfilServidor;
+      });
+      ServicioSesion.notificarPerfilPacienteActualizado(perfilServidor);
+    } catch (_) {
+      // Mantiene el perfil inicial si no hay sesion remota o falla la red.
+    }
+  }
+
   void _alCambiarPerfilSincronizado() {
     if (!mounted) return;
     final actualizado = ServicioSesion.perfilPacienteSincronizado.value;
@@ -134,7 +156,6 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (_perfilActual != null && actualizado.id != _perfilActual!.id) {
       return;
     }
-    if (_perfilActual == null) return;
     setState(() {
       _perfilActual = actualizado;
     });
@@ -145,7 +166,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     super.didUpdateWidget(oldWidget);
     if (widget.perfilInicial != oldWidget.perfilInicial &&
         widget.perfilInicial != null) {
-      _perfilActual = widget.perfilInicial;
+      final nuevo = widget.perfilInicial!;
+      final actualTieneFoto =
+          _perfilActual != null &&
+          _perfilActual!.id == nuevo.id &&
+          (_perfilActual!.fotoUrl?.trim().isNotEmpty ?? false);
+      final nuevoTieneFoto = nuevo.fotoUrl?.trim().isNotEmpty ?? false;
+      if (!actualTieneFoto || nuevoTieneFoto) {
+        _perfilActual = nuevo;
+      }
     }
   }
 
@@ -437,9 +466,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               ),
               children: [
                 _construirCabeceraSuperior(),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _construirSeccionBienvenida(),
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
                 _construirTarjetasAccionRapida(),
                 if (_controladorCitas != null) ...[
                   const SizedBox(height: 20),
@@ -922,7 +951,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   /// Saludo al paciente acompañado de su foto circular o avatar con iniciales.
   Widget _construirSeccionBienvenida() {
     return Container(
-      padding: const EdgeInsets.all(18.0),
+      padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 12.0),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
@@ -942,28 +971,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hola, $_nombreMostrado 👋',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  '¿En qué podemos ayudarte?',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: TemaPsicobloom.colorTextoSecundario,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
+            child: Text(
+              'Hola, $_nombreMostrado 👋',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: TemaPsicobloom.colorTexto,
+                letterSpacing: -0.4,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -980,7 +995,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       key: const Key('avatarPacienteInicio'),
       nombreCompleto: _nombreCompletoMostrado,
       fotoUrl: _fotoPacienteMostrada,
-      diametro: 68,
+      diametro: 56,
     );
   }
 
@@ -992,22 +1007,24 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         children: [
           Expanded(
             child: _construirTarjetaAccion(
+              clave: const Key('tarjetaAccionBuscarProfesional'),
               titulo: 'Buscar profesional',
-              descripcion: 'Encuentra psicólogos y psicólogas cerca de ti.',
-              icono: Icons.search_rounded,
-              colorFondoIcono: TemaPsicobloom.colorLavanda,
-              colorIcono: TemaPsicobloom.colorPrincipal,
+              rutaImagen: 'assets/imagenes/mascota_buscar_profesional.png',
+              colorFondo: const Color(0xFFF5EFFC),
+              colorBorde: const Color(0xFFB69ACF),
+              colorBrillo: const Color(0xFFC8A2F0),
               alPresionar: _navegarABuscar,
             ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: _construirTarjetaAccion(
+              clave: const Key('tarjetaAccionOrientarme'),
               titulo: 'Orientarme',
-              descripcion: 'Recibe recomendaciones según tus necesidades.',
-              icono: Icons.explore_outlined,
-              colorFondoIcono: TemaPsicobloom.colorMenta,
-              colorIcono: TemaPsicobloom.colorSecundario,
+              rutaImagen: 'assets/imagenes/mascota_orientarme.png',
+              colorFondo: const Color(0xFFF0FAF5),
+              colorBorde: const Color(0xFFA1D4BF),
+              colorBrillo: const Color(0xFF98DFC3),
               alPresionar: () {
                 if (GestorResultadoOrientacion.instancia.tieneResultado) {
                   Navigator.push(
@@ -1035,87 +1052,81 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   Widget _construirTarjetaAccion({
+    required Key clave,
     required String titulo,
-    required String descripcion,
-    required IconData icono,
-    required Color colorFondoIcono,
-    required Color colorIcono,
+    required String rutaImagen,
+    required Color colorFondo,
+    required Color colorBorde,
+    required Color colorBrillo,
     required VoidCallback alPresionar,
   }) {
     return Material(
-      color: TemaPsicobloom.colorSuperficie,
-      borderRadius: BorderRadius.circular(18),
+      key: clave,
+      color: colorFondo,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: alPresionar,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
+        splashColor: colorBorde.withValues(alpha: 0.25),
+        highlightColor: colorBorde.withValues(alpha: 0.14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+          padding: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 12.0),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
-              width: 1.2,
-            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: colorBorde, width: 1.4),
             boxShadow: [
               BoxShadow(
-                color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
-                blurRadius: 10,
+                color: colorBorde.withValues(alpha: 0.16),
+                blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: colorFondoIcono,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icono, color: colorIcono, size: 22),
-                  ),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondo,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: TemaPsicobloom.colorBorde,
-                        width: 1.0,
+              SizedBox(
+                height: 104,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 104,
+                      height: 104,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            colorBrillo.withValues(alpha: 0.44),
+                            colorBrillo.withValues(alpha: 0.18),
+                            colorBrillo.withValues(alpha: 0.0),
+                          ],
+                          stops: const [0.0, 0.58, 1.0],
+                        ),
                       ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 15,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                    Image.asset(
+                      rutaImagen,
+                      height: 96,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               Text(
                 titulo,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: TemaPsicobloom.colorTexto,
                   letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                descripcion,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                  height: 1.3,
+                  height: 1.2,
                 ),
               ),
             ],
@@ -1275,10 +1286,12 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             final bool esFavorito = conjuntoFavoritos.contains(profesional.id);
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14.0),
+              padding: const EdgeInsets.only(bottom: 12.0),
               child: TarjetaProfesional(
                 profesional: profesional,
                 esFavorito: esFavorito,
+                mostrarEtiquetaDisponibilidad: false,
+                disenoCompactoInicio: true,
                 alAlternarFavorito: () => _alternarFavorito(profesional.id),
                 alVerPerfil: () async {
                   if (_habilitaPerfilPublico) {

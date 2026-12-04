@@ -85,9 +85,11 @@ class AvatarPaciente extends StatelessWidget {
     } else if (tieneFotoUrl) {
       contenido = Image.network(
         urlLimpia,
+        key: ValueKey('avatarRed_$urlLimpia'),
         width: diametro,
         height: diametro,
         fit: BoxFit.cover,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => construirRespaldo(),
       );
     } else {

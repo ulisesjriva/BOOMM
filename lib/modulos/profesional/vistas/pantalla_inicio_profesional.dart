@@ -107,6 +107,12 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _revisarActualizacionDeFechaActual(recargarCitas: true);
+      if (_indicePestana == 2 &&
+          _tieneServicioDisponibilidadDisponible &&
+          !_controladorDisponibilidad.estaCargando &&
+          !_controladorDisponibilidad.estaProcesandoAccion) {
+        unawaited(_controladorDisponibilidad.cargarHorarios());
+      }
     }
   }
 
@@ -250,7 +256,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             indiceNormalizado == 3) &&
         _tieneServicioDisponibilidadDisponible &&
         !_controladorDisponibilidad.estaCargando &&
-        !_controladorDisponibilidad.cargaInicialRealizada) {
+        !_controladorDisponibilidad.estaProcesandoAccion &&
+        (indiceNormalizado == 2 ||
+            !_controladorDisponibilidad.cargaInicialRealizada)) {
       unawaited(_controladorDisponibilidad.cargarHorarios());
     }
   }
@@ -420,10 +428,20 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       _mesVisibleInicio = mesNormalizado;
       _fechaSeleccionadaInicio = nuevoDiaSeleccionado;
     });
+
+    // Asegura consultar citas actualizadas al navegar a otro período mensual.
+    if (_tieneServicioCitasDisponible &&
+        (_perfil.aprobacion == 'aprobado' || widget.servicioCitas != null) &&
+        !_controladorCitas.estaCargando) {
+      unawaited(_controladorCitas.cargarCitasPropias());
+    }
   }
 
   void _irAHoyInicio() {
     final hoyEcuador = _obtenerHoyEnEcuador();
+    final cambioDeMes =
+        _mesVisibleInicio.year != hoyEcuador.year ||
+        _mesVisibleInicio.month != hoyEcuador.month;
     _ultimoHoyEcuadorConocido = hoyEcuador;
     setState(() {
       _fechaSeleccionadaInicio = hoyEcuador;
@@ -431,16 +449,31 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         hoyEcuador,
       );
     });
+    if (cambioDeMes &&
+        _tieneServicioCitasDisponible &&
+        (_perfil.aprobacion == 'aprobado' || widget.servicioCitas != null) &&
+        !_controladorCitas.estaCargando) {
+      unawaited(_controladorCitas.cargarCitasPropias());
+    }
   }
 
   void _seleccionarDiaInicio(DateTime fechaDia) {
     final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(fechaDia);
+    final cambioDeMes =
+        _mesVisibleInicio.year != normalizada.year ||
+        _mesVisibleInicio.month != normalizada.month;
     setState(() {
       _fechaSeleccionadaInicio = normalizada;
       _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
         normalizada,
       );
     });
+    if (cambioDeMes &&
+        _tieneServicioCitasDisponible &&
+        (_perfil.aprobacion == 'aprobado' || widget.servicioCitas != null) &&
+        !_controladorCitas.estaCargando) {
+      unawaited(_controladorCitas.cargarCitasPropias());
+    }
   }
 
   Future<void> _mostrarDetalleCitaConfirmada(CitaProfesional cita) async {
@@ -693,7 +726,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           const SizedBox(height: 14),
           _construirTarjetaBienvenida(perfilValido),
           const SizedBox(height: 18),
-          _construirSeccionConsultaSemanal(perfilValido),
+          _construirSeccionCalendarioMensual(perfilValido),
           const SizedBox(height: 16),
           _construirAccesoCompactoSolicitudesPendientes(),
           if (widget.seccionPerfilExtendida != null) ...[
@@ -889,8 +922,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     );
   }
 
-  /// 4, 5 y 6. CONSULTA MENSUAL DE CITAS E INTEGRACION CON AGENDA Y SOLICITUDES.
-  Widget _construirSeccionConsultaSemanal(PerfilUsuario perfil) {
+  /// 4, 5 y 6. CALENDARIO MENSUAL DE CITAS E INTEGRACION CON AGENDA Y SOLICITUDES.
+  Widget _construirSeccionCalendarioMensual(PerfilUsuario perfil) {
     final hoyEcuador = _obtenerHoyEnEcuador();
     final esDiaSeleccionadoHoy = _esMismoDia(
       _fechaSeleccionadaInicio,
@@ -1483,23 +1516,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    iniciales,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
-                    ),
-                  ),
-                ),
+              _construirAvatarPacienteCitaInicio(
+                cita: cita,
+                iniciales: iniciales,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1774,6 +1793,50 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       return Icons.videocam_outlined;
     }
     return Icons.location_on_outlined;
+  }
+
+  Widget _construirAvatarPacienteCitaInicio({
+    required CitaProfesional cita,
+    required String iniciales,
+  }) {
+    final urlLimpia = cita.fotoPacienteUrl?.trim() ?? '';
+    final tieneFoto = urlLimpia.isNotEmpty;
+
+    Widget construirIniciales() {
+      return Center(
+        child: Text(
+          iniciales,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.bold,
+            color: TemaPsicobloom.colorPrincipalOscuro,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: Key('avatarPacienteInicio_${cita.idCita}'),
+      width: 40,
+      height: 40,
+      decoration: const BoxDecoration(
+        color: TemaPsicobloom.colorLavanda,
+        shape: BoxShape.circle,
+      ),
+      child: ClipOval(
+        child: tieneFoto
+            ? Image.network(
+                urlLimpia,
+                key: ValueKey('fotoPacienteInicio_${cita.idCita}_$urlLimpia'),
+                width: 40,
+                height: 40,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => construirIniciales(),
+              )
+            : construirIniciales(),
+      ),
+    );
   }
 
   String _obtenerIniciales(String nombreCompleto) {

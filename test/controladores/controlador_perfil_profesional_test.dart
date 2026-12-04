@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_perfil_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/perfil_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_perfil_profesional.dart';
@@ -829,16 +830,18 @@ void main() {
         expect(find.text('CP'), findsOneWidget);
         expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
 
-        // 2. Ir a Perfil, subir fotografia y regresar a Inicio sin cerrar sesion
+        // 2. Ir a Perfil, abrir el menu de camara, subir fotografia desde galeria y regresar a Inicio sin cerrar sesion
         await tester.tap(find.byKey(const Key('pestanaProfesional_perfil')));
         await tester.pumpAndSettle();
 
-        final botonSubirGaleria = find.byKey(
-          const Key('botonSubirFotoGaleria'),
+        final botonCambiarFoto = find.byKey(
+          const Key('botonCambiarFotoProfesional'),
         );
-        await tester.ensureVisible(botonSubirGaleria);
+        await tester.ensureVisible(botonCambiarFoto);
         await tester.pumpAndSettle();
-        await tester.tap(botonSubirGaleria);
+        await tester.tap(botonCambiarFoto);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('opcionFotoGaleriaProfesional')));
         await tester.pumpAndSettle();
         expect(servicioPerfil.llamadasSubirFoto, equals(1));
 
@@ -854,5 +857,230 @@ void main() {
         expect(widgetImagen.fit, equals(BoxFit.cover));
       },
     );
+
+    testWidgets(
+      'Perfil profesional muestra encabezado Mi perfil, tarjeta superior con camara, orden de bloques y captura web',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 2200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final servicioPerfil = _ServicioPerfilProfesionalFalso(
+          perfilActual: perfilBase,
+        );
+        final repoEspecialidades = _RepositorioEspecialidadesFalso(
+          catalogo: const [espClinica, espFamiliar],
+        );
+        final servicioUbicacion = _ServicioUbicacionFalso(
+          resultadoUbicacion: const ResultadoUbicacionDispositivo.obtenida(
+            latitud: -1.67098,
+            longitud: -78.64712,
+          ),
+        );
+
+        var modoCaptura = 'exito';
+        var llamadasCaptura = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Scaffold(
+              body: PantallaPerfilProfesional(
+                perfilInicial: perfilBase,
+                servicio: servicioPerfil,
+                repositorioEspecialidades: repoEspecialidades,
+                servicioUbicacion: servicioUbicacion,
+                esVistaIntegrada: true,
+                mostrarMapaInteractivo: false,
+                capturadorCamaraWeb: (_) async {
+                  llamadasCaptura++;
+                  if (modoCaptura == 'cancelar') return null;
+                  if (modoCaptura == 'denegado') {
+                    throw const ErrorPerfilPaciente(
+                      'Permiso de cámara denegado. Habilítalo en tu navegador e inténtalo nuevamente.',
+                    );
+                  }
+                  return ImagenCrudaPaciente(
+                    bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]),
+                    nombreArchivo: 'foto_camara_web.jpg',
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Encabezado "Mi perfil" y ausencia de elementos eliminados
+        expect(find.text('Mi perfil'), findsOneWidget);
+        expect(find.text('Mi perfil profesional'), findsNothing);
+        expect(find.text('Fotografía'), findsNothing);
+        expect(find.text('Elegir de galería'), findsNothing);
+        expect(
+          find.byKey(const Key('botonGuardarRapidoPerfilProfesional')),
+          findsOneWidget,
+        );
+
+        // 2. Tarjeta superior con iniciales, nombre completo y correo real
+        expect(
+          find.byKey(const Key('avatarProfesionalPerfil')),
+          findsOneWidget,
+        );
+        expect(find.text('CP'), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const Key('nombreEncabezadoPerfilProfesional')),
+              )
+              .data,
+          equals('Carlos Pérez'),
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const Key('correoEncabezadoPerfilProfesional')),
+              )
+              .data,
+          equals('carlos@ejemplo.com'),
+        );
+
+        // 3. Orden vertical de bloques: Foto -> Aprobación -> Datos profesionales -> Avisos por Telegram
+        final yFoto = tester
+            .getTopLeft(find.byKey(const Key('seccionPerfil_fotografia')))
+            .dy;
+        final yAprobacion = tester
+            .getTopLeft(
+              find.byKey(
+                const Key('insigniaEstadoAprobacionPerfilProfesional'),
+              ),
+            )
+            .dy;
+        final yDatos = tester
+            .getTopLeft(
+              find.byKey(const Key('seccionPerfil_datosProfesionales')),
+            )
+            .dy;
+        final yTelegram = tester
+            .getTopLeft(find.byKey(const Key('seccionPerfil_avisosTelegram')))
+            .dy;
+
+        expect(yFoto, lessThan(yAprobacion));
+        expect(yAprobacion, lessThan(yDatos));
+        expect(yDatos, lessThan(yTelegram));
+
+        // 4. Menú inferior de cámara y captura web exitosa
+        await tester.tap(find.byKey(const Key('botonCambiarFotoProfesional')));
+        await tester.pumpAndSettle();
+        expect(find.text('Cambiar foto'), findsOneWidget);
+        expect(find.text('Elegir de la galería'), findsOneWidget);
+        expect(find.text('Tomar foto'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('opcionFotoCamaraProfesional')));
+        await tester.pumpAndSettle();
+        expect(llamadasCaptura, equals(1));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+
+        // 5. Cancelar captura no dispara subida
+        modoCaptura = 'cancelar';
+        await tester.tap(find.byKey(const Key('botonCambiarFotoProfesional')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('opcionFotoCamaraProfesional')));
+        await tester.pumpAndSettle();
+        expect(llamadasCaptura, equals(2));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+
+        // 6. Permiso denegado muestra mensaje claro y no dispara subida
+        modoCaptura = 'denegado';
+        await tester.tap(find.byKey(const Key('botonCambiarFotoProfesional')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('opcionFotoCamaraProfesional')));
+        await tester.pumpAndSettle();
+        expect(llamadasCaptura, equals(3));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+        expect(
+          find.textContaining('Permiso de cámara denegado'),
+          findsAtLeastNWidgets(1),
+        );
+      },
+    );
+
+    test(
+      'Captura web profesional conserva foto anterior y limpia vista previa si falla almacenamiento',
+      () async {
+        const fotoAnterior =
+            'https://res.cloudinary.com/demo/image/upload/v1/psicobloom/profesionales/prof-100_anterior.jpg';
+        final perfilConFoto = perfilBase.copiarCon(fotoUrl: fotoAnterior);
+        final servicioFallo = _ServicioPerfilProfesionalFalso(
+          perfilActual: perfilConFoto,
+        )..errorSubidaSimulado = 'No se pudo subir la fotografía en este momento.';
+
+        final controlador = ControladorPerfilProfesional(
+          servicio: servicioFallo,
+          repositorioEspecialidades: _RepositorioEspecialidadesFalso(
+            catalogo: const [espClinica],
+          ),
+          servicioUbicacion: _ServicioUbicacionFalso(
+            resultadoUbicacion: const ResultadoUbicacionDispositivo.obtenida(
+              latitud: -1.67,
+              longitud: -78.64,
+            ),
+          ),
+          perfilInicial: perfilConFoto,
+        );
+        addTearDown(controlador.dispose);
+
+        final exito = await controlador.seleccionarYSubirFotografiaDesdeCaptura(
+          () async => Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]),
+        );
+
+        expect(exito, isFalse);
+        expect(controlador.bytesFotoTemporal, isNull);
+        expect(controlador.perfil?.fotoUrl, equals(fotoAnterior));
+        expect(
+          controlador.mensajeError,
+          equals('No se pudo subir la fotografía en este momento.'),
+        );
+      },
+    );
+
+    test('Captura web profesional conserva foto anterior y limpia vista previa si falla almacenamiento', () async {
+      const fotoAnterior =
+          'https://res.cloudinary.com/demo/image/upload/v1/psicobloom/profesionales/prof-100_anterior.jpg';
+      final perfilConFoto = perfilBase.copiarCon(fotoUrl: fotoAnterior);
+      final servicioFallo =
+          _ServicioPerfilProfesionalFalso(perfilActual: perfilConFoto)
+            ..errorSubidaSimulado =
+                'No se pudo subir la fotografía en este momento.';
+
+      final controlador = ControladorPerfilProfesional(
+        servicio: servicioFallo,
+        repositorioEspecialidades: _RepositorioEspecialidadesFalso(
+          catalogo: const [espClinica],
+        ),
+        servicioUbicacion: _ServicioUbicacionFalso(
+          resultadoUbicacion: const ResultadoUbicacionDispositivo.obtenida(
+            latitud: -1.67,
+            longitud: -78.64,
+          ),
+        ),
+        perfilInicial: perfilConFoto,
+      );
+      addTearDown(controlador.dispose);
+
+      final exito = await controlador.seleccionarYSubirFotografiaDesdeCaptura(
+        () async => Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]),
+      );
+
+      expect(exito, isFalse);
+      expect(controlador.bytesFotoTemporal, isNull);
+      expect(controlador.perfil?.fotoUrl, equals(fotoAnterior));
+      expect(
+        controlador.mensajeError,
+        equals('No se pudo subir la fotografía en este momento.'),
+      );
+    });
   });
 }

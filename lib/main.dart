@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'configuracion/configuracion_supabase.dart';
@@ -279,6 +280,13 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     return MaterialApp(
       title: 'PsicoBloom',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('es', 'EC'),
+      supportedLocales: const [Locale('es', 'EC'), Locale('es')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       scrollBehavior: const ComportamientoDesplazamientoBloom(),
       navigatorKey: _navegador,
       scaffoldMessengerKey: _mensajero,

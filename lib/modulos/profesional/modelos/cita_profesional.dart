@@ -143,6 +143,7 @@ class CitaProfesional {
     required this.idProfesional,
     required this.idDisponibilidad,
     required this.nombrePaciente,
+    this.fotoPacienteUrl,
     required this.modalidadProfesional,
     required this.fecha,
     required this.horaInicio,
@@ -157,6 +158,7 @@ class CitaProfesional {
   final String idProfesional;
   final String idDisponibilidad;
   final String nombrePaciente;
+  final String? fotoPacienteUrl;
   final String modalidadProfesional;
   final DateTime fecha;
   final String horaInicio;
@@ -164,6 +166,9 @@ class CitaProfesional {
   final String estado;
   final String estadoDisponibilidad;
   final DateTime? fechaSolicitud;
+
+  bool get tieneFotoPaciente =>
+      fotoPacienteUrl != null && fotoPacienteUrl!.trim().isNotEmpty;
 
   String get fechaIso => HorarioDisponibilidad.formatearFechaIso(fecha);
 
@@ -298,6 +303,13 @@ class CitaProfesional {
         : null;
 
     final nombre = (mapa['nombre_paciente'] ?? '').toString().trim();
+    final fotoBruta =
+        (mapa['foto_paciente_url'] ??
+                mapa['foto_url_paciente'] ??
+                mapa['foto_url'] ??
+                '')
+            .toString()
+            .trim();
     final modalidad = (mapa['modalidad_profesional'] ?? '').toString().trim();
     final estadoDisp = (mapa['estado_disponibilidad'] ?? 'reservada')
         .toString()
@@ -310,6 +322,7 @@ class CitaProfesional {
       idProfesional: (mapa['id_profesional'] ?? '').toString().trim(),
       idDisponibilidad: (mapa['id_disponibilidad'] ?? '').toString().trim(),
       nombrePaciente: nombre.isNotEmpty ? nombre : 'Paciente PsicoBloom',
+      fotoPacienteUrl: fotoBruta.isNotEmpty ? fotoBruta : null,
       modalidadProfesional: modalidad.isNotEmpty ? modalidad : 'Presencial',
       fecha: fechaParseada,
       horaInicio: HorarioDisponibilidad.normalizarHoraTexto(

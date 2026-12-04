@@ -1456,7 +1456,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _construirAvatarInicialesPaciente(cita.nombrePaciente),
+              _construirAvatarPaciente(cita),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1900,9 +1900,26 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     );
   }
 
-  Widget _construirAvatarInicialesPaciente(String nombreCompleto) {
-    final iniciales = _obtenerIniciales(nombreCompleto);
+  Widget _construirAvatarPaciente(CitaProfesional cita) {
+    final iniciales = _obtenerIniciales(cita.nombrePaciente);
+    final urlLimpia = cita.fotoPacienteUrl?.trim() ?? '';
+    final tieneFoto = urlLimpia.isNotEmpty;
+
+    Widget construirIniciales() {
+      return Center(
+        child: Text(
+          iniciales,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: TemaPsicobloom.colorPrincipalOscuro,
+          ),
+        ),
+      );
+    }
+
     return Container(
+      key: Key('avatarPacienteCita_${cita.idCita}'),
       width: 44,
       height: 44,
       decoration: BoxDecoration(
@@ -1912,14 +1929,18 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.3),
         ),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        iniciales,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipalOscuro,
-        ),
+      child: ClipOval(
+        child: tieneFoto
+            ? Image.network(
+                urlLimpia,
+                key: ValueKey('fotoPacienteCita_${cita.idCita}_$urlLimpia'),
+                width: 44,
+                height: 44,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => construirIniciales(),
+              )
+            : construirIniciales(),
       ),
     );
   }

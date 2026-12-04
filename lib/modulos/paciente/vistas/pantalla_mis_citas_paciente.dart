@@ -8,6 +8,7 @@ import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
@@ -22,6 +23,7 @@ import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
+import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 import 'pantalla_buscar_profesionales.dart';
 import 'pantalla_inicio_paciente.dart';
@@ -61,6 +63,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   late final ControladorCitasPaciente _controlador;
   Timer? _temporizadorCambioEstado;
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
+  Map<String, String> _fotosPorProfesional = const {};
   bool _cargandoAdelantos = false;
   String? _errorAdelantos;
   late DateTime _mesVisibleCalendario;
@@ -73,6 +76,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       widget.servicioAdelantos.ejecutorRpc != null ||
       widget.servicioAdelantos.lectorUsuarioActualId != null ||
       widget.servicioAdelantos.runtimeType != ServicioAdelantosCitas;
+
+  bool get _debeConsultarFotosProfesionales =>
+      widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
 
   @override
   void initState() {
@@ -100,7 +106,41 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   }
 
   Future<void> _recargarTodo() async {
-    await Future.wait([_controlador.cargarCitasPropias(), _cargarAdelantos()]);
+    await Future.wait([
+      _controlador.cargarCitasPropias(),
+      _cargarAdelantos(),
+      _cargarFotosProfesionales(),
+    ]);
+  }
+
+  Future<void> _cargarFotosProfesionales() async {
+    if (!_debeConsultarFotosProfesionales) return;
+    try {
+      final repositorio =
+          widget.repositorio ?? RepositorioProfesionalesSupabase();
+      final profesionales = await repositorio.obtenerProfesionales();
+      final mapa = <String, String>{};
+      for (final prof in profesionales) {
+        final url = prof.fotoUrl?.trim();
+        if (url != null && url.isNotEmpty) {
+          final idEfectivo = prof.idProfesionalEfectivo.trim();
+          if (idEfectivo.isNotEmpty) {
+            mapa[idEfectivo] = url;
+          }
+          final idBase = prof.id.trim();
+          if (idBase.isNotEmpty) {
+            mapa[idBase] = url;
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _fotosPorProfesional = Map<String, String>.unmodifiable(mapa);
+        });
+      }
+    } catch (_) {
+      // Si no se puede consultar el directorio de fotos, la tarjeta muestra iniciales.
+    }
   }
 
   Future<void> _cargarAdelantos() async {
@@ -1036,6 +1076,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              AvatarProfesional(
+                key: Key('avatarProfesionalCita_${cita.idCita}'),
+                nombre: cita.nombreProfesional,
+                fotoUrl: _fotosPorProfesional[cita.idProfesional.trim()],
+                tamano: 52,
+                radio: 13,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

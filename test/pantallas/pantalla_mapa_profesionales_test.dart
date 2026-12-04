@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:boom/modelos/filtro_profesional.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
@@ -98,10 +99,21 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // A. Encabezado (subtitulo corto e icono limpio sin contenedor circular)
-      expect(find.text('Profesionales en Riobamba'), findsOneWidget);
-      expect(find.text('Encuentra atención cerca de ti.'), findsOneWidget);
-      expect(find.byKey(const Key('iconoEncabezadoMapa')), findsOneWidget);
+      // A. Encabezado: banner ilustrado sin titulo duplicado ni icono anterior
+      expect(find.text('Profesionales en Riobamba'), findsNothing);
+      expect(find.byKey(const Key('iconoEncabezadoMapa')), findsNothing);
+      expect(find.byKey(const Key('bannerMapaProfesionales')), findsOneWidget);
+      expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
+      final imgBanner = probador.widget<Image>(
+        find.descendant(
+          of: find.byKey(const Key('bannerMapaProfesionales')),
+          matching: find.byType(Image),
+        ),
+      );
+      expect(
+        (imgBanner.image as AssetImage).assetName,
+        'assets/imagenes/banner_mapa_profesionales.jpg',
+      );
 
       // B. Area del mapa con marcadores con foto/iniciales, tarjetas compactas y ampliacion
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
@@ -122,8 +134,16 @@ void main() {
       expect(find.byKey(const Key('botonVerPerfilMapa')), findsOneWidget);
       expect(find.byKey(const Key('botonCalcularRutaMapa')), findsOneWidget);
 
-      // C. Seccion Profesionales disponibles con datos de la consulta
+      // C. Seccion Profesionales disponibles con tarjetas compactas (sin etiqueta verde ni calendario)
       expect(find.text('Profesionales disponibles'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TarjetaProfesional),
+          matching: find.byIcon(Icons.calendar_today_outlined),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Consulta de perfil disponible'), findsNothing);
       expect(find.text('Dra. Valeria Andrade'), findsWidgets);
       expect(find.text('Psicología Clínica, Terapia Cognitiva'), findsWidgets);
       expect(find.text('Presencial'), findsOneWidget);
