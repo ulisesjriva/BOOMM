@@ -395,6 +395,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
   }
 
   void _mostrarMensaje(String texto, {required bool esError}) {
+    if (!mounted) return;
     AvisoTemporalBloom.mostrar(
       context,
       mensaje: texto,

@@ -14,6 +14,7 @@ import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'pantalla_mis_citas_paciente.dart';
@@ -144,11 +145,29 @@ class _PantallaHorariosProfesionalPacienteState
     if (!mounted) return;
     if (enviada) {
       setState(() => _aceptaCondicionesAdelanto = false);
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoSolicitudCitaEnviadaPaciente'),
+        mensaje: 'Solicitud de cita enviada. Quedó pendiente de confirmación.',
+        tipo: TipoNotificacionFlotante.exito,
+        icono: Icons.event_available_rounded,
+      );
     } else if (_controlador.ofertaDesactualizada) {
       setState(() => _aceptaCondicionesAdelanto = false);
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: 'Las condiciones de la consulta cambiaron. Revisa la información actualizada.',
+        tipo: TipoNotificacionFlotante.advertencia,
+      );
       if (_debeConsultarInfoEconomica) {
         await _controladorInfoEconomica.cargar(_idProfesionalEfectivo);
       }
+    } else if (_controlador.mensajeErrorSolicitud != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: _controlador.mensajeErrorSolicitud!,
+        tipo: TipoNotificacionFlotante.error,
+      );
     }
   }
 

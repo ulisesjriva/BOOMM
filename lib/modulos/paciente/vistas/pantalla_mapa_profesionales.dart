@@ -163,6 +163,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
+    if (!mounted) return;
     AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 

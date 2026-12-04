@@ -123,6 +123,7 @@ class _PantallaBuscarProfesionalesState
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
+    if (!mounted) return;
     AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 

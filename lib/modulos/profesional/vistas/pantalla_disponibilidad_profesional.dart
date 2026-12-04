@@ -459,7 +459,7 @@ class _PantallaDisponibilidadProfesionalState
     AvisoTemporalBloom.mostrar(
       context,
       mensaje: mensaje,
-      tipo: esError ? TipoAvisoTemporal.error : TipoAvisoTemporal.informacion,
+      tipo: esError ? TipoAvisoTemporal.error : TipoAvisoTemporal.exito,
     );
   }
 
@@ -870,6 +870,10 @@ class _PantallaDisponibilidadProfesionalState
         if (contextoModal != null && contextoModal.mounted) {
           Navigator.of(contextoModal).pop();
         }
+        _mostrarAvisoRapido(
+          _controlador.mensajeExito ?? 'Horario agregado correctamente.',
+          esError: false,
+        );
       } else {
         alActualizarModal?.call();
       }
@@ -901,6 +905,10 @@ class _PantallaDisponibilidadProfesionalState
         if (contextoModal != null && contextoModal.mounted) {
           Navigator.of(contextoModal).pop();
         }
+        _mostrarAvisoRapido(
+          _controlador.mensajeExito ?? 'Horario agregado correctamente.',
+          esError: false,
+        );
       } else {
         alActualizarModal?.call();
       }
@@ -957,6 +965,10 @@ class _PantallaDisponibilidadProfesionalState
       if (contextoModal != null && contextoModal.mounted) {
         Navigator.of(contextoModal).pop();
       }
+      _mostrarAvisoRapido(
+        _controlador.mensajeExito ?? 'Horarios de la jornada agregados.',
+        esError: false,
+      );
     } else {
       alActualizarModal?.call();
     }
@@ -1028,7 +1040,18 @@ class _PantallaDisponibilidadProfesionalState
       return false;
     }
 
-    return _controlador.eliminarHorario(horario);
+    final eliminado = await _controlador.eliminarHorario(horario);
+    if (mounted) {
+      if (eliminado) {
+        _mostrarAvisoRapido(
+          _controlador.mensajeExito ?? 'Horario eliminado correctamente.',
+          esError: false,
+        );
+      } else if (_controlador.mensajeError != null) {
+        _mostrarAvisoRapido(_controlador.mensajeError!, esError: true);
+      }
+    }
+    return eliminado;
   }
 
   Future<void> _abrirModalDetalleHorario(HorarioDisponibilidad horario) async {

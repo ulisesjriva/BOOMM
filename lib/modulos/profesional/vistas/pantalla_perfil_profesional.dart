@@ -708,6 +708,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   }
 
   void _mostrarSnackBar(String mensaje, {required bool esError}) {
+    if (!mounted) return;
     AvisoTemporalBloom.mostrar(
       context,
       mensaje: mensaje,

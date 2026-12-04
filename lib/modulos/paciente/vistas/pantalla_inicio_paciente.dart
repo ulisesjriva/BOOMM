@@ -267,6 +267,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
+    if (!mounted) return;
     AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 

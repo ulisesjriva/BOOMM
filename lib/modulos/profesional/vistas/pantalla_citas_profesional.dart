@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
-import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -50,8 +50,6 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   String? _errorAdelantos;
   int _direccionDesplazamientoPagina = 1;
   int _ultimaPaginaRenderizada = 1;
-  String? _ultimoMensajeExitoMostrado;
-  Timer? _temporizadorCierreAviso;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -156,26 +154,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           : -1;
       _ultimaPaginaRenderizada = nuevaPagina;
     }
-    final mensajeExitoActual = _controlador.mensajeExito;
-    if (mensajeExitoActual == null) {
-      _ultimoMensajeExitoMostrado = null;
-    } else if (mensajeExitoActual != _ultimoMensajeExitoMostrado) {
-      _ultimoMensajeExitoMostrado = mensajeExitoActual;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        AvisoTemporalBloom.mostrarExito(
-          context,
-          mensaje: mensajeExitoActual,
-          clave: const Key('bannerExitoCitasProfesional'),
-        );
-      });
-    }
     setState(() {});
   }
 
   @override
   void dispose() {
-    _temporizadorCierreAviso?.cancel();
     _controlador.removeListener(_actualizarVista);
     _controladorCampoBusqueda.dispose();
     _controladorScrollLista.dispose();
@@ -305,15 +288,44 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return;
     }
 
-    final bool actualizada;
+    final bool exito;
     if (esAceptacion) {
-      actualizada = await _controlador.aceptarSolicitud(cita.idCita);
+      exito = await _controlador.aceptarSolicitud(cita.idCita);
     } else {
-      actualizada = await _controlador.rechazarSolicitud(cita.idCita);
+      exito = await _controlador.rechazarSolicitud(cita.idCita);
     }
     await _cargarAdelantos();
-    if (actualizada) {
+    if (exito) {
       widget.alCambiarCitas?.call();
+    }
+    if (!mounted) {
+      return;
+    }
+
+    if (exito) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: Key(
+          esAceptacion
+              ? 'avisoCitaConfirmadaProfesional'
+              : 'avisoCitaRechazadaProfesional',
+        ),
+        mensaje: esAceptacion
+            ? 'Cita confirmada con ${cita.nombrePaciente}.'
+            : 'Solicitud de ${cita.nombrePaciente} rechazada.',
+        tipo: esAceptacion
+            ? TipoNotificacionFlotante.exito
+            : TipoNotificacionFlotante.advertencia,
+        icono: esAceptacion
+            ? Icons.event_available_rounded
+            : Icons.event_busy_rounded,
+      );
+    } else if (_controlador.mensajeErrorOperacion != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: _controlador.mensajeErrorOperacion!,
+        tipo: TipoNotificacionFlotante.error,
+      );
     }
   }
 
@@ -381,19 +393,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return;
     }
 
-    _temporizadorCierreAviso?.cancel();
-    final controladorAviso = AvisoTemporalBloom.mostrarExito(
+    NotificacionFlotanteBloom.mostrar(
       context,
-      mensaje: 'Cita eliminada de tu lista',
       clave: const Key('avisoCitaEliminadaLista'),
+      mensaje: 'Cita eliminada de tu lista',
+      tipo: TipoNotificacionFlotante.informacion,
       duracion: const Duration(milliseconds: 2200),
+      icono: Icons.check_circle_outline_rounded,
     );
-    if (controladorAviso != null) {
-      _temporizadorCierreAviso = Timer(
-        const Duration(milliseconds: 2300),
-        controladorAviso.close,
-      );
-    }
   }
 
   @override
