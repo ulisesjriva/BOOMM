@@ -6,6 +6,7 @@ import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -434,21 +435,12 @@ class _PantallaDisponibilidadProfesionalState
 
   void _mostrarAvisoRapido(String mensaje, {required bool esError}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          mensaje,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-        ),
-        backgroundColor: esError
-            ? TemaPsicobloom.colorError
-            : TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        dismissDirection: DismissDirection.horizontal,
-        duration: const Duration(milliseconds: 2400),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+    NotificacionFlotanteBloom.mostrar(
+      context,
+      mensaje: mensaje,
+      tipo: esError
+          ? TipoNotificacionFlotante.error
+          : TipoNotificacionFlotante.exito,
     );
   }
 
@@ -860,6 +852,10 @@ class _PantallaDisponibilidadProfesionalState
         if (contextoModal != null && contextoModal.mounted) {
           Navigator.of(contextoModal).pop();
         }
+        _mostrarAvisoRapido(
+          _controlador.mensajeExito ?? 'Horario agregado correctamente.',
+          esError: false,
+        );
       } else {
         alActualizarModal?.call();
       }
@@ -891,6 +887,10 @@ class _PantallaDisponibilidadProfesionalState
         if (contextoModal != null && contextoModal.mounted) {
           Navigator.of(contextoModal).pop();
         }
+        _mostrarAvisoRapido(
+          _controlador.mensajeExito ?? 'Horario agregado correctamente.',
+          esError: false,
+        );
       } else {
         alActualizarModal?.call();
       }
@@ -947,6 +947,10 @@ class _PantallaDisponibilidadProfesionalState
       if (contextoModal != null && contextoModal.mounted) {
         Navigator.of(contextoModal).pop();
       }
+      _mostrarAvisoRapido(
+        _controlador.mensajeExito ?? 'Horarios de la jornada agregados.',
+        esError: false,
+      );
     } else {
       alActualizarModal?.call();
     }
@@ -1018,7 +1022,18 @@ class _PantallaDisponibilidadProfesionalState
       return false;
     }
 
-    return _controlador.eliminarHorario(horario);
+    final eliminado = await _controlador.eliminarHorario(horario);
+    if (mounted) {
+      if (eliminado) {
+        _mostrarAvisoRapido(
+          _controlador.mensajeExito ?? 'Horario eliminado correctamente.',
+          esError: false,
+        );
+      } else if (_controlador.mensajeError != null) {
+        _mostrarAvisoRapido(_controlador.mensajeError!, esError: true);
+      }
+    }
+    return eliminado;
   }
 
   Future<void> _abrirModalDetalleHorario(HorarioDisponibilidad horario) async {

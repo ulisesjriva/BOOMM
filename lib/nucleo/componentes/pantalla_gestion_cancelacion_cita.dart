@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -182,10 +183,27 @@ class _PantallaGestionCancelacionCitaState
       _aviso = null;
     });
     try {
-      await _mostrar(await accion());
+      final gestionActualizada = await accion();
+      await _mostrar(gestionActualizada);
+      if (mounted) {
+        final mensajeFlotante = gestionActualizada.estadoCita == 'cancelada'
+            ? 'Acción registrada correctamente en la reserva.'
+            : 'Estado de la cita actualizado correctamente.';
+        NotificacionFlotanteBloom.mostrar(
+          context,
+          mensaje: mensajeFlotante,
+          tipo: TipoNotificacionFlotante.exito,
+        );
+      }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = _explicar(error));
+        final detalle = _explicar(error);
+        setState(() => _error = detalle);
+        NotificacionFlotanteBloom.mostrar(
+          context,
+          mensaje: detalle,
+          tipo: TipoNotificacionFlotante.error,
+        );
       }
     } finally {
       if (mounted) {
@@ -808,8 +826,7 @@ class _PantallaGestionCancelacionCitaState
           icono: Icons.highlight_off_rounded,
           color: TemaPsicobloom.colorError,
           titulo: 'Solicitud rechazada',
-          detalle:
-              'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
+          detalle: 'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
         ),
       );
     } else {

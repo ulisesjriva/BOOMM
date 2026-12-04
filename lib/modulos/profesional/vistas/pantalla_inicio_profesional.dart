@@ -8,6 +8,7 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/profesional/componentes/barra_navegacion_profesional.dart';
+import 'package:boom/modulos/profesional/componentes/hoja_notificaciones_profesional.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_citas_profesional.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
@@ -23,6 +24,7 @@ import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -79,6 +81,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   late DateTime _fechaSeleccionadaInicio;
   late DateTime _mesVisibleInicio;
   DateTime? _fechaEnfocadaAgenda;
+  final Set<String> _idsNotificacionesLeidas = <String>{};
 
   @override
   void initState() {
@@ -313,45 +316,135 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     });
   }
 
-  void _mostrarAvisoNotificaciones() {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        key: const Key('avisoNotificacionesProximamenteProfesional'),
-        content: const Row(
+  List<ElementoNotificacionProfesional> _obtenerNotificacionesActuales() {
+    return construirNotificacionesProfesional(
+      citas: _controladorCitas.citas,
+      horarios: _controladorDisponibilidad.horarios,
+      aprobacion: _perfil.aprobacion,
+      ahoraEnEcuador: _controladorCitas.obtenerAhoraEnEcuador(),
+      ahoraUtc: _controladorCitas.obtenerAhoraUtc(),
+    );
+  }
+
+  int _contarNotificacionesNoLeidas() {
+    return _obtenerNotificacionesActuales()
+        .where((item) => !_idsNotificacionesLeidas.contains(item.id))
+        .length;
+  }
+
+  Future<void> _abrirCentroNotificaciones() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    final notificaciones = _obtenerNotificacionesActuales();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HojaNotificacionesProfesional(
+        notificaciones: notificaciones,
+        idsLeidosIniciales: _idsNotificacionesLeidas,
+        alMarcarLeida: (id) {
+          if (!mounted) return;
+          setState(() => _idsNotificacionesLeidas.add(id));
+        },
+        alMarcarTodasLeidas: () {
+          if (!mounted) return;
+          setState(() {
+            for (final item in notificaciones) {
+              _idsNotificacionesLeidas.add(item.id);
+            }
+          });
+          NotificacionFlotanteBloom.mostrar(
+            context,
+            mensaje: 'Todas las notificaciones fueron marcadas como leídas.',
+            tipo: TipoNotificacionFlotante.exito,
+          );
+        },
+        alSeleccionarNotificacion: _navegarDesdeNotificacion,
+      ),
+    );
+  }
+
+  void _navegarDesdeNotificacion(ElementoNotificacionProfesional item) {
+    switch (item.destino) {
+      case DestinoNotificacionProfesional.solicitudesPendientes:
+        _irASolicitudes(filtro: FiltroEstadoCitaProfesional.pendientes);
+        break;
+      case DestinoNotificacionProfesional.solicitudesConfirmadas:
+        _irASolicitudes(filtro: FiltroEstadoCitaProfesional.confirmadas);
+        break;
+      case DestinoNotificacionProfesional.solicitudesRechazadas:
+        _irASolicitudes(filtro: FiltroEstadoCitaProfesional.rechazadas);
+        break;
+      case DestinoNotificacionProfesional.calendarioInicioFecha:
+        if (item.fechaDestino != null) {
+          _seleccionarDiaInicio(item.fechaDestino!);
+        }
+        _cambiarPestana(0);
+        break;
+      case DestinoNotificacionProfesional.agenda:
+        _irAAgenda(fecha: item.fechaDestino);
+        break;
+      case DestinoNotificacionProfesional.perfil:
+        _cambiarPestana(3);
+        break;
+    }
+  }
+
+  Widget _construirBotonNotificacionesProfesional({double tamanoIcono = 24}) {
+    final noLeidas = _contarNotificacionesNoLeidas();
+    final etiquetaAccesible = noLeidas == 0
+        ? 'Notificaciones, sin avisos pendientes'
+        : noLeidas == 1
+        ? 'Notificaciones, 1 aviso pendiente'
+        : 'Notificaciones, $noLeidas avisos pendientes';
+
+    return Semantics(
+      button: true,
+      label: etiquetaAccesible,
+      child: IconButton(
+        key: const Key('botonNotificacionesProfesional'),
+        tooltip: 'Notificaciones',
+        onPressed: _abrirCentroNotificaciones,
+        icon: Stack(
+          clipBehavior: Clip.none,
           children: [
             Icon(
-              Icons.notifications_none_rounded,
-              color: TemaPsicobloom.colorLavanda,
-              size: 18,
+              noLeidas > 0
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_none_rounded,
+              color: TemaPsicobloom.colorPrincipalOscuro,
+              size: tamanoIcono,
             ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Las notificaciones estarán disponibles próximamente',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
+            if (noLeidas > 0)
+              Positioned(
+                right: -5,
+                top: -4,
+                child: Container(
+                  key: const Key('badgeNotificacionesProfesional'),
+                  constraints: const BoxConstraints(
+                    minWidth: 17,
+                    minHeight: 17,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorPrincipal,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    noLeidas > 9 ? '9+' : '$noLeidas',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        elevation: 3,
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 2400),
       ),
     );
   }
@@ -642,14 +735,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                       onPressed: () => _cambiarPestana(0),
                     ),
                     title: Text(_tituloAppBarPorPestana()),
-                    actions: [
-                      IconButton(
-                        key: const Key('botonNotificacionesProfesional'),
-                        icon: const Icon(Icons.notifications_none_rounded),
-                        tooltip: 'Notificaciones',
-                        onPressed: _mostrarAvisoNotificaciones,
-                      ),
-                    ],
+                    actions: [_construirBotonNotificacionesProfesional()],
                   ),
             body: FondoDecorativoBloom(
               mostrarHojas: false,
@@ -800,16 +886,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             ],
           ),
         ),
-        IconButton(
-          key: const Key('botonNotificacionesProfesional'),
-          icon: const Icon(
-            Icons.notifications_none_rounded,
-            color: TemaPsicobloom.colorPrincipalOscuro,
-            size: 26,
-          ),
-          tooltip: 'Notificaciones',
-          onPressed: _mostrarAvisoNotificaciones,
-        ),
+        _construirBotonNotificacionesProfesional(tamanoIcono: 26),
       ],
     );
   }

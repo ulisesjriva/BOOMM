@@ -6,6 +6,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/filtro_profesional.dart';
@@ -122,44 +123,11 @@ class _PantallaBuscarProfesionalesState
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: TemaPsicobloom.colorLavanda,
-              size: 18,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                mensaje,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        elevation: 3,
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 2200),
-      ),
+    if (!mounted) return;
+    NotificacionFlotanteBloom.mostrar(
+      context,
+      mensaje: mensaje,
+      tipo: TipoNotificacionFlotante.informacion,
     );
   }
 

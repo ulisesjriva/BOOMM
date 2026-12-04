@@ -800,16 +800,19 @@ void main() {
           findsNothing,
         );
 
-        // Pulsar la campana muestra el aviso de proximamente y NUNCA cierra sesion
+        // Pulsar la campana abre el centro real de notificaciones y NUNCA cierra sesion
         await tester.tap(
           find.byKey(const Key('botonNotificacionesProfesional')),
         );
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(
-          find.text('Las notificaciones estarán disponibles próximamente'),
+          find.byKey(const Key('hojaNotificacionesProfesional')),
           findsOneWidget,
         );
-        await tester.pumpAndSettle(const Duration(seconds: 3));
+        await tester.tap(
+          find.byKey(const Key('botonCerrarHojaNotificacionesProfesional')),
+        );
+        await tester.pumpAndSettle();
 
         // 2. Bienvenida compacta con nombre real y sin insignia de aprobacion en Inicio
         expect(find.text('Hola, Elena 👋'), findsOneWidget);

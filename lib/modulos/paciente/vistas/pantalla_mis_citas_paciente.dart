@@ -18,6 +18,7 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
@@ -317,38 +318,19 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         tituloDialogo: 'Guardar mis citas agendadas',
       );
       if (!mounted || ruta == null) return;
-      ScaffoldMessenger.of(context).removeCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje:
             'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-          ),
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-          behavior: SnackBarBehavior.floating,
-          dismissDirection: DismissDirection.horizontal,
-          duration: const Duration(milliseconds: 2400),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+        tipo: TipoNotificacionFlotante.exito,
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).removeCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje:
             'No se pudo guardar el archivo de tus citas. Inténtalo nuevamente.',
-            style: TextStyle(color: Colors.white, fontSize: 13),
-          ),
-          backgroundColor: TemaPsicobloom.colorError,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(milliseconds: 2400),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+        tipo: TipoNotificacionFlotante.error,
       );
     } finally {
       if (mounted) {

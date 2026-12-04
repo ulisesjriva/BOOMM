@@ -8,6 +8,7 @@ import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -281,12 +282,42 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return;
     }
 
+    final bool exito;
     if (esAceptacion) {
-      await _controlador.aceptarSolicitud(cita.idCita);
+      exito = await _controlador.aceptarSolicitud(cita.idCita);
     } else {
-      await _controlador.rechazarSolicitud(cita.idCita);
+      exito = await _controlador.rechazarSolicitud(cita.idCita);
     }
     await _cargarAdelantos();
+    if (!mounted) {
+      return;
+    }
+
+    if (exito) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: Key(
+          esAceptacion
+              ? 'avisoCitaConfirmadaProfesional'
+              : 'avisoCitaRechazadaProfesional',
+        ),
+        mensaje: esAceptacion
+            ? 'Cita confirmada con ${cita.nombrePaciente}.'
+            : 'Solicitud de ${cita.nombrePaciente} rechazada.',
+        tipo: esAceptacion
+            ? TipoNotificacionFlotante.exito
+            : TipoNotificacionFlotante.advertencia,
+        icono: esAceptacion
+            ? Icons.event_available_rounded
+            : Icons.event_busy_rounded,
+      );
+    } else if (_controlador.mensajeErrorOperacion != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: _controlador.mensajeErrorOperacion!,
+        tipo: TipoNotificacionFlotante.error,
+      );
+    }
   }
 
   Future<void> _confirmarYEliminarCitaDeBandeja(CitaProfesional cita) async {
@@ -353,52 +384,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return;
     }
 
-    final mensajero = ScaffoldMessenger.of(context);
     _temporizadorCierreAviso?.cancel();
-    mensajero.removeCurrentSnackBar();
-    final controladorAviso = mensajero.showSnackBar(
-      SnackBar(
-        key: const Key('avisoCitaEliminadaLista'),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        dismissDirection: DismissDirection.horizontal,
-        duration: const Duration(milliseconds: 2200),
-        elevation: 3,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-          ),
-        ),
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        content: const Row(
-          children: [
-            Icon(
-              Icons.check_circle_outline_rounded,
-              color: TemaPsicobloom.colorMenta,
-              size: 19,
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Cita eliminada de tu lista',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    // Garantiza que el aviso desaparezca en pocos segundos incluso si Android
-    // tiene activado tiempo extendido de accesibilidad en el sistema.
-    _temporizadorCierreAviso = Timer(
-      const Duration(milliseconds: 2300),
-      controladorAviso.close,
+    NotificacionFlotanteBloom.mostrar(
+      context,
+      clave: const Key('avisoCitaEliminadaLista'),
+      mensaje: 'Cita eliminada de tu lista',
+      tipo: TipoNotificacionFlotante.informacion,
+      duracion: const Duration(milliseconds: 2300),
+      icono: Icons.check_circle_outline_rounded,
     );
   }
 

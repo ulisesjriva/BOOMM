@@ -18,6 +18,7 @@ import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
@@ -394,19 +395,13 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
   }
 
   void _mostrarMensaje(String texto, {required bool esError}) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: esError
-            ? TemaPsicobloom.colorError
-            : TemaPsicobloom.colorExito,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Text(
-          texto,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-        ),
-      ),
+    if (!mounted) return;
+    NotificacionFlotanteBloom.mostrar(
+      context,
+      mensaje: texto,
+      tipo: esError
+          ? TipoNotificacionFlotante.error
+          : TipoNotificacionFlotante.exito,
     );
   }
 
