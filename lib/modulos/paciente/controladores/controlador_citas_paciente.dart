@@ -26,6 +26,7 @@ class ControladorCitasPaciente extends ChangeNotifier {
   SeccionMisCitas _seccionSeleccionada;
   bool _usuarioEligioSeccion;
   int _cantidadVisibleActual = citasPorBloque;
+  DateTime? _lunesSemanaHistorial;
   String _huellaTemporalClasificacion = '';
 
   bool _estaCargandoHorarios = false;
@@ -131,8 +132,43 @@ class ControladorCitasPaciente extends ChangeNotifier {
   List<CitaPaciente> get citasHistorial =>
       obtenerCitasDeSeccion(SeccionMisCitas.historial);
 
-  List<CitaPaciente> get citasSeccionActual =>
-      obtenerCitasDeSeccion(_seccionSeleccionada);
+  /// Lunes (inicio de semana) seleccionado para filtrar la pestana Historial.
+  /// Por defecto corresponde a la semana actual en Ecuador continental.
+  DateTime get lunesSemanaHistorial =>
+      _lunesSemanaHistorial ??
+      HorarioDisponibilidad.obtenerLunesDeSemana(obtenerAhoraEnEcuador());
+
+  /// Domingo (cierre de semana) seleccionado para filtrar la pestana Historial.
+  DateTime get domingoSemanaHistorial {
+    final lunes = lunesSemanaHistorial;
+    return DateTime(lunes.year, lunes.month, lunes.day + 6);
+  }
+
+  /// Rango legible de lunes a domingo de la semana seleccionada (ej. "23 nov – 29 nov 2026").
+  String get rangoSemanaHistorialTexto =>
+      HorarioDisponibilidad.formatearRangoSemana(lunesSemanaHistorial);
+
+  /// Citas historicas filtradas por la fecha programada dentro de la semana seleccionada
+  /// (lunes a domingo inclusivo), ordenadas de la mas reciente a la mas antigua.
+  List<CitaPaciente> get citasHistorialSemanaSeleccionada {
+    final lunes = lunesSemanaHistorial;
+    final domingo = domingoSemanaHistorial;
+    final filtradas = citasHistorial.where((cita) {
+      final fechaProgramada = HorarioDisponibilidad.normalizarFechaSoloDia(
+        cita.fecha,
+      );
+      return !fechaProgramada.isBefore(lunes) &&
+          !fechaProgramada.isAfter(domingo);
+    }).toList();
+    return List<CitaPaciente>.unmodifiable(filtradas);
+  }
+
+  List<CitaPaciente> get citasSeccionActual {
+    if (_seccionSeleccionada == SeccionMisCitas.historial) {
+      return citasHistorialSemanaSeleccionada;
+    }
+    return obtenerCitasDeSeccion(_seccionSeleccionada);
+  }
 
   /// Subconjunto visible de la seccion activa segun el limite incremental (5 en 5).
   List<CitaPaciente> get citasVisiblesSeccionActual {
@@ -164,13 +200,56 @@ class ControladorCitasPaciente extends ChangeNotifier {
   }
 
   /// Cambia de seccion y restablece siempre el limite inicial a 5 citas.
+  /// Al ingresar a Historial desde otra pestana, muestra inicialmente la semana actual.
   void seleccionarSeccion(SeccionMisCitas nuevaSeccion) {
     _usuarioEligioSeccion = true;
     final cambioSeccion = _seccionSeleccionada != nuevaSeccion;
     final cambioLimite = _cantidadVisibleActual != citasPorBloque;
+    if (cambioSeccion && nuevaSeccion == SeccionMisCitas.historial) {
+      _lunesSemanaHistorial = HorarioDisponibilidad.obtenerLunesDeSemana(
+        obtenerAhoraEnEcuador(),
+      );
+    }
     _seccionSeleccionada = nuevaSeccion;
     _cantidadVisibleActual = citasPorBloque;
     if (cambioSeccion || cambioLimite) {
+      notifyListeners();
+    }
+  }
+
+  /// Retrocede una semana en el filtro de Historial y restablece la cantidad visible a 5.
+  void retrocederSemanaHistorial() {
+    final lunesActual = lunesSemanaHistorial;
+    _lunesSemanaHistorial = DateTime(
+      lunesActual.year,
+      lunesActual.month,
+      lunesActual.day - 7,
+    );
+    _cantidadVisibleActual = citasPorBloque;
+    notifyListeners();
+  }
+
+  /// Avanza una semana en el filtro de Historial y restablece la cantidad visible a 5.
+  void avanzarSemanaHistorial() {
+    final lunesActual = lunesSemanaHistorial;
+    _lunesSemanaHistorial = DateTime(
+      lunesActual.year,
+      lunesActual.month,
+      lunesActual.day + 7,
+    );
+    _cantidadVisibleActual = citasPorBloque;
+    notifyListeners();
+  }
+
+  /// Selecciona la semana (lunes a domingo) correspondiente a [fechaElegida]
+  /// y restablece la cantidad visible a 5.
+  void seleccionarFechaSemanaHistorial(DateTime fechaElegida) {
+    final nuevoLunes = HorarioDisponibilidad.obtenerLunesDeSemana(fechaElegida);
+    final cambioSemana = nuevoLunes != lunesSemanaHistorial;
+    final cambioLimite = _cantidadVisibleActual != citasPorBloque;
+    _lunesSemanaHistorial = nuevoLunes;
+    _cantidadVisibleActual = citasPorBloque;
+    if (cambioSemana || cambioLimite) {
       notifyListeners();
     }
   }

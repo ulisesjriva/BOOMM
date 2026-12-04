@@ -43,7 +43,11 @@ ServicioCitasPaciente _crearServicioCitas(
   },
 );
 
-Future<void> _desplazarHasta(WidgetTester probador, Key clave, double paso) async {
+Future<void> _desplazarHasta(
+  WidgetTester probador,
+  Key clave,
+  double paso,
+) async {
   await probador.scrollUntilVisible(
     find.byKey(clave),
     paso,
@@ -73,34 +77,65 @@ void main() {
         return resumenes;
       },
     );
-    await probador.pumpWidget(MaterialApp(
-      home: PantallaMisCitasPaciente(
-        servicioCitas: _crearServicioCitas(() => filas),
-        servicioAdelantos: adelantos,
-        seccionInicial: SeccionMisCitas.pendientes,
+    await probador.pumpWidget(
+      MaterialApp(
+        home: PantallaMisCitasPaciente(
+          servicioCitas: _crearServicioCitas(() => filas),
+          servicioAdelantos: adelantos,
+          seccionInicial: SeccionMisCitas.pendientes,
+        ),
       ),
-    ));
+    );
     await probador.pumpAndSettle();
 
     expect(find.byKey(const Key('pestanaCitasProximas')), findsOneWidget);
     expect(find.byKey(const Key('pestanaCitasPendientes')), findsOneWidget);
     expect(find.byKey(const Key('pestanaCitasHistorial')), findsOneWidget);
-    expect(find.byKey(const Key('resumenAdelantoPaciente_pendiente-0')), findsOneWidget);
-    expect(find.byKey(const Key('gestionCancelacion_pendiente-0')), findsOneWidget);
-    expect(find.byKey(const Key('tarjetaCitaPaciente_pendiente-5')), findsNothing);
+    expect(
+      find.byKey(const Key('resumenAdelantoPaciente_pendiente-0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('gestionCancelacion_pendiente-0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('tarjetaCitaPaciente_pendiente-5')),
+      findsNothing,
+    );
 
     await _desplazarHasta(probador, const Key('botonVerMasCitas'), 300);
     await probador.tap(find.byKey(const Key('botonVerMasCitas')));
     await probador.pumpAndSettle();
-    expect(find.byKey(const Key('resumenAdelantoPaciente_pendiente-5')), findsOneWidget);
-    expect(find.byKey(const Key('gestionCancelacion_pendiente-5')), findsOneWidget);
+    expect(
+      find.byKey(const Key('resumenAdelantoPaciente_pendiente-5')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('gestionCancelacion_pendiente-5')),
+      findsOneWidget,
+    );
 
     await _desplazarHasta(probador, const Key('pestanaCitasHistorial'), -300);
     await probador.tap(find.byKey(const Key('pestanaCitasHistorial')));
     await probador.pumpAndSettle();
-    expect(find.byKey(const Key('tarjetaCitaPaciente_cancelada')), findsOneWidget);
-    expect(find.byKey(const Key('resumenAdelantoPaciente_cancelada')), findsOneWidget);
-    expect(find.byKey(const Key('gestionCancelacion_cancelada')), findsOneWidget);
+    // La cita cancelada esta programada el 7 dic 2026 (dos semanas despues de 23-29 nov).
+    await probador.tap(find.byKey(const Key('botonSemanaSiguienteHistorial')));
+    await probador.pumpAndSettle();
+    await probador.tap(find.byKey(const Key('botonSemanaSiguienteHistorial')));
+    await probador.pumpAndSettle();
+    expect(
+      find.byKey(const Key('tarjetaCitaPaciente_cancelada')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('resumenAdelantoPaciente_cancelada')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('gestionCancelacion_cancelada')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Cancelar actualiza los adelantos y mueve la cita al historial', (
@@ -112,7 +147,12 @@ void main() {
       lectorUsuarioActualId: () => 'paciente-prueba',
       ejecutorRpc: (nombre, {parametros}) async {
         if (nombre == 'listar_adelantos_citas_visibles') {
-          return [_crearResumen('cita', cancelada ? 'cancelado' : 'pendiente_adelanto')];
+          return [
+            _crearResumen(
+              'cita',
+              cancelada ? 'cancelado' : 'pendiente_adelanto',
+            ),
+          ];
         }
         if (nombre == 'cancelar_cita_con_tratamiento_adelanto') {
           expect(parametros?['p_version_previa'], 'version-prueba');
@@ -140,20 +180,27 @@ void main() {
         };
       },
     );
-    await probador.pumpWidget(MaterialApp(
-      home: PantallaMisCitasPaciente(
-        servicioCitas: _crearServicioCitas(() => [
-          _crearFilaCita('cita', 1, cancelada ? 'cancelada' : 'pendiente'),
-        ]),
-        servicioAdelantos: adelantos,
-        seccionInicial: SeccionMisCitas.pendientes,
+    await probador.pumpWidget(
+      MaterialApp(
+        home: PantallaMisCitasPaciente(
+          servicioCitas: _crearServicioCitas(
+            () => [
+              _crearFilaCita('cita', 1, cancelada ? 'cancelada' : 'pendiente'),
+            ],
+          ),
+          servicioAdelantos: adelantos,
+          seccionInicial: SeccionMisCitas.pendientes,
+        ),
       ),
-    ));
+    );
     await probador.pumpAndSettle();
     await _desplazarHasta(probador, const Key('gestionCancelacion_cita'), 300);
     await probador.tap(find.byKey(const Key('gestionCancelacion_cita')));
     await probador.pumpAndSettle();
-    await probador.enterText(find.byType(TextField).first, 'No podré asistir a la cita');
+    await probador.enterText(
+      find.byType(TextField).first,
+      'No podré asistir a la cita',
+    );
     await _desplazarHastaTexto(probador, 'Revisar y cancelar cita');
     await probador.tap(find.text('Revisar y cancelar cita'));
     await probador.pumpAndSettle();
@@ -168,34 +215,51 @@ void main() {
     expect(find.text('No tienes solicitudes pendientes'), findsOneWidget);
     await probador.tap(find.byKey(const Key('pestanaCitasHistorial')));
     await probador.pumpAndSettle();
+    // La cita cancelada esta programada el 1 dic 2026 (semana siguiente a 23-29 nov).
+    await probador.tap(find.byKey(const Key('botonSemanaSiguienteHistorial')));
+    await probador.pumpAndSettle();
     expect(find.byKey(const Key('tarjetaCitaPaciente_cita')), findsOneWidget);
-    expect(find.textContaining('Cita cancelada · consultar devolución'), findsOneWidget);
+    expect(
+      find.textContaining('Cita cancelada · consultar devolución'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('gestionCancelacion_cita')), findsOneWidget);
   });
 
-  testWidgets('Un fallo de adelantos se muestra sin perder las secciones de citas', (
-    probador,
-  ) async {
-    final adelantos = ServicioAdelantosCitas(
-      lectorUsuarioActualId: () => 'paciente-prueba',
-      ejecutorRpc: (nombre, {parametros}) async {
-        throw const ErrorAdelantoCita('Fallo de conexión de prueba');
-      },
-    );
-    await probador.pumpWidget(MaterialApp(
-      home: PantallaMisCitasPaciente(
-        servicioCitas: _crearServicioCitas(() => [_crearFilaCita('cita', 1, 'pendiente')]),
-        servicioAdelantos: adelantos,
-        seccionInicial: SeccionMisCitas.pendientes,
-      ),
-    ));
-    await probador.pumpAndSettle();
-    expect(find.byKey(const Key('pestanaCitasPendientes')), findsOneWidget);
-    expect(find.byKey(const Key('tarjetaCitaPaciente_cita')), findsOneWidget);
-    expect(find.byKey(const Key('avisoErrorAdelantoPaciente_cita')), findsOneWidget);
-    expect(find.text('No se pudo comprobar el estado de adelanto de esta cita.'), findsOneWidget);
-    expect(probador.takeException(), isNull);
-  });
+  testWidgets(
+    'Un fallo de adelantos se muestra sin perder las secciones de citas',
+    (probador) async {
+      final adelantos = ServicioAdelantosCitas(
+        lectorUsuarioActualId: () => 'paciente-prueba',
+        ejecutorRpc: (nombre, {parametros}) async {
+          throw const ErrorAdelantoCita('Fallo de conexión de prueba');
+        },
+      );
+      await probador.pumpWidget(
+        MaterialApp(
+          home: PantallaMisCitasPaciente(
+            servicioCitas: _crearServicioCitas(
+              () => [_crearFilaCita('cita', 1, 'pendiente')],
+            ),
+            servicioAdelantos: adelantos,
+            seccionInicial: SeccionMisCitas.pendientes,
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('pestanaCitasPendientes')), findsOneWidget);
+      expect(find.byKey(const Key('tarjetaCitaPaciente_cita')), findsOneWidget);
+      expect(
+        find.byKey(const Key('avisoErrorAdelantoPaciente_cita')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('No se pudo comprobar el estado de adelanto de esta cita.'),
+        findsOneWidget,
+      );
+      expect(probador.takeException(), isNull);
+    },
+  );
 }
 
 Future<void> _desplazarHastaTexto(WidgetTester probador, String texto) async {

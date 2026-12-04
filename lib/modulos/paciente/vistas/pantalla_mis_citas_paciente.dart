@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
@@ -11,6 +12,7 @@ import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
@@ -251,6 +253,13 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                     _construirEncabezado(puedeVolver: puedeVolver),
                     const SizedBox(height: 16),
                     _construirSelectorSecciones(),
+                    if (_controlador.seccionSeleccionada ==
+                            SeccionMisCitas.historial &&
+                        !_controlador.estaCargandoCitasPropias &&
+                        _controlador.mensajeErrorCitasPropias == null) ...[
+                      const SizedBox(height: 12),
+                      _construirSelectorSemanalHistorial(),
+                    ],
                     const SizedBox(height: 16),
                     _construirContenidoPrincipal(),
                     const SizedBox(height: 24),
@@ -453,6 +462,177 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
   }
 
+  Future<void> _abrirSelectorFechaHistorial() async {
+    final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+      _controlador.obtenerAhoraEnEcuador(),
+    );
+    final primeraFecha = DateTime(2020, 1, 1);
+    final lunesActual = _controlador.lunesSemanaHistorial;
+    final DateTime fechaInicial;
+    if (lunesActual.isAfter(hoyEcuador)) {
+      fechaInicial = hoyEcuador;
+    } else if (lunesActual.isBefore(primeraFecha)) {
+      fechaInicial = primeraFecha;
+    } else {
+      fechaInicial = lunesActual;
+    }
+
+    final fechaSeleccionada = await showDatePicker(
+      context: context,
+      initialDate: fechaInicial,
+      firstDate: primeraFecha,
+      lastDate: hoyEcuador,
+      helpText: 'Seleccionar fecha del historial',
+      cancelText: 'Cancelar',
+      confirmText: 'Ver semana',
+      builder: (contextoPicker, hijo) {
+        final temaBase = Theme.of(contextoPicker);
+        // Fuerza espanol (es_EC) con semana iniciando en lunes incluso si la
+        // pantalla se abre sin delegados de localizacion en el ancestro.
+        return Localizations.override(
+          context: contextoPicker,
+          locale: const Locale('es', 'EC'),
+          delegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          child: Theme(
+            data: temaBase.copyWith(
+              colorScheme: temaBase.colorScheme.copyWith(
+                primary: TemaPsicobloom.colorPrincipal,
+                onPrimary: TemaPsicobloom.colorSobrePrincipal,
+                surface: TemaPsicobloom.colorSuperficie,
+                onSurface: TemaPsicobloom.colorTexto,
+              ),
+              dialogTheme: const DialogThemeData(
+                backgroundColor: TemaPsicobloom.colorSuperficie,
+              ),
+            ),
+            child: hijo ?? const SizedBox.shrink(),
+          ),
+        );
+      },
+    );
+
+    if (fechaSeleccionada != null && mounted) {
+      _controlador.seleccionarFechaSemanaHistorial(fechaSeleccionada);
+    }
+  }
+
+  Widget _construirSelectorSemanalHistorial() {
+    return Container(
+      key: const Key('selectorSemanalHistorial'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+        boxShadow: [
+          BoxShadow(
+            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const Key('botonSemanaAnteriorHistorial'),
+                      tooltip: 'Semana anterior',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: _controlador.retrocederSemanaHistorial,
+                      icon: const Icon(
+                        Icons.chevron_left_rounded,
+                        color: TemaPsicobloom.colorPrincipal,
+                        size: 24,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        _controlador.rangoSemanaHistorialTexto,
+                        key: const Key('textoRangoSemanaHistorial'),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('botonSemanaSiguienteHistorial'),
+                      tooltip: 'Semana siguiente',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: _controlador.avanzarSemanaHistorial,
+                      icon: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: TemaPsicobloom.colorPrincipal,
+                        size: 24,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Historial semanal',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Material(
+            color: TemaPsicobloom.colorLavanda,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              key: const Key('botonCalendarioHistorial'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => unawaited(_abrirSelectorFechaHistorial()),
+              child: const Tooltip(
+                message: 'Elegir fecha en el calendario',
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(
+                    Icons.calendar_month_outlined,
+                    size: 20,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _construirContenidoPrincipal() {
     if (_controlador.estaCargandoCitasPropias) {
       return const Padding(
@@ -564,22 +744,27 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   Widget _construirEstadoVacio(SeccionMisCitas seccion) {
     final IconData icono;
     final String mensaje;
+    final String? descripcionSecundaria;
     final Key claveEstado;
 
     switch (seccion) {
       case SeccionMisCitas.proximas:
         icono = Icons.event_available_outlined;
         mensaje = 'No tienes citas próximas';
+        descripcionSecundaria = null;
         claveEstado = const Key('estadoVacioCitas_proximas');
         break;
       case SeccionMisCitas.pendientes:
         icono = Icons.hourglass_empty_rounded;
         mensaje = 'No tienes solicitudes pendientes';
+        descripcionSecundaria = null;
         claveEstado = const Key('estadoVacioCitas_pendientes');
         break;
       case SeccionMisCitas.historial:
         icono = Icons.history_rounded;
-        mensaje = 'Todavía no tienes historial de citas';
+        mensaje = 'Sin citas en esta semana';
+        descripcionSecundaria =
+            'Explora otra semana para consultar tus registros anteriores.';
         claveEstado = const Key('estadoVacioCitas_historial');
         break;
     }
@@ -613,6 +798,18 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               color: TemaPsicobloom.colorTexto,
             ),
           ),
+          if (descripcionSecundaria != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              descripcionSecundaria,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: TemaPsicobloom.colorTextoSecundario,
+                height: 1.35,
+              ),
+            ),
+          ],
         ],
       ),
     );

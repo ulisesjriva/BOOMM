@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
+import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
@@ -1051,8 +1052,11 @@ void main() {
 
           await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
           await tester.pumpAndSettle();
+          expect(find.text('Sin citas en esta semana'), findsOneWidget);
           expect(
-            find.text('Todavía no tienes historial de citas'),
+            find.text(
+              'Explora otra semana para consultar tus registros anteriores.',
+            ),
             findsOneWidget,
           );
 
@@ -1111,6 +1115,322 @@ void main() {
             find.text(
               'Consultorio (si es presencial): Av. 10 de Agosto, Riobamba',
             ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      test('Historial semanal filtra por fecha programada (no fecha_solicitud), maneja cambios de mes/anio, conserva contador total y restablece paginacion al cambiar de semana', () async {
+        // 2026-12-02 17:00 UTC => miercoles 2 dic 2026 12:00 Ecuador (semana 30 nov - 6 dic 2026)
+        backend.ahoraUtc = DateTime.utc(2026, 12, 2, 17, 0, 0);
+        backend.filasCitas.addAll(<Map<String, dynamic>>[
+          // 7 citas en la semana 23 nov - 29 nov 2026 (solicitadas en otra semana!)
+          for (var i = 1; i <= 7; i++)
+            crearFilaCita(
+              id: 'sem-nov-$i',
+              fecha: '2026-11-${22 + i}',
+              horaInicio: '${(8 + i).toString().padLeft(2, '0')}:00',
+              horaFin: '${(9 + i).toString().padLeft(2, '0')}:00',
+              estado: 'cancelada',
+              // Solicitada en otra semana para comprobar que filtra por fecha programada
+              fechaSolicitudIso: '2026-11-01T15:00:00Z',
+            ),
+          // 1 cita en semana de cambio de mes (30 nov - 6 dic 2026)
+          crearFilaCita(
+            id: 'sem-cambio-mes',
+            fecha: '2026-11-30',
+            horaInicio: '10:00',
+            horaFin: '11:00',
+            estado: 'rechazada',
+            fechaSolicitudIso: '2026-11-25T15:00:00Z',
+          ),
+          // 2 citas en semana de cambio de anio (28 dic 2025 - 3 ene 2026, o 29 dic 2025 - 4 ene 2026)
+          // 29 dic 2025 es lunes; 4 ene 2026 es domingo.
+          crearFilaCita(
+            id: 'sem-cambio-anio-1',
+            fecha: '2025-12-31',
+            horaInicio: '09:00',
+            horaFin: '10:00',
+            estado: 'confirmada',
+          ),
+          crearFilaCita(
+            id: 'sem-cambio-anio-2',
+            fecha: '2026-01-02',
+            horaInicio: '15:00',
+            horaFin: '16:00',
+            estado: 'cancelada',
+          ),
+        ]);
+
+        final controlador = ControladorCitasPaciente(
+          servicio: backend.crearServicioParaUsuario('usr-pac-1'),
+        );
+        await controlador.cargarCitasPropias();
+        controlador.seleccionarSeccion(SeccionMisCitas.historial);
+
+        // Contador total de Historial conserva los 10 registros completos
+        expect(controlador.citasHistorial.length, equals(10));
+
+        // Semana inicial es la actual (30 nov - 6 dic 2026, cambio de mes)
+        expect(
+          controlador.rangoSemanaHistorialTexto,
+          equals('30 nov – 6 dic 2026'),
+        );
+        expect(
+          controlador.citasVisiblesSeccionActual.map((c) => c.idCita).toList(),
+          equals(<String>['sem-cambio-mes']),
+        );
+
+        // Retrocede 1 semana => 23 nov - 29 nov 2026 (7 citas ordenadas mas reciente a mas antigua)
+        controlador.retrocederSemanaHistorial();
+        expect(
+          controlador.rangoSemanaHistorialTexto,
+          equals('23 nov – 29 nov 2026'),
+        );
+        expect(controlador.citasHistorial.length, equals(10));
+        expect(controlador.citasVisiblesSeccionActual.length, equals(5));
+        expect(
+          controlador.citasVisiblesSeccionActual.map((c) => c.idCita).toList(),
+          equals(<String>[
+            'sem-nov-7',
+            'sem-nov-6',
+            'sem-nov-5',
+            'sem-nov-4',
+            'sem-nov-3',
+          ]),
+        );
+        expect(controlador.textoBotonVerMas, equals('Ver 2 más'));
+
+        // Cargar 2 adicionales dentro de la misma semana sin mezclar ni perder registros
+        controlador.mostrarMasCitas();
+        expect(controlador.citasVisiblesSeccionActual.length, equals(7));
+        expect(controlador.tieneMasCitasEnSeccionActual, isFalse);
+
+        // Seleccionar una fecha en cambio de anio (miercoles 31 dic 2025 -> 29 dic 2025 – 4 ene 2026)
+        controlador.seleccionarFechaSemanaHistorial(DateTime(2025, 12, 31));
+        expect(
+          controlador.rangoSemanaHistorialTexto,
+          equals('29 dic 2025 – 4 ene 2026'),
+        );
+        expect(controlador.cantidadVisibleActual, equals(5));
+        expect(
+          controlador.citasVisiblesSeccionActual.map((c) => c.idCita).toList(),
+          equals(<String>['sem-cambio-anio-2', 'sem-cambio-anio-1']),
+        );
+
+        // Avanzar semana sin registros => vacio sin mezclar otras semanas
+        controlador.avanzarSemanaHistorial();
+        expect(controlador.citasVisiblesSeccionActual, isEmpty);
+        expect(controlador.citasHistorial.length, equals(10));
+      });
+
+      testWidgets(
+        'Selector semanal aparece solo en Historial, navega con flechas y calendario, conserva contador total, Ver mas, Historial y devolucion y funciona en Chrome y Android',
+        (tester) async {
+          // 1. Prueba responsive en Chrome (1280x900)
+          tester.view.physicalSize = const Size(1280, 900);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          // Viernes 27 nov 2026 12:00 Ecuador => semana actual: 23 nov - 29 nov 2026
+          backend.ahoraUtc = DateTime.utc(2026, 11, 27, 17, 0, 0);
+          backend.filasCitas.addAll(<Map<String, dynamic>>[
+            crearFilaCita(
+              id: 'prox-activa',
+              fecha: '2026-11-30',
+              horaInicio: '10:00',
+              horaFin: '11:00',
+              estado: 'confirmada',
+            ),
+            crearFilaCita(
+              id: 'pend-activa',
+              fecha: '2026-12-01',
+              horaInicio: '10:00',
+              horaFin: '11:00',
+              estado: 'pendiente',
+            ),
+            // 6 citas en la semana actual (23 nov - 29 nov 2026)
+            for (var i = 1; i <= 6; i++)
+              crearFilaCita(
+                id: 'hist-actual-$i',
+                fecha: '2026-11-${22 + i}',
+                horaInicio: '08:00',
+                horaFin: '09:00',
+                estado: 'cancelada',
+                nombreProfesional: 'Profesional Actual $i',
+              ),
+            // 1 cita en semana anterior (16 nov - 22 nov 2026)
+            crearFilaCita(
+              id: 'hist-anterior-1',
+              fecha: '2026-11-18',
+              horaInicio: '09:00',
+              horaFin: '10:00',
+              estado: 'cancelada',
+              nombreProfesional: 'Carlos Perez',
+            ),
+          ]);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              home: PantallaMisCitasPaciente(
+                servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // En Proximas y Pendientes NO aparece el selector semanal
+          expect(
+            find.byKey(const Key('selectorSemanalHistorial')),
+            findsNothing,
+          );
+          await tester.tap(find.byKey(const Key('pestanaCitasPendientes')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('selectorSemanalHistorial')),
+            findsNothing,
+          );
+
+          // Al entrar en Historial aparece el selector semanal con semana actual y contador total = 7
+          await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('selectorSemanalHistorial')),
+            findsOneWidget,
+          );
+          expect(find.text('23 nov – 29 nov 2026'), findsOneWidget);
+          expect(find.text('Historial semanal'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('pestanaCitasHistorial')),
+              matching: find.text('7'),
+            ),
+            findsOneWidget,
+          );
+
+          // Muestra 5 de las 6 citas de esta semana + "Historial y devolución" + "Ver 1 más"
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-actual-6')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-actual-1')),
+            findsNothing,
+          );
+          expect(find.text('Historial y devolución'), findsWidgets);
+          expect(find.text('Ver 1 más'), findsOneWidget);
+
+          // Pulsa "Ver 1 más" -> muestra la 6ta cita de la semana actual y no mezcla la semana anterior
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('botonVerMasCitas')),
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('botonVerMasCitas')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-actual-1')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-anterior-1')),
+            findsNothing,
+          );
+
+          // Vuelve arriba y retrocede una semana con flecha izquierda
+          await tester.drag(find.byType(ListView), const Offset(0, 2000));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('botonSemanaAnteriorHistorial')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('16 nov – 22 nov 2026'), findsOneWidget);
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-anterior-1')),
+            findsOneWidget,
+          );
+          expect(find.text('Carlos Perez'), findsOneWidget);
+          expect(find.text('Historial y devolución'), findsOneWidget);
+          // Contador total sigue siendo 7
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('pestanaCitasHistorial')),
+              matching: find.text('7'),
+            ),
+            findsOneWidget,
+          );
+
+          // Retrocede otra semana (9 nov - 15 nov 2026) -> estado vacio semanal exacto
+          await tester.tap(
+            find.byKey(const Key('botonSemanaAnteriorHistorial')),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('9 nov – 15 nov 2026'), findsOneWidget);
+          expect(find.text('Sin citas en esta semana'), findsOneWidget);
+          expect(
+            find.text(
+              'Explora otra semana para consultar tus registros anteriores.',
+            ),
+            findsOneWidget,
+          );
+
+          // Usa el boton de calendario (showDatePicker) para elegir el miercoles 25 nov 2026
+          await tester.tap(find.byKey(const Key('botonCalendarioHistorial')));
+          await tester.pumpAndSettle();
+          expect(find.text('Seleccionar fecha del historial'), findsOneWidget);
+          expect(find.text('Cancelar'), findsOneWidget);
+          expect(find.text('Ver semana'), findsOneWidget);
+
+          // Verifica localizacion en espanol (sin textos en ingles) y semana iniciando en lunes.
+          final contextoCalendario = tester.element(
+            find.byType(DatePickerDialog),
+          );
+          final localizacionesCalendario = MaterialLocalizations.of(
+            contextoCalendario,
+          );
+          expect(localizacionesCalendario.firstDayOfWeekIndex, equals(1));
+          expect(
+            find.textContaining('noviembre', findRichText: true),
+            findsWidgets,
+          );
+          expect(find.textContaining('November'), findsNothing);
+          expect(find.textContaining('Mon,'), findsNothing);
+          expect(find.text('W'), findsNothing);
+          expect(find.text('T'), findsNothing);
+          expect(find.text('F'), findsNothing);
+          expect(find.text('L'), findsOneWidget);
+          expect(find.text('D'), findsOneWidget);
+
+          await tester.tap(find.text('25'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Ver semana'));
+          await tester.pumpAndSettle();
+
+          // Calcula automaticamente lunes 23 nov - domingo 29 nov 2026 y muestra sus citas (restablecido a 5)
+          expect(find.text('23 nov – 29 nov 2026'), findsOneWidget);
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-actual-6')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_hist-actual-1')),
+            findsNothing,
+          );
+
+          // 2. Comprueba adaptacion responsive a viewport movil Android (1080x2400 @ 2.0) sin desbordamiento
+          tester.view.physicalSize = const Size(1080, 2400);
+          tester.view.devicePixelRatio = 2.0;
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('selectorSemanalHistorial')),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);
