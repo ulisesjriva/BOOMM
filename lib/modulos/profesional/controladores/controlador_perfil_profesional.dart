@@ -63,6 +63,7 @@ class ControladorPerfilProfesional extends ChangeNotifier {
       const ConfiguracionCobroProfesional();
   String? _urlTemporalVistaQr;
   Uint8List? _bytesQrLocal;
+  Uint8List? _bytesFotoTemporal;
   String? _rutaQrPendiente;
 
   PerfilProfesional? get perfil => _perfil;
@@ -84,6 +85,7 @@ class ControladorPerfilProfesional extends ChangeNotifier {
   ConfiguracionCobroProfesional get configuracionCobro => _configuracionCobro;
   String? get urlTemporalVistaQr => _urlTemporalVistaQr;
   Uint8List? get bytesQrLocal => _bytesQrLocal;
+  Uint8List? get bytesFotoTemporal => _bytesFotoTemporal;
   String? get rutaQrEfectiva =>
       _rutaQrPendiente ?? _configuracionCobro.rutaQrStorage;
   bool get ocupado =>
@@ -299,21 +301,10 @@ class ControladorPerfilProfesional extends ChangeNotifier {
         return false;
       }
 
-      final nuevaUrl = await servicio.subirYGuardarFotografia(archivo);
-      if (_cerrado) return false;
-      if (nuevaUrl.trim().isEmpty) {
-        throw const ErrorPerfilProfesional(
-          'Se subió la imagen, pero la fotografía no quedó asociada a tu perfil profesional.',
-        );
-      }
-
-      if (_perfil != null) {
-        _perfil = _perfil!.copiarCon(fotoUrl: nuevaUrl);
-      }
-      _mensajeExito = 'Fotografía de perfil actualizada y guardada.';
-      return true;
+      return await _subirYPersistirFotografia(archivo);
     } catch (error) {
       if (!_cerrado) {
+        _bytesFotoTemporal = null;
         _mensajeError = ServicioPerfilProfesional.explicarError(error);
       }
       return false;
@@ -323,6 +314,63 @@ class ControladorPerfilProfesional extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Captura una fotografía mediante un proveedor dedicado (por ejemplo, la vista
+  /// previa de cámara en navegador web), la valida localmente y ejecuta el mismo
+  /// flujo de subida y persistencia del perfil profesional.
+  Future<bool> seleccionarYSubirFotografiaDesdeCaptura(
+    Future<Uint8List?> Function() capturarFotografia,
+  ) async {
+    if (_cerrado || ocupado) return false;
+    _estaSubiendoFoto = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    notifyListeners();
+
+    try {
+      final bytes = await capturarFotografia();
+      if (_cerrado) return false;
+      if (bytes == null) {
+        return false;
+      }
+
+      final archivo = ServicioPerfilProfesional.validarFotografiaLocal(bytes);
+      return await _subirYPersistirFotografia(archivo);
+    } catch (error) {
+      if (!_cerrado) {
+        _bytesFotoTemporal = null;
+        _mensajeError = ServicioPerfilProfesional.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaSubiendoFoto = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> _subirYPersistirFotografia(
+    ArchivoImagenSeleccionada archivo,
+  ) async {
+    _bytesFotoTemporal = archivo.bytes;
+    notifyListeners();
+
+    final nuevaUrl = await servicio.subirYGuardarFotografia(archivo);
+    if (_cerrado) return false;
+    if (nuevaUrl.trim().isEmpty) {
+      throw const ErrorPerfilProfesional(
+        'Se subió la imagen, pero la fotografía no quedó asociada a tu perfil profesional.',
+      );
+    }
+
+    if (_perfil != null) {
+      _perfil = _perfil!.copiarCon(fotoUrl: nuevaUrl);
+    }
+    _bytesFotoTemporal = null;
+    _mensajeExito = 'Fotografía de perfil actualizada y guardada.';
+    return true;
   }
 
   Future<bool> guardarPerfil({

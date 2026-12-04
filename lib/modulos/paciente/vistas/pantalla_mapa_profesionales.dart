@@ -380,60 +380,58 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     );
   }
 
-  /// A. Encabezado con titulo y subtitulo requeridos para el modulo de mapa en Riobamba.
+  /// A. Banner ilustrado con la mascota de PsicoBloom, mapa y paisaje de Riobamba.
   Widget _construirEncabezadoPantalla() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      key: const Key('bannerMapaProfesionales'),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: const Color(0xFFF6F1FC),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
-          width: 1.0,
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.05),
-            blurRadius: 14,
+            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.06),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Profesionales en Riobamba',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
-                    letterSpacing: -0.4,
-                  ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 150),
+              child: AspectRatio(
+                aspectRatio: 890 / 330,
+                child: Image.asset(
+                  'assets/imagenes/banner_mapa_profesionales.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  filterQuality: FilterQuality.medium,
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Encuentra atención cerca de ti.',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
-                    height: 1.3,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Icon(
-            Icons.location_on_outlined,
-            key: const Key('iconoEncabezadoMapa'),
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.72),
-            size: 28,
-          ),
-        ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 9.0),
+              child: Text(
+                'Encuentra atención cerca de ti',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  letterSpacing: -0.1,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -997,11 +995,13 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             final esFavorito = conjuntoFavoritos.contains(profesional.id);
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14.0),
+              padding: const EdgeInsets.only(bottom: 12.0),
               child: TarjetaProfesional(
                 profesional: profesional,
                 esFavorito: esFavorito,
                 mostrarDireccionConsultorio: true,
+                mostrarEtiquetaDisponibilidad: false,
+                disenoCompactoInicio: true,
                 alAlternarFavorito: () => _alternarFavorito(profesional.id),
                 alVerPerfil: () {
                   Navigator.push(

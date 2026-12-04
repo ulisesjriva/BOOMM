@@ -1,14 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/mapa_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_perfil_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/perfil_profesional.dart';
@@ -37,6 +41,8 @@ class PantallaPerfilProfesional extends StatefulWidget {
   final ServicioGeoapify servicioGeoapify;
   final bool mostrarMapaInteractivo;
   final bool esVistaIntegrada;
+  final Future<ImagenCrudaPaciente?> Function(BuildContext)?
+  capturadorCamaraWeb;
   final ValueChanged<PerfilProfesional>? alActualizarPerfil;
   final VoidCallback? alCerrarSesion;
   final bool estaCerrandoSesion;
@@ -53,6 +59,7 @@ class PantallaPerfilProfesional extends StatefulWidget {
     this.servicioGeoapify = const ServicioGeoapify(),
     this.mostrarMapaInteractivo = true,
     this.esVistaIntegrada = false,
+    this.capturadorCamaraWeb,
     this.alActualizarPerfil,
     this.alCerrarSesion,
     this.estaCerrandoSesion = false,
@@ -249,10 +256,139 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     super.dispose();
   }
 
-  Future<void> _elegirFoto(ImageSource origen) async {
-    final subida = await _controlador.seleccionarYSubirFotografia(
-      origen: origen,
+  Future<void> _abrirMenuFotografia() async {
+    if (_controlador.ocupado) return;
+    FocusScope.of(context).unfocus();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: TemaPsicobloom.colorSuperficie,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (contextoHoja) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: TemaPsicobloom.colorBorde,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'Cambiar foto',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  key: const Key('opcionFotoGaleriaProfesional'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: TemaPsicobloom.colorLavanda,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.photo_library_outlined,
+                      color: TemaPsicobloom.colorPrincipal,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Elegir de la galería',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(contextoHoja);
+                    unawaited(_elegirFoto(ImageSource.gallery));
+                  },
+                ),
+                ListTile(
+                  key: const Key('opcionFotoCamaraProfesional'),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: TemaPsicobloom.colorLavanda,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.photo_camera_outlined,
+                      color: TemaPsicobloom.colorPrincipal,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Tomar foto',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(contextoHoja);
+                    unawaited(_elegirFoto(ImageSource.camera));
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
+  }
+
+  Future<void> _elegirFoto(ImageSource origen) async {
+    final usarCamaraWeb =
+        origen == ImageSource.camera &&
+        (widget.capturadorCamaraWeb != null || kIsWeb);
+
+    final bool subida;
+    if (usarCamaraWeb) {
+      final capturador = widget.capturadorCamaraWeb ?? mostrarDialogoCamaraWeb;
+      subida = await _controlador.seleccionarYSubirFotografiaDesdeCaptura(
+        () async {
+          try {
+            final imagen = await capturador(context);
+            return imagen?.bytes;
+          } on ErrorPerfilPaciente catch (error) {
+            throw ErrorPerfilProfesional(error.mensaje);
+          }
+        },
+      );
+    } else {
+      subida = await _controlador.seleccionarYSubirFotografia(origen: origen);
+    }
     if (!mounted) {
       return;
     }
@@ -444,6 +580,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       _construirBarraSuperiorIntegrada(),
                       const SizedBox(height: 12),
                     ],
+                    _construirSeccionFotografia(),
+                    const SizedBox(height: 16),
                     _construirInsigniaEstadoAprobacionPerfil(),
                     const SizedBox(height: 16),
                     if (_controlador.motivoRechazo != null &&
@@ -451,11 +589,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       _construirAvisoRechazo(_controlador.motivoRechazo!),
                       const SizedBox(height: 16),
                     ],
-                    _construirSeccionFotografia(),
+                    _construirSeccionDatosProfesionales(),
                     const SizedBox(height: 16),
                     _construirSeccionAvisosTelegram(),
-                    const SizedBox(height: 16),
-                    _construirSeccionDatosProfesionales(),
                     const SizedBox(height: 16),
                     _construirSeccionEspecialidadesYServicios(),
                     const SizedBox(height: 16),
@@ -554,7 +690,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       children: [
         const Expanded(
           child: Text(
-            'Mi perfil profesional',
+            'Mi perfil',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -695,104 +831,112 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   }
 
   Widget _construirSeccionFotografia() {
-    final fotoUrl = _controlador.perfil?.fotoUrl;
-    final tieneFoto = fotoUrl != null && fotoUrl.trim().isNotEmpty;
+    final perfil = _controlador.perfil ?? widget.perfilInicial;
+    final nombreDesdeCampos =
+        '${_controladorNombre.text.trim()} ${_controladorApellido.text.trim()}'
+            .trim();
+    final nombreMostrado = perfil?.nombreCompleto.trim().isNotEmpty == true
+        ? perfil!.nombreCompleto.trim()
+        : (nombreDesdeCampos.isNotEmpty
+              ? nombreDesdeCampos
+              : 'Profesional PsicoBloom');
+    final correoMostrado = perfil?.correo.trim().isNotEmpty == true
+        ? perfil!.correo.trim()
+        : 'Sincronizado con tu cuenta de acceso';
+    final fotoUrl = perfil?.fotoUrl?.trim();
 
     return Container(
       key: const Key('seccionPerfil_fotografia'),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: TemaPsicobloom.colorBorde),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.camera_enhance_outlined,
-                size: 20,
-                color: TemaPsicobloom.colorPrincipal,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'Fotografía',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+          SizedBox(
+            width: 108,
+            height: 108,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                AvatarPaciente(
+                  key: const Key('avatarProfesionalPerfil'),
+                  nombreCompleto: nombreMostrado,
+                  fotoUrl: fotoUrl,
+                  bytesVistaPrevia: _controlador.bytesFotoTemporal,
+                  diametro: 104,
+                  anchoBorde: 3,
+                  colorBorde: TemaPsicobloom.colorPrincipal.withValues(
+                    alpha: 0.22,
+                  ),
+                  estaCargando: _controlador.estaSubiendoFoto,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            width: 92,
-            height: 92,
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda,
-              shape: BoxShape.circle,
-              border: Border.all(color: TemaPsicobloom.colorPrincipal),
-            ),
-            child: ClipOval(
-              child: tieneFoto
-                  ? Image.network(
-                      fotoUrl.trim(),
-                      width: 92,
-                      height: 92,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.person_rounded,
-                        size: 46,
-                        color: TemaPsicobloom.colorPrincipal,
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Tooltip(
+                    message: 'Cambiar foto',
+                    child: Material(
+                      color: TemaPsicobloom.colorSuperficie,
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: TemaPsicobloom.colorBorde.withValues(
+                            alpha: 0.9,
+                          ),
+                          width: 1.2,
+                        ),
                       ),
-                    )
-                  : const Icon(
-                      Icons.person_rounded,
-                      size: 46,
-                      color: TemaPsicobloom.colorPrincipal,
+                      elevation: 3,
+                      shadowColor: TemaPsicobloom.colorPrincipal.withValues(
+                        alpha: 0.22,
+                      ),
+                      child: InkWell(
+                        key: const Key('botonCambiarFotoProfesional'),
+                        customBorder: const CircleBorder(),
+                        onTap: _controlador.ocupado
+                            ? null
+                            : _abrirMenuFotografia,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(
+                            Icons.photo_camera_outlined,
+                            size: 19,
+                            color: _controlador.ocupado
+                                ? TemaPsicobloom.colorTextoSecundario
+                                : TemaPsicobloom.colorPrincipal,
+                          ),
+                        ),
+                      ),
                     ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                key: const Key('botonSubirFotoGaleria'),
-                onPressed: _controlador.ocupado
-                    ? null
-                    : () => _elegirFoto(ImageSource.gallery),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(148, 42),
-                ),
-                icon: _controlador.estaSubiendoFoto
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.photo_library_outlined, size: 18),
-                label: Text(
-                  _controlador.estaSubiendoFoto
-                      ? 'Subiendo...'
-                      : 'Elegir de galería',
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: _controlador.ocupado
-                    ? null
-                    : () => _elegirFoto(ImageSource.camera),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(138, 42),
-                ),
-                icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                label: const Text('Tomar foto'),
-              ),
-            ],
+          Text(
+            nombreMostrado,
+            key: const Key('nombreEncabezadoPerfilProfesional'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: TemaPsicobloom.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            correoMostrado,
+            key: const Key('correoEncabezadoPerfilProfesional'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: TemaPsicobloom.colorTextoSecundario,
+            ),
           ),
         ],
       ),

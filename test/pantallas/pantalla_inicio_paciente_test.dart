@@ -5,6 +5,7 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
 import 'package:boom/modulos/paciente/modelos/cuestionario_orientacion.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 
 class _ServicioSesionConFotoGoogle extends ServicioSesion {
@@ -42,9 +43,9 @@ void main() {
       expect(find.text('PsicoBloom'), findsOneWidget);
       expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
-      // 2. Saludo al paciente y avatar circular (sin icono meditando)
+      // 2. Saludo al paciente y avatar circular (sin texto secundario ni icono meditando)
       expect(find.text('Hola, María 👋'), findsOneWidget);
-      expect(find.text('¿En qué podemos ayudarte?'), findsOneWidget);
+      expect(find.text('¿En qué podemos ayudarte?'), findsNothing);
       expect(find.byIcon(Icons.self_improvement_rounded), findsNothing);
       expect(find.byKey(const Key('avatarPacienteInicio')), findsOneWidget);
       expect(
@@ -55,9 +56,46 @@ void main() {
         findsOneWidget,
       );
 
-      // 3. Tarjetas de accion rapida
+      // 3. Tarjetas de accion rapida visuales con ilustraciones de la mascota
       expect(find.text('Buscar profesional'), findsOneWidget);
       expect(find.text('Orientarme'), findsOneWidget);
+      expect(
+        find.text('Encuentra psicólogos y psicólogas cerca de ti.'),
+        findsNothing,
+      );
+      expect(
+        find.text('Recibe recomendaciones según tus necesidades.'),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.explore_outlined), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tarjetaAccionBuscarProfesional')),
+          matching: find.byIcon(Icons.arrow_forward_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tarjetaAccionOrientarme')),
+          matching: find.byIcon(Icons.arrow_forward_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tarjetaAccionBuscarProfesional')),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tarjetaAccionOrientarme')),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
 
       // 4. Seccion de profesionales recomendados
       expect(find.text('Profesionales cerca de ti'), findsOneWidget);
@@ -67,10 +105,19 @@ void main() {
         findsOneWidget,
       );
 
-      // 5. Profesionales simulados renderizados
+      // 5. Profesionales simulados renderizados sin etiqueta de disponibilidad ni calendario
       expect(find.text('Dra. María López'), findsOneWidget);
       expect(find.text('Psicología Clínica'), findsOneWidget);
       expect(find.text('Dr. Carlos Pérez'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TarjetaProfesional),
+          matching: find.byIcon(Icons.calendar_today_outlined),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Consulta de perfil disponible'), findsNothing);
+      expect(find.text('Ver perfil'), findsWidgets);
 
       // 6. Barra de navegacion inferior con las cinco opciones
       expect(find.text('Inicio'), findsOneWidget);
@@ -188,7 +235,7 @@ void main() {
     await probador.tap(find.text('Mapa'));
     await probador.pumpAndSettle();
 
-    expect(find.text('Profesionales en Riobamba'), findsOneWidget);
+    expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
     expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
 
     // Regresa a Inicio y pulsa en la pestana Buscar para navegar a la pantalla 6
@@ -286,6 +333,80 @@ void main() {
       );
 
       ServicioSesion.limpiarPerfilPacienteSincronizado();
+    },
+  );
+
+  testWidgets(
+    'Revisión de alineación, dimensiones iguales de tarjetas rápidas y adaptación a múltiples resoluciones',
+    (WidgetTester probador) async {
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      const resoluciones = [
+        (tamano: Size(1440, 2560), dpr: 3.0), // 480x853 lógico
+        (tamano: Size(1080, 2400), dpr: 2.0), // 540x1200 lógico
+        (tamano: Size(1600, 1200), dpr: 2.0), // 800x600 lógico
+      ];
+
+      for (final res in resoluciones) {
+        probador.view.physicalSize = res.tamano;
+        probador.view.devicePixelRatio = res.dpr;
+
+        await probador.pumpWidget(
+          crearPantallaDePrueba(nombrePaciente: 'John'),
+        );
+        await probador.pumpAndSettle();
+
+        // Saludo y avatar centrados verticalmente entre sí
+        final centroSaludo = probador.getCenter(find.text('Hola, John 👋'));
+        final centroAvatar = probador.getCenter(
+          find.byKey(const Key('avatarPacienteInicio')),
+        );
+        expect(
+          (centroSaludo.dy - centroAvatar.dy).abs(),
+          lessThanOrEqualTo(2.0),
+        );
+
+        // Ambas tarjetas rápidas tienen exactamente las mismas dimensiones y alineación
+        final rectBuscar = probador.getRect(
+          find.byKey(const Key('tarjetaAccionBuscarProfesional')),
+        );
+        final rectOrientarme = probador.getRect(
+          find.byKey(const Key('tarjetaAccionOrientarme')),
+        );
+        expect(rectBuscar.height, equals(rectOrientarme.height));
+        expect(
+          (rectBuscar.width - rectOrientarme.width).abs(),
+          lessThanOrEqualTo(1.0),
+        );
+        expect(rectBuscar.top, equals(rectOrientarme.top));
+        expect(rectBuscar.bottom, equals(rectOrientarme.bottom));
+
+        // Verificación exacta de las rutas de ambos recursos de la mascota
+        final imgBuscar = probador.widget<Image>(
+          find.descendant(
+            of: find.byKey(const Key('tarjetaAccionBuscarProfesional')),
+            matching: find.byType(Image),
+          ),
+        );
+        final imgOrientarme = probador.widget<Image>(
+          find.descendant(
+            of: find.byKey(const Key('tarjetaAccionOrientarme')),
+            matching: find.byType(Image),
+          ),
+        );
+        expect(
+          (imgBuscar.image as AssetImage).assetName,
+          'assets/imagenes/mascota_buscar_profesional.png',
+        );
+        expect(
+          (imgOrientarme.image as AssetImage).assetName,
+          'assets/imagenes/mascota_orientarme.png',
+        );
+
+        // Sin errores de overflow ni excepciones de layout
+        expect(probador.takeException(), isNull);
+      }
     },
   );
 }

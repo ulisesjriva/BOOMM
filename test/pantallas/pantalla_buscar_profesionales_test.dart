@@ -4,6 +4,7 @@ import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/repositorios/repositorio_profesionales_simulado.dart';
+import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 
@@ -82,11 +83,22 @@ void main() {
       await probador.pumpWidget(crearPantallaDePrueba());
       await probador.pumpAndSettle();
 
-      // Cabecera e identidad (icono decorativo sin aspecto de boton circular)
+      // Cabecera e identidad: banner ilustrado sin titulo duplicado ni icono anterior
       expect(find.text('PsicoBloom'), findsOneWidget);
-      expect(find.text('Buscar profesional'), findsOneWidget);
+      expect(find.text('Buscar profesional'), findsNothing);
+      expect(find.byKey(const Key('iconoEncabezadoBuscar')), findsNothing);
+      expect(find.byKey(const Key('bannerBuscarProfesional')), findsOneWidget);
       expect(find.text('Encuentra el apoyo que necesitas'), findsOneWidget);
-      expect(find.byKey(const Key('iconoEncabezadoBuscar')), findsOneWidget);
+      final imgBanner = probador.widget<Image>(
+        find.descendant(
+          of: find.byKey(const Key('bannerBuscarProfesional')),
+          matching: find.byType(Image),
+        ),
+      );
+      expect(
+        (imgBanner.image as AssetImage).assetName,
+        'assets/imagenes/banner_buscar_profesional.jpg',
+      );
 
       // Campo de busqueda
       expect(find.byType(TextField), findsOneWidget);
@@ -101,10 +113,18 @@ void main() {
       // Contador de resultados
       expect(find.text('3 profesionales encontrados'), findsOneWidget);
 
-      // Profesionales renderizados
+      // Profesionales renderizados con el mismo diseno compacto de Inicio (sin calendario en tarjeta)
       expect(find.text('Dra. María López'), findsOneWidget);
       expect(find.text('Dr. Carlos Pérez'), findsOneWidget);
       expect(find.text('Lic. David Morales'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TarjetaProfesional),
+          matching: find.byIcon(Icons.calendar_today_outlined),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Consulta de perfil disponible'), findsNothing);
 
       // Barra de navegacion inferior con pestaña Buscar activa
       expect(find.text('Inicio'), findsOneWidget);
@@ -260,7 +280,7 @@ void main() {
       await probador.tap(find.text('Mapa'));
       await probador.pumpAndSettle();
 
-      expect(find.text('Profesionales en Riobamba'), findsOneWidget);
+      expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
       expect(find.text('Profesionales disponibles'), findsOneWidget);
     },
