@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../configuracion/configuracion_supabase.dart';
 import '../modelos/cuestionario_orientacion.dart';
 
@@ -11,12 +13,22 @@ import '../modelos/cuestionario_orientacion.dart';
 class ServicioOrientacionIa {
   const ServicioOrientacionIa();
 
+  void _registrarDiagnostico(String mensaje) {
+    if (kDebugMode) {
+      debugPrint('[ServicioOrientacionIa] $mensaje');
+    }
+  }
+
   /// Procesa las respuestas acumuladas en memoria y retorna el resultado de orientacion.
   Future<ResultadoOrientacion> analizarRespuestas(
     Map<String, dynamic> respuestas,
   ) async {
     // 1. Si Supabase esta configurado, intentamos invocar la Edge Function segura
-    if (ConfiguracionSupabase.estaConfigurado) {
+    if (!ConfiguracionSupabase.estaConfigurado) {
+      _registrarDiagnostico(
+        'Supabase no está configurado; se utilizará el análisis local.',
+      );
+    } else {
       try {
         final respuesta = await Supabase.instance.client.functions.invoke(
           'orientacion-ia',
@@ -29,9 +41,7 @@ class ServicioOrientacionIa {
             especialidadRecomendada:
                 datos['especialidad_recomendada'] as String? ??
                 'Psicología Clínica',
-            descripcion:
-                datos['descripcion'] as String? ??
-                'Se recomienda valoración por un profesional de la salud mental.',
+            descripcion: datos['descripcion'] as String? ?? 'Se recomienda valoración por un profesional de la salud mental.',
             categoriasDetectadas:
                 (datos['categorias_detectadas'] as List<dynamic>?)
                     ?.map((e) => e.toString())
@@ -51,9 +61,26 @@ class ServicioOrientacionIa {
             razonMatch: datos['razon_match'] as String?,
           );
         }
-      } catch (_) {
-        // En caso de que la Edge Function no este desplegada aun,
-        // pasamos al analizador local de orientacion para no bloquear la experiencia.
+
+        if (respuesta.status != 200) {
+          _registrarDiagnostico(
+            'orientacion-ia respondió con estado HTTP ${respuesta.status}; se utilizará el análisis local.',
+          );
+        } else {
+          _registrarDiagnostico(
+            'orientacion-ia respondió con estado HTTP ${respuesta.status} y formato inesperado; se utilizará el análisis local.',
+          );
+        }
+      } on FunctionException catch (error) {
+        // Registramos unicamente el codigo HTTP sin exponer cuerpo ni mensajes sensibles.
+        _registrarDiagnostico(
+          'orientacion-ia falló con estado HTTP ${error.status}; se utilizará el análisis local.',
+        );
+      } catch (error) {
+        // Registramos unicamente el tipo de error antes de pasar al analizador local.
+        _registrarDiagnostico(
+          'orientacion-ia falló (${error.runtimeType}); se utilizará el análisis local.',
+        );
       }
     }
 
@@ -140,28 +167,22 @@ class ServicioOrientacionIa {
 
     if (puntuacionAnimo >= 3 && puntuacionAnsiedad >= 3) {
       especialidad = 'Psicología Clínica y Psicoterapia';
-      descripcion =
-          'Tus respuestas señalan inquietudes compartidas entre el estado de ánimo y la tensión o ansiedad. Un especialista en Psicología Clínica o Psicoterapia Cognitiva puede brindarte herramientas adaptadas para recuperar el equilibrio.';
+      descripcion = 'Tus respuestas señalan inquietudes compartidas entre el estado de ánimo y la tensión o ansiedad. Un especialista en Psicología Clínica o Psicoterapia Cognitiva puede brindarte herramientas adaptadas para recuperar el equilibrio.';
     } else if (puntuacionAnsiedad >= 3) {
       especialidad = 'Psicoterapia Cognitiva';
-      descripcion =
-          'Se identifican manifestaciones asociadas a preocupaciones recurrentes o tensión. La Psicoterapia Cognitivo-Conductual es idónea para gestionar pensamientos intrusivos y el estrés diario.';
+      descripcion = 'Se identifican manifestaciones asociadas a preocupaciones recurrentes o tensión. La Psicoterapia Cognitivo-Conductual es idónea para gestionar pensamientos intrusivos y el estrés diario.';
     } else if (puntuacionAnimo >= 3) {
       especialidad = 'Psicología Clínica';
-      descripcion =
-          'Tus respuestas sugieren variaciones en el interés, motivación y ánimo. Te sugerimos consultar con un psicólogo clínico para una orientación personalizada.';
+      descripcion = 'Tus respuestas sugieren variaciones en el interés, motivación y ánimo. Te sugerimos consultar con un psicólogo clínico para una orientación personalizada.';
     } else if (puntuacionComida >= 2) {
       especialidad = 'Psicología de la Alimentación y Autoimagen';
-      descripcion =
-          'Tus respuestas muestran preocupaciones en torno a la alimentación o el peso. Un profesional especializado te orientará con empatía hacia una relación saludable con tu cuerpo.';
+      descripcion = 'Tus respuestas muestran preocupaciones en torno a la alimentación o el peso. Un profesional especializado te orientará con empatía hacia una relación saludable con tu cuerpo.';
     } else if (puntuacionAtencion >= 3) {
       especialidad = 'Psicología Educativa / Neuropsicología';
-      descripcion =
-          'Identificamos dificultades para mantener la atención o inquietud física. Profesionales en orientación psicológica o evaluación cognitiva te ayudarán con técnicas de organización y enfoque.';
+      descripcion = 'Identificamos dificultades para mantener la atención o inquietud física. Profesionales en orientación psicológica o evaluación cognitiva te ayudarán con técnicas de organización y enfoque.';
     } else {
       especialidad = 'Psicología General y Bienestar';
-      descripcion =
-          'Este cuestionario sirve como punto de partida. Una sesión de valoración general te permitirá profundizar en tus inquietudes con un profesional colegiado.';
+      descripcion = 'Este cuestionario sirve como punto de partida. Una sesión de valoración general te permitirá profundizar en tus inquietudes con un profesional colegiado.';
     }
 
     final centrosRiobamba = <String>[
@@ -176,27 +197,24 @@ class ServicioOrientacionIa {
 
     if (puntuacionAnimo >= 3) {
       profesionalSugerido = 'Dra. Ana Demo Prueba Clínica (Psicología Clínica)';
-      razonMatch =
-          'Su experiencia en evaluación clínica y acompañamiento en desánimo y motivación concuerda con las necesidades identificadas.';
+      razonMatch = 'Su experiencia en evaluación clínica y acompañamiento en desánimo y motivación concuerda con las necesidades identificadas.';
     } else if (puntuacionAnsiedad >= 3) {
       profesionalSugerido = 'Dr. Carlos Pérez (Psicología General)';
-      razonMatch =
-          'Su enfoque en reducción de estrés, manejo de preocupaciones y técnicas de respiración se adapta a tu perfil.';
+      razonMatch = 'Su enfoque en reducción de estrés, manejo de preocupaciones y técnicas de respiración se adapta a tu perfil.';
     } else if (respuestas['ET_01'] == 'Sí') {
       profesionalSugerido = 'Dra. María López (Psicoterapia y Trauma)';
-      razonMatch =
-          'Su perfil clínico se especializa en intervención de experiencias estresantes o eventos traumáticos.';
+      razonMatch = 'Su perfil clínico se especializa en intervención de experiencias estresantes o eventos traumáticos.';
     } else {
       profesionalSugerido = 'Dra. Ana Demo Prueba Clínica (Psicología Clínica)';
-      razonMatch =
-          'Recomendada por su cercanía y cobertura integral en valoración inicial para pacientes en Riobamba.';
+      razonMatch = 'Recomendada por su cercanía y cobertura integral en valoración inicial para pacientes en Riobamba.';
     }
 
     return ResultadoOrientacion(
       especialidadRecomendada: especialidad,
       descripcion: descripcion,
-      categoriasDetectadas:
-          categorias.isEmpty ? const ['Orientación General'] : categorias,
+      categoriasDetectadas: categorias.isEmpty
+          ? const ['Orientación General']
+          : categorias,
       centrosRecomendadosRiobamba: centrosRiobamba,
       requiereAtencionPrioritaria: requiereAtencionPrioritaria,
       profesionalSugerido: profesionalSugerido,
