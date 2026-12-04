@@ -95,6 +95,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _revisarActualizacionDeFechaActual(recargarCitas: true);
+      if (_indicePestana == 2) {
+        _recargarDisponibilidadSiCorresponde();
+      }
     }
   }
 
@@ -147,6 +150,22 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
   bool get _tieneServicioCitasDisponible =>
       widget.servicioCitas != null || ConfiguracionSupabase.estaConfigurado;
+
+  bool get _tieneServicioDisponibilidadDisponible =>
+      widget.servicioDisponibilidad != null ||
+      ConfiguracionSupabase.estaConfigurado;
+
+  void _recargarDisponibilidadSiCorresponde({bool soloSiYaCargada = false}) {
+    if (!_tieneServicioDisponibilidadDisponible ||
+        _controladorDisponibilidad.estaCargando ||
+        _controladorDisponibilidad.estaProcesandoAccion) {
+      return;
+    }
+    if (soloSiYaCargada && !_controladorDisponibilidad.tieneHorarios) {
+      return;
+    }
+    unawaited(_controladorDisponibilidad.cargarHorarios());
+  }
 
   bool get _puedeConsultarPerfilDetallado =>
       widget.servicioPerfilProfesional != null ||
@@ -223,6 +242,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         (_perfil.aprobacion == 'aprobado' || widget.servicioCitas != null) &&
         !_controladorCitas.estaCargando) {
       unawaited(_controladorCitas.cargarCitasPropias());
+    }
+    if (indiceNormalizado == 2) {
+      // Cuando ya existen horarios en memoria, la pestana Agenda omite recargar
+      // en initState; aqui forzamos la sincronizacion sin duplicar la carga inicial.
+      _recargarDisponibilidadSiCorresponde(soloSiYaCargada: true);
     }
   }
 

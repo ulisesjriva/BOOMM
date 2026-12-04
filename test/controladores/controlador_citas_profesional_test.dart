@@ -9,6 +9,7 @@ import 'package:boom/modulos/profesional/controladores/controlador_citas_profesi
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -1682,6 +1683,214 @@ void main() {
         await tester.pump(const Duration(milliseconds: 2500));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('avisoCitaEliminadaLista')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Inicio conserva diseno semanal original y Agenda se sincroniza sin duplicar consultas tras confirmar, rechazar o cancelar',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        var llamadasListarDisponibilidad = 0;
+        final servicioDisponibilidad = ServicioDisponibilidadProfesional(
+          lectorUsuarioActualId: () => 'usr-prof-1',
+          proveedorAhoraUtc: () => backend.ahoraUtc,
+          ejecutorRpc: (nombreFuncion, [parametros]) async {
+            if (nombreFuncion == 'listar_disponibilidad_profesional_propia') {
+              llamadasListarDisponibilidad++;
+              return backend.filasDisponibilidad
+                  .where((d) => d['id_profesional'] == 'prof-distinto-101')
+                  .map(
+                    (d) => <String, dynamic>{
+                      ...d,
+                      'tiene_cita_vinculada': backend.filasCitas.any(
+                        (c) => c['id_disponibilidad'] == d['id_disponibilidad'],
+                      ),
+                    },
+                  )
+                  .toList();
+            }
+            if (nombreFuncion ==
+                'listar_dias_no_laborables_profesional_propios') {
+              return <Map<String, dynamic>>[];
+            }
+            return <Map<String, dynamic>>[];
+          },
+        );
+
+        const perfilProfesional = PerfilUsuario(
+          id: 'usr-prof-1',
+          nombre: 'Elena',
+          apellido: 'Viteri',
+          correo: 'elena@psicobloom.ec',
+          rol: 'profesional',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: perfilProfesional,
+              servicioCitas: backend.crearServicioProfesional('usr-prof-1'),
+              servicioDisponibilidad: servicioDisponibilidad,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. En Inicio se conserva el diseno limpio original del calendario semanal.
+        expect(
+          find.byKey(const Key('tituloTuSemanaProfesional')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('etiquetaConteoConfirmadasInicio')),
+          findsNothing,
+        );
+        expect(find.text('Solo citas confirmadas'), findsNothing);
+        expect(
+          find.text('Elige un día para consultar tus citas'),
+          findsOneWidget,
+        );
+        expect(llamadasListarDisponibilidad, equals(0));
+
+        // 2. Primera entrada a Agenda: ejecuta exactamente 1 consulta (sin duplicar).
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(llamadasListarDisponibilidad, equals(1));
+
+        // Avanza a la semana 16-22 nov 2026: inicialmente 0 Disponibles y 2 Reservados.
+        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('resumenSemanalAgenda')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('resumenSemanalAgenda')),
+            matching: find.text('Reservados'),
+          ),
+          findsOneWidget,
+        );
+
+        // Volver a pulsar Agenda estando ya en Agenda NO dispara otra consulta.
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(llamadasListarDisponibilidad, equals(1));
+
+        // 3. Cambia a Solicitudes: confirma cita-1 (lunes 16) y rechaza cita-2 (martes 17 -> libera horario).
+        await tester.tap(
+          find.byKey(const Key('pestanaProfesional_solicitudes')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('botonAceptarCita_cita-1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonConfirmarAceptacionCita')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('botonRechazarCita_cita-2')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonConfirmarRechazoCita')));
+        await tester.pumpAndSettle();
+
+        // 4. Regresa a Agenda: sincroniza automaticamente con exactamente 1 consulta nueva (total = 2).
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(llamadasListarDisponibilidad, equals(2));
+
+        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('resumenSemanalAgenda')),
+            matching: find.text('Disponible'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('resumenSemanalAgenda')),
+            matching: find.text('Reservado'),
+          ),
+          findsOneWidget,
+        );
+
+        // 5. Regresa a Inicio: refleja 1 cita confirmada en lunes 16 y 0 en martes 17.
+        await tester.tap(find.byKey(const Key('pestanaProfesional_inicio')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonSemanaSiguienteInicioProfesional')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('conteoConfirmadasDia_2026-11-16')),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('conteoConfirmadasDia_2026-11-17')),
+            matching: find.text('0'),
+          ),
+          findsOneWidget,
+        );
+
+        // 6. Simula cancelacion de cita-1 (libera disp-1 a 'disponible'):
+        //    al entrar a Agenda y luego a Inicio ambos reflejan los datos actualizados.
+        final cita1 = backend.filasCitas.firstWhere(
+          (c) => c['id_cita'] == 'cita-1',
+        );
+        cita1['estado'] = 'cancelada';
+        final disp1 = backend.filasDisponibilidad.firstWhere(
+          (d) => d['id_disponibilidad'] == 'disp-1',
+        );
+        disp1['estado'] = 'disponible';
+
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(llamadasListarDisponibilidad, equals(3));
+
+        await tester.tap(find.byKey(const Key('botonSemanaSiguienteAgenda')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('resumenSemanalAgenda')),
+            matching: find.text('Disponibles'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('resumenSemanalAgenda')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('pestanaProfesional_inicio')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('conteoConfirmadasDia_2026-11-16')),
+            matching: find.text('0'),
+          ),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );
