@@ -1504,8 +1504,54 @@ void main() {
         expect(campoFecha.controller?.text, '2026-11-15');
         expect(find.text('Agregar horarios al domingo'), findsOneWidget);
         expect(
-          find.byKey(const Key('vistaPreviaIntervalosJornada')),
-          findsOneWidget,
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoHoraInicioHorario')),
+              )
+              .controller
+              ?.text,
+          isEmpty,
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoHoraFinHorario')),
+              )
+              .controller
+              ?.text,
+          isEmpty,
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoDuracionCitaMinutos')),
+              )
+              .controller
+              ?.text,
+          isEmpty,
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoDescansoCitaMinutos')),
+              )
+              .controller
+              ?.text,
+          isEmpty,
+        );
+
+        // El profesional ingresa su propio rango y duracion.
+        await tester.enterText(
+          find.byKey(const Key('campoHoraInicioHorario')),
+          '09:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDuracionCitaMinutos')),
+          '60',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDescansoCitaMinutos')),
+          '0',
         );
 
         // Error de validacion dentro del modal: no debe duplicarse detras.
@@ -1564,6 +1610,10 @@ void main() {
         await tester.enterText(
           find.byKey(const Key('campoHoraFinHorario')),
           '10:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDuracionCitaMinutos')),
+          '60',
         );
         await tester.pumpAndSettle();
 
@@ -1699,7 +1749,7 @@ void main() {
         await tester.tap(find.byKey(const Key('celdaDiaAgenda_2026-11-16')));
         await tester.pumpAndSettle();
 
-        // 1. En lunes 2026-11-16 pulsamos "+" -> por defecto 09:00 a 12:00, 60 min, 0 min -> crea 3 intervalos.
+        // 1. En lunes 2026-11-16 pulsamos "+" -> campos vacios, el profesional ingresa 09:00 a 12:00, 60 min, 0 min -> crea 3 intervalos.
         final botonMasLunes = find.byKey(
           const Key('botonAgregarHorarioDia_2026-11-16'),
         );
@@ -1709,6 +1759,24 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Agregar horarios al lunes'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('campoHoraInicioHorario')),
+          '09:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoHoraFinHorario')),
+          '12:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDuracionCitaMinutos')),
+          '60',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDescansoCitaMinutos')),
+          '0',
+        );
+        await tester.pumpAndSettle();
+
         expect(find.text('09:00–10:00'), findsOneWidget);
         expect(find.text('10:00–11:00'), findsAtLeastNWidgets(1));
         expect(find.text('11:00–12:00'), findsOneWidget);
@@ -1837,7 +1905,7 @@ void main() {
         await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
         await tester.pumpAndSettle();
 
-        // 1. Al abrir "+" en hoy (10:00), propone una hora futura valida (11:00).
+        // 1. Al abrir "+" en hoy (10:00), los campos de hora inician vacios para que el profesional los llene a su manera.
         await tester.tap(
           find.byKey(const Key('botonAgregarHorarioDia_2026-11-14')),
         );
@@ -1845,12 +1913,24 @@ void main() {
         final campoHoraInicio = tester.widget<TextFormField>(
           find.byKey(const Key('campoHoraInicioHorario')),
         );
-        expect(campoHoraInicio.controller?.text, '11:00');
+        expect(campoHoraInicio.controller?.text, isEmpty);
 
         // Intentar escribir manualmente una fecha pasada muestra error claro y no guarda.
         await tester.enterText(
           find.byKey(const Key('campoFechaHorario')),
           '2026-11-13',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoHoraInicioHorario')),
+          '11:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoHoraFinHorario')),
+          '12:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDuracionCitaMinutos')),
+          '60',
         );
         await tester.pumpAndSettle();
         await tester.tap(
