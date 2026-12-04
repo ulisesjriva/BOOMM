@@ -1,28 +1,50 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
+import '../controladores/controlador_citas_profesional.dart';
 import '../controladores/controlador_disponibilidad_profesional.dart';
+import '../modelos/cita_profesional.dart';
 import '../modelos/horario_disponibilidad.dart';
 import '../servicios/servicio_disponibilidad_profesional.dart';
+
+enum _AccionDetalleHorario { editar, eliminar }
 
 class PantallaDisponibilidadProfesional extends StatefulWidget {
   const PantallaDisponibilidadProfesional({
     super.key,
     this.controlador,
+    this.controladorCitas,
     this.servicio,
+    this.nombreProfesional,
+    this.fechaInicialEnfocada,
     this.estaPendienteAprobacion = false,
     this.esVistaIntegrada = false,
     this.alIrASolicitudes,
+    this.selectorArchivos =
+        ServicioImportacionHorarios.seleccionarArchivosCsvOExcel,
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
   });
 
   final ControladorDisponibilidadProfesional? controlador;
+  final ControladorCitasProfesional? controladorCitas;
   final ServicioDisponibilidadProfesional? servicio;
+  final String? nombreProfesional;
+  final DateTime? fechaInicialEnfocada;
   final bool estaPendienteAprobacion;
   final bool esVistaIntegrada;
   final VoidCallback? alIrASolicitudes;
+  final SelectorArchivosHorarios selectorArchivos;
+  final GuardadorArchivoExportacion guardadorArchivo;
 
   @override
   State<PantallaDisponibilidadProfesional> createState() =>
@@ -50,12 +72,15 @@ class _PantallaDisponibilidadProfesionalState
   final ScrollController _controladorScrollAgenda = ScrollController();
   final GlobalKey _claveTarjetaHoy = GlobalKey();
   final Map<String, GlobalKey> _clavesTarjetasPorFecha = <String, GlobalKey>{};
+  late DateTime _mesVisible;
+  late DateTime _fechaSeleccionada;
   late DateTime _lunesSemanaVisible;
   late String _ultimaFechaObservadaIso;
   String? _fechaEnfocadaIso;
   String? _idHorarioEnEdicion;
   String? _errorFormularioLocal;
   bool _usarIntervaloUnicoLibre = false;
+  bool _mostrarTodosLosDiasDelMes = false;
   bool _hayModalAbierto = false;
 
   @override
@@ -73,12 +98,22 @@ class _PantallaDisponibilidadProfesionalState
     }
 
     final ahoraEcuador = _controlador.ahoraEnEcuador;
-    _ultimaFechaObservadaIso = HorarioDisponibilidad.formatearFechaIso(
+    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
       ahoraEcuador,
     );
-    _fechaEnfocadaIso = _ultimaFechaObservadaIso;
+    _ultimaFechaObservadaIso = HorarioDisponibilidad.formatearFechaIso(
+      hoySoloDia,
+    );
+    final fechaInicial = widget.fechaInicialEnfocada != null
+        ? HorarioDisponibilidad.normalizarFechaSoloDia(
+            widget.fechaInicialEnfocada!,
+          )
+        : hoySoloDia;
+    _fechaSeleccionada = fechaInicial;
+    _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(fechaInicial);
+    _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(fechaInicial);
     _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
-      ahoraEcuador,
+      fechaInicial,
     );
 
     final mananaEcuador = ahoraEcuador.add(const Duration(days: 1));
@@ -123,6 +158,29 @@ class _PantallaDisponibilidadProfesionalState
   }
 
   @override
+  void didUpdateWidget(covariant PantallaDisponibilidadProfesional oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nuevaFecha = widget.fechaInicialEnfocada;
+    if (nuevaFecha != null && nuevaFecha != oldWidget.fechaInicialEnfocada) {
+      final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+        nuevaFecha,
+      );
+      setState(() {
+        _fechaSeleccionada = normalizada;
+        _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+          normalizada,
+        );
+        _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+          normalizada,
+        );
+        _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(
+          normalizada,
+        );
+      });
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _sincronizarConFechaActualAlReanudar();
@@ -131,27 +189,35 @@ class _PantallaDisponibilidadProfesionalState
 
   void _sincronizarConFechaActualAlReanudar() {
     final ahoraEcuador = _controlador.ahoraEnEcuador;
-    final hoyIsoActual = HorarioDisponibilidad.formatearFechaIso(ahoraEcuador);
-    final lunesActual = HorarioDisponibilidad.normalizarFechaSoloDia(
-      HorarioDisponibilidad.obtenerLunesDeSemana(ahoraEcuador),
+    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
+      ahoraEcuador,
     );
-    final lunesVisible = HorarioDisponibilidad.normalizarFechaSoloDia(
-      _lunesSemanaVisible,
+    final hoyIsoActual = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
+    final primerDiaMesActual = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      hoySoloDia,
     );
 
     final cambioDia = hoyIsoActual != _ultimaFechaObservadaIso;
-    final semanaVisibleQuedoPasada = lunesVisible.isBefore(lunesActual);
+    final mesVisibleQuedoPasado = _mesVisible.isBefore(primerDiaMesActual);
 
     setState(() {
       _ultimaFechaObservadaIso = hoyIsoActual;
-      if (semanaVisibleQuedoPasada) {
-        _lunesSemanaVisible = lunesActual;
+      if (mesVisibleQuedoPasado) {
+        _mesVisible = primerDiaMesActual;
+        _fechaSeleccionada = hoySoloDia;
+        _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+          hoySoloDia,
+        );
         _fechaEnfocadaIso = hoyIsoActual;
-      } else if (cambioDia && _lunesSemanaVisible == lunesActual) {
+      } else if (cambioDia && _mesVisible == primerDiaMesActual) {
+        _fechaSeleccionada = hoySoloDia;
+        _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+          hoySoloDia,
+        );
         _fechaEnfocadaIso = hoyIsoActual;
       }
     });
-    if (cambioDia || semanaVisibleQuedoPasada) {
+    if (cambioDia || mesVisibleQuedoPasado) {
       _programarDesplazamientoATarjetaHoy();
     }
   }
@@ -168,30 +234,292 @@ class _PantallaDisponibilidadProfesionalState
     return _clavesTarjetasPorFecha.putIfAbsent(fechaIso, GlobalKey.new);
   }
 
-  void _enfocarDiaDeSemana(DateTime fechaDia, {required bool esHoy}) {
-    final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+  void _seleccionarDiaEnCalendario(DateTime fechaDia) {
+    final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(fechaDia);
+    final fechaIso = HorarioDisponibilidad.formatearFechaIso(normalizada);
     setState(() {
+      _fechaSeleccionada = normalizada;
+      _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(normalizada);
+      _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+        normalizada,
+      );
       _fechaEnfocadaIso = fechaIso;
     });
-    if (esHoy) {
-      _programarDesplazamientoATarjetaHoy();
+  }
+
+  void _cambiarMesAgenda(DateTime nuevoMes) {
+    final primerDiaMesActual = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      _controlador.ahoraEnEcuador,
+    );
+    final mesNormalizado = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      nuevoMes,
+    );
+    final destinoMes = mesNormalizado.isBefore(primerDiaMesActual)
+        ? primerDiaMesActual
+        : mesNormalizado;
+
+    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
+      _controlador.ahoraEnEcuador,
+    );
+    DateTime nuevaSeleccion;
+    if (destinoMes.year == hoySoloDia.year &&
+        destinoMes.month == hoySoloDia.month) {
+      nuevaSeleccion = hoySoloDia;
+    } else {
+      final horariosMes = _controlador.horariosPorMes(destinoMes);
+      nuevaSeleccion = horariosMes.isNotEmpty
+          ? HorarioDisponibilidad.normalizarFechaSoloDia(
+              horariosMes.first.fecha,
+            )
+          : destinoMes;
+    }
+
+    _controlador.limpiarMensajes();
+    setState(() {
+      _errorFormularioLocal = null;
+      _mesVisible = destinoMes;
+      _fechaSeleccionada = nuevaSeleccion;
+      _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+        nuevaSeleccion,
+      );
+      _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(
+        nuevaSeleccion,
+      );
+    });
+  }
+
+  void _irAMesActual() {
+    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
+      _controlador.ahoraEnEcuador,
+    );
+    final hoyIso = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
+    _controlador.limpiarMensajes();
+    setState(() {
+      _errorFormularioLocal = null;
+      _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(hoySoloDia);
+      _fechaSeleccionada = hoySoloDia;
+      _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+        hoySoloDia,
+      );
+      _fechaEnfocadaIso = hoyIso;
+    });
+    _programarDesplazamientoATarjetaHoy();
+  }
+
+  Future<void> _importarArchivosHorariosEnAgenda() async {
+    if (_controlador.estaProcesandoAccion || _controlador.estaCargando) {
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-      final clave = _obtenerClaveTarjetaDia(fechaIso, esHoy: false);
-      final contextoTarjeta = clave.currentContext;
-      if (contextoTarjeta != null) {
-        Scrollable.ensureVisible(
-          contextoTarjeta,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          alignment: 0.06,
+    _controlador.limpiarMensajes();
+    List<ArchivoHorarioEntrada> archivos;
+    try {
+      archivos = await widget.selectorArchivos();
+    } catch (_) {
+      if (!mounted) return;
+      _mostrarAvisoRapido(
+        'No se pudo abrir el selector de archivos. Inténtalo nuevamente.',
+        esError: true,
+      );
+      return;
+    }
+    if (archivos.isEmpty || !mounted) {
+      return;
+    }
+
+    final resultado = await _controlador.importarHorariosDesdeArchivos(
+      archivos,
+    );
+    if (!mounted) return;
+
+    if (resultado.horariosNuevos.isNotEmpty) {
+      final primeraFecha = HorarioDisponibilidad.normalizarFechaSoloDia(
+        resultado.horariosNuevos.first.fecha,
+      );
+      setState(() {
+        _fechaSeleccionada = primeraFecha;
+        _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+          primeraFecha,
         );
-      }
-    });
+        _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
+          primeraFecha,
+        );
+        _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(
+          primeraFecha,
+        );
+      });
+    }
+
+    await DialogosArchivosAgendaBloom.mostrarResumenImportacion(
+      context: context,
+      resultado: resultado,
+    );
+  }
+
+  Future<void> _descargarPlantillaDesdeAgenda() async {
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoPlantilla(
+          context: context,
+        );
+    if (formato == null || !mounted) return;
+
+    final plantilla = ServicioExportacionAgendaCitas.generarPlantillaHorarios(
+      formato: formato,
+      referenciaEcuador: _controlador.ahoraEnEcuador,
+    );
+    try {
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: plantilla.nombreArchivo,
+        bytes: plantilla.bytes,
+        tipoMime: plantilla.formato.tipoMime,
+        tituloDialogo: 'Guardar plantilla de horarios',
+      );
+      if (!mounted || ruta == null) return;
+      _mostrarAvisoRapido(
+        'Plantilla ${plantilla.formato.nombreCorto} descargada (${plantilla.nombreArchivo}).',
+        esError: false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _mostrarAvisoRapido(
+        'No se pudo guardar la plantilla en el dispositivo.',
+        esError: true,
+      );
+    }
+  }
+
+  Future<void> _exportarHorariosDesdeAgenda() async {
+    final citasActuales =
+        widget.controladorCitas?.citas ?? const <CitaProfesional>[];
+    final totalRegistros = _controlador.horarios.length;
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
+          context: context,
+          titulo: 'Descargar mis horarios',
+          subtitulo:
+              'Exporta tus horarios y citas vinculadas siempre actualizados.',
+          totalRegistros: totalRegistros,
+          prefijoClaveOpcion: 'opcionExportarAgenda',
+        );
+    if (formato == null || !mounted) return;
+
+    final archivo = ServicioExportacionAgendaCitas.generarReporteProfesional(
+      formato: formato,
+      horarios: _controlador.horarios,
+      citas: citasActuales,
+      diasNoLaborables: _controlador.mapaDiasNoLaborables,
+      nombreProfesional: widget.nombreProfesional ?? 'Profesional PsicoBloom',
+      referenciaEcuador: _controlador.ahoraEnEcuador,
+    );
+
+    try {
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: 'Guardar reporte de horarios',
+      );
+      if (!mounted || ruta == null) return;
+      _mostrarAvisoRapido(
+        'Horarios exportados en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+        esError: false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _mostrarAvisoRapido(
+        'No se pudo guardar el archivo exportado. Inténtalo nuevamente.',
+        esError: true,
+      );
+    }
+  }
+
+  void _mostrarAvisoRapido(String mensaje, {required bool esError}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          mensaje,
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+        ),
+        backgroundColor: esError
+            ? TemaPsicobloom.colorError
+            : TemaPsicobloom.colorPrincipalOscuro,
+        behavior: SnackBarBehavior.floating,
+        dismissDirection: DismissDirection.horizontal,
+        duration: const Duration(milliseconds: 2400),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  Future<void> _confirmarYLimpiarHorariosDelDia(DateTime fechaDia) async {
+    final eliminables = _controlador.horariosEliminablesPorFecha(fechaDia);
+    if (eliminables.isEmpty || _controlador.estaProcesandoAccion) {
+      return;
+    }
+
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) {
+        return AlertDialog(
+          key: const Key('dialogoConfirmarLimpiarHorariosDia'),
+          backgroundColor: TemaPsicobloom.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Row(
+            children: <Widget>[
+              Icon(
+                Icons.delete_sweep_outlined,
+                color: TemaPsicobloom.colorError,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Eliminar horarios libres del día',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorTexto,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Se eliminarán ${eliminables.length} horario(s) sin citas vinculadas del '
+            '${HorarioDisponibilidad.formatearFechaCompletaDia(fechaDia)}.\n\n'
+            'Los intervalos reservados o con citas activas se conservarán intactos.',
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: TemaPsicobloom.colorTexto,
+              height: 1.35,
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              key: const Key('botonCancelarLimpiarHorariosDia'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              key: const Key('botonConfirmarLimpiarHorariosDia'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: TemaPsicobloom.colorError,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 40),
+              ),
+              onPressed: () => Navigator.of(contextoDialogo).pop(true),
+              child: Text('Eliminar (${eliminables.length})'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmado == true && mounted) {
+      await _controlador.eliminarHorariosLibresEnFecha(fechaDia);
+    }
   }
 
   void _programarDesplazamientoATarjetaHoy() {
@@ -266,43 +594,6 @@ class _PantallaDisponibilidadProfesionalState
       fin: _formatearMinutosAHora(finMinutos),
       duracion: duracion.toString(),
     );
-  }
-
-  void _cambiarSemana(int desplazamientoSemanas) {
-    final lunesActual = HorarioDisponibilidad.normalizarFechaSoloDia(
-      HorarioDisponibilidad.obtenerLunesDeSemana(_controlador.ahoraEnEcuador),
-    );
-    final destino = DateTime(
-      _lunesSemanaVisible.year,
-      _lunesSemanaVisible.month,
-      _lunesSemanaVisible.day + (desplazamientoSemanas * 7),
-    );
-    final destinoFinal = destino.isBefore(lunesActual) ? lunesActual : destino;
-
-    final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
-      _controlador.ahoraEnEcuador,
-    );
-    final hoyIso = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
-    _controlador.limpiarMensajes();
-    setState(() {
-      _errorFormularioLocal = null;
-      _lunesSemanaVisible = destinoFinal;
-      _fechaEnfocadaIso = destinoFinal == lunesActual
-          ? hoyIso
-          : HorarioDisponibilidad.formatearFechaIso(destinoFinal);
-    });
-  }
-
-  void _irASemanaActual() {
-    final ahora = _controlador.ahoraEnEcuador;
-    final hoyIso = HorarioDisponibilidad.formatearFechaIso(ahora);
-    _controlador.limpiarMensajes();
-    setState(() {
-      _errorFormularioLocal = null;
-      _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(ahora);
-      _fechaEnfocadaIso = hoyIso;
-    });
-    _programarDesplazamientoATarjetaHoy();
   }
 
   DateTime? _parsearFechaTexto(String texto) {
@@ -550,10 +841,20 @@ class _PantallaDisponibilidadProfesionalState
         horaFin: horaFin,
       );
       if (exito && mounted) {
+        final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+          fechaParseada,
+        );
         setState(() {
           _idHorarioEnEdicion = null;
+          _fechaSeleccionada = normalizada;
+          _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+            normalizada,
+          );
+          _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(
+            normalizada,
+          );
           _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
-            fechaParseada,
+            normalizada,
           );
         });
         if (contextoModal != null && contextoModal.mounted) {
@@ -572,9 +873,19 @@ class _PantallaDisponibilidadProfesionalState
         horaFin: horaFin,
       );
       if (exito && mounted) {
+        final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+          fechaParseada,
+        );
         setState(() {
+          _fechaSeleccionada = normalizada;
+          _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+            normalizada,
+          );
+          _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(
+            normalizada,
+          );
           _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
-            fechaParseada,
+            normalizada,
           );
         });
         if (contextoModal != null && contextoModal.mounted) {
@@ -618,9 +929,19 @@ class _PantallaDisponibilidadProfesionalState
       descansoMinutos: descansoMinutos,
     );
     if (exito && mounted) {
+      final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+        fechaParseada,
+      );
       setState(() {
+        _fechaSeleccionada = normalizada;
+        _mesVisible = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+          normalizada,
+        );
+        _fechaEnfocadaIso = HorarioDisponibilidad.formatearFechaIso(
+          normalizada,
+        );
         _lunesSemanaVisible = HorarioDisponibilidad.obtenerLunesDeSemana(
-          fechaParseada,
+          normalizada,
         );
       });
       if (contextoModal != null && contextoModal.mounted) {
@@ -706,8 +1027,11 @@ class _PantallaDisponibilidadProfesionalState
       _hayModalAbierto = true;
     });
 
+    _AccionDetalleHorario? accionPendiente;
+    HorarioDisponibilidad horarioSeleccionado = horario;
+
     try {
-      await showModalBottomSheet<void>(
+      accionPendiente = await showModalBottomSheet<_AccionDetalleHorario>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -727,6 +1051,7 @@ class _PantallaDisponibilidadProfesionalState
                       )
                       .firstOrNull ??
                   horario;
+              horarioSeleccionado = horarioActual;
               final referenciaUtc = _controlador.ahoraUtcReferencia;
               final esNoLaborable = _controlador.esDiaNoLaborable(
                 horarioActual.fecha,
@@ -852,14 +1177,18 @@ class _PantallaDisponibilidadProfesionalState
                       _construirNotaEstadoModal(
                         icono: Icons.lock_outline_rounded,
                         color: TemaPsicobloom.colorInformacion,
-                        texto: 'Tiene historial de citas vinculado y no puede eliminarse.',
+                        texto: horarioActual.esDisponible && puedeCambiarBloqueo
+                            ? 'Tiene historial de citas vinculadas (rechazadas o canceladas) y se conserva por trazabilidad. Puedes bloquearlo para retirarlo de la vista de pacientes.'
+                            : 'Tiene historial de citas vinculado y se conserva por trazabilidad.',
                       ),
                     ] else if (!esFuturo) ...<Widget>[
                       const SizedBox(height: 12),
                       _construirNotaEstadoModal(
                         icono: Icons.history_rounded,
                         color: TemaPsicobloom.colorTextoSecundario,
-                        texto: 'Horario pasado (solo lectura).',
+                        texto: horarioActual.puedeEliminar
+                            ? 'Horario pasado sin citas vinculadas. Puedes eliminarlo para mantener limpia tu agenda.'
+                            : 'Horario pasado (solo lectura).',
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -870,12 +1199,9 @@ class _PantallaDisponibilidadProfesionalState
                         ),
                         onPressed: deshabilitado
                             ? null
-                            : () {
-                                Navigator.of(contextoModal).pop();
-                                _abrirModalFormularioHorario(
-                                  horarioParaEditar: horarioActual,
-                                );
-                              },
+                            : () =>
+                                  Navigator.of(contextoModal)
+                                      .pop(_AccionDetalleHorario.editar),
                         icon: const Icon(Icons.edit_outlined, size: 18),
                         label: const Text('Editar horario'),
                       ),
@@ -904,7 +1230,9 @@ class _PantallaDisponibilidadProfesionalState
                         label: Text(
                           horarioActual.esBloqueada
                               ? 'Desbloquear horario'
-                              : 'Bloquear horario',
+                              : (horarioActual.tieneCitaVinculada
+                                    ? 'Retirar de disponibles (bloquear)'
+                                    : 'Bloquear horario'),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -919,10 +1247,9 @@ class _PantallaDisponibilidadProfesionalState
                         ),
                         onPressed: deshabilitado
                             ? null
-                            : () async {
-                                Navigator.of(contextoModal).pop();
-                                await _confirmarYEliminarHorario(horarioActual);
-                              },
+                            : () =>
+                                  Navigator.of(contextoModal)
+                                      .pop(_AccionDetalleHorario.eliminar),
                         icon: const Icon(
                           Icons.delete_outline_rounded,
                           size: 18,
@@ -938,13 +1265,24 @@ class _PantallaDisponibilidadProfesionalState
       );
     } finally {
       if (mounted) {
-        if (_controlador.mensajeError != null) {
+        if (accionPendiente == null && _controlador.mensajeError != null) {
           _controlador.limpiarMensajes();
         }
         setState(() {
           _hayModalAbierto = false;
         });
       }
+    }
+
+    if (!mounted || accionPendiente == null) {
+      return;
+    }
+    if (accionPendiente == _AccionDetalleHorario.editar) {
+      await _abrirModalFormularioHorario(
+        horarioParaEditar: horarioSeleccionado,
+      );
+    } else if (accionPendiente == _AccionDetalleHorario.eliminar) {
+      await _confirmarYEliminarHorario(horarioSeleccionado);
     }
   }
 
@@ -1730,48 +2068,27 @@ class _PantallaDisponibilidadProfesionalState
     );
   }
 
-  String _abreviaturaDiaCorto(DateTime fecha) {
-    const abreviaturas = <int, String>{
-      DateTime.monday: 'Lun',
-      DateTime.tuesday: 'Mar',
-      DateTime.wednesday: 'Mié',
-      DateTime.thursday: 'Jue',
-      DateTime.friday: 'Vie',
-      DateTime.saturday: 'Sáb',
-      DateTime.sunday: 'Dom',
-    };
-    return abreviaturas[fecha.weekday] ?? '';
-  }
-
   Widget _construirPanelSuperiorAgenda() {
     final deshabilitado =
         _controlador.estaProcesandoAccion || _controlador.estaCargando;
-    final diasSemana = HorarioDisponibilidad.obtenerDiasDeSemana(
-      _lunesSemanaVisible,
-    );
     final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
       _controlador.ahoraEnEcuador,
     );
-
-    var disponiblesSemana = 0;
-    var reservadosSemana = 0;
-    var bloqueadosONoLabSemana = 0;
-    for (final dia in diasSemana) {
-      final diaNormalizado = HorarioDisponibilidad.normalizarFechaSoloDia(dia);
-      if (diaNormalizado.isBefore(hoySoloDia)) {
-        continue;
-      }
-      final horariosDia = _controlador.horariosPorFecha(dia);
-      disponiblesSemana += horariosDia.where((h) => h.esDisponible).length;
-      reservadosSemana += horariosDia.where((h) => h.esReservada).length;
-      if (_controlador.esDiaNoLaborable(dia)) {
-        bloqueadosONoLabSemana++;
-      } else {
-        bloqueadosONoLabSemana += horariosDia
-            .where((h) => h.esBloqueada)
-            .length;
-      }
-    }
+    final primerDiaMesActual = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      hoySoloDia,
+    );
+    final horariosMes = _controlador.horariosPorMes(_mesVisible);
+    final disponiblesMes = horariosMes.where((h) => h.esDisponible).length;
+    final reservadosMes = horariosMes.where((h) => h.esReservada).length;
+    final diasNoLabMes = _controlador.diasNoLaborables
+        .where(
+          (d) =>
+              d.fecha.year == _mesVisible.year &&
+              d.fecha.month == _mesVisible.month,
+        )
+        .length;
+    final bloqueadosMes =
+        horariosMes.where((h) => h.esBloqueada).length + diasNoLabMes;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1793,16 +2110,192 @@ class _PantallaDisponibilidadProfesionalState
           _construirEncabezadoAgenda(deshabilitado: deshabilitado),
           const SizedBox(height: 12),
           _construirResumenMetricasSemana(
-            disponibles: disponiblesSemana,
-            reservados: reservadosSemana,
-            bloqueadosONoLab: bloqueadosONoLabSemana,
+            disponibles: disponiblesMes,
+            reservados: reservadosMes,
+            bloqueadosONoLab: bloqueadosMes,
           ),
           const SizedBox(height: 12),
-          _construirSelectorSemana(),
-          const SizedBox(height: 10),
-          _construirBarraDiasRapidos(
-            diasSemana: diasSemana,
-            hoySoloDia: hoySoloDia,
+          CalendarioMensualBloom(
+            claveContenedor: const Key('calendarioMensualAgenda'),
+            claveBarraNavegacion: const Key('barraNavegacionMesAgenda'),
+            claveBotonMesAnterior: const Key('botonMesAnteriorAgenda'),
+            claveBotonMesSiguiente: const Key('botonMesSiguienteAgenda'),
+            claveBotonHoy: const Key('botonMesHoyAgenda'),
+            claveTextoMes: const Key('textoMesVisibleAgenda'),
+            prefijoClaveDia: 'celdaDiaAgenda',
+            mesVisible: _mesVisible,
+            fechaSeleccionada: _fechaSeleccionada,
+            fechaHoy: hoySoloDia,
+            puedeRetrocederMes: _mesVisible.isAfter(primerDiaMesActual),
+            alSeleccionarFecha: _seleccionarDiaEnCalendario,
+            alCambiarMes: _cambiarMesAgenda,
+            alIrAHoy: _irAMesActual,
+            constructorEstadoDia: (fechaDia) {
+              final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+                fechaDia,
+              );
+              final esNoLab = _controlador.esDiaNoLaborable(normalizada);
+              final horariosDia = _controlador.horariosPorFecha(normalizada);
+              final libres = horariosDia.where((h) => h.esDisponible).length;
+              final reservados = horariosDia.where((h) => h.esReservada).length;
+              final bloqueados = horariosDia.where((h) => h.esBloqueada).length;
+              final indicadores = <IndicadorDiaCalendario>[
+                if (libres > 0)
+                  IndicadorDiaCalendario(
+                    color: TemaPsicobloom.colorExito,
+                    etiquetaSemantica: libres == 1
+                        ? '1 horario disponible'
+                        : '$libres horarios disponibles',
+                    cantidad: libres,
+                  ),
+                if (reservados > 0)
+                  IndicadorDiaCalendario(
+                    color: TemaPsicobloom.colorInformacion,
+                    etiquetaSemantica: reservados == 1
+                        ? '1 horario reservado'
+                        : '$reservados horarios reservados',
+                    cantidad: reservados,
+                  ),
+                if (bloqueados > 0 && !esNoLab)
+                  IndicadorDiaCalendario(
+                    color: TemaPsicobloom.colorAdvertencia,
+                    etiquetaSemantica: bloqueados == 1
+                        ? '1 horario bloqueado'
+                        : '$bloqueados horarios bloqueados',
+                    cantidad: bloqueados,
+                  ),
+              ];
+              return EstadoCeldaCalendario(
+                indicadores: indicadores,
+                esNoLaborable: esNoLab,
+                habilitado: true,
+                destacado: libres > 0 && !esNoLab,
+              );
+            },
+            itemsLeyenda: const <ItemLeyendaCalendario>[
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorExito,
+                etiqueta: 'Disponible',
+              ),
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorInformacion,
+                etiqueta: 'Reservado',
+              ),
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorAdvertencia,
+                etiqueta: 'Descanso / Pausado',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _construirBarraHerramientasArchivosAgenda(
+            deshabilitado: deshabilitado,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirBarraHerramientasArchivosAgenda({
+    required bool deshabilitado,
+  }) {
+    return Container(
+      key: const Key('barraAccionesArchivosAgenda'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorFondo,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const Row(
+            children: <Widget>[
+              Icon(
+                Icons.upload_file_rounded,
+                size: 16,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Carga masiva y descarga de horarios',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              OutlinedButton.icon(
+                key: const Key('botonImportarHorariosAgenda'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: deshabilitado
+                    ? null
+                    : _importarArchivosHorariosEnAgenda,
+                icon: const Icon(Icons.file_upload_outlined, size: 17),
+                label: const Text('Importar CSV/Excel'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('botonDescargarPlantillaAgenda'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: deshabilitado
+                    ? null
+                    : _descargarPlantillaDesdeAgenda,
+                icon: const Icon(Icons.file_present_outlined, size: 17),
+                label: const Text('Plantilla'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('botonExportarHorariosAgenda'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: deshabilitado ? null : _exportarHorariosDesdeAgenda,
+                icon: const Icon(Icons.download_rounded, size: 17),
+                label: const Text('Descargar'),
+              ),
+            ],
           ),
         ],
       ),
@@ -2004,253 +2497,6 @@ class _PantallaDisponibilidadProfesionalState
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _construirSelectorSemana() {
-    final lunesActual = HorarioDisponibilidad.normalizarFechaSoloDia(
-      HorarioDisponibilidad.obtenerLunesDeSemana(_controlador.ahoraEnEcuador),
-    );
-    final lunesVisibleNormalizado =
-        HorarioDisponibilidad.normalizarFechaSoloDia(_lunesSemanaVisible);
-    final estaEnSemanaActual = lunesVisibleNormalizado == lunesActual;
-    final puedeRetrocederSemana = lunesVisibleNormalizado.isAfter(lunesActual);
-
-    return Container(
-      key: const Key('selectorSemanaAgenda'),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          IconButton(
-            key: const Key('botonSemanaAnteriorAgenda'),
-            tooltip: 'Semana anterior',
-            visualDensity: VisualDensity.compact,
-            onPressed: puedeRetrocederSemana ? () => _cambiarSemana(-1) : null,
-            icon: Icon(
-              Icons.chevron_left_rounded,
-              color: puedeRetrocederSemana
-                  ? TemaPsicobloom.colorPrincipalOscuro
-                  : TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.45),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  HorarioDisponibilidad.formatearRangoSemana(
-                    _lunesSemanaVisible,
-                  ),
-                  key: const Key('textoRangoSemanaAgenda'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            key: const Key('botonSemanaSiguienteAgenda'),
-            tooltip: 'Semana siguiente',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _cambiarSemana(1),
-            icon: const Icon(
-              Icons.chevron_right_rounded,
-              color: TemaPsicobloom.colorPrincipalOscuro,
-            ),
-          ),
-          const SizedBox(width: 4),
-          OutlinedButton(
-            key: const Key('botonSemanaHoyAgenda'),
-            onPressed: estaEnSemanaActual ? null : _irASemanaActual,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorSuperficie,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              minimumSize: const Size(0, 34),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('Hoy', style: TextStyle(fontSize: 12.5)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _construirBarraDiasRapidos({
-    required List<DateTime> diasSemana,
-    required DateTime hoySoloDia,
-  }) {
-    final hoyIso = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
-
-    return Row(
-      key: const Key('barraDiasRapidosAgenda'),
-      children: List<Widget>.generate(diasSemana.length, (indice) {
-        final fechaDia = diasSemana[indice];
-        final fechaNormalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
-          fechaDia,
-        );
-        final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
-        final esPasado = fechaNormalizada.isBefore(hoySoloDia);
-        final esHoy = fechaIso == hoyIso;
-        final estaEnfocado = _fechaEnfocadaIso == fechaIso;
-        final esNoLaborable = _controlador.esDiaNoLaborable(fechaDia);
-        final horariosDia = _controlador.horariosPorFecha(fechaDia);
-        final cantidadActivos = horariosDia
-            .where((h) => h.esDisponible || h.esReservada)
-            .length;
-
-        final Color colorFondoChip;
-        final Color colorBordeChip;
-        if (esPasado) {
-          colorFondoChip = TemaPsicobloom.colorFondo.withValues(alpha: 0.6);
-          colorBordeChip = TemaPsicobloom.colorBorde.withValues(alpha: 0.45);
-        } else if (estaEnfocado) {
-          colorFondoChip = TemaPsicobloom.colorPrincipal;
-          colorBordeChip = TemaPsicobloom.colorPrincipal;
-        } else if (esHoy) {
-          colorFondoChip = TemaPsicobloom.colorLavanda.withValues(alpha: 0.55);
-          colorBordeChip = TemaPsicobloom.colorPrincipal.withValues(alpha: 0.6);
-        } else {
-          colorFondoChip = TemaPsicobloom.colorFondo;
-          colorBordeChip = TemaPsicobloom.colorBorde;
-        }
-
-        final Color colorTextoPrincipal = esPasado
-            ? TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.45)
-            : (estaEnfocado
-                  ? TemaPsicobloom.colorSobrePrincipal
-                  : TemaPsicobloom.colorTexto);
-
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              right: indice < diasSemana.length - 1 ? 5 : 0,
-            ),
-            child: Material(
-              color: colorFondoChip,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
-                key: Key('accesoRapidoDiaAgenda_$fechaIso'),
-                borderRadius: BorderRadius.circular(12),
-                onTap: esPasado
-                    ? null
-                    : () => _enfocarDiaDeSemana(fechaDia, esHoy: esHoy),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 7,
-                    horizontal: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colorBordeChip),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          _abreviaturaDiaCorto(fechaDia),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: estaEnfocado && !esPasado
-                                ? TemaPsicobloom.colorSobrePrincipal.withValues(
-                                    alpha: 0.9,
-                                  )
-                                : (esPasado
-                                      ? TemaPsicobloom.colorTextoSecundario
-                                            .withValues(alpha: 0.45)
-                                      : TemaPsicobloom.colorTextoSecundario),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '${fechaDia.day}',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: colorTextoPrincipal,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      _construirIndicadorMiniaturaDia(
-                        esPasado: esPasado,
-                        estaEnfocado: estaEnfocado,
-                        esNoLaborable: esNoLaborable,
-                        cantidadActivos: cantidadActivos,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      }),
-    );
-  }
-
-  Widget _construirIndicadorMiniaturaDia({
-    required bool esPasado,
-    required bool estaEnfocado,
-    required bool esNoLaborable,
-    required int cantidadActivos,
-  }) {
-    if (esPasado) {
-      return const SizedBox(height: 6, width: 6);
-    }
-    if (esNoLaborable) {
-      return Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(
-          color: estaEnfocado
-              ? TemaPsicobloom.colorFondoAdvertencia
-              : TemaPsicobloom.colorAdvertencia,
-          shape: BoxShape.circle,
-        ),
-      );
-    }
-    if (cantidadActivos > 0) {
-      return Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(
-          color: estaEnfocado
-              ? TemaPsicobloom.colorFondoExito
-              : TemaPsicobloom.colorExito,
-          shape: BoxShape.circle,
-        ),
-      );
-    }
-    return Container(
-      width: 6,
-      height: 6,
-      decoration: BoxDecoration(
-        color: estaEnfocado
-            ? TemaPsicobloom.colorSobrePrincipal.withValues(alpha: 0.45)
-            : TemaPsicobloom.colorBorde,
-        shape: BoxShape.circle,
       ),
     );
   }
@@ -2932,35 +3178,69 @@ class _PantallaDisponibilidadProfesionalState
       );
     }
 
-    final diasDeSemana = HorarioDisponibilidad.obtenerDiasDeSemana(
-      _lunesSemanaVisible,
-    );
     final hoySoloDia = HorarioDisponibilidad.normalizarFechaSoloDia(
       _controlador.ahoraEnEcuador,
     );
     final hoyIso = HorarioDisponibilidad.formatearFechaIso(hoySoloDia);
-    final diasVisibles = diasDeSemana
-        .where(
-          (fechaDia) =>
-              !HorarioDisponibilidad.normalizarFechaSoloDia(fechaDia)
-                  .isBefore(hoySoloDia),
-        )
-        .toList(growable: false);
-
-    final tieneHorariosEnSemanaVisible = diasVisibles.any(
-      (fechaDia) => _controlador.horariosPorFecha(fechaDia).isNotEmpty,
+    final ultimoDiaMes = CalendarioMensualBloom.obtenerUltimoDiaDelMes(
+      _mesVisible,
     );
+
+    final diasDelMes = List<DateTime>.generate(
+      ultimoDiaMes.day,
+      (indice) => DateTime(_mesVisible.year, _mesVisible.month, indice + 1),
+      growable: false,
+    );
+
+    final horariosDelMes = _controlador.horariosPorMes(_mesVisible);
+    final tieneHorariosEnMesVisible = horariosDelMes.isNotEmpty;
+
+    final fechaSeleccionadaNormalizada =
+        HorarioDisponibilidad.normalizarFechaSoloDia(_fechaSeleccionada);
+    final fechaSeleccionadaIso = HorarioDisponibilidad.formatearFechaIso(
+      fechaSeleccionadaNormalizada,
+    );
+
+    final otrosDiasDelMes = diasDelMes
+        .where((fechaDia) {
+          final iso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+          if (iso == fechaSeleccionadaIso) return false;
+          if (_mostrarTodosLosDiasDelMes) {
+            return !fechaDia.isBefore(hoySoloDia) ||
+                _controlador.horariosPorFecha(fechaDia).isNotEmpty;
+          }
+          return _controlador.horariosPorFecha(fechaDia).isNotEmpty ||
+              _controlador.esDiaNoLaborable(fechaDia);
+        })
+        .toList(growable: false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!_controlador.tieneHorarios || !tieneHorariosEnSemanaVisible)
+        // Tarjeta del día actualmente seleccionado en el calendario mensual
+        KeyedSubtree(
+          key: _obtenerClaveTarjetaDia(
+            fechaSeleccionadaIso,
+            esHoy: fechaSeleccionadaIso == hoyIso,
+          ),
+          child: _construirTarjetaDiaSemana(
+            fechaDia: fechaSeleccionadaNormalizada,
+            fechaIso: fechaSeleccionadaIso,
+            esHoy: fechaSeleccionadaIso == hoyIso,
+            esPasado: fechaSeleccionadaNormalizada.isBefore(hoySoloDia),
+            horariosDelDia: _controlador.horariosPorFecha(
+              fechaSeleccionadaNormalizada,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (!_controlador.tieneHorarios || !tieneHorariosEnMesVisible)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Container(
               key: !_controlador.tieneHorarios
                   ? const Key('estadoListaVaciaHorarios')
-                  : const Key('bannerSemanaSinHorariosAgenda'),
+                  : const Key('bannerMesSinHorariosAgenda'),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
                 color: TemaPsicobloom.colorSuperficie,
@@ -2972,9 +3252,9 @@ class _PantallaDisponibilidadProfesionalState
                   Image.asset(
                     'assets/imagenes/ilustracion_agenda_horarios.png',
                     key: const Key('ilustracionEstadoAgendaHorarios'),
-                    height: 132,
+                    height: 120,
                     fit: BoxFit.contain,
-                    semanticLabel: 'Ilustración de planificación semanal',
+                    semanticLabel: 'Ilustración de planificación mensual',
                     errorBuilder: (_, _, _) => const Icon(
                       Icons.edit_calendar_rounded,
                       size: 48,
@@ -2985,7 +3265,7 @@ class _PantallaDisponibilidadProfesionalState
                   Text(
                     !_controlador.tieneHorarios
                         ? 'Organiza tus primeros horarios'
-                        : 'Aún no tienes turnos en esta semana',
+                        : 'Aún no tienes turnos en ${CalendarioMensualBloom.formatearTituloMesAnio(_mesVisible)}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 15.5,
@@ -2995,7 +3275,7 @@ class _PantallaDisponibilidadProfesionalState
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Pulsa "+ Nuevo horario" arriba o toca "Configurar día" en cualquier fecha para habilitar turnos.',
+                    'Toca cualquier fecha del calendario mensual, pulsa "+ Nuevo horario" o importa tus archivos CSV/Excel.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
@@ -3007,15 +3287,51 @@ class _PantallaDisponibilidadProfesionalState
               ),
             ),
           ),
-        ...diasVisibles.map((fechaDia) {
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                _mostrarTodosLosDiasDelMes
+                    ? 'Todos los días hábiles del mes'
+                    : 'Otros días configurados en ${CalendarioMensualBloom.formatearTituloMesAnio(_mesVisible)}',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const Key('botonAlternarVistaDiasMesAgenda'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () {
+                setState(() {
+                  _mostrarTodosLosDiasDelMes = !_mostrarTodosLosDiasDelMes;
+                });
+              },
+              child: Text(
+                _mostrarTodosLosDiasDelMes ? 'Solo activos' : 'Ver todo el mes',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ...otrosDiasDelMes.map((fechaDia) {
           final fechaIso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
           final esHoy = fechaIso == hoyIso;
+          final esPasado = fechaDia.isBefore(hoySoloDia);
           final horariosDelDia = _controlador.horariosPorFecha(fechaDia);
           final claveTarjeta = _obtenerClaveTarjetaDia(fechaIso, esHoy: esHoy);
           final tarjeta = _construirTarjetaDiaSemana(
             fechaDia: fechaDia,
             fechaIso: fechaIso,
             esHoy: esHoy,
+            esPasado: esPasado,
             horariosDelDia: horariosDelDia,
           );
           return Padding(
@@ -3106,6 +3422,7 @@ class _PantallaDisponibilidadProfesionalState
     required DateTime fechaDia,
     required String fechaIso,
     required bool esHoy,
+    bool esPasado = false,
     required List<HorarioDisponibilidad> horariosDelDia,
   }) {
     final tituloDiaCorto = HorarioDisponibilidad.formatearDiaCortoConNumero(
@@ -3122,7 +3439,10 @@ class _PantallaDisponibilidadProfesionalState
 
     final sinHorasDisponiblesHoy = esHoy && !_quedanHorasDisponiblesHoy();
     final bloquearBotonAgregar =
-        deshabilitado || esNoLaborable || sinHorasDisponiblesHoy;
+        deshabilitado || esPasado || esNoLaborable || sinHorasDisponiblesHoy;
+    final horariosEliminables = horariosDelDia
+        .where((h) => h.puedeEliminar)
+        .toList(growable: false);
     final estaEnfocado = _fechaEnfocadaIso == fechaIso;
 
     return Container(
@@ -3226,62 +3546,63 @@ class _PantallaDisponibilidadProfesionalState
                 ),
               ),
               const SizedBox(width: 6),
-              Tooltip(
-                message: esNoLaborable
-                    ? 'Retirar día no laborable'
-                    : 'Marcar día de descanso / no laborable',
-                child: InkWell(
-                  key: Key('botonGestionarDiaNoLaborable_$fechaIso'),
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: deshabilitado
-                      ? null
-                      : () => _abrirModalDiaNoLaborable(fechaDia),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: esNoLaborable
-                          ? TemaPsicobloom.colorFondoAdvertencia
-                          : TemaPsicobloom.colorFondo,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: esNoLaborable
-                            ? TemaPsicobloom.colorAdvertencia.withValues(
-                                alpha: 0.45,
-                              )
-                            : TemaPsicobloom.colorBorde,
+              if (!esPasado)
+                Tooltip(
+                  message: esNoLaborable
+                      ? 'Retirar día no laborable'
+                      : 'Marcar día de descanso / no laborable',
+                  child: InkWell(
+                    key: Key('botonGestionarDiaNoLaborable_$fechaIso'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: deshabilitado
+                        ? null
+                        : () => _abrirModalDiaNoLaborable(fechaDia),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          esNoLaborable
-                              ? Icons.event_busy_rounded
-                              : Icons.free_breakfast_outlined,
-                          size: 15,
+                      decoration: BoxDecoration(
+                        color: esNoLaborable
+                            ? TemaPsicobloom.colorFondoAdvertencia
+                            : TemaPsicobloom.colorFondo,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
                           color: esNoLaborable
-                              ? TemaPsicobloom.colorAdvertencia
-                              : TemaPsicobloom.colorTextoSecundario,
+                              ? TemaPsicobloom.colorAdvertencia.withValues(
+                                  alpha: 0.45,
+                                )
+                              : TemaPsicobloom.colorBorde,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          esNoLaborable ? 'Habilitar' : 'Descanso',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            esNoLaborable
+                                ? Icons.event_busy_rounded
+                                : Icons.free_breakfast_outlined,
+                            size: 15,
                             color: esNoLaborable
                                 ? TemaPsicobloom.colorAdvertencia
                                 : TemaPsicobloom.colorTextoSecundario,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            esNoLaborable ? 'Habilitar' : 'Descanso',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: esNoLaborable
+                                  ? TemaPsicobloom.colorAdvertencia
+                                  : TemaPsicobloom.colorTextoSecundario,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(width: 6),
               IconButton(
                 key: Key('botonAgregarHorarioDia_$fechaIso'),
@@ -3488,7 +3809,7 @@ class _PantallaDisponibilidadProfesionalState
                       ),
                     ),
                   )
-          else
+          else ...<Widget>[
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -3496,6 +3817,36 @@ class _PantallaDisponibilidadProfesionalState
                   .map(_construirChipIntervaloCompacto)
                   .toList(growable: false),
             ),
+            if (horariosEliminables.length >= 2) ...<Widget>[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: Key('botonLimpiarHorariosDia_$fechaIso'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorError,
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: deshabilitado
+                      ? null
+                      : () => _confirmarYLimpiarHorariosDelDia(fechaDia),
+                  icon: const Icon(Icons.delete_sweep_outlined, size: 17),
+                  label: Text(
+                    'Eliminar libres (${horariosEliminables.length})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -3608,12 +3959,16 @@ class _PantallaDisponibilidadProfesionalState
         children: <Widget>[
           Icon(estilo.icono, size: 13, color: estilo.colorTexto),
           const SizedBox(width: 3),
-          Text(
-            horario.etiquetaEstado,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: estilo.colorTexto,
+          Flexible(
+            child: Text(
+              horario.etiquetaEstado,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: estilo.colorTexto,
+              ),
             ),
           ),
         ],
@@ -3630,89 +3985,103 @@ class _PantallaDisponibilidadProfesionalState
               ? TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.45)
               : TemaPsicobloom.colorFondo);
 
-    return Material(
-      color: colorFondoChip,
-      borderRadius: BorderRadius.circular(13),
-      child: InkWell(
-        key: Key('tarjetaHorario_${horario.idDisponibilidad}'),
+    return Container(
+      decoration: BoxDecoration(
+        color: colorFondoChip,
         borderRadius: BorderRadius.circular(13),
-        onTap: () => _abrirModalDetalleHorario(horario),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(
-              color: estiloEstado.colorTexto.withValues(alpha: 0.35),
-            ),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  horario.rangoHorarioCompacto,
-                  key: Key('textoRangoCompacto_${horario.idDisponibilidad}'),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: TemaPsicobloom.colorTexto,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                _construirInsigniaEstado(
-                  horario: horario,
-                  estilo: estiloEstado,
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  width: 1,
-                  height: 16,
-                  color: TemaPsicobloom.colorBorde,
-                ),
-                const SizedBox(width: 4),
-                if (horario.puedeEliminar)
-                  InkWell(
-                    key: Key(
-                      'botonEliminarHorario_${horario.idDisponibilidad}',
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: deshabilitado
-                        ? null
-                        : () => _confirmarYEliminarHorario(horario),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: TemaPsicobloom.colorTextoSecundario,
-                      ),
-                    ),
-                  )
-                else
-                  Tooltip(
-                    message:
-                        'Protegido por reserva o historial de citas vinculadas',
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 3,
-                      ),
-                      child: Icon(
-                        Icons.lock_outline_rounded,
-                        key: Key(
-                          'iconoCandadoHorario_${horario.idDisponibilidad}',
-                        ),
-                        size: 16,
-                        color: TemaPsicobloom.colorInformacion,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        border: Border.all(
+          color: estiloEstado.colorTexto.withValues(alpha: 0.35),
         ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: const BorderRadius.horizontal(
+                left: Radius.circular(12),
+              ),
+              child: InkWell(
+                key: Key('tarjetaHorario_${horario.idDisponibilidad}'),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(12),
+                ),
+                onTap: () => _abrirModalDetalleHorario(horario),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        horario.rangoHorarioCompacto,
+                        key: Key(
+                          'textoRangoCompacto_${horario.idDisponibilidad}',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: _construirInsigniaEstado(
+                          horario: horario,
+                          estilo: estiloEstado,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Container(width: 1, height: 22, color: TemaPsicobloom.colorBorde),
+          if (horario.puedeEliminar)
+            Semantics(
+              button: true,
+              label: 'Eliminar horario ${horario.rangoHorarioCompacto}',
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(12),
+                ),
+                child: InkWell(
+                  key: Key('botonEliminarHorario_${horario.idDisponibilidad}'),
+                  borderRadius: const BorderRadius.horizontal(
+                    right: Radius.circular(12),
+                  ),
+                  onTap: deshabilitado
+                      ? null
+                      : () => _confirmarYEliminarHorario(horario),
+                  child: const SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 17,
+                      color: TemaPsicobloom.colorError,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            Tooltip(
+              message: 'Protegido por reserva o historial de citas vinculadas',
+              child: SizedBox(
+                width: 34,
+                height: 34,
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  key: Key('iconoCandadoHorario_${horario.idDisponibilidad}'),
+                  size: 16,
+                  color: TemaPsicobloom.colorInformacion,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

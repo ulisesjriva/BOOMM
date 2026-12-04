@@ -819,9 +819,13 @@ void main() {
           findsNothing,
         );
 
-        // 3. Consulta semanal de citas ("Tu semana"): abre en la fecha actual en America/Guayaquil (Domingo 15 nov 2026)
+        // 3. Consulta mensual de citas ("Tu calendario"): abre en la fecha actual en America/Guayaquil (Domingo 15 nov 2026)
         expect(
-          find.byKey(const Key('tituloTuSemanaProfesional')),
+          find.byKey(const Key('tituloTuCalendarioProfesional')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('calendarioMensualInicioProfesional')),
           findsOneWidget,
         );
         expect(find.text('Hoy · Domingo 15'), findsOneWidget);
@@ -834,16 +838,10 @@ void main() {
           findsOneWidget,
         );
 
-        // Las 3 citas iniciales estan pendientes, por lo que el conteo confirmado del dia es 0
-        final conteoDom15 = tester.widget<Container>(
-          find.byKey(const Key('conteoConfirmadasDia_2026-11-15')),
-        );
+        // Las 3 citas iniciales estan pendientes, por lo que no hay badge de confirmadas en el dia 15
         expect(
-          find.descendant(
-            of: find.byWidget(conteoDom15),
-            matching: find.text('0'),
-          ),
-          findsOneWidget,
+          find.byKey(const Key('conteoConfirmadasDia_2026-11-15')),
+          findsNothing,
         );
 
         // 4. Acceso compacto a Solicitudes pendientes con conteo real (3)
@@ -927,16 +925,15 @@ void main() {
         );
         expect(find.text('Próxima cita confirmada'), findsOneWidget);
 
-        // 6. Avanza a la semana siguiente (16–22 noviembre 2026):
-        //    - Selecciona coherentemente el lunes 16 de noviembre (primer dia con cita confirmada de esa semana).
+        // 6. Selecciona el lunes 16 de noviembre directamente en el calendario mensual:
         //    - El titulo del dia NO muestra "Hoy" porque es 16 de noviembre (muestra "Lunes, 16 de noviembre").
-        //    - El conteo de Lunes 16 es 1 y el de Martes 17 (rechazada) es 0.
+        //    - El conteo de Lunes 16 es 1 y el de Martes 17 (rechazada) no muestra badge confirmado.
         await tester.tap(
-          find.byKey(const Key('botonSemanaSiguienteInicioProfesional')),
+          find.byKey(const Key('selectorDiaInicioProfesional_2026-11-16')),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('16–22 noviembre 2026'), findsOneWidget);
+        expect(find.text('Noviembre 2026'), findsOneWidget);
         expect(find.text('Lunes, 16 de noviembre'), findsOneWidget);
         expect(find.textContaining('Hoy ·'), findsNothing);
         expect(find.text('1 cita confirmada'), findsOneWidget);
@@ -949,11 +946,8 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: find.byKey(const Key('conteoConfirmadasDia_2026-11-17')),
-            matching: find.text('0'),
-          ),
-          findsOneWidget,
+          find.byKey(const Key('conteoConfirmadasDia_2026-11-17')),
+          findsNothing,
         );
 
         // Verifica la tarjeta de cita confirmada en el Lunes 16 con insignia "Proxima",

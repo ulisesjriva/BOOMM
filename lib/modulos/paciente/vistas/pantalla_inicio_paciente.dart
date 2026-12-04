@@ -1,7 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
+import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
+import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -35,6 +43,7 @@ class PantallaInicioPaciente extends StatefulWidget {
   final ServicioSesion servicioSesion;
   final RepositorioProfesionales? repositorio;
   final ServicioCitasPaciente? servicioCitas;
+  final GuardadorArchivoExportacion guardadorArchivo;
 
   const PantallaInicioPaciente({
     super.key,
@@ -43,6 +52,8 @@ class PantallaInicioPaciente extends StatefulWidget {
     this.servicioSesion = const ServicioSesion(),
     this.repositorio,
     this.servicioCitas,
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
   });
 
   @override
@@ -55,9 +66,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   List<Profesional> _profesionalesReales = const <Profesional>[];
   bool _estaCargandoProfesionales = false;
   String? _mensajeErrorProfesionales;
+  ControladorCitasPaciente? _controladorCitas;
+  late DateTime _mesVisibleCalendario;
+  late DateTime _fechaSeleccionadaCalendario;
+  bool _estaExportandoCitas = false;
 
   bool get _usaDatosReales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
+
+  bool get _puedeConsultarCitas =>
+      widget.servicioCitas != null || ConfiguracionSupabase.estaConfigurado;
 
   bool get _habilitaPerfilPublico =>
       _usaDatosReales || widget.perfilInicial != null;
@@ -75,8 +93,37 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     ServicioSesion.perfilPacienteSincronizado.addListener(
       _alCambiarPerfilSincronizado,
     );
+    if (_puedeConsultarCitas) {
+      _controladorCitas = ControladorCitasPaciente(
+        servicio: widget.servicioCitas,
+      )..addListener(_alCambiarCitasInicio);
+      final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+        HorarioDisponibilidad.obtenerAhoraEnEcuador(
+          referenciaUtc: _controladorCitas!.obtenerAhoraUtc(),
+        ),
+      );
+      _fechaSeleccionadaCalendario = hoyEcuador;
+      _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        hoyEcuador,
+      );
+      unawaited(_controladorCitas!.cargarCitasPropias());
+    } else {
+      final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+        HorarioDisponibilidad.obtenerAhoraEnEcuador(),
+      );
+      _fechaSeleccionadaCalendario = hoyEcuador;
+      _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        hoyEcuador,
+      );
+    }
     if (_usaDatosReales) {
       _cargarProfesionalesReales();
+    }
+  }
+
+  void _alCambiarCitasInicio() {
+    if (mounted) {
+      setState(() {});
     }
   }
 
@@ -107,6 +154,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     ServicioSesion.perfilPacienteSincronizado.removeListener(
       _alCambiarPerfilSincronizado,
     );
+    _controladorCitas?.removeListener(_alCambiarCitasInicio);
+    _controladorCitas?.dispose();
     super.dispose();
   }
 
@@ -229,6 +278,75 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     );
   }
 
+  Future<void> _abrirMisCitas({
+    SeccionMisCitas? seccionInicial,
+    DateTime? fechaSeleccionada,
+  }) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => PantallaMisCitasPaciente(
+          servicioCitas: widget.servicioCitas,
+          perfilInicial: _perfilActual,
+          servicioSesion: widget.servicioSesion,
+          repositorio: widget.repositorio,
+          seccionInicial: seccionInicial,
+          fechaInicialSeleccionada: fechaSeleccionada,
+          guardadorArchivo: widget.guardadorArchivo,
+        ),
+      ),
+    );
+    if (mounted && _controladorCitas != null) {
+      unawaited(_controladorCitas!.cargarCitasPropias());
+    }
+  }
+
+  Future<void> _exportarCitasDesdeInicioPaciente() async {
+    final controlador = _controladorCitas;
+    if (_estaExportandoCitas || controlador == null) return;
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
+          context: context,
+          titulo: 'Descargar mis citas',
+          subtitulo:
+              'Exporta tus citas agendadas actualizadas en Excel, CSV o PDF.',
+          totalRegistros: controlador.citasPropias.length,
+          prefijoClaveOpcion: 'opcionExportarInicioPaciente',
+        );
+    if (formato == null || !mounted) return;
+
+    setState(() => _estaExportandoCitas = true);
+    try {
+      final archivo = ServicioExportacionAgendaCitas.generarReportePaciente(
+        formato: formato,
+        citas: controlador.citasPropias,
+        nombrePaciente: _nombreCompletoMostrado,
+        referenciaUtc: controlador.obtenerAhoraUtc(),
+      );
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: 'Guardar mis citas agendadas',
+      );
+      if (mounted && ruta != null) {
+        _mostrarMensajeInformativo(
+          'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _mostrarMensajeInformativo(
+          'No se pudo descargar el archivo de tus citas.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _estaExportandoCitas = false);
+      }
+    }
+  }
+
   void _gestionarCambioPestana(int nuevoIndice) {
     if (nuevoIndice == _indicePestana) return;
 
@@ -249,17 +367,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         );
         break;
       case 3:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => PantallaMisCitasPaciente(
-              servicioCitas: widget.servicioCitas,
-              perfilInicial: _perfilActual,
-              servicioSesion: widget.servicioSesion,
-              repositorio: widget.repositorio,
-            ),
-          ),
-        );
+        unawaited(_abrirMisCitas());
         break;
       case 4:
         Navigator.push(
@@ -294,8 +402,12 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   Future<void> _recargarInicioPaciente() async {
-    if (_usaDatosReales) {
-      await _cargarProfesionalesReales();
+    final tareas = <Future<void>>[
+      if (_usaDatosReales) _cargarProfesionalesReales(),
+      if (_controladorCitas != null) _controladorCitas!.cargarCitasPropias(),
+    ];
+    if (tareas.isNotEmpty) {
+      await Future.wait(tareas);
       return;
     }
     if (mounted) {
@@ -329,7 +441,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 _construirSeccionBienvenida(),
                 const SizedBox(height: 22),
                 _construirTarjetasAccionRapida(),
-                const SizedBox(height: 26),
+                if (_controladorCitas != null) ...[
+                  const SizedBox(height: 20),
+                  _construirSeccionCalendarioCitasPaciente(),
+                ],
+                const SizedBox(height: 22),
                 _construirEncabezadoSeccionProfesionales(),
                 const SizedBox(height: 12),
                 if (!_usaDatosReales) ...[
@@ -337,9 +453,384 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   const SizedBox(height: 14),
                 ],
                 _construirListaProfesionales(),
+                if (_controladorCitas == null) ...[
+                  const SizedBox(height: 14),
+                  _construirSeccionCalendarioCitasPaciente(),
+                ],
                 const SizedBox(height: 24),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Seccion integrada que conecta Inicio del paciente con Mis citas mediante
+  /// un calendario mensual interactivo y acceso rapido a descarga (sin subida).
+  Widget _construirSeccionCalendarioCitasPaciente() {
+    final controlador = _controladorCitas;
+    if (controlador == null) {
+      return Material(
+        key: const Key('seccionCalendarioCitasInicioPaciente'),
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          key: const Key('botonIrAMisCitasDesdeInicioPaciente'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => unawaited(_abrirMisCitas()),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: TemaPsicobloom.colorBorde),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.calendar_month_rounded,
+                  color: TemaPsicobloom.colorPrincipal,
+                  size: 22,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mi calendario y citas',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Revisa tus próximas citas, solicitudes y descárgalas en Excel, CSV o PDF.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: TemaPsicobloom.colorTextoSecundario,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final referenciaUtc = controlador.obtenerAhoraUtc();
+    final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+      HorarioDisponibilidad.obtenerAhoraEnEcuador(referenciaUtc: referenciaUtc),
+    );
+    final citasTodas = controlador.citasPropias;
+    final fechaSelIso = HorarioDisponibilidad.formatearFechaIso(
+      _fechaSeleccionadaCalendario,
+    );
+    final citasDelDia = citasTodas
+        .where((c) => c.fechaIso == fechaSelIso)
+        .toList(growable: false);
+    final proximaCita = controlador.citasProximas.isNotEmpty
+        ? controlador.citasProximas.first
+        : (controlador.citasPendientes.isNotEmpty
+              ? controlador.citasPendientes.first
+              : null);
+
+    return Container(
+      key: const Key('seccionCalendarioCitasInicioPaciente'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_rounded,
+                size: 20,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Mi calendario y citas',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('botonDescargarCitasDesdeInicioPaciente'),
+                tooltip: 'Descargar mis citas',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                onPressed: _estaExportandoCitas
+                    ? null
+                    : _exportarCitasDesdeInicioPaciente,
+                icon: const Icon(
+                  Icons.download_rounded,
+                  size: 20,
+                  color: TemaPsicobloom.colorPrincipal,
+                ),
+              ),
+              TextButton(
+                key: const Key('botonIrAMisCitasDesdeInicioPaciente'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => unawaited(_abrirMisCitas()),
+                child: const Text(
+                  'Mis citas',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          CalendarioMensualBloom(
+            claveContenedor: const Key('calendarioMensualInicioPaciente'),
+            claveBotonMesAnterior: const Key('botonMesAnteriorInicioPaciente'),
+            claveBotonMesSiguiente: const Key(
+              'botonMesSiguienteInicioPaciente',
+            ),
+            claveBotonHoy: const Key('botonHoyInicioPaciente'),
+            claveTextoMes: const Key('textoMesVisibleInicioPaciente'),
+            prefijoClaveDia: 'celdaDiaInicioPaciente',
+            mesVisible: _mesVisibleCalendario,
+            fechaSeleccionada: _fechaSeleccionadaCalendario,
+            fechaHoy: hoyEcuador,
+            compacto: true,
+            alCambiarMes: (nuevoMes) {
+              setState(() => _mesVisibleCalendario = nuevoMes);
+            },
+            alIrAHoy: () {
+              setState(() {
+                _fechaSeleccionadaCalendario = hoyEcuador;
+                _mesVisibleCalendario =
+                    CalendarioMensualBloom.obtenerPrimerDiaDelMes(hoyEcuador);
+              });
+            },
+            alSeleccionarFecha: (fecha) {
+              final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+                fecha,
+              );
+              setState(() {
+                _fechaSeleccionadaCalendario = normalizada;
+                _mesVisibleCalendario =
+                    CalendarioMensualBloom.obtenerPrimerDiaDelMes(normalizada);
+              });
+            },
+            constructorEstadoDia: (fechaDia) {
+              final iso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+              final citasDia = citasTodas
+                  .where((c) => c.fechaIso == iso)
+                  .toList(growable: false);
+              final proximas = citasDia
+                  .where(
+                    (c) =>
+                        c.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                        SeccionMisCitas.proximas,
+                  )
+                  .length;
+              final pendientes = citasDia
+                  .where(
+                    (c) =>
+                        c.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                        SeccionMisCitas.pendientes,
+                  )
+                  .length;
+              return EstadoCeldaCalendario(
+                destacado: proximas > 0,
+                indicadores: <IndicadorDiaCalendario>[
+                  if (proximas > 0)
+                    IndicadorDiaCalendario(
+                      color: TemaPsicobloom.colorExito,
+                      etiquetaSemantica: proximas == 1
+                          ? '1 cita confirmada'
+                          : '$proximas citas confirmadas',
+                      cantidad: proximas,
+                    ),
+                  if (pendientes > 0)
+                    IndicadorDiaCalendario(
+                      color: TemaPsicobloom.colorAdvertencia,
+                      etiquetaSemantica: pendientes == 1
+                          ? '1 solicitud pendiente'
+                          : '$pendientes solicitudes pendientes',
+                      cantidad: pendientes,
+                    ),
+                ],
+              );
+            },
+            itemsLeyenda: const <ItemLeyendaCalendario>[
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorExito,
+                etiqueta: 'Confirmadas',
+              ),
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorAdvertencia,
+                etiqueta: 'Pendientes',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (controlador.estaCargandoCitasPropias && citasTodas.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                ),
+              ),
+            )
+          else if (citasDelDia.isNotEmpty)
+            ...citasDelDia.take(2).map((cita) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _construirTarjetaResumenCitaInicio(
+                  cita: cita,
+                  referenciaUtc: referenciaUtc,
+                ),
+              );
+            })
+          else if (proximaCita != null)
+            _construirTarjetaResumenCitaInicio(
+              cita: proximaCita,
+              referenciaUtc: referenciaUtc,
+              etiquetaEncabezado: proximaCita.esConfirmada
+                  ? 'Próxima cita confirmada'
+                  : 'Próxima solicitud pendiente',
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorFondo,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: TemaPsicobloom.colorBorde),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'No tienes citas programadas para esta fecha.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: _navegarABuscar,
+                    child: const Text(
+                      'Agendar',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaResumenCitaInicio({
+    required CitaPaciente cita,
+    required DateTime referenciaUtc,
+    String? etiquetaEncabezado,
+  }) {
+    final seccion = cita.clasificarSeccion(referenciaUtc: referenciaUtc);
+    final estadoVisible = cita.etiquetaEstadoEnEcuador(
+      referenciaUtc: referenciaUtc,
+    );
+
+    return Material(
+      color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        key: Key('tarjetaResumenCitaInicioPaciente_${cita.idCita}'),
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => unawaited(
+          _abrirMisCitas(
+            seccionInicial: seccion,
+            fechaSeleccionada: cita.fecha,
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (etiquetaEncabezado != null) ...[
+                      Text(
+                        etiquetaEncabezado,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: TemaPsicobloom.colorPrincipalOscuro,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    Text(
+                      '${cita.nombreProfesional} · ${cita.rangoHorarioTexto}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: TemaPsicobloom.colorTexto,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${cita.fechaLegible} · $estadoVisible',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: TemaPsicobloom.colorPrincipalOscuro,
+              ),
+            ],
           ),
         ),
       ),
@@ -789,9 +1280,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 profesional: profesional,
                 esFavorito: esFavorito,
                 alAlternarFavorito: () => _alternarFavorito(profesional.id),
-                alVerPerfil: () {
+                alVerPerfil: () async {
                   if (_habilitaPerfilPublico) {
-                    Navigator.push(
+                    await Navigator.push(
                       context,
                       MaterialPageRoute<void>(
                         builder: (_) => PantallaPerfilPublicoProfesional(
@@ -800,6 +1291,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                         ),
                       ),
                     );
+                    if (mounted && _controladorCitas != null) {
+                      unawaited(_controladorCitas!.cargarCitasPropias());
+                    }
                   } else {
                     _mostrarMensajeInformativo(
                       'La visualización de perfil detallado se implementará en etapas posteriores.',
