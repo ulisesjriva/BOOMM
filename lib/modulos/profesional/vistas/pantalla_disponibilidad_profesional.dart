@@ -122,10 +122,10 @@ class _PantallaDisponibilidadProfesionalState
     _controladorFecha = TextEditingController(
       text: HorarioDisponibilidad.formatearFechaIso(mananaEcuador),
     );
-    _controladorHoraInicio = TextEditingController(text: '09:00');
-    _controladorHoraFin = TextEditingController(text: '12:00');
-    _controladorDuracionMinutos = TextEditingController(text: '60');
-    _controladorDescansoMinutos = TextEditingController(text: '0');
+    _controladorHoraInicio = TextEditingController();
+    _controladorHoraFin = TextEditingController();
+    _controladorDuracionMinutos = TextEditingController();
+    _controladorDescansoMinutos = TextEditingController();
     _controladorMotivoDiaNoLaborable = TextEditingController();
     _controlador.addListener(_alCambiarControladorDisponibilidad);
 
@@ -562,51 +562,6 @@ class _PantallaDisponibilidadProfesionalState
     return minutosActuales + _minutosMinimosHorarioHoy <= _ultimoMinutoDelDia;
   }
 
-  String _formatearMinutosAHora(int minutosTotales) {
-    final horas = (minutosTotales ~/ 60).toString().padLeft(2, '0');
-    final minutos = (minutosTotales % 60).toString().padLeft(2, '0');
-    return '$horas:$minutos';
-  }
-
-  ({String inicio, String fin, String duracion}) _proponerHorarioParaFecha(
-    DateTime fechaBase,
-  ) {
-    if (!_esFechaDeHoy(fechaBase)) {
-      return (inicio: '09:00', fin: '12:00', duracion: '60');
-    }
-
-    final ahora = _controlador.ahoraEnEcuador;
-    final minutosActuales = ahora.hour * 60 + ahora.minute;
-    if (!_quedanHorasDisponiblesHoy(ahora)) {
-      return (inicio: '23:30', fin: '23:59', duracion: '30');
-    }
-
-    int inicioMinutos = (ahora.hour + 1) * 60;
-    if (inicioMinutos + _minutosMinimosHorarioHoy > _ultimoMinutoDelDia) {
-      inicioMinutos = ((minutosActuales ~/ 15) + 1) * 15;
-      if (inicioMinutos <= minutosActuales) {
-        inicioMinutos = minutosActuales + 1;
-      }
-    }
-
-    final duracion = (inicioMinutos + 60 <= _ultimoMinutoDelDia) ? 60 : 30;
-    var finMinutos = inicioMinutos + 180;
-    if (finMinutos > _ultimoMinutoDelDia) {
-      finMinutos = _ultimoMinutoDelDia;
-    }
-    if (finMinutos - inicioMinutos < duracion) {
-      finMinutos = (inicioMinutos + duracion <= _ultimoMinutoDelDia)
-          ? inicioMinutos + duracion
-          : _ultimoMinutoDelDia;
-    }
-
-    return (
-      inicio: _formatearMinutosAHora(inicioMinutos),
-      fin: _formatearMinutosAHora(finMinutos),
-      duracion: duracion.toString(),
-    );
-  }
-
   DateTime? _parsearFechaTexto(String texto) {
     final limpio = texto.trim();
     final partes = limpio.split('-');
@@ -711,7 +666,6 @@ class _PantallaDisponibilidadProfesionalState
     final fechaBase =
         fechaPreseleccionada ??
         _controlador.ahoraEnEcuador.add(const Duration(days: 1));
-    final propuesta = _proponerHorarioParaFecha(fechaBase);
     _controlador.limpiarMensajes();
     setState(() {
       _idHorarioEnEdicion = null;
@@ -719,10 +673,10 @@ class _PantallaDisponibilidadProfesionalState
       _controladorFecha.text = HorarioDisponibilidad.formatearFechaIso(
         fechaBase,
       );
-      _controladorHoraInicio.text = propuesta.inicio;
-      _controladorHoraFin.text = propuesta.fin;
-      _controladorDuracionMinutos.text = propuesta.duracion;
-      _controladorDescansoMinutos.text = '0';
+      _controladorHoraInicio.clear();
+      _controladorHoraFin.clear();
+      _controladorDuracionMinutos.clear();
+      _controladorDescansoMinutos.clear();
       _errorFormularioLocal = null;
     });
   }
@@ -743,13 +697,10 @@ class _PantallaDisponibilidadProfesionalState
             .toString();
         _errorFormularioLocal = null;
       });
-    } else if (fechaPreseleccionada != null || _idHorarioEnEdicion != null) {
-      _prepararNuevoHorario(fechaPreseleccionada: fechaPreseleccionada);
     } else {
-      _controlador.limpiarMensajes();
-      setState(() {
-        _errorFormularioLocal = null;
-      });
+      _prepararNuevoHorario(
+        fechaPreseleccionada: fechaPreseleccionada ?? _fechaSeleccionada,
+      );
     }
 
     setState(() => _hayModalAbierto = true);
@@ -918,9 +869,10 @@ class _PantallaDisponibilidadProfesionalState
     final duracionMinutos = int.tryParse(
       _controladorDuracionMinutos.text.trim(),
     );
-    final descansoMinutos = int.tryParse(
-      _controladorDescansoMinutos.text.trim(),
-    );
+    final textoDescanso = _controladorDescansoMinutos.text.trim();
+    final descansoMinutos = textoDescanso.isEmpty
+        ? 0
+        : int.tryParse(textoDescanso);
 
     if (duracionMinutos == null || duracionMinutos <= 0) {
       setState(() {

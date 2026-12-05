@@ -17,6 +17,7 @@ import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart'
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -627,6 +628,20 @@ class _PantallaInicioAdministradorState
       activo: activar,
       motivo: confirmado,
     );
+    if (!mounted) return;
+    if (_controlador.mensajeError != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: _controlador.mensajeError!,
+        tipo: TipoNotificacionFlotante.error,
+      );
+    } else if (_controlador.mensajeExito != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: _controlador.mensajeExito!,
+        tipo: TipoNotificacionFlotante.exito,
+      );
+    }
   }
 
   Future<void> _mostrarDialogoCorreccionUsuario(
@@ -1475,6 +1490,30 @@ class _PantallaInicioAdministradorState
                         ),
                       ],
                     ),
+                    if (usuario.motivoEstadoCuenta != null &&
+                        usuario.motivoEstadoCuenta!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: Key('motivoEstadoUsuario_${usuario.id}'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TemaPsicobloom.colorFondo,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: TemaPsicobloom.colorBorde),
+                        ),
+                        child: Text(
+                          'Motivo registrado: ${usuario.motivoEstadoCuenta}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -1692,6 +1731,31 @@ class _PantallaInicioAdministradorState
                           ),
                         ),
                       ),
+                    const SizedBox(height: 10),
+                    if (prof.motivoEstadoCuenta != null &&
+                        prof.motivoEstadoCuenta!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: Key('motivoEstadoProfesional_${prof.idUsuario}'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TemaPsicobloom.colorFondo,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: TemaPsicobloom.colorBorde),
+                        ),
+                        child: Text(
+                          'Motivo de cuenta: ${prof.motivoEstadoCuenta}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,

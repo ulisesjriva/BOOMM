@@ -100,6 +100,7 @@ class UsuarioAdministracion {
   final bool cuentaActiva;
   final String? aprobacion;
   final String? fotoUrl;
+  final String? motivoEstadoCuenta;
   final DateTime? creadoEn;
   final int totalRegistros;
 
@@ -112,6 +113,7 @@ class UsuarioAdministracion {
     required this.cuentaActiva,
     this.aprobacion,
     this.fotoUrl,
+    this.motivoEstadoCuenta,
     this.creadoEn,
     this.totalRegistros = 0,
   });
@@ -149,6 +151,7 @@ class UsuarioAdministracion {
       cuentaActiva: datos['cuenta_activa'] as bool? ?? true,
       aprobacion: (datos['aprobacion'] as String?)?.trim(),
       fotoUrl: (datos['foto_url'] as String?)?.trim(),
+      motivoEstadoCuenta: (datos['motivo_estado_cuenta'] as String?)?.trim(),
       creadoEn: creadoEn,
       totalRegistros: (datos['total_registros'] as num?)?.toInt() ?? 0,
     );
@@ -173,6 +176,7 @@ class ProfesionalAdministracion {
   final String? direccionConsultorio;
   final String? fotoUrl;
   final String? motivoRechazo;
+  final String? motivoEstadoCuenta;
   final DateTime? creadoEn;
 
   const ProfesionalAdministracion({
@@ -192,6 +196,7 @@ class ProfesionalAdministracion {
     this.direccionConsultorio,
     this.fotoUrl,
     this.motivoRechazo,
+    this.motivoEstadoCuenta,
     this.creadoEn,
   });
 
@@ -242,6 +247,7 @@ class ProfesionalAdministracion {
       direccionConsultorio: (datos['direccion_consultorio'] as String?)?.trim(),
       fotoUrl: (datos['foto_url'] as String?)?.trim(),
       motivoRechazo: (datos['motivo_rechazo'] as String?)?.trim(),
+      motivoEstadoCuenta: (datos['motivo_estado_cuenta'] as String?)?.trim(),
       creadoEn: creadoEn,
     );
   }
