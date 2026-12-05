@@ -83,7 +83,12 @@ class _PantallaDisponibilidadProfesionalState
   bool _usarIntervaloUnicoLibre = false;
   bool _mostrarTodosLosDiasDelMes = false;
   bool _hayModalAbierto = false;
+  bool _eliminacionEnCurso = false;
   String? _ultimoMensajeExitoMostrado;
+  final Set<String> _clavesIntervalosDescartados = <String>{};
+
+  String _claveIntervaloPropuesto(IntervaloHorarioPropuesto intervalo) =>
+      '${intervalo.horaInicio}-${intervalo.horaFin}';
 
   @override
   void initState() {
@@ -656,6 +661,7 @@ class _PantallaDisponibilidadProfesionalState
         } else {
           _controladorHoraFin.text = textoFormateado;
         }
+        _clavesIntervalosDescartados.clear();
         _errorFormularioLocal = null;
       });
       alActualizarModal?.call();
@@ -673,10 +679,11 @@ class _PantallaDisponibilidadProfesionalState
       _controladorFecha.text = HorarioDisponibilidad.formatearFechaIso(
         fechaBase,
       );
-      _controladorHoraInicio.clear();
-      _controladorHoraFin.clear();
-      _controladorDuracionMinutos.clear();
-      _controladorDescansoMinutos.clear();
+      _controladorHoraInicio.text = '00:00';
+      _controladorHoraFin.text = '00:00';
+      _controladorDuracionMinutos.text = '0';
+      _controladorDescansoMinutos.text = '0';
+      _clavesIntervalosDescartados.clear();
       _errorFormularioLocal = null;
     });
   }
@@ -695,6 +702,7 @@ class _PantallaDisponibilidadProfesionalState
         _controladorHoraFin.text = horarioParaEditar.horaFinNormalizada;
         _controladorDuracionMinutos.text = horarioParaEditar.duracionMinutos
             .toString();
+        _clavesIntervalosDescartados.clear();
         _errorFormularioLocal = null;
       });
     } else {
@@ -891,13 +899,45 @@ class _PantallaDisponibilidadProfesionalState
       return;
     }
 
-    final exito = await _controlador.crearHorariosEnJornada(
+    final intervalosGenerados = _controlador.previsualizarIntervalosJornada(
       fecha: fechaParseada,
       horaInicio: horaInicio,
       horaFin: horaFin,
       duracionMinutos: duracionMinutos,
       descansoMinutos: descansoMinutos,
     );
+    final intervalosRestantes = intervalosGenerados
+        .where(
+          (item) => !_clavesIntervalosDescartados.contains(
+            _claveIntervaloPropuesto(item),
+          ),
+        )
+        .toList(growable: false);
+
+    if (intervalosGenerados.isNotEmpty && intervalosRestantes.isEmpty) {
+      setState(() {
+        _errorFormularioLocal = 'Quitaste todos los intervalos de la vista previa. Selecciona al menos uno para agregar.';
+      });
+      alActualizarModal?.call();
+      return;
+    }
+
+    final bool exito;
+    if (_clavesIntervalosDescartados.isNotEmpty &&
+        intervalosRestantes.length < intervalosGenerados.length) {
+      exito = await _controlador.crearHorariosSeleccionados(
+        fecha: fechaParseada,
+        intervalos: intervalosRestantes,
+      );
+    } else {
+      exito = await _controlador.crearHorariosEnJornada(
+        fecha: fechaParseada,
+        horaInicio: horaInicio,
+        horaFin: horaFin,
+        duracionMinutos: duracionMinutos,
+        descansoMinutos: descansoMinutos,
+      );
+    }
     if (exito && mounted) {
       final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
         fechaParseada,
@@ -927,83 +967,101 @@ class _PantallaDisponibilidadProfesionalState
   }
 
   Future<bool> _confirmarYEliminarHorario(HorarioDisponibilidad horario) async {
-    if (!horario.puedeEliminar || _controlador.estaProcesandoAccion) {
+    if (!horario.puedeEliminar ||
+        _eliminacionEnCurso ||
+        _controlador.estaProcesandoAccion) {
       return false;
     }
 
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (contextoDialogo) {
-        return AlertDialog(
-          key: const Key('dialogoConfirmarEliminacionHorario'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Row(
-            children: <Widget>[
-              Icon(
-                Icons.delete_outline_rounded,
-                color: TemaPsicobloom.colorError,
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Eliminar horario',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+    setState(() {
+      _eliminacionEnCurso = true;
+    });
+
+    try {
+      var dialogoRespondido = false;
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (contextoDialogo) {
+          return AlertDialog(
+            key: const Key('dialogoConfirmarEliminacionHorario'),
+            backgroundColor: TemaPsicobloom.colorSuperficie,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: const Row(
+              children: <Widget>[
+                Icon(
+                  Icons.delete_outline_rounded,
+                  color: TemaPsicobloom.colorError,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Eliminar horario',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
                   ),
                 ),
+              ],
+            ),
+            content: Text(
+              '¿Deseas eliminar el intervalo ${horario.rangoHorarioCompacto} del ${horario.fechaCompletaDia}?\n\n'
+              'Esta acción se guardará de inmediato.',
+              style: const TextStyle(
+                fontSize: 14,
+                color: TemaPsicobloom.colorTexto,
+                height: 1.35,
+              ),
+            ),
+            actions: <Widget>[
+              TextButton(
+                key: const Key('botonCancelarEliminacionHorario'),
+                onPressed: () {
+                  if (dialogoRespondido) return;
+                  dialogoRespondido = true;
+                  Navigator.of(contextoDialogo).pop(false);
+                },
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                key: const Key('botonConfirmarEliminacionHorario'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: TemaPsicobloom.colorError,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () {
+                  if (dialogoRespondido) return;
+                  dialogoRespondido = true;
+                  Navigator.of(contextoDialogo).pop(true);
+                },
+                child: const Text('Eliminar'),
               ),
             ],
-          ),
-          content: Text(
-            '¿Deseas eliminar el intervalo ${horario.rangoHorarioCompacto} del ${horario.fechaCompletaDia}?\n\n'
-            'Esta acción se guardará de inmediato.',
-            style: const TextStyle(
-              fontSize: 14,
-              color: TemaPsicobloom.colorTexto,
-              height: 1.35,
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              key: const Key('botonCancelarEliminacionHorario'),
-              onPressed: () => Navigator.of(contextoDialogo).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              key: const Key('botonConfirmarEliminacionHorario'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: TemaPsicobloom.colorError,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(contextoDialogo).pop(true),
-              child: const Text('Eliminar'),
-            ),
-          ],
-        );
-      },
-    );
+          );
+        },
+      );
 
-    if (confirmado != true || !mounted) {
-      return false;
-    }
+      if (confirmado != true || !mounted) {
+        return false;
+      }
 
-    final eliminado = await _controlador.eliminarHorario(horario);
-    if (mounted) {
-      if (eliminado) {
-        _mostrarAvisoRapido(
-          _controlador.mensajeExito ?? 'Horario eliminado correctamente.',
-          esError: false,
-        );
-      } else if (_controlador.mensajeError != null) {
+      // El aviso flotante de exito lo emite una sola vez _alCambiarControladorDisponibilidad
+      // tras la confirmacion real del servidor; aqui solo mostramos error si fallo.
+      final eliminado = await _controlador.eliminarHorario(horario);
+      if (mounted && !eliminado && _controlador.mensajeError != null) {
         _mostrarAvisoRapido(_controlador.mensajeError!, esError: true);
       }
+      return eliminado;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _eliminacionEnCurso = false;
+        });
+      }
     }
-    return eliminado;
   }
 
   Future<void> _abrirModalDetalleHorario(HorarioDisponibilidad horario) async {
@@ -2535,8 +2593,9 @@ class _PantallaDisponibilidadProfesionalState
     final estaEditando = _idHorarioEnEdicion != null;
     final deshabilitado =
         _controlador.estaProcesandoAccion || _controlador.estaCargando;
+    final fechaParseadaActual = _parsearFechaTexto(_controladorFecha.text);
     final fechaSeleccionada =
-        _parsearFechaTexto(_controladorFecha.text) ??
+        fechaParseadaActual ??
         _controlador.ahoraEnEcuador.add(const Duration(days: 1));
     final nombreDiaMinuscula =
         HorarioDisponibilidad.formatearNombreDiaMinuscula(fechaSeleccionada);
@@ -2544,9 +2603,10 @@ class _PantallaDisponibilidadProfesionalState
     final duracionMinutos = int.tryParse(
       _controladorDuracionMinutos.text.trim(),
     );
-    final descansoMinutos = int.tryParse(
-      _controladorDescansoMinutos.text.trim(),
-    );
+    final textoDescansoActual = _controladorDescansoMinutos.text.trim();
+    final descansoMinutos = textoDescansoActual.isEmpty
+        ? 0
+        : int.tryParse(textoDescansoActual);
 
     final intervalosPrevisualizados =
         (!estaEditando &&
@@ -2563,6 +2623,32 @@ class _PantallaDisponibilidadProfesionalState
             descansoMinutos: descansoMinutos,
           )
         : const <IntervaloHorarioPropuesto>[];
+
+    final intervalosVisibles = intervalosPrevisualizados
+        .where(
+          (item) => !_clavesIntervalosDescartados.contains(
+            _claveIntervaloPropuesto(item),
+          ),
+        )
+        .toList(growable: false);
+
+    final inicioMinutosActual = HorarioDisponibilidad.convertirHoraAMinutos(
+      _controladorHoraInicio.text.trim(),
+    );
+    final finMinutosActual = HorarioDisponibilidad.convertirHoraAMinutos(
+      _controladorHoraFin.text.trim(),
+    );
+    final tieneConfiguracionValidaParaAgregar =
+        fechaParseadaActual != null &&
+        (_usarIntervaloUnicoLibre
+            ? (inicioMinutosActual != null &&
+                  finMinutosActual != null &&
+                  finMinutosActual > inicioMinutosActual)
+            : (duracionMinutos != null &&
+                  duracionMinutos > 0 &&
+                  descansoMinutos != null &&
+                  descansoMinutos >= 0 &&
+                  intervalosVisibles.isNotEmpty));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2637,7 +2723,10 @@ class _PantallaDisponibilidadProfesionalState
           key: const Key('campoFechaHorario'),
           controller: _controladorFecha,
           enabled: !deshabilitado,
-          onChanged: (_) => alActualizarModal(),
+          onChanged: (_) {
+            _clavesIntervalosDescartados.clear();
+            alActualizarModal();
+          },
           decoration: InputDecoration(
             hintText: '2026-11-20',
             prefixIcon: const Icon(Icons.calendar_today_outlined),
@@ -2716,9 +2805,12 @@ class _PantallaDisponibilidadProfesionalState
                     key: const Key('campoHoraInicioHorario'),
                     controller: _controladorHoraInicio,
                     enabled: !deshabilitado,
-                    onChanged: (_) => alActualizarModal(),
+                    onChanged: (_) {
+                      _clavesIntervalosDescartados.clear();
+                      alActualizarModal();
+                    },
                     decoration: InputDecoration(
-                      hintText: '09:00',
+                      hintText: '00:00',
                       suffixIcon: IconButton(
                         key: const Key('botonSeleccionarHoraInicio'),
                         tooltip: 'Seleccionar hora de inicio',
@@ -2753,9 +2845,12 @@ class _PantallaDisponibilidadProfesionalState
                     key: const Key('campoHoraFinHorario'),
                     controller: _controladorHoraFin,
                     enabled: !deshabilitado,
-                    onChanged: (_) => alActualizarModal(),
+                    onChanged: (_) {
+                      _clavesIntervalosDescartados.clear();
+                      alActualizarModal();
+                    },
                     decoration: InputDecoration(
-                      hintText: '12:00',
+                      hintText: '00:00',
                       suffixIcon: IconButton(
                         key: const Key('botonSeleccionarHoraFin'),
                         tooltip: 'Seleccionar hora de fin',
@@ -2798,7 +2893,10 @@ class _PantallaDisponibilidadProfesionalState
                         controller: _controladorDuracionMinutos,
                         enabled: !deshabilitado,
                         keyboardType: TextInputType.number,
-                        onChanged: (_) => alActualizarModal(),
+                        onChanged: (_) {
+                          _clavesIntervalosDescartados.clear();
+                          alActualizarModal();
+                        },
                         decoration:
                             PopupMenuButton<int>(
                               tooltip: 'Elegir duración',
@@ -2808,6 +2906,7 @@ class _PantallaDisponibilidadProfesionalState
                               onSelected: (valor) {
                                 _controladorDuracionMinutos.text = valor
                                     .toString();
+                                _clavesIntervalosDescartados.clear();
                                 alActualizarModal();
                               },
                               itemBuilder: (_) => const <PopupMenuEntry<int>>[
@@ -2830,7 +2929,7 @@ class _PantallaDisponibilidadProfesionalState
                               ],
                             ).let(
                               (menu) => InputDecoration(
-                                hintText: '60',
+                                hintText: '0',
                                 suffixIcon: menu,
                               ),
                             ),
@@ -2857,7 +2956,10 @@ class _PantallaDisponibilidadProfesionalState
                         controller: _controladorDescansoMinutos,
                         enabled: !deshabilitado,
                         keyboardType: TextInputType.number,
-                        onChanged: (_) => alActualizarModal(),
+                        onChanged: (_) {
+                          _clavesIntervalosDescartados.clear();
+                          alActualizarModal();
+                        },
                         decoration:
                             PopupMenuButton<int>(
                               tooltip: 'Elegir descanso',
@@ -2867,6 +2969,7 @@ class _PantallaDisponibilidadProfesionalState
                               onSelected: (valor) {
                                 _controladorDescansoMinutos.text = valor
                                     .toString();
+                                _clavesIntervalosDescartados.clear();
                                 alActualizarModal();
                               },
                               itemBuilder: (_) => const <PopupMenuEntry<int>>[
@@ -2950,7 +3053,15 @@ class _PantallaDisponibilidadProfesionalState
               ),
               child: intervalosPrevisualizados.isEmpty
                   ? const Text(
-                      'Elige las horas y la duración para ver los horarios.',
+                      'Elige las horas y una duración mayor a 0 minutos para ver los horarios.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    )
+                  : intervalosVisibles.isEmpty
+                  ? const Text(
+                      'Quitaste todos los intervalos de la vista previa. Ajusta las horas o la duración para generar nuevos horarios.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: TemaPsicobloom.colorTextoSecundario,
@@ -2959,8 +3070,11 @@ class _PantallaDisponibilidadProfesionalState
                   : Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: intervalosPrevisualizados
+                      children: intervalosVisibles
                           .map((intervalo) {
+                            final claveIntervalo = _claveIntervaloPropuesto(
+                              intervalo,
+                            );
                             final colorFondo = intervalo.enConflicto
                                 ? TemaPsicobloom.colorFondoError
                                 : TemaPsicobloom.colorLavanda.withValues(
@@ -2970,10 +3084,10 @@ class _PantallaDisponibilidadProfesionalState
                                 ? TemaPsicobloom.colorError
                                 : TemaPsicobloom.colorPrincipalOscuro;
                             return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
+                              key: Key(
+                                'chipIntervaloPrevio_${intervalo.horaInicio}_${intervalo.horaFin}',
                               ),
+                              padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
                               decoration: BoxDecoration(
                                 color: colorFondo,
                                 borderRadius: BorderRadius.circular(14),
@@ -2995,6 +3109,34 @@ class _PantallaDisponibilidadProfesionalState
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       color: colorTexto,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Semantics(
+                                    button: true,
+                                    label:
+                                        'Quitar intervalo ${intervalo.rangoCompacto}',
+                                    child: InkWell(
+                                      key: Key(
+                                        'botonQuitarIntervaloPrevio_${intervalo.horaInicio}_${intervalo.horaFin}',
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: deshabilitado
+                                          ? null
+                                          : () {
+                                              _clavesIntervalosDescartados.add(
+                                                claveIntervalo,
+                                              );
+                                              alActualizarModal();
+                                            },
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(2),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 15,
+                                          color: colorTexto,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -3022,8 +3164,9 @@ class _PantallaDisponibilidadProfesionalState
           onPressed:
               (deshabilitado ||
                   (!estaEditando &&
-                      _esFechaDeHoy(fechaSeleccionada) &&
-                      !_quedanHorasDisponiblesHoy()))
+                      ((_esFechaDeHoy(fechaSeleccionada) &&
+                              !_quedanHorasDisponiblesHoy()) ||
+                          !tieneConfiguracionValidaParaAgregar)))
               ? null
               : () => _guardarHorarioDesdeFormulario(
                   contextoModal: contextoModal,
@@ -3380,6 +3523,7 @@ class _PantallaDisponibilidadProfesionalState
               setState(() {
                 _controladorHoraInicio.text = inicio;
                 _controladorHoraFin.text = fin;
+                _clavesIntervalosDescartados.clear();
                 _errorFormularioLocal = null;
               });
               alActualizarModal();
@@ -4050,7 +4194,7 @@ class _PantallaDisponibilidadProfesionalState
                   borderRadius: const BorderRadius.horizontal(
                     right: Radius.circular(12),
                   ),
-                  onTap: deshabilitado
+                  onTap: (deshabilitado || _eliminacionEnCurso)
                       ? null
                       : () => _confirmarYEliminarHorario(horario),
                   child: const SizedBox(
