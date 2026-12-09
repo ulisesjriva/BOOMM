@@ -16,8 +16,11 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
@@ -27,6 +30,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
   final ServicioSesion servicioSesion;
   final ServicioAdministracion servicioAdministracion;
   final ServicioAdelantosCitas servicioAdelantos;
+  final int pestanaInicial;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaInicioAdministrador({
     super.key,
@@ -34,6 +39,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
     this.servicioSesion = const ServicioSesion(),
     this.servicioAdministracion = const ServicioAdministracion(),
     this.servicioAdelantos = const ServicioAdelantosCitas(),
+    this.pestanaInicial = 0,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -88,12 +95,33 @@ class _PantallaInicioAdministradorState
   @override
   void initState() {
     super.initState();
+    _indicePestana = widget.pestanaInicial.clamp(0, 4);
     _controlador = ControladorAdministracion(
       servicio: widget.servicioAdministracion,
     );
     _controlador.addListener(_actualizarVista);
     if (_esAdministrador && _debeCargar) {
       unawaited(_inicializarInicio());
+      if (_indicePestana != 0) {
+        unawaited(_cargarDatosPestana(_indicePestana));
+      }
+    }
+  }
+
+  Future<void> _cargarDatosPestana(int indice) async {
+    switch (indice) {
+      case 1:
+        await _controlador.cargarUsuarios(reiniciar: true);
+        break;
+      case 2:
+        await _controlador.cargarProfesionales();
+        break;
+      case 3:
+        await _controlador.cargarEspecialidades();
+        break;
+      case 4:
+        await _recargarCitasYAdelantosAdmin();
+        break;
     }
   }
 
@@ -177,6 +205,7 @@ class _PantallaInicioAdministradorState
       context,
       MaterialPageRoute<void>(
         builder: (_) => PantallaMantenimientoAdministracion(
+          servicioNotificaciones: widget.servicioNotificaciones,
           alAbrirEspecialidades: () => _cambiarPestana(3),
           alAbrirProfesionalesDeshabilitados: () {
             setState(() => _indicePestana = 2);
@@ -186,6 +215,33 @@ class _PantallaInicioAdministradorState
           },
           alAbrirUsuariosParaCorreccion: () => _cambiarPestana(1),
         ),
+      ),
+    );
+  }
+
+  Future<void> _abrirCentroNotificacionesAdmin() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HojaNotificacionesSistema(
+        servicio: widget.servicioNotificaciones,
+        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+            ? null
+            : const <NotificacionSistema>[],
+        alSeleccionarNotificacion: (item) {
+          final ruta = item.destino.ruta;
+          if (ruta == 'admin_profesionales') {
+            _cambiarPestana(2);
+          } else if (ruta == 'admin_usuarios') {
+            _cambiarPestana(1);
+          } else if (ruta == 'admin_citas_usuario') {
+            _cambiarPestana(4);
+          } else {
+            _cambiarPestana(0);
+          }
+        },
       ),
     );
   }
@@ -796,6 +852,12 @@ class _PantallaInicioAdministradorState
                 ),
               ],
             ),
+          ),
+          IconButton(
+            key: const Key('botonNotificacionesAdmin'),
+            tooltip: 'Notificaciones',
+            onPressed: _abrirCentroNotificacionesAdmin,
+            icon: const Icon(Icons.notifications_none_rounded),
           ),
           IconButton(
             key: const Key('botonMantenimientoAdmin'),

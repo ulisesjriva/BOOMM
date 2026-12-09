@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -46,6 +50,8 @@ class PantallaInicioPaciente extends StatefulWidget {
   final RepositorioProfesionales? repositorio;
   final ServicioCitasPaciente? servicioCitas;
   final GuardadorArchivoExportacion guardadorArchivo;
+  final DestinoNotificacionPush? destinoNotificacionInicial;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaInicioPaciente({
     super.key,
@@ -56,6 +62,8 @@ class PantallaInicioPaciente extends StatefulWidget {
     this.servicioCitas,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
+    this.destinoNotificacionInicial,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -124,6 +132,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
     if (_usaDatosReales) {
       _cargarProfesionalesReales();
+    }
+    if (widget.destinoNotificacionInicial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            _navegarADestinoNotificacion(widget.destinoNotificacionInicial!),
+          );
+        }
+      });
     }
   }
 
@@ -296,6 +313,62 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (mounted && _controladorCitas != null) {
       unawaited(_controladorCitas!.cargarCitasPropias());
     }
+  }
+
+  Future<void> _abrirCentroNotificacionesPaciente() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HojaNotificacionesSistema(
+        servicio: widget.servicioNotificaciones,
+        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+            ? null
+            : const <NotificacionSistema>[],
+        alSeleccionarNotificacion: (item) {
+          unawaited(_navegarADestinoNotificacion(item.destino));
+        },
+      ),
+    );
+  }
+
+  Future<void> _navegarADestinoNotificacion(
+    DestinoNotificacionPush destino,
+  ) async {
+    if (!mounted) return;
+    if (destino.ruta == 'estado_cuenta') {
+      final motivo = destino.motivo?.trim();
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PantallaEstadoCuenta(
+            perfil: _perfilActual,
+            mensaje: (motivo != null && motivo.isNotEmpty)
+                ? 'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo'
+                : 'Tu cuenta recibió una actualización administrativa.',
+            servicioSesion: widget.servicioSesion,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final seccion =
+        destino.filtro == 'rechazadas' || destino.tipoEvento == 'cita_rechazada'
+        ? SeccionMisCitas.historial
+        : (destino.ruta == 'detalle_cita_paciente' ||
+              destino.tipoEvento == 'cita_confirmada' ||
+              destino.tipoEvento == 'recordatorio_cita_24h' ||
+              destino.tipoEvento == 'recordatorio_cita_1h')
+        ? SeccionMisCitas.proximas
+        : SeccionMisCitas.pendientes;
+
+    final fecha = (destino.fechaIso != null && destino.fechaIso!.isNotEmpty)
+        ? DateTime.tryParse(destino.fechaIso!)
+        : null;
+
+    await _abrirMisCitas(seccionInicial: seccion, fechaSeleccionada: fecha);
   }
 
   Future<void> _exportarCitasDesdeInicioPaciente() async {
@@ -888,15 +961,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         Stack(
           children: [
             IconButton(
+              key: const Key('botonNotificacionesPaciente'),
               icon: const Icon(
                 Icons.notifications_none_rounded,
                 color: TemaPsicobloom.colorTexto,
                 size: 26,
               ),
               tooltip: 'Notificaciones',
-              onPressed: () {
-                _mostrarMensajeInformativo('No tienes nuevas notificaciones.');
-              },
+              onPressed: _abrirCentroNotificacionesPaciente,
             ),
             Positioned(
               top: 10,

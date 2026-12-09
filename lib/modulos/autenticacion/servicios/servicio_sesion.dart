@@ -5,6 +5,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 
 /// Estados posibles al resolver la sesion inicial o activa del usuario.
 enum EstadoResolucionSesion {
@@ -199,6 +200,8 @@ class ServicioSesion {
     }
     final cliente = Supabase.instance.client;
     try {
+      await ServicioNotificacionesPush.instancia
+          .desvincularTokenAlCerrarSesion();
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {
       // Incluso si falla la red, intentamos limpiar la sesion local.
@@ -212,6 +215,8 @@ class ServicioSesion {
     GestorResultadoOrientacion.instancia.limpiar();
     limpiarPerfilPacienteSincronizado();
     try {
+      await ServicioNotificacionesPush.instancia
+          .desvincularTokenAlCerrarSesion();
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
   }

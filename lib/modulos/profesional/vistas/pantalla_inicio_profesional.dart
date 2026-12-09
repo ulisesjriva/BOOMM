@@ -42,6 +42,7 @@ class PantallaInicioProfesional extends StatefulWidget {
   final ServicioUbicacionConsultorio? servicioUbicacion;
   final Widget? seccionPerfilExtendida;
   final int pestanaInicial;
+  final DateTime? fechaInicialAgenda;
   final SelectorArchivosHorarios selectorArchivos;
   final GuardadorArchivoExportacion guardadorArchivo;
 
@@ -56,6 +57,7 @@ class PantallaInicioProfesional extends StatefulWidget {
     this.servicioUbicacion,
     this.seccionPerfilExtendida,
     this.pestanaInicial = 0,
+    this.fechaInicialAgenda,
     this.selectorArchivos =
         ServicioImportacionHorarios.seleccionarArchivosCsvOExcel,
     this.guardadorArchivo =
@@ -89,6 +91,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     WidgetsBinding.instance.addObserver(this);
     _perfil = widget.perfilInicial;
     _indicePestana = widget.pestanaInicial.clamp(0, 3);
+    if (widget.fechaInicialAgenda != null) {
+      _fechaEnfocadaAgenda = HorarioDisponibilidad.normalizarFechaSoloDia(
+        widget.fechaInicialAgenda!,
+      );
+    }
     _controladorCitas = ControladorCitasProfesional(
       servicio: widget.servicioCitas,
     )..addListener(_actualizarVista);
