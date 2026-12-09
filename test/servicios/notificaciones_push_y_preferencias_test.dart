@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_inicio_administrador.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
+import 'package:boom/modulos/profesional/componentes/hoja_notificaciones_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_disponibilidad_profesional.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
@@ -410,6 +414,239 @@ void main() {
 
         final barra = tester.widget<NavigationBar>(find.byType(NavigationBar));
         expect(barra.selectedIndex, 2);
+      },
+    );
+  });
+
+  group('Mejoras UX / W3C e iconos y logica por rol en centros de alertas', () {
+    testWidgets(
+      'estados vacios de Paciente/Admin y Profesional usan un solo check limpio y no doble check',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Scaffold(
+              body: HojaNotificacionesSistema(
+                notificacionesIniciales: const <NotificacionSistema>[],
+                alSeleccionarNotificacion: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.done_all_rounded), findsNothing);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Scaffold(
+              body: HojaNotificacionesProfesional(
+                notificaciones: const <ElementoNotificacionProfesional>[],
+                idsLeidosIniciales: const <String>{},
+                alMarcarLeida: (_) {},
+                alMarcarTodasLeidas: () {},
+                alSeleccionarNotificacion: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.done_all_rounded), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'PantallaInicioPaciente oculta el badge con 0 avisos y muestra conteo real cuando hay sin leer',
+      (tester) async {
+        var devolverNoLeidas = false;
+        final servicioNotif = ServicioNotificacionesSistema(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            if (nombreFuncion == 'listar_notificaciones_propias') {
+              if (!devolverNoLeidas) return const <Map<String, dynamic>>[];
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id_evento': 'ev-pac-1',
+                  'tipo_evento': 'cita_confirmada',
+                  'titulo': 'Cita confirmada',
+                  'cuerpo': 'Tu cita fue aceptada.',
+                  'datos_json': <String, dynamic>{
+                    'ruta': 'detalle_cita_paciente',
+                  },
+                  'es_critico': false,
+                  'leida': false,
+                },
+                <String, dynamic>{
+                  'id_evento': 'ev-pac-2',
+                  'tipo_evento': 'recordatorio_cita_24h',
+                  'titulo': 'Recordatorio mañana',
+                  'cuerpo': 'Tienes sesión mañana.',
+                  'datos_json': <String, dynamic>{
+                    'ruta': 'detalle_cita_paciente',
+                  },
+                  'es_critico': false,
+                  'leida': false,
+                },
+              ];
+            }
+            return null;
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioPaciente(
+              nombrePaciente: 'John',
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioNotificaciones: servicioNotif,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('badgeNotificacionesPaciente')),
+          findsNothing,
+        );
+
+        devolverNoLeidas = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: KeyedSubtree(
+              key: const Key('pacienteConNotificaciones'),
+              child: PantallaInicioPaciente(
+                nombrePaciente: 'John',
+                servicioSesion: const _ServicioSesionDummy(),
+                servicioNotificaciones: servicioNotif,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('badgeNotificacionesPaciente')),
+          findsOneWidget,
+        );
+        expect(find.text('2'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'PantallaInicioAdministrador muestra badge operativo, marca leidas locales sin RPC invalido y recarga al navegar',
+      (tester) async {
+        final llamadasRpcNotif = <String>[];
+        var cargasProfesionales = 0;
+
+        final servicioAdmin = ServicioAdministracion(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            switch (nombreFuncion) {
+              case 'listar_profesionales_pendientes':
+                return <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id_usuario': 'usr-prof-pend-1',
+                    'id_profesional': 'prof-pend-1',
+                    'nombre': 'Elena',
+                    'apellido': 'Vega',
+                    'correo': 'elena@psicobloom.ec',
+                    'especialidad': 'Psicología Clínica',
+                  },
+                ];
+              case 'resumen_administracion':
+                return <String, dynamic>{
+                  'usuarios_registrados': 5,
+                  'profesionales_activos_aprobados': 2,
+                  'profesionales_pendientes': 1,
+                  'citas_pendientes': 0,
+                  'citas_confirmadas': 0,
+                  'citas_canceladas': 0,
+                  'citas_rechazadas': 0,
+                  'citas_finalizadas': 0,
+                };
+              case 'listar_profesionales_administracion':
+                cargasProfesionales++;
+                return const <Map<String, dynamic>>[];
+              default:
+                return const <Map<String, dynamic>>[];
+            }
+          },
+        );
+
+        final servicioNotif = ServicioNotificacionesSistema(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            llamadasRpcNotif.add(nombreFuncion);
+            if (nombreFuncion == 'listar_notificaciones_propias') {
+              return const <Map<String, dynamic>>[];
+            }
+            return null;
+          },
+        );
+
+        const perfilAdmin = PerfilUsuario(
+          id: 'usr-admin-1',
+          nombre: 'Admin',
+          apellido: 'Bloom',
+          correo: 'admin@psicobloom.ec',
+          rol: 'administrador',
+          aprobacion: 'no_aplica',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioAdministrador(
+              perfilInicial: perfilAdmin,
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioAdministracion: servicioAdmin,
+              servicioNotificaciones: servicioNotif,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('badgeNotificacionesAdmin')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('botonNotificacionesAdmin')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Profesional pendiente de revisión'), findsOneWidget);
+
+        // Marcar todas leidas sobre aviso local no debe llamar RPC remoto de lectura masiva
+        await tester.tap(
+          find.byKey(const Key('botonMarcarTodasNotificacionesSistemaLeidas')),
+        );
+        await tester.pump();
+        expect(
+          llamadasRpcNotif.contains(
+            'marcar_todas_notificaciones_leidas_propias',
+          ),
+          isFalse,
+        );
+        expect(find.byKey(const Key('badgeNotificacionesAdmin')), findsNothing);
+        await tester.pumpAndSettle(const Duration(seconds: 4));
+
+        // Tocar el aviso navega a la pestaña Profesionales y dispara recarga
+        await tester.tap(
+          find.byKey(
+            const Key(
+              'itemNotificacionSistema_local_prof_pendiente_usr-prof-pend-1',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final barra = tester.widget<NavigationBar>(find.byType(NavigationBar));
+        expect(barra.selectedIndex, 2);
+        expect(cargasProfesionales, greaterThanOrEqualTo(1));
       },
     );
   });

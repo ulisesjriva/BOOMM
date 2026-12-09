@@ -80,6 +80,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   late DateTime _mesVisibleCalendario;
   late DateTime _fechaSeleccionadaCalendario;
   bool _estaExportandoCitas = false;
+  int _notificacionesNoLeidas = 0;
 
   bool get _usaDatosReales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
@@ -132,6 +133,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
     if (_usaDatosReales) {
       _cargarProfesionalesReales();
+    }
+    if (widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
     }
     if (widget.destinoNotificacionInicial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -313,6 +317,23 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (mounted && _controladorCitas != null) {
       unawaited(_controladorCitas!.cargarCitasPropias());
     }
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+  }
+
+  Future<void> _cargarConteoNotificacionesPaciente() async {
+    if (!widget.servicioNotificaciones.estaDisponible) return;
+    try {
+      final lista = await widget.servicioNotificaciones.listarNotificaciones();
+      if (!mounted) return;
+      final noLeidas = lista.where((n) => !n.leida).length;
+      if (noLeidas != _notificacionesNoLeidas) {
+        setState(() => _notificacionesNoLeidas = noLeidas);
+      }
+    } catch (_) {
+      // Mantiene el conteo actual si la consulta falla de forma transitoria.
+    }
   }
 
   Future<void> _abrirCentroNotificacionesPaciente() async {
@@ -323,14 +344,23 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       backgroundColor: Colors.transparent,
       builder: (_) => HojaNotificacionesSistema(
         servicio: widget.servicioNotificaciones,
+        descripcionSinNotificaciones: 'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
         notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
             ? null
             : const <NotificacionSistema>[],
+        alCambiarNoLeidas: (total) {
+          if (mounted) {
+            setState(() => _notificacionesNoLeidas = total);
+          }
+        },
         alSeleccionarNotificacion: (item) {
           unawaited(_navegarADestinoNotificacion(item.destino));
         },
       ),
     );
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
   }
 
   Future<void> _navegarADestinoNotificacion(
@@ -958,33 +988,68 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             ),
           ],
         ),
-        Stack(
+        _construirBotonNotificacionesPaciente(),
+      ],
+    );
+  }
+
+  Widget _construirBotonNotificacionesPaciente() {
+    final etiquetaAccesible = _notificacionesNoLeidas == 0
+        ? 'Notificaciones, sin avisos nuevos'
+        : _notificacionesNoLeidas == 1
+        ? 'Notificaciones, 1 aviso sin leer'
+        : 'Notificaciones, $_notificacionesNoLeidas avisos sin leer';
+
+    return Semantics(
+      button: true,
+      label: etiquetaAccesible,
+      child: IconButton(
+        key: const Key('botonNotificacionesPaciente'),
+        tooltip: 'Notificaciones',
+        onPressed: _abrirCentroNotificacionesPaciente,
+        icon: Stack(
+          clipBehavior: Clip.none,
           children: [
-            IconButton(
-              key: const Key('botonNotificacionesPaciente'),
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: TemaPsicobloom.colorTexto,
-                size: 26,
-              ),
-              tooltip: 'Notificaciones',
-              onPressed: _abrirCentroNotificacionesPaciente,
+            Icon(
+              _notificacionesNoLeidas > 0
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_none_rounded,
+              color: TemaPsicobloom.colorTexto,
+              size: 26,
             ),
-            Positioned(
-              top: 10,
-              right: 12,
-              child: Container(
-                width: 9,
-                height: 9,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorPrincipal,
-                  shape: BoxShape.circle,
+            if (_notificacionesNoLeidas > 0)
+              Positioned(
+                right: -5,
+                top: -4,
+                child: Container(
+                  key: const Key('badgeNotificacionesPaciente'),
+                  constraints: const BoxConstraints(
+                    minWidth: 17,
+                    minHeight: 17,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorPrincipal,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _notificacionesNoLeidas > 9
+                        ? '9+'
+                        : '$_notificacionesNoLeidas',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      height: 1.0,
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-      ],
+      ),
     );
   }
 
