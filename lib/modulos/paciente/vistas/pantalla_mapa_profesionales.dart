@@ -8,9 +8,12 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
+import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
+import 'package:boom/modulos/paciente/modelos/area_mapa_profesionales.dart';
+import 'package:boom/modulos/paciente/modelos/ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
@@ -52,8 +55,18 @@ class PantallaMapaProfesionales extends StatefulWidget {
 }
 
 class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
+  static const double _zoomInicialPorDefecto = 15.0;
+
   List<Profesional> _profesionales = const <Profesional>[];
+  List<UbicacionProfesionalesMapa> _ubicacionesFisicas =
+      const <UbicacionProfesionalesMapa>[];
+  List<AreaMapaProfesionales> _areasMapa = const <AreaMapaProfesionales>[];
   String? _idProfesionalSeleccionadoMapa;
+  String? _idAreaSeleccionadaMapa;
+  double _zoomActualMapa = _zoomInicialPorDefecto;
+  CoordenadaMapa? _centroObjetivoCamara;
+  CoordenadaMapa? _ubicacionPacienteOpcional;
+  bool _ubicacionInicialConsultada = false;
   bool _estaCargando = true;
   bool _mapaAmpliado = false;
   String? _mensajeError;
@@ -61,7 +74,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   List<Profesional> get _profesionalesConUbicacion => _profesionales
       .where((profesional) => profesional.tieneCoordenadasValidas)
-      .toList();
+      .toList(growable: false);
+
+  CoordenadaMapa? get _ubicacionPacienteActiva {
+    final ubicacionRuta = _controladorRuta.ubicacionPaciente;
+    if (ubicacionRuta != null && ubicacionRuta.esValida) {
+      return ubicacionRuta;
+    }
+    final opcional = _ubicacionPacienteOpcional;
+    if (opcional != null && opcional.esValida) {
+      return opcional;
+    }
+    return null;
+  }
 
   Profesional? get _profesionalSeleccionadoEnMapa {
     final conUbicacion = _profesionalesConUbicacion;
@@ -69,7 +94,28 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     for (final p in conUbicacion) {
       if (p.id == _idProfesionalSeleccionadoMapa) return p;
     }
+    if (_areasMapa.isNotEmpty && _areasMapa.first.profesionales.isNotEmpty) {
+      return _areasMapa.first.profesionales.first;
+    }
     return conUbicacion.first;
+  }
+
+  AreaMapaProfesionales? get _areaDelProfesionalSeleccionado {
+    if (_areasMapa.isEmpty) return null;
+    final seleccionado = _profesionalSeleccionadoEnMapa;
+    if (seleccionado != null) {
+      for (final area in _areasMapa) {
+        if (area.contieneProfesional(seleccionado.id)) {
+          return area;
+        }
+      }
+    }
+    for (final area in _areasMapa) {
+      if (area.id == _idAreaSeleccionadaMapa) {
+        return area;
+      }
+    }
+    return _areasMapa.first;
   }
 
   @override
@@ -80,12 +126,21 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       servicioRutas: widget.servicioRutas,
     )..addListener(_actualizarVistaRuta);
     unawaited(_cargarProfesionalesDisponibles());
+    unawaited(_obtenerUbicacionPacienteOpcional());
   }
 
   void _actualizarVistaRuta() {
-    if (mounted) {
-      setState(() {});
+    if (!mounted) return;
+    final ubicacionRuta = _controladorRuta.ubicacionPaciente;
+    if (ubicacionRuta != null &&
+        ubicacionRuta.esValida &&
+        (_ubicacionPacienteOpcional == null ||
+            _ubicacionPacienteOpcional!.latitud != ubicacionRuta.latitud ||
+            _ubicacionPacienteOpcional!.longitud != ubicacionRuta.longitud)) {
+      _ubicacionPacienteOpcional = ubicacionRuta;
+      _recalcularAgrupacionesSinSetState();
     }
+    setState(() {});
   }
 
   @override
@@ -95,12 +150,190 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     super.dispose();
   }
 
-  void _seleccionarProfesionalEnMapa(String idProfesional) {
-    if (_idProfesionalSeleccionadoMapa == idProfesional) return;
+  Future<void> _obtenerUbicacionPacienteOpcional() async {
+    if (_ubicacionInicialConsultada) return;
+    _ubicacionInicialConsultada = true;
+    try {
+      final resultado = await widget.servicioUbicacion.obtenerUbicacionActual();
+      if (!mounted) return;
+      if (resultado.estado == EstadoUbicacionDispositivo.obtenida &&
+          resultado.latitud != null &&
+          resultado.longitud != null) {
+        final coordenada = CoordenadaMapa(
+          latitud: resultado.latitud!,
+          longitud: resultado.longitud!,
+        );
+        if (coordenada.esValida) {
+          setState(() {
+            _ubicacionPacienteOpcional = coordenada;
+            _recalcularAgrupacionesSinSetState();
+          });
+        }
+      }
+    } catch (_) {
+      // Si la ubicacion no esta disponible, el mapa muestra todas las areas sin bloquearse.
+    }
+  }
+
+  void _recalcularAgrupacionesSinSetState() {
+    final conUbicacion = _profesionalesConUbicacion;
+    _ubicacionesFisicas = AgrupadorMapaProfesionales.agruparPorMismaUbicacion(
+      conUbicacion,
+    );
+    _areasMapa = AgrupadorMapaProfesionales.agrupar(
+      profesionales: conUbicacion,
+      zoomActual: _zoomActualMapa,
+      ubicacionPaciente: _ubicacionPacienteActiva,
+    );
+    if (_areasMapa.isEmpty) {
+      _idAreaSeleccionadaMapa = null;
+      return;
+    }
+    final seleccionado = _idProfesionalSeleccionadoMapa;
+    if (seleccionado == null ||
+        !conUbicacion.any((p) => p.id == seleccionado)) {
+      _idProfesionalSeleccionadoMapa = _areasMapa.first.profesionales.first.id;
+    }
+    final areaActiva = _areasMapa
+        .where(
+          (area) => area.contieneProfesional(_idProfesionalSeleccionadoMapa),
+        )
+        .firstOrNull;
+    _idAreaSeleccionadaMapa = areaActiva?.id ?? _areasMapa.first.id;
+  }
+
+  void _actualizarZoomMapa(
+    double nuevoZoom, {
+    VoidCallback? alActualizarDialogo,
+  }) {
+    if (!mounted) return;
+    final zoomAcotado = nuevoZoom.clamp(10.0, 19.0).toDouble();
+    if ((zoomAcotado - _zoomActualMapa).abs() < 0.25) return;
+    setState(() {
+      _zoomActualMapa = zoomAcotado;
+      _recalcularAgrupacionesSinSetState();
+    });
+    alActualizarDialogo?.call();
+  }
+
+  void _acercarAreaEnMapa(
+    AreaMapaProfesionales area, {
+    VoidCallback? alActualizarDialogo,
+  }) {
+    final zoomDestino = AgrupadorMapaProfesionales.zoomSeparacionUbicaciones
+        .clamp(10.0, 19.0)
+        .toDouble();
+    setState(() {
+      _zoomActualMapa = zoomDestino;
+      _centroObjetivoCamara = CoordenadaMapa(
+        latitud: area.latitud,
+        longitud: area.longitud,
+      );
+      _recalcularAgrupacionesSinSetState();
+    });
+    alActualizarDialogo?.call();
+  }
+
+  void _seleccionarProfesionalEnMapa(
+    String idProfesional, {
+    bool limpiarCentroForzado = true,
+  }) {
+    final yaSeleccionado = _idProfesionalSeleccionadoMapa == idProfesional;
     setState(() {
       _idProfesionalSeleccionadoMapa = idProfesional;
+      if (limpiarCentroForzado) {
+        _centroObjetivoCamara = null;
+      }
+      final areaAsociada = _areasMapa
+          .where((area) => area.contieneProfesional(idProfesional))
+          .firstOrNull;
+      if (areaAsociada != null) {
+        _idAreaSeleccionadaMapa = areaAsociada.id;
+      }
     });
-    _controladorRuta.limpiarRuta();
+    if (!yaSeleccionado) {
+      _controladorRuta.limpiarRuta();
+    }
+  }
+
+  void _gestionarSeleccionMarcador(
+    String idMarcador, {
+    BuildContext? contextoPanel,
+    VoidCallback? alActualizarDialogo,
+    bool cerrarDialogoAlAbrirPerfil = false,
+  }) {
+    final area = _areasMapa.where((a) => a.id == idMarcador).firstOrNull;
+    if (area == null) {
+      _seleccionarProfesionalEnMapa(idMarcador);
+      alActualizarDialogo?.call();
+      return;
+    }
+
+    if (area.esIndividual) {
+      _seleccionarProfesionalEnMapa(area.profesionales.first.id);
+      alActualizarDialogo?.call();
+      return;
+    }
+
+    setState(() {
+      _idAreaSeleccionadaMapa = area.id;
+      if (!area.contieneProfesional(_idProfesionalSeleccionadoMapa)) {
+        _idProfesionalSeleccionadoMapa = area.profesionales.first.id;
+        _controladorRuta.limpiarRuta();
+      }
+      _centroObjetivoCamara = CoordenadaMapa(
+        latitud: area.latitud,
+        longitud: area.longitud,
+      );
+    });
+    alActualizarDialogo?.call();
+
+    _abrirPanelProfesionalesArea(
+      area,
+      contextoPanel: contextoPanel,
+      alActualizarDialogo: alActualizarDialogo,
+      cerrarDialogoAlAbrirPerfil: cerrarDialogoAlAbrirPerfil,
+    );
+  }
+
+  void _abrirPanelProfesionalesArea(
+    AreaMapaProfesionales area, {
+    BuildContext? contextoPanel,
+    VoidCallback? alActualizarDialogo,
+    bool cerrarDialogoAlAbrirPerfil = false,
+  }) {
+    final contextoObjetivo = contextoPanel ?? context;
+    unawaited(
+      PanelProfesionalesAreaMapa.mostrar(
+        context: contextoObjetivo,
+        area: area,
+        idProfesionalSeleccionado: _idProfesionalSeleccionadoMapa,
+        alSeleccionarProfesional: (profesional) {
+          _seleccionarProfesionalEnMapa(profesional.id);
+          alActualizarDialogo?.call();
+        },
+        alVerPerfil: (profesional) {
+          _seleccionarProfesionalEnMapa(profesional.id);
+          if (cerrarDialogoAlAbrirPerfil &&
+              contextoPanel != null &&
+              Navigator.of(contextoPanel).canPop()) {
+            Navigator.of(contextoPanel).pop();
+          }
+          _abrirPerfilPublico(profesional);
+        },
+        alComoLlegar: (profesional) {
+          _seleccionarProfesionalEnMapa(profesional.id);
+          alActualizarDialogo?.call();
+          unawaited(_calcularRutaSeleccionada());
+        },
+        alAcercarArea: area.agrupaMultiplesUbicaciones
+            ? () => _acercarAreaEnMapa(
+                area,
+                alActualizarDialogo: alActualizarDialogo,
+              )
+            : null,
+      ),
+    );
   }
 
   Future<void> _calcularRutaSeleccionada() async {
@@ -122,6 +355,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       if (!mounted) return;
       setState(() {
         _profesionales = const <Profesional>[];
+        _recalcularAgrupacionesSinSetState();
         _estaCargando = false;
       });
       return;
@@ -132,12 +366,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           widget.repositorio ?? RepositorioProfesionalesSupabase();
       final resultados = await repositorio.obtenerProfesionales();
       if (!mounted) return;
-      final primeroConUbicacion = resultados
-          .where((p) => p.tieneCoordenadasValidas)
-          .firstOrNull;
       setState(() {
         _profesionales = resultados;
-        _idProfesionalSeleccionadoMapa ??= primeroConUbicacion?.id;
+        _recalcularAgrupacionesSinSetState();
         _estaCargando = false;
       });
     } catch (_) {
@@ -415,21 +646,42 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   List<MarcadorConsultorioMapa> _construirMarcadoresMapa() {
     final seleccionado = _profesionalSeleccionadoEnMapa;
-    return _profesionalesConUbicacion
-        .map(
-          (prof) => MarcadorConsultorioMapa(
-            id: prof.id,
-            titulo: prof.nombre,
-            subtitulo: prof.direccionConsultorio.trim().isNotEmpty
-                ? prof.direccionConsultorio.trim()
-                : prof.especialidad,
-            latitud: prof.latitud,
-            longitud: prof.longitud,
-            fotoUrl: prof.fotoUrl,
-            seleccionado: prof.id == seleccionado?.id,
-          ),
-        )
-        .toList();
+    return _areasMapa
+        .map((area) {
+          if (area.esIndividual) {
+            final prof = area.profesionales.first;
+            return MarcadorConsultorioMapa(
+              id: area.id,
+              titulo: prof.nombre,
+              subtitulo: prof.direccionConsultorio.trim().isNotEmpty
+                  ? prof.direccionConsultorio.trim()
+                  : prof.especialidad,
+              latitud: prof.latitud,
+              longitud: prof.longitud,
+              fotoUrl: prof.fotoUrl,
+              seleccionado: prof.id == seleccionado?.id,
+              cantidadProfesionales: 1,
+              cantidadUbicaciones: 1,
+              agrupaMultiplesUbicaciones: false,
+            );
+          }
+
+          final estaSeleccionada =
+              area.id == _idAreaSeleccionadaMapa ||
+              area.contieneProfesional(seleccionado?.id);
+          return MarcadorConsultorioMapa(
+            id: area.id,
+            titulo: area.titulo,
+            subtitulo: area.resumenConteo,
+            latitud: area.latitud,
+            longitud: area.longitud,
+            seleccionado: estaSeleccionada,
+            cantidadProfesionales: area.cantidadProfesionales,
+            cantidadUbicaciones: area.cantidadUbicaciones,
+            agrupaMultiplesUbicaciones: area.agrupaMultiplesUbicaciones,
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<void> _abrirMapaAmpliado() async {
@@ -447,89 +699,126 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           key: const Key('vistaMapaAmpliado'),
           child: StatefulBuilder(
             builder: (context, setStateDialog) {
-              final seleccionado = _profesionalSeleccionadoEnMapa;
-              return Scaffold(
-                backgroundColor: TemaPsicobloom.colorFondo,
-                body: SafeArea(
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: TemaPsicobloom.colorSuperficie,
-                          border: Border(
-                            bottom: BorderSide(
-                              color: TemaPsicobloom.colorBorde,
+              return ListenableBuilder(
+                listenable: _controladorRuta,
+                builder: (context, _) {
+                  final seleccionado = _profesionalSeleccionadoEnMapa;
+                  final ruta = _controladorRuta.ruta;
+                  final mensajeRuta = _controladorRuta.mensajeEstado;
+                  final mostrarBarraRuta =
+                      _controladorRuta.estaCalculando ||
+                      (ruta != null &&
+                          _controladorRuta.estado ==
+                              EstadoCalculoRuta.rutaObtenida) ||
+                      (mensajeRuta != null && mensajeRuta.isNotEmpty);
+
+                  return Scaffold(
+                    backgroundColor: TemaPsicobloom.colorFondo,
+                    body: SafeArea(
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
                             ),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.map_outlined,
-                              color: TemaPsicobloom.colorPrincipal,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Mapa de consultorios',
-                                    style: TextStyle(
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: TemaPsicobloom.colorTexto,
-                                    ),
-                                  ),
-                                  if (seleccionado != null)
-                                    Text(
-                                      seleccionado.nombre,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        color:
-                                            TemaPsicobloom.colorTextoSecundario,
-                                      ),
-                                    ),
-                                ],
+                            decoration: const BoxDecoration(
+                              color: TemaPsicobloom.colorSuperficie,
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: TemaPsicobloom.colorBorde,
+                                ),
                               ),
                             ),
-                            TextButton.icon(
-                              key: const Key('botonCerrarMapaAmpliado'),
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(),
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                              label: const Text('Cerrar'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: LayoutBuilder(
-                            builder: (_, restricciones) => MapaConsultorioRuta(
-                              altura: restricciones.maxHeight,
-                              marcadores: _construirMarcadoresMapa(),
-                              ubicacionPaciente:
-                                  _controladorRuta.ubicacionPaciente,
-                              rutaActiva: _controladorRuta.ruta,
-                              alSeleccionarMarcador: (id) {
-                                _seleccionarProfesionalEnMapa(id);
-                                setStateDialog(() {});
-                              },
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.map_outlined,
+                                  color: TemaPsicobloom.colorPrincipal,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Mapa de consultorios',
+                                        style: TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: TemaPsicobloom.colorTexto,
+                                        ),
+                                      ),
+                                      if (seleccionado != null)
+                                        Text(
+                                          seleccionado.nombre,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: TemaPsicobloom
+                                                .colorTextoSecundario,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  key: const Key('botonCerrarMapaAmpliado'),
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Cerrar'),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: LayoutBuilder(
+                                builder: (_, restricciones) =>
+                                    MapaConsultorioRuta(
+                                      altura: restricciones.maxHeight,
+                                      zoomInicial: _zoomActualMapa,
+                                      centroInicial: _centroObjetivoCamara,
+                                      marcadores: _construirMarcadoresMapa(),
+                                      ubicacionPaciente:
+                                          _ubicacionPacienteActiva,
+                                      rutaActiva: ruta,
+                                      alCambiarZoom: (nuevoZoom) =>
+                                          _actualizarZoomMapa(
+                                            nuevoZoom,
+                                            alActualizarDialogo: () =>
+                                                setStateDialog(() {}),
+                                          ),
+                                      alSeleccionarMarcador: (id) {
+                                        _gestionarSeleccionMarcador(
+                                          id,
+                                          contextoPanel: dialogContext,
+                                          alActualizarDialogo: () =>
+                                              setStateDialog(() {}),
+                                          cerrarDialogoAlAbrirPerfil: true,
+                                        );
+                                      },
+                                    ),
+                              ),
+                            ),
+                          ),
+                          if (mostrarBarraRuta)
+                            _construirBarraRutaMapaAmpliado(
+                              ruta: ruta,
+                              mensajeRuta: mensajeRuta,
+                            ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               );
             },
           ),
@@ -544,15 +833,186 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     }
   }
 
-  /// B. Mapa de consultorios de profesionales en Riobamba con calculo de ruta vial.
+  Widget _construirBarraRutaMapaAmpliado({
+    required RutaConsultorio? ruta,
+    required String? mensajeRuta,
+  }) {
+    return Container(
+      key: const Key('panelRutaMapaAmpliado'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: const BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        border: Border(top: BorderSide(color: TemaPsicobloom.colorBorde)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final medio in MedioTransporte.values)
+                ChoiceChip(
+                  key: Key('transporteAmpliado_${medio.valorApi}'),
+                  selectedColor: TemaPsicobloom.colorPrincipal,
+                  backgroundColor: medio == MedioTransporte.auto
+                      ? TemaPsicobloom.colorMenta.withValues(alpha: 0.6)
+                      : TemaPsicobloom.colorLavanda.withValues(alpha: 0.6),
+                  labelStyle: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _controladorRuta.medioTransporte == medio
+                        ? Colors.white
+                        : TemaPsicobloom.colorTexto,
+                  ),
+                  avatar: Icon(
+                    medio == MedioTransporte.auto
+                        ? Icons.directions_car_outlined
+                        : Icons.directions_walk,
+                    size: 16,
+                    color: _controladorRuta.medioTransporte == medio
+                        ? Colors.white
+                        : TemaPsicobloom.colorTexto,
+                  ),
+                  label: Text(medio.etiqueta),
+                  selected: _controladorRuta.medioTransporte == medio,
+                  onSelected: _controladorRuta.estaCalculando
+                      ? null
+                      : (_) {
+                          if (_controladorRuta.cambiarMedioTransporte(medio)) {
+                            unawaited(_calcularRutaSeleccionada());
+                          }
+                        },
+                ),
+            ],
+          ),
+          if (_controladorRuta.estaCalculando) ...[
+            const SizedBox(height: 8),
+            const Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Calculando ruta hacia el consultorio...',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (ruta != null &&
+              _controladorRuta.estado == EstadoCalculoRuta.rutaObtenida) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('resumenRutaMapaAmpliado'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    ruta.medioTransporte == MedioTransporte.auto
+                        ? Icons.directions_car_rounded
+                        : Icons.directions_walk_rounded,
+                    color: TemaPsicobloom.colorPrincipal,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${ruta.medioTransporte.etiqueta} · ${ruta.tiempoEstimadoTexto}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: TemaPsicobloom.colorTexto,
+                          ),
+                        ),
+                        Text(
+                          'Recorrido: ${ruta.distanciaTexto}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (mensajeRuta != null && mensajeRuta.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('avisoErrorRutaMapaAmpliado'),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorFondoAdvertencia,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Text(
+                mensajeRuta,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: TemaPsicobloom.colorTexto,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// B. Mapa de consultorios de profesionales en Riobamba con agrupacion por areas y calculo de ruta vial.
   Widget _construirAreaPreliminarMapa() {
     final conUbicacion = _profesionalesConUbicacion;
+    final areas = _areasMapa;
     final seleccionado = _profesionalSeleccionadoEnMapa;
+    final areaSeleccionada = _areaDelProfesionalSeleccionado;
     final marcadores = _construirMarcadoresMapa();
-    final alturaMapa = (MediaQuery.sizeOf(context).height * 0.36).clamp(
-      250.0,
-      360.0,
+    final tamanoPantalla = MediaQuery.sizeOf(context);
+    final alturaMapa = (tamanoPantalla.height * 0.36).clamp(250.0, 360.0);
+    final escalaTexto = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.35);
+    final alturaTarjetasSelector = (82.0 * escalaTexto).clamp(82.0, 112.0);
+    final anchoMaximoTarjetaArea = (tamanoPantalla.width - 84.0).clamp(
+      220.0,
+      286.0,
     );
+    final anchoMaximoTarjetaIndividual = (tamanoPantalla.width - 104.0).clamp(
+      185.0,
+      236.0,
+    );
+    final totalUbicaciones = _ubicacionesFisicas.length;
+    final textoConteoMapa = conUbicacion.isEmpty
+        ? 'Sin ubicaciones registradas aún'
+        : '${conUbicacion.length} ${conUbicacion.length == 1 ? "profesional" : "profesionales"} · '
+              '$totalUbicaciones ${totalUbicaciones == 1 ? "ubicación" : "ubicaciones"}';
 
     return Container(
       key: const Key('areaPreliminarMapa'),
@@ -595,9 +1055,8 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  conUbicacion.isEmpty
-                      ? 'Sin consultorios georreferenciados aún'
-                      : '${conUbicacion.length} ${conUbicacion.length == 1 ? "consultorio en el mapa" : "consultorios en el mapa"}',
+                  textoConteoMapa,
+                  key: const Key('textoConteoUbicacionesMapa'),
                   textAlign: TextAlign.right,
                   style: const TextStyle(
                     fontSize: 12,
@@ -614,17 +1073,22 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           else
             MapaConsultorioRuta(
               altura: alturaMapa,
+              zoomInicial: _zoomActualMapa,
+              centroInicial: _centroObjetivoCamara,
               marcadores: marcadores,
-              ubicacionPaciente: _controladorRuta.ubicacionPaciente,
+              ubicacionPaciente: _ubicacionPacienteActiva,
               rutaActiva: _controladorRuta.ruta,
-              alSeleccionarMarcador: _seleccionarProfesionalEnMapa,
+              alCambiarZoom: _actualizarZoomMapa,
+              alSeleccionarMarcador: _gestionarSeleccionMarcador,
               alAmpliar: () => unawaited(_abrirMapaAmpliado()),
             ),
-          if (conUbicacion.isNotEmpty) ...[
+          if (areas.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
-              'Selecciona un profesional',
-              style: TextStyle(
+            Text(
+              areas.any((a) => a.esAgrupada)
+                  ? 'Áreas y consultorios en el mapa'
+                  : 'Selecciona un profesional',
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: TemaPsicobloom.colorTextoSecundario,
@@ -632,71 +1096,28 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 64,
+              height: alturaTarjetasSelector,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: conUbicacion.length,
+                itemCount: areas.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, indice) {
-                  final prof = conUbicacion[indice];
-                  final activo = prof.id == seleccionado?.id;
-                  return InkWell(
-                    key: Key('tarjetaSelectorMapa_${prof.id}'),
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => _seleccionarProfesionalEnMapa(prof.id),
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 148,
-                        maxWidth: 196,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: activo
-                            ? TemaPsicobloom.colorLavanda.withValues(
-                                alpha: 0.55,
-                              )
-                            : TemaPsicobloom.colorFondo,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: activo
-                              ? TemaPsicobloom.colorPrincipal
-                              : TemaPsicobloom.colorBorde,
-                          width: activo ? 1.8 : 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          AvatarFotoProfesional(
-                            nombre: prof.nombre,
-                            fotoUrl: prof.fotoUrl,
-                            diametro: 38,
-                            colorBorde: activo
-                                ? TemaPsicobloom.colorPrincipal
-                                : TemaPsicobloom.colorBorde,
-                            anchoBorde: activo ? 2.0 : 1.2,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              prof.nombre,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: activo
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: TemaPsicobloom.colorTexto,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  final area = areas[indice];
+                  if (area.esIndividual) {
+                    final prof = area.profesionales.first;
+                    final activo = prof.id == seleccionado?.id;
+                    return _construirTarjetaSelectorIndividual(
+                      profesional: prof,
+                      distanciaTexto: area.distanciaAproximadaTexto,
+                      activo: activo,
+                      anchoMaximo: anchoMaximoTarjetaIndividual,
+                    );
+                  }
+                  final activa = area.id == areaSeleccionada?.id;
+                  return _construirTarjetaSelectorArea(
+                    area: area,
+                    activa: activa,
+                    anchoMaximo: anchoMaximoTarjetaArea,
                   );
                 },
               ),
@@ -782,6 +1203,33 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                       ),
                     ],
                   ),
+                  if (areaSeleccionada != null &&
+                      areaSeleccionada.esAgrupada) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const Key('botonVerTodosProfesionalesArea'),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () =>
+                            _abrirPanelProfesionalesArea(areaSeleccionada),
+                        icon: const Icon(Icons.groups_2_outlined, size: 17),
+                        label: Text(
+                          'Ver los ${areaSeleccionada.cantidadProfesionales} profesionales de esta área',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   PanelResultadoRutaConsultorio(
                     claveBotonCalcular: const Key('botonCalcularRutaMapa'),
@@ -806,6 +1254,168 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaSelectorIndividual({
+    required Profesional profesional,
+    required String? distanciaTexto,
+    required bool activo,
+    required double anchoMaximo,
+  }) {
+    return InkWell(
+      key: Key('tarjetaSelectorMapa_${profesional.id}'),
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _seleccionarProfesionalEnMapa(profesional.id),
+      child: Container(
+        constraints: BoxConstraints(minWidth: 168, maxWidth: anchoMaximo),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: activo
+              ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.55)
+              : TemaPsicobloom.colorFondo,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: activo
+                ? TemaPsicobloom.colorPrincipal
+                : TemaPsicobloom.colorBorde,
+            width: activo ? 1.8 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            AvatarFotoProfesional(
+              nombre: profesional.nombre,
+              fotoUrl: profesional.fotoUrl,
+              diametro: 38,
+              colorBorde: activo
+                  ? TemaPsicobloom.colorPrincipal
+                  : TemaPsicobloom.colorBorde,
+              anchoBorde: activo ? 2.0 : 1.2,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    profesional.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: activo ? FontWeight.bold : FontWeight.w600,
+                      color: TemaPsicobloom.colorTexto,
+                      height: 1.2,
+                    ),
+                  ),
+                  if (distanciaTexto != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      distanciaTexto,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.2,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _construirTarjetaSelectorArea({
+    required AreaMapaProfesionales area,
+    required bool activa,
+    required double anchoMaximo,
+  }) {
+    final distancia = area.distanciaAproximadaTexto;
+    final subtitulo = distancia != null
+        ? '${area.resumenConteo} · $distancia'
+        : area.resumenConteo;
+
+    return InkWell(
+      key: Key('tarjetaSelectorAreaMapa_${area.id}'),
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _gestionarSeleccionMarcador(area.id),
+      child: Container(
+        constraints: BoxConstraints(minWidth: 195, maxWidth: anchoMaximo),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: activa
+              ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.6)
+              : TemaPsicobloom.colorFondo,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: activa
+                ? TemaPsicobloom.colorPrincipal
+                : TemaPsicobloom.colorBorde,
+            width: activa ? 1.8 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: area.agrupaMultiplesUbicaciones
+                    ? TemaPsicobloom.colorPrincipalOscuro
+                    : TemaPsicobloom.colorPrincipal,
+              ),
+              child: Text(
+                '${area.cantidadProfesionales}',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    area.titulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: activa ? FontWeight.bold : FontWeight.w600,
+                      color: TemaPsicobloom.colorTexto,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.2,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -967,16 +1577,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                 mostrarEtiquetaDisponibilidad: false,
                 disenoCompactoInicio: true,
                 alAlternarFavorito: () => _alternarFavorito(profesional.id),
-                alVerPerfil: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => PantallaPerfilPublicoProfesional(
-                        profesional: profesional,
-                      ),
-                    ),
-                  );
-                },
+                alVerPerfil: () => _abrirPerfilPublico(profesional),
               ),
             );
           }).toList(),
