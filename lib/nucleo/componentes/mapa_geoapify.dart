@@ -20,6 +20,7 @@ class MapaGeoapify extends StatefulWidget {
   final double altura;
   final TileProvider? proveedorTeselas;
   final VoidCallback? alAmpliar;
+  final VoidCallback? onMapReady;
   const MapaGeoapify({
     super.key,
     required this.centro,
@@ -29,6 +30,7 @@ class MapaGeoapify extends StatefulWidget {
     this.altura = 220,
     this.proveedorTeselas,
     this.alAmpliar,
+    this.onMapReady,
   });
   @override
   State<MapaGeoapify> createState() => _MapaGeoapifyState();
@@ -146,6 +148,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     ),
                     onMapReady: () {
                       _lista = true;
+                      widget.onMapReady?.call();
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         if (mounted) {
                           _encuadrar();
