@@ -24,6 +24,10 @@ class EstadoCeldaCalendario {
     this.colorFondoContador,
     this.colorTextoContador,
     this.claveContador,
+    this.contadorSecundario,
+    this.colorFondoContadorSecundario,
+    this.colorTextoContadorSecundario,
+    this.claveContadorSecundario,
     this.esNoLaborable = false,
     this.habilitado = true,
     this.destacado = false,
@@ -36,6 +40,10 @@ class EstadoCeldaCalendario {
   final Color? colorFondoContador;
   final Color? colorTextoContador;
   final Key? claveContador;
+  final int? contadorSecundario;
+  final Color? colorFondoContadorSecundario;
+  final Color? colorTextoContadorSecundario;
+  final Key? claveContadorSecundario;
   final bool esNoLaborable;
   final bool habilitado;
   final bool destacado;
@@ -603,40 +611,81 @@ class CalendarioMensualBloom extends StatelessWidget {
     required bool perteneceAlMes,
     required bool habilitado,
   }) {
-    if (estado.contadorPrincipal != null && perteneceAlMes) {
-      final valor = estado.contadorPrincipal!;
-      final mostrarResaltado = valor > 0 || esSeleccionado;
-      final colorFondoBadge = esSeleccionado
-          ? Colors.white
-          : (valor > 0
-                ? (estado.colorFondoContador ?? TemaPsicobloom.colorFondoExito)
-                : Colors.transparent);
-      final colorTextoBadge = esSeleccionado
-          ? TemaPsicobloom.colorPrincipalOscuro
-          : (valor > 0
-                ? (estado.colorTextoContador ?? TemaPsicobloom.colorExito)
-                : TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.45));
+    final tienePrincipal = estado.contadorPrincipal != null && perteneceAlMes;
+    final tieneSecundario =
+        estado.contadorSecundario != null &&
+        estado.contadorSecundario! > 0 &&
+        perteneceAlMes;
 
+    if (tienePrincipal || tieneSecundario) {
       return FittedBox(
         fit: BoxFit.scaleDown,
-        child: Container(
-          key: estado.claveContador,
-          padding: EdgeInsets.symmetric(
-            horizontal: mostrarResaltado ? 5.5 : 3,
-            vertical: 1,
-          ),
-          decoration: BoxDecoration(
-            color: colorFondoBadge,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            '$valor',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: colorTextoBadge,
-            ),
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (tienePrincipal)
+              Builder(
+                builder: (_) {
+                  final valor = estado.contadorPrincipal!;
+                  final mostrarResaltado = valor > 0 || esSeleccionado;
+                  final colorFondoBadge = esSeleccionado
+                      ? Colors.white
+                      : (valor > 0
+                            ? (estado.colorFondoContador ??
+                                  TemaPsicobloom.colorFondoExito)
+                            : Colors.transparent);
+                  final colorTextoBadge = esSeleccionado
+                      ? TemaPsicobloom.colorPrincipalOscuro
+                      : (valor > 0
+                            ? (estado.colorTextoContador ??
+                                  TemaPsicobloom.colorExito)
+                            : TemaPsicobloom.colorTextoSecundario.withValues(
+                                alpha: 0.45,
+                              ));
+                  return Container(
+                    key: estado.claveContador,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: mostrarResaltado ? 5.5 : 3,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorFondoBadge,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '$valor',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: colorTextoBadge,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if (tienePrincipal && tieneSecundario) const SizedBox(width: 2.5),
+            if (tieneSecundario)
+              Container(
+                key: estado.claveContadorSecundario,
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color:
+                      estado.colorFondoContadorSecundario ??
+                      TemaPsicobloom.colorFondoAdvertencia,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${estado.contadorSecundario}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color:
+                        estado.colorTextoContadorSecundario ??
+                        TemaPsicobloom.colorAdvertencia,
+                  ),
+                ),
+              ),
+          ],
         ),
       );
     }

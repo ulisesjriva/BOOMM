@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
-import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
-import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
-import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
@@ -24,10 +22,13 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/datos/profesionales_simulados.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
+import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
+import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
@@ -289,11 +290,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   void _mostrarMensajeInformativo(String mensaje) {
     if (!mounted) return;
-    NotificacionFlotanteBloom.mostrar(
-      context,
-      mensaje: mensaje,
-      tipo: TipoNotificacionFlotante.informacion,
-    );
+    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 
   Future<void> _abrirMisCitas({
@@ -1135,16 +1132,18 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (context) =>
-                          const PantallaCuestionarioCompletado(),
+                      builder: (context) => PantallaCuestionarioCompletado(
+                        repositorio: widget.repositorio,
+                      ),
                     ),
                   );
                 } else {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (context) =>
-                          const PantallaCuestionarioOrientacion(),
+                      builder: (context) => PantallaCuestionarioOrientacion(
+                        repositorio: widget.repositorio,
+                      ),
                     ),
                   );
                 }

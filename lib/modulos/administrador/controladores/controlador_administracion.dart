@@ -422,6 +422,22 @@ class ControladorAdministracion extends ChangeNotifier {
     }
   }
 
+  /// Consulta el historial de desactivaciones y reactivaciones de una cuenta
+  /// (o de todas si `usuarioId` es null), propagando errores reales traducidos.
+  Future<List<RegistroEstadoCuentaAdmin>> consultarHistorialEstadoCuenta({
+    String? usuarioId,
+    int limite = 50,
+  }) async {
+    try {
+      return await servicio.listarHistorialEstadoCuenta(
+        usuarioId: usuarioId,
+        limite: limite,
+      );
+    } catch (error) {
+      throw ErrorAdministracion(ServicioAdministracion.explicarError(error));
+    }
+  }
+
   Future<bool> guardarEspecialidad({
     String? idEspecialidad,
     required String nombre,

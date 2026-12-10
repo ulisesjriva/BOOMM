@@ -11,7 +11,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart'
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
-/// Marcador individual de un consultorio con coordenadas validas en Riobamba.
+/// Marcador individual o agrupado de consultorios con coordenadas validas.
 class MarcadorConsultorioMapa {
   final String id;
   final String titulo;
@@ -20,6 +20,9 @@ class MarcadorConsultorioMapa {
   final double longitud;
   final String? fotoUrl;
   final bool seleccionado;
+  final int cantidadProfesionales;
+  final int cantidadUbicaciones;
+  final bool agrupaMultiplesUbicaciones;
 
   const MarcadorConsultorioMapa({
     required this.id,
@@ -29,25 +32,36 @@ class MarcadorConsultorioMapa {
     required this.longitud,
     this.fotoUrl,
     this.seleccionado = false,
+    this.cantidadProfesionales = 1,
+    this.cantidadUbicaciones = 1,
+    this.agrupaMultiplesUbicaciones = false,
   });
+
+  bool get esAgrupado => cantidadProfesionales > 1;
 }
 
-/// Visualiza consultorios reales y la ruta calculada por OpenRouteService.
+/// Visualiza consultorios reales, agrupaciones por area y la ruta calculada.
 class MapaConsultorioRuta extends StatelessWidget {
   final List<MarcadorConsultorioMapa> marcadores;
   final CoordenadaMapa? ubicacionPaciente;
   final RutaConsultorio? rutaActiva;
   final ValueChanged<String>? alSeleccionarMarcador;
+  final ValueChanged<double>? alCambiarZoom;
   final VoidCallback? alAmpliar;
   final double altura;
+  final double zoomInicial;
+  final CoordenadaMapa? centroInicial;
   const MapaConsultorioRuta({
     super.key,
     required this.marcadores,
     this.ubicacionPaciente,
     this.rutaActiva,
     this.alSeleccionarMarcador,
+    this.alCambiarZoom,
     this.alAmpliar,
     this.altura = 220,
+    this.zoomInicial = 15,
+    this.centroInicial,
   });
 
   @override
@@ -55,15 +69,20 @@ class MapaConsultorioRuta extends StatelessWidget {
     final foco =
         marcadores.where((punto) => punto.seleccionado).firstOrNull ??
         marcadores.firstOrNull;
+    final centro = centroInicial?.esValida == true
+        ? LatLng(centroInicial!.latitud, centroInicial!.longitud)
+        : (foco == null
+              ? const LatLng(
+                  ServicioUbicacionConsultorio.latitudReferenciaRiobamba,
+                  ServicioUbicacionConsultorio.longitudReferenciaRiobamba,
+                )
+              : LatLng(foco.latitud, foco.longitud));
     return MapaGeoapify(
-      centro: foco == null
-          ? const LatLng(
-              ServicioUbicacionConsultorio.latitudReferenciaRiobamba,
-              ServicioUbicacionConsultorio.longitudReferenciaRiobamba,
-            )
-          : LatLng(foco.latitud, foco.longitud),
+      centro: centro,
+      zoomInicial: zoomInicial,
       altura: altura,
       alAmpliar: alAmpliar,
+      alCambiarZoom: alCambiarZoom,
       ruta: rutaActiva?.esRutaCalleValida == true
           ? rutaActiva!.puntosPolilinea
                 .map((punto) => LatLng(punto.latitud, punto.longitud))
@@ -73,11 +92,17 @@ class MapaConsultorioRuta extends StatelessWidget {
         for (final punto in marcadores)
           Marker(
             point: LatLng(punto.latitud, punto.longitud),
-            width: punto.seleccionado ? 60 : 48,
-            height: punto.seleccionado ? 68 : 56,
+            width: punto.esAgrupado
+                ? (punto.seleccionado ? 64 : 54)
+                : (punto.seleccionado ? 60 : 48),
+            height: punto.esAgrupado
+                ? (punto.seleccionado ? 70 : 60)
+                : (punto.seleccionado ? 68 : 56),
             alignment: Alignment.topCenter,
             child: Semantics(
-              label: 'Consultorio de ${punto.titulo}',
+              label: punto.esAgrupado
+                  ? '${punto.cantidadProfesionales} profesionales en ${punto.titulo}'
+                  : 'Consultorio de ${punto.titulo}',
               button: true,
               selected: punto.seleccionado,
               child: GestureDetector(
@@ -86,12 +111,21 @@ class MapaConsultorioRuta extends StatelessWidget {
                     ? null
                     : () => alSeleccionarMarcador!(punto.id),
                 child: Tooltip(
-                  message: '${punto.titulo} • ${punto.subtitulo}',
-                  child: _MarcadorFotoProfesional(
-                    nombre: punto.titulo,
-                    fotoUrl: punto.fotoUrl,
-                    seleccionado: punto.seleccionado,
-                  ),
+                  message: punto.esAgrupado
+                      ? '${punto.titulo} • ${punto.subtitulo}'
+                      : '${punto.titulo} • ${punto.subtitulo}',
+                  child: punto.esAgrupado
+                      ? _MarcadorAgrupadoMapa(
+                          cantidadProfesionales: punto.cantidadProfesionales,
+                          agrupaMultiplesUbicaciones:
+                              punto.agrupaMultiplesUbicaciones,
+                          seleccionado: punto.seleccionado,
+                        )
+                      : _MarcadorFotoProfesional(
+                          nombre: punto.titulo,
+                          fotoUrl: punto.fotoUrl,
+                          seleccionado: punto.seleccionado,
+                        ),
                 ),
               ),
             ),
@@ -244,6 +278,81 @@ class _MarcadorFotoProfesional extends StatelessWidget {
         CustomPaint(
           size: Size(seleccionado ? 14 : 11, seleccionado ? 9 : 7),
           painter: _PuntaMarcadorPainter(color: colorBorde),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarcadorAgrupadoMapa extends StatelessWidget {
+  final int cantidadProfesionales;
+  final bool agrupaMultiplesUbicaciones;
+  final bool seleccionado;
+
+  const _MarcadorAgrupadoMapa({
+    required this.cantidadProfesionales,
+    required this.agrupaMultiplesUbicaciones,
+    required this.seleccionado,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final diametro = seleccionado ? 46.0 : 38.0;
+    final colorFondo = agrupaMultiplesUbicaciones
+        ? TemaPsicobloom.colorPrincipalOscuro
+        : TemaPsicobloom.colorPrincipal;
+    final colorHalo = seleccionado
+        ? TemaPsicobloom.colorPrincipal.withValues(alpha: 0.28)
+        : TemaPsicobloom.colorLavanda.withValues(alpha: 0.85);
+    final textoCantidad = '$cantidadProfesionales';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: EdgeInsets.all(seleccionado ? 4 : 3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colorHalo,
+            boxShadow: [
+              BoxShadow(
+                color: TemaPsicobloom.colorPrincipal.withValues(
+                  alpha: seleccionado ? 0.36 : 0.22,
+                ),
+                blurRadius: seleccionado ? 10 : 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Container(
+            width: diametro,
+            height: diametro,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colorFondo,
+              border: Border.all(
+                color: Colors.white,
+                width: seleccionado ? 2.6 : 2.0,
+              ),
+            ),
+            child: Text(
+              textoCantidad,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: textoCantidad.length >= 3
+                    ? 11.5
+                    : (seleccionado ? 15.5 : 13.5),
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                height: 1.0,
+              ),
+            ),
+          ),
+        ),
+        CustomPaint(
+          size: Size(seleccionado ? 14 : 11, seleccionado ? 9 : 7),
+          painter: _PuntaMarcadorPainter(color: colorFondo),
         ),
       ],
     );

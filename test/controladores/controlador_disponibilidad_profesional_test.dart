@@ -1510,7 +1510,7 @@ void main() {
               )
               .controller
               ?.text,
-          isEmpty,
+          '00:00',
         );
         expect(
           tester
@@ -1519,7 +1519,7 @@ void main() {
               )
               .controller
               ?.text,
-          isEmpty,
+          '00:00',
         );
         expect(
           tester
@@ -1528,7 +1528,7 @@ void main() {
               )
               .controller
               ?.text,
-          isEmpty,
+          '0',
         );
         expect(
           tester
@@ -1537,7 +1537,15 @@ void main() {
               )
               .controller
               ?.text,
-          isEmpty,
+          '0',
+        );
+        expect(
+          tester
+              .widget<ElevatedButton>(
+                find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
+              )
+              .onPressed,
+          isNull,
         );
 
         // El profesional ingresa su propio rango y duracion.
@@ -1554,28 +1562,26 @@ void main() {
           '0',
         );
 
-        // Error de validacion dentro del modal: no debe duplicarse detras.
+        // Con fin anterior al inicio (09:00 -> 08:00), no genera intervalos y mantiene Agregar deshabilitado.
         await tester.enterText(
           find.byKey(const Key('campoHoraFinHorario')),
           '08:00',
         );
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
-        );
-        await tester.pumpAndSettle();
         expect(
-          find.text(
-            'La hora de finalización debe ser posterior a la hora de inicio.',
-          ),
-          findsOneWidget,
+          tester
+              .widget<ElevatedButton>(
+                find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
+              )
+              .onPressed,
+          isNull,
         );
         expect(
           find.byKey(const Key('bannerErrorDisponibilidad')),
           findsNothing,
         );
 
-        // Al cancelar el formulario tras un error, se limpia el aviso antiguo.
+        // Al cancelar el formulario, se cierra limpiamente sin errores previos.
         await tester.tap(
           find.byKey(const Key('botonCancelarFormularioHorario')),
         );
@@ -1905,7 +1911,7 @@ void main() {
         await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
         await tester.pumpAndSettle();
 
-        // 1. Al abrir "+" en hoy (10:00), los campos de hora inician vacios para que el profesional los llene a su manera.
+        // 1. Al abrir "+" en hoy (10:00), los campos de hora inician en 00:00 y duracion/descanso en 0.
         await tester.tap(
           find.byKey(const Key('botonAgregarHorarioDia_2026-11-14')),
         );
@@ -1913,7 +1919,7 @@ void main() {
         final campoHoraInicio = tester.widget<TextFormField>(
           find.byKey(const Key('campoHoraInicioHorario')),
         );
-        expect(campoHoraInicio.controller?.text, isEmpty);
+        expect(campoHoraInicio.controller?.text, '00:00');
 
         // Intentar escribir manualmente una fecha pasada muestra error claro y no guarda.
         await tester.enterText(
@@ -2145,5 +2151,452 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets(
+      'formulario nuevo inicia en 00:00 y 0, permite quitar intervalos con ×, guarda solo los restantes y deshabilita Agregar al quitar todos',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final backend = _BackendDisponibilidadFalso(
+          ahoraUtc: DateTime.utc(2026, 11, 14, 15, 0),
+        );
+        backend.filasDisponibilidad.add(<String, dynamic>{
+          'id_disponibilidad': 'disp-existente-1',
+          'id_profesional': 'prof-distinto-101',
+          'fecha': '2026-11-15',
+          'hora_inicio': '15:00',
+          'hora_fin': '16:00',
+          'estado': 'disponible',
+          'tiene_cita_vinculada': false,
+        });
+
+        const perfilAprobado = PerfilUsuario(
+          id: 'usr-prof-1',
+          nombre: 'Dra. Elena',
+          apellido: 'Rojas',
+          correo: 'elena@psicobloom.ec',
+          rol: 'profesional',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: perfilAprobado,
+              servicioSesion: const _ServicioSesionFalso(),
+              servicioDisponibilidad: backend.crearServicio(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+
+        // Seleccionar 2026-11-15 y abrir formulario nuevo
+        await tester.tap(find.byKey(const Key('celdaDiaAgenda_2026-11-15')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonAgregarHorarioDia_2026-11-15')),
+        );
+        await tester.pumpAndSettle();
+
+        // Verifica fecha conservada, valores iniciales 00:00 / 00:00 / 0 / 0 y boton deshabilitado
+        expect(
+          tester
+              .widget<TextFormField>(find.byKey(const Key('campoFechaHorario')))
+              .controller
+              ?.text,
+          '2026-11-15',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoHoraInicioHorario')),
+              )
+              .controller
+              ?.text,
+          '00:00',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoHoraFinHorario')),
+              )
+              .controller
+              ?.text,
+          '00:00',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoDuracionCitaMinutos')),
+              )
+              .controller
+              ?.text,
+          '0',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('campoDescansoCitaMinutos')),
+              )
+              .controller
+              ?.text,
+          '0',
+        );
+        expect(
+          tester
+              .widget<ElevatedButton>(
+                find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        // Configura 09:00 a 12:00 de 60 min (genera 3 intervalos)
+        await tester.enterText(
+          find.byKey(const Key('campoHoraInicioHorario')),
+          '09:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoHoraFinHorario')),
+          '12:00',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoDuracionCitaMinutos')),
+          '60',
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('chipIntervaloPrevio_09:00_10:00')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipIntervaloPrevio_10:00_11:00')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipIntervaloPrevio_11:00_12:00')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<ElevatedButton>(
+                find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+
+        // Quitar todos los intervalos con × deshabilita Agregar
+        await tester.tap(
+          find.byKey(const Key('botonQuitarIntervaloPrevio_09:00_10:00')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonQuitarIntervaloPrevio_10:00_11:00')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonQuitarIntervaloPrevio_11:00_12:00')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<ElevatedButton>(
+                find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        // Reconfigura 09:00-12:00, quita solo 10:00-11:00 y guarda
+        await tester.enterText(
+          find.byKey(const Key('campoHoraFinHorario')),
+          '11:00',
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('campoHoraFinHorario')),
+          '12:00',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonQuitarIntervaloPrevio_10:00_11:00')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('chipIntervaloPrevio_10:00_11:00')),
+          findsNothing,
+        );
+        await tester.tap(
+          find.byKey(const Key('botonGuardarHorarioDisponibilidad')),
+        );
+        await tester.pumpAndSettle();
+
+        // Conserva el horario ya guardado (15:00-16:00) y agrega solo los 2 restantes (09:00-10:00 y 11:00-12:00)
+        final horasGuardadas = backend.filasDisponibilidad
+            .map((h) => '${h['hora_inicio']}-${h['hora_fin']}')
+            .toList();
+        expect(horasGuardadas, contains('15:00-16:00'));
+        expect(horasGuardadas, contains('09:00-10:00'));
+        expect(horasGuardadas, contains('11:00-12:00'));
+        expect(horasGuardadas, isNot(contains('10:00-11:00')));
+      },
+    );
+
+    testWidgets(
+      'eliminacion individual con doble pulsacion dispara una sola RPC, actualiza contador de 3 a 2 sin error falso, y ante fallo conserva el horario',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        var llamadasEliminacion = 0;
+        var simularFalloServidor = false;
+        final idsEliminadosEnServidor = <String>[];
+        final filas = <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id_disponibilidad': 'disp-lun-1',
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-12-07',
+            'hora_inicio': '09:00',
+            'hora_fin': '10:00',
+            'estado': 'disponible',
+            'tiene_cita_vinculada': false,
+          },
+          <String, dynamic>{
+            'id_disponibilidad': 'disp-lun-2',
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-12-07',
+            'hora_inicio': '10:30',
+            'hora_fin': '11:30',
+            'estado': 'disponible',
+            'tiene_cita_vinculada': false,
+          },
+          <String, dynamic>{
+            'id_disponibilidad': 'disp-lun-3',
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-12-07',
+            'hora_inicio': '12:00',
+            'hora_fin': '13:00',
+            'estado': 'disponible',
+            'tiene_cita_vinculada': false,
+          },
+        ];
+
+        final servicio = ServicioDisponibilidadProfesional(
+          lectorUsuarioActualId: () => 'usr-prof-1',
+          proveedorAhoraUtc: () => DateTime.utc(2026, 12, 5, 15, 0),
+          ejecutorRpc:
+              (String nombreFuncion, [Map<String, dynamic>? parametros]) async {
+                switch (nombreFuncion) {
+                  case 'listar_disponibilidad_profesional_propia':
+                    return filas
+                        .map((f) => Map<String, dynamic>.from(f))
+                        .toList();
+                  case 'listar_dias_no_laborables_profesional_propios':
+                    return const <Map<String, dynamic>>[];
+                  case 'eliminar_disponibilidad_profesional_propia':
+                    llamadasEliminacion += 1;
+                    final id = (parametros?['p_id_disponibilidad'] ?? '')
+                        .toString();
+                    if (simularFalloServidor) {
+                      throw const PostgrestException(
+                        message: 'El horario indicado no existe o no pertenece a tu perfil profesional.',
+                        code: '42501',
+                      );
+                    }
+                    final indice = filas.indexWhere(
+                      (f) => f['id_disponibilidad'] == id,
+                    );
+                    if (indice < 0) {
+                      throw const PostgrestException(
+                        message: 'El horario indicado no existe o no pertenece a tu perfil profesional.',
+                        code: '42501',
+                      );
+                    }
+                    final eliminada = filas.removeAt(indice);
+                    idsEliminadosEnServidor.add(id);
+                    return <Map<String, dynamic>>[eliminada];
+                  default:
+                    return const <Map<String, dynamic>>[];
+                }
+              },
+        );
+
+        const perfilAprobado = PerfilUsuario(
+          id: 'usr-prof-1',
+          nombre: 'Dra. Elena',
+          apellido: 'Rojas',
+          correo: 'elena@psicobloom.ec',
+          rol: 'profesional',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: perfilAprobado,
+              servicioSesion: const _ServicioSesionFalso(),
+              servicioDisponibilidad: servicio,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('celdaDiaAgenda_2026-12-07')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-2')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-3')),
+          findsOneWidget,
+        );
+
+        // 1. Doble pulsacion rapida en × solo abre un dialogo; doble pulsacion en Eliminar dispara 1 sola RPC
+        final botonEliminar = find.byKey(
+          const Key('botonEliminarHorario_disp-lun-2'),
+        );
+        await tester.tap(botonEliminar);
+        await tester.pump();
+        await tester.tap(botonEliminar, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('dialogoConfirmarEliminacionHorario')),
+          findsOneWidget,
+        );
+
+        final botonConfirmar = find.byKey(
+          const Key('botonConfirmarEliminacionHorario'),
+        );
+        await tester.tap(botonConfirmar);
+        await tester.pump();
+        await tester.tap(botonConfirmar, warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        expect(llamadasEliminacion, equals(1));
+        expect(idsEliminadosEnServidor, equals(<String>['disp-lun-2']));
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-2')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-3')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('bannerExitoDisponibilidad')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('no existe o no pertenece a tu perfil'),
+          findsNothing,
+        );
+
+        // 2. Ante fallo real del servidor, conserva el horario y muestra el error real
+        simularFalloServidor = true;
+        await tester.tap(
+          find.byKey(const Key('botonEliminarHorario_disp-lun-3')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEliminacionHorario')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(llamadasEliminacion, equals(2));
+        expect(
+          find.byKey(const Key('tarjetaHorario_disp-lun-3')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('no existe o no pertenece a tu perfil'),
+          findsWidgets,
+        );
+      },
+    );
+
+    test('doble invocacion concurrente de eliminarHorario en controlador ejecuta una sola RPC sin error falso', () async {
+      var llamadasEliminacion = 0;
+      final servicio = ServicioDisponibilidadProfesional(
+        lectorUsuarioActualId: () => 'usr-prof-1',
+        proveedorAhoraUtc: () => DateTime.utc(2026, 12, 5, 15, 0),
+        ejecutorRpc:
+            (String nombreFuncion, [Map<String, dynamic>? parametros]) async {
+              if (nombreFuncion ==
+                  'eliminar_disponibilidad_profesional_propia') {
+                llamadasEliminacion += 1;
+                await Future<void>.delayed(const Duration(milliseconds: 30));
+                return <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id_disponibilidad': parametros?['p_id_disponibilidad'],
+                    'id_profesional': 'prof-distinto-101',
+                    'fecha': '2026-12-07',
+                    'hora_inicio': '10:30',
+                    'hora_fin': '11:30',
+                    'estado': 'disponible',
+                  },
+                ];
+              }
+              return const <Map<String, dynamic>>[];
+            },
+      );
+
+      final controlador = ControladorDisponibilidadProfesional(
+        servicio: servicio,
+      );
+      addTearDown(controlador.dispose);
+
+      final horario = HorarioDisponibilidad(
+        idDisponibilidad: 'disp-lun-2',
+        idProfesional: 'prof-distinto-101',
+        fecha: DateTime(2026, 12, 7),
+        horaInicio: '10:30',
+        horaFin: '11:30',
+        estado: 'disponible',
+      );
+
+      final resultados = await Future.wait<bool>(<Future<bool>>[
+        controlador.eliminarHorario(horario),
+        controlador.eliminarHorario(horario),
+      ]);
+
+      expect(llamadasEliminacion, equals(1));
+      expect(resultados, equals(<bool>[true, false]));
+      expect(controlador.mensajeError, isNull);
+      expect(controlador.mensajeExito, contains('eliminado correctamente'));
+    });
   });
 }

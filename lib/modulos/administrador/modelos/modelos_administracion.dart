@@ -319,3 +319,65 @@ class CitaAdministracion {
     );
   }
 }
+
+/// Evento persistido en la bitacora administrativa al desactivar o reactivar una cuenta.
+class RegistroEstadoCuentaAdmin {
+  final String idAuditoria;
+  final String idUsuarioAfectado;
+  final String nombreUsuarioAfectado;
+  final String correoUsuarioAfectado;
+  final String accion;
+  final String motivo;
+  final String detalle;
+  final String idAdministrador;
+  final String nombreAdministrador;
+  final DateTime? fechaEvento;
+
+  const RegistroEstadoCuentaAdmin({
+    required this.idAuditoria,
+    required this.idUsuarioAfectado,
+    required this.nombreUsuarioAfectado,
+    required this.correoUsuarioAfectado,
+    required this.accion,
+    required this.motivo,
+    required this.detalle,
+    required this.idAdministrador,
+    required this.nombreAdministrador,
+    this.fechaEvento,
+  });
+
+  bool get esReactivacion => accion.trim().toLowerCase().contains('reactiv');
+
+  factory RegistroEstadoCuentaAdmin.desdeMapa(Map<String, dynamic> datos) {
+    final fechaRaw = datos['fecha_evento'] ?? datos['creado_en'];
+    DateTime? fechaEvento;
+    if (fechaRaw is String && fechaRaw.trim().isNotEmpty) {
+      fechaEvento = DateTime.tryParse(fechaRaw.trim());
+    } else if (fechaRaw is DateTime) {
+      fechaEvento = fechaRaw;
+    }
+
+    final detalle = (datos['detalle'] as String? ?? '').trim();
+    final motivoBruto = (datos['motivo'] as String? ?? '').trim();
+
+    return RegistroEstadoCuentaAdmin(
+      idAuditoria: (datos['id_auditoria'] as String? ?? '').trim(),
+      idUsuarioAfectado:
+          (datos['id_usuario_afectado'] as String? ??
+                  datos['id_objetivo'] as String? ??
+                  '')
+              .trim(),
+      nombreUsuarioAfectado:
+          (datos['nombre_usuario_afectado'] as String? ?? 'Cuenta').trim(),
+      correoUsuarioAfectado: (datos['correo_usuario_afectado'] as String? ?? '')
+          .trim(),
+      accion: (datos['accion'] as String? ?? '').trim(),
+      motivo: motivoBruto.isNotEmpty ? motivoBruto : detalle,
+      detalle: detalle,
+      idAdministrador: (datos['id_administrador'] as String? ?? '').trim(),
+      nombreAdministrador:
+          (datos['nombre_administrador'] as String? ?? 'Administrador').trim(),
+      fechaEvento: fechaEvento,
+    );
+  }
+}

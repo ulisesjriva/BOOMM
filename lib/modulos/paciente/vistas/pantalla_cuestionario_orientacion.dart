@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/repositorios/repositorio_profesionales.dart';
+
+import '../../../nucleo/componentes/aviso_temporal_bloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../controladores/controlador_cuestionario_orientacion.dart';
 import '../datos/preguntas_cuestionario.dart';
 import '../modelos/cuestionario_orientacion.dart';
+import '../servicios/servicio_orientacion_ia.dart';
 import 'pantalla_resultado_orientacion.dart';
 
 /// Pantalla interactiva que guía al paciente por las 10 etapas del cuestionario de orientación.
-/// Maneja las respuestas en memoria volátil y procesa la orientación con IA.
+/// Maneja las respuestas en memoria volátil y delega el análisis al servicio de orientación.
 class PantallaCuestionarioOrientacion extends StatefulWidget {
-  const PantallaCuestionarioOrientacion({super.key});
+  final RepositorioProfesionales? repositorio;
+  final ServicioOrientacionIa servicio;
+
+  const PantallaCuestionarioOrientacion({
+    super.key,
+    this.repositorio,
+    this.servicio = const ServicioOrientacionIa(),
+  });
 
   @override
   State<PantallaCuestionarioOrientacion> createState() =>
@@ -23,7 +34,9 @@ class _PantallaCuestionarioOrientacionState
   @override
   void initState() {
     super.initState();
-    _controlador = ControladorCuestionarioOrientacion();
+    _controlador = ControladorCuestionarioOrientacion(
+      servicio: widget.servicio,
+    );
     _controlador.addListener(_actualizar);
   }
 
@@ -116,15 +129,10 @@ class _PantallaCuestionarioOrientacionState
 
   Future<void> _avanzarOSometer() async {
     if (!_controlador.puedeAvanzar()) {
-      ScaffoldMessenger.of(context).removeCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: TemaPsicobloom.colorAdvertencia,
-          content: Text(
+      AvisoTemporalBloom.mostrarAdvertencia(
+        context,
+        mensaje:
             'Por favor responde las preguntas visibles antes de continuar.',
-          ),
-          duration: Duration(seconds: 2),
-        ),
       );
       return;
     }
@@ -137,6 +145,7 @@ class _PantallaCuestionarioOrientacionState
           MaterialPageRoute<void>(
             builder: (context) => PantallaResultadoOrientacion(
               resultado: _controlador.resultado!,
+              repositorio: widget.repositorio,
             ),
           ),
         );
@@ -219,7 +228,7 @@ class _PantallaCuestionarioOrientacionState
             ),
             const SizedBox(height: 24),
             const Text(
-              'Analizando tus respuestas con IA...',
+              'Analizando tus respuestas...',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
@@ -229,7 +238,7 @@ class _PantallaCuestionarioOrientacionState
             ),
             const SizedBox(height: 8),
             Text(
-              'Conectando con el asistente de orientación para sugerirte las mejores especialidades y centros en Riobamba.',
+              'Preparando una guía preliminar de orientación para ayudarte a explorar especialidades y perfiles disponibles en el directorio.',
               style: TextStyle(
                 fontSize: 13.5,
                 color: TemaPsicobloom.colorTextoSecundario,
@@ -338,7 +347,7 @@ class _PantallaCuestionarioOrientacionState
             ),
             const SizedBox(height: 16),
 
-            // Tarjeta de confidencialidad y datos volatiles
+            // Tarjeta de uso de respuestas y privacidad
             Container(
               padding: const EdgeInsets.all(16.0),
               decoration: BoxDecoration(
@@ -347,6 +356,7 @@ class _PantallaCuestionarioOrientacionState
                 border: Border.all(color: TemaPsicobloom.colorBorde),
               ),
               child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
@@ -356,19 +366,21 @@ class _PantallaCuestionarioOrientacionState
                         size: 22,
                       ),
                       SizedBox(width: 10),
-                      Text(
-                        'Privacidad garantizada',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                      Expanded(
+                        child: Text(
+                          'Uso de tus respuestas y privacidad',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: TemaPsicobloom.colorTexto,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Tus respuestas se mantienen únicamente en la memoria de tu dispositivo durante la sesión y no se almacenan permanentemente en la base de datos.',
+                    'PsicoBloom no guarda tus respuestas en tablas de historial clínico. Si el servicio en línea de orientación está disponible, tus respuestas se envían a nuestro servidor y pueden transmitirse a un proveedor externo de IA para generar la guía; si no está disponible, se aplica orientación local basada en reglas en tu dispositivo.',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: TemaPsicobloom.colorTextoSecundario,

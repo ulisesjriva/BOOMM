@@ -16,29 +16,58 @@ enum TipoNotificacionFlotante { exito, informacion, advertencia, error }
 class NotificacionFlotanteBloom {
   NotificacionFlotanteBloom._();
 
-  static const Duration duracionPredeterminada = Duration(milliseconds: 2800);
+  static const Duration duracionExito = Duration(milliseconds: 2300);
+  static const Duration duracionInformacion = Duration(milliseconds: 2800);
+  static const Duration duracionAdvertencia = Duration(milliseconds: 3500);
+  static const Duration duracionError = Duration(milliseconds: 5000);
+  static const Duration duracionPredeterminada = duracionInformacion;
 
-  /// Muestra una notificacion flotante breve y deslizable hacia la derecha.
-  static void mostrar(
+  /// Retorna la duracion estandar segun el tipo de notificacion flotante.
+  static Duration duracionPorTipo(TipoNotificacionFlotante tipo) {
+    switch (tipo) {
+      case TipoNotificacionFlotante.exito:
+        return duracionExito;
+      case TipoNotificacionFlotante.informacion:
+        return duracionInformacion;
+      case TipoNotificacionFlotante.advertencia:
+        return duracionAdvertencia;
+      case TipoNotificacionFlotante.error:
+        return duracionError;
+    }
+  }
+
+  /// Muestra una notificacion flotante breve y deslizable horizontalmente.
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? mostrar(
     BuildContext context, {
     required String mensaje,
     TipoNotificacionFlotante tipo = TipoNotificacionFlotante.informacion,
-    Duration duracion = duracionPredeterminada,
+    Duration? duracion,
     Key? clave,
     IconData? icono,
+    String? etiquetaAccion,
+    VoidCallback? alPulsarAccion,
   }) {
     final textoLimpio = mensaje.trim();
-    if (textoLimpio.isEmpty) {
-      return;
+    if (!context.mounted || textoLimpio.isEmpty) {
+      return null;
     }
 
     final mensajero = ScaffoldMessenger.maybeOf(context);
     if (mensajero == null) {
-      return;
+      return null;
     }
 
     final estilo = _estiloPorTipo(tipo, iconoPersonalizado: icono);
-    mensajero.removeCurrentSnackBar();
+    final duracionEfectiva = duracion ?? duracionPorTipo(tipo);
+    final tieneAccion =
+        etiquetaAccion != null &&
+        etiquetaAccion.trim().isNotEmpty &&
+        alPulsarAccion != null;
+
+    // Limpia cola y remueve de inmediato cualquier aviso previo para evitar acumulacion.
+    mensajero
+      ..clearSnackBars()
+      ..removeCurrentSnackBar();
 
     late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
     controlador;
@@ -47,8 +76,8 @@ class NotificacionFlotanteBloom {
       SnackBar(
         key: clave ?? const Key('notificacionFlotanteBloom'),
         behavior: SnackBarBehavior.floating,
-        dismissDirection: DismissDirection.startToEnd,
-        duration: duracion,
+        dismissDirection: DismissDirection.horizontal,
+        duration: duracionEfectiva,
         elevation: 4,
         backgroundColor: estilo.colorFondo,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -57,11 +86,20 @@ class NotificacionFlotanteBloom {
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: estilo.colorBorde, width: 1.1),
         ),
+        action: tieneAccion
+            ? SnackBarAction(
+                label: etiquetaAccion.trim(),
+                textColor: Colors.white,
+                onPressed: alPulsarAccion,
+              )
+            : null,
         content: _ContenidoNotificacionFlotante(
           key: UniqueKey(),
           texto: textoLimpio,
           estilo: estilo,
-          duracionAutoCierre: duracion + const Duration(milliseconds: 120),
+          mostrarBotonCerrar: !tieneAccion,
+          duracionAutoCierre:
+              duracionEfectiva + const Duration(milliseconds: 120),
           alCerrarAutomaticamente: () {
             try {
               controlador.close();
@@ -73,10 +111,12 @@ class NotificacionFlotanteBloom {
         ),
       ),
     );
+    return controlador;
   }
 
   /// Cierra inmediatamente cualquier notificacion flotante visible.
   static void cerrarActual(BuildContext context) {
+    if (!context.mounted) return;
     ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
   }
 
@@ -142,6 +182,7 @@ class _ContenidoNotificacionFlotante extends StatefulWidget {
     super.key,
     required this.texto,
     required this.estilo,
+    required this.mostrarBotonCerrar,
     required this.duracionAutoCierre,
     required this.alCerrarAutomaticamente,
     required this.alCerrarManualmente,
@@ -149,6 +190,7 @@ class _ContenidoNotificacionFlotante extends StatefulWidget {
 
   final String texto;
   final _EstiloNotificacionFlotante estilo;
+  final bool mostrarBotonCerrar;
   final Duration duracionAutoCierre;
   final VoidCallback alCerrarAutomaticamente;
   final VoidCallback alCerrarManualmente;
@@ -200,27 +242,29 @@ class _ContenidoNotificacionFlotanteState
               ),
             ),
           ),
-          const SizedBox(width: 4),
-          Semantics(
-            button: true,
-            label: 'Cerrar notificación',
-            child: InkWell(
-              key: const Key('botonCerrarNotificacionFlotante'),
-              borderRadius: BorderRadius.circular(18),
-              onTap: () {
-                _temporizador?.cancel();
-                widget.alCerrarManualmente();
-              },
-              child: const Padding(
-                padding: EdgeInsets.all(6),
-                child: Icon(
-                  Icons.close_rounded,
-                  color: Colors.white70,
-                  size: 18,
+          if (widget.mostrarBotonCerrar) ...[
+            const SizedBox(width: 4),
+            Semantics(
+              button: true,
+              label: 'Cerrar notificación',
+              child: InkWell(
+                key: const Key('botonCerrarNotificacionFlotante'),
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  _temporizador?.cancel();
+                  widget.alCerrarManualmente();
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(
+                    Icons.close_rounded,
+                    color: Colors.white70,
+                    size: 18,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -24,12 +24,14 @@ class PantallaCitasProfesional extends StatefulWidget {
     this.servicio,
     this.servicioAdelantos = const ServicioAdelantosCitas(),
     this.esVistaIntegrada = false,
+    this.alCambiarCitas,
   });
 
   final ControladorCitasProfesional? controlador;
   final ServicioCitasProfesional? servicio;
   final ServicioAdelantosCitas servicioAdelantos;
   final bool esVistaIntegrada;
+  final VoidCallback? alCambiarCitas;
 
   @override
   State<PantallaCitasProfesional> createState() =>
@@ -48,7 +50,6 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   String? _errorAdelantos;
   int _direccionDesplazamientoPagina = 1;
   int _ultimaPaginaRenderizada = 1;
-  Timer? _temporizadorCierreAviso;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -114,18 +115,24 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
   }
 
-  void _abrirRevisionAdelanto(String idCita) {
-    Navigator.push(
+  Future<void> _abrirRevisionAdelanto(String idCita) async {
+    await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => HojaDetalleAdelantoCita(
           idCita: idCita,
           esProfesional: true,
           servicio: widget.servicioAdelantos,
-          alActualizar: () => unawaited(_recargarTodo()),
+          alActualizar: () {
+            unawaited(_recargarTodo());
+            widget.alCambiarCitas?.call();
+          },
         ),
       ),
     );
+    if (!mounted) return;
+    unawaited(_recargarTodo());
+    widget.alCambiarCitas?.call();
   }
 
   void _actualizarVista() {
@@ -152,7 +159,6 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
   @override
   void dispose() {
-    _temporizadorCierreAviso?.cancel();
     _controlador.removeListener(_actualizarVista);
     _controladorCampoBusqueda.dispose();
     _controladorScrollLista.dispose();
@@ -289,6 +295,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       exito = await _controlador.rechazarSolicitud(cita.idCita);
     }
     await _cargarAdelantos();
+    if (exito) {
+      widget.alCambiarCitas?.call();
+    }
     if (!mounted) {
       return;
     }
@@ -384,13 +393,12 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return;
     }
 
-    _temporizadorCierreAviso?.cancel();
     NotificacionFlotanteBloom.mostrar(
       context,
       clave: const Key('avisoCitaEliminadaLista'),
       mensaje: 'Cita eliminada de tu lista',
       tipo: TipoNotificacionFlotante.informacion,
-      duracion: const Duration(milliseconds: 2300),
+      duracion: const Duration(milliseconds: 2200),
       icono: Icons.check_circle_outline_rounded,
     );
   }
@@ -414,10 +422,6 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           const SizedBox(height: 14),
           _construirBarraPestanasEstado(),
           const SizedBox(height: 14),
-          if (_controlador.mensajeExito != null) ...[
-            _construirBannerExito(_controlador.mensajeExito!),
-            const SizedBox(height: 12),
-          ],
           if (_controlador.mensajeErrorOperacion != null) ...[
             _construirBannerErrorOperacion(_controlador.mensajeErrorOperacion!),
             const SizedBox(height: 12),
@@ -775,42 +779,6 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _construirBannerExito(String mensaje) {
-    return Container(
-      key: const Key('bannerExitoCitasProfesional'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondoExito,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: TemaPsicobloom.colorExito.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.check_circle_outline_rounded,
-            color: TemaPsicobloom.colorExito,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              mensaje,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorExito,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1769,7 +1737,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   fechaSolicitudUtc: cita.fechaSolicitud,
                 ),
                 alActualizar: () {
-                  if (mounted) unawaited(_recargarTodo());
+                  if (mounted) {
+                    unawaited(_recargarTodo());
+                    widget.alCambiarCitas?.call();
+                  }
                 },
               ),
             ),

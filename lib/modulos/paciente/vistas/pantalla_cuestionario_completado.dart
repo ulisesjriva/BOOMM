@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:boom/repositorios/repositorio_profesionales.dart';
+
 import '../../../nucleo/componentes/fondo_decorativo_bloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../controladores/gestor_resultado_orientacion.dart';
@@ -9,7 +12,9 @@ import 'pantalla_resultado_orientacion.dart';
 /// el cuestionario de orientacion en su sesion actual, permitiendole
 /// consultar sus recomendaciones o repetir la encuesta si lo desea.
 class PantallaCuestionarioCompletado extends StatelessWidget {
-  const PantallaCuestionarioCompletado({super.key});
+  final RepositorioProfesionales? repositorio;
+
+  const PantallaCuestionarioCompletado({super.key, this.repositorio});
 
   Future<void> _confirmarYRepetir(BuildContext context) async {
     final confirmar = await showDialog<bool>(
@@ -25,8 +30,8 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
           ),
         ),
         content: const Text(
-          'Al iniciar un nuevo cuestionario, se descartarán los resultados temporales actuales y comenzarás una nueva evaluación desde el inicio.\n\n'
-          'Recuerda que tus respuestas son confidenciales y se procesan en memoria.',
+          'Al iniciar un nuevo cuestionario, se descartarán los resultados temporales actuales y comenzarás una nueva orientación desde el inicio.\n\n'
+          'Tus respuestas no se guardan en tablas de historial clínico de PsicoBloom; si el servicio en línea está activo pueden procesarse en el servidor y mediante un proveedor externo de IA.',
           style: TextStyle(color: TemaPsicobloom.colorTexto, height: 1.35),
         ),
         actions: [
@@ -50,7 +55,8 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
       GestorResultadoOrientacion.instancia.limpiar();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (context) => const PantallaCuestionarioOrientacion(),
+          builder: (context) =>
+              PantallaCuestionarioOrientacion(repositorio: repositorio),
         ),
       );
     }
@@ -74,7 +80,10 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
         mostrarHojas: false,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 20.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -89,7 +98,9 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                       color: TemaPsicobloom.colorLavanda,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.3),
+                        color: TemaPsicobloom.colorPrincipal.withValues(
+                          alpha: 0.3,
+                        ),
                         width: 2,
                       ),
                     ),
@@ -137,7 +148,9 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+                          color: TemaPsicobloom.colorTexto.withValues(
+                            alpha: 0.04,
+                          ),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -190,6 +203,15 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                             color: TemaPsicobloom.colorPrincipalOscuro,
                           ),
                         ),
+                        const SizedBox(height: 6),
+                        Text(
+                          resultado.etiquetaOrigen,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: TemaPsicobloom.colorInformacion,
+                          ),
+                        ),
                         if (resultado.categoriasDetectadas.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           Wrap(
@@ -211,7 +233,8 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: TemaPsicobloom.colorPrincipalOscuro,
+                                        color:
+                                            TemaPsicobloom.colorPrincipalOscuro,
                                       ),
                                     ),
                                   ),
@@ -233,6 +256,7 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                         MaterialPageRoute<void>(
                           builder: (context) => PantallaResultadoOrientacion(
                             resultado: resultado,
+                            repositorio: repositorio,
                           ),
                         ),
                       );

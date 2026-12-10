@@ -117,7 +117,7 @@ void main() {
 
       // B. Area del mapa con marcadores con foto/iniciales, tarjetas compactas y ampliacion
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
-      expect(find.text('2 consultorios en el mapa'), findsOneWidget);
+      expect(find.text('2 profesionales · 2 ubicaciones'), findsOneWidget);
       expect(find.byKey(const Key('botonAmpliarMapa')), findsOneWidget);
       expect(
         find.byKey(const Key('tarjetaSelectorMapa_prof-1')),
@@ -414,6 +414,488 @@ void main() {
       expect(probador.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Agrupa 20 profesionales en una misma ubicacion, abre panel desplazable sin Ver mas, ordena A-Z y navega al perfil',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      // Genera 20 profesionales en desorden alfabetico compartiendo el mismo edificio.
+      final profesionalesMismoEdificio = List<Profesional>.generate(20, (
+        indice,
+      ) {
+        final numero = 20 - indice;
+        final numeroTexto = numero.toString().padLeft(2, '0');
+        return Profesional(
+          id: 'ed-prof-$numeroTexto',
+          nombre: 'Especialista $numeroTexto',
+          especialidad: 'Psicología Clínica',
+          especialidades: const ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          descripcion: 'Perfil detallado del Especialista $numeroTexto.',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Edificio Torre Salud',
+          direccionConsultorio:
+              'Edificio Torre Salud, Av. Daniel León Borja, Consultorio $numero',
+          latitud: -1.66850,
+          longitud: -78.65120,
+        );
+      });
+
+      final repositorio = RepositorioProfesionalesSimulado(
+        fuenteDatos: profesionalesMismoEdificio,
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: repositorio,
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Distingue claramente 20 profesionales y 1 ubicacion.
+      expect(find.text('20 profesionales · 1 ubicación'), findsOneWidget);
+
+      // Marcador agrupado con el numero 20 en el mapa.
+      final marcadorAgrupado = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.66850_-78.65120'),
+      );
+      expect(marcadorAgrupado, findsOneWidget);
+      expect(
+        find.descendant(of: marcadorAgrupado, matching: find.text('20')),
+        findsOneWidget,
+      );
+
+      // Tocar el marcador agrupado abre el panel inferior con todos los profesionales.
+      await probador.tap(marcadorAgrupado);
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('panelProfesionalesAreaMapa')),
+        findsOneWidget,
+      );
+      expect(find.text('20 profesionales'), findsOneWidget);
+      expect(find.textContaining('Ver más'), findsNothing);
+      expect(find.textContaining('Ver 5 más'), findsNothing);
+
+      // El primero en el panel es Especialista 01 (orden alfabetico A-Z).
+      expect(
+        find.byKey(const Key('itemProfesionalArea_ed-prof-01')),
+        findsOneWidget,
+      );
+
+      // Desplazar dentro del panel hasta el profesional numero 20 y abrir su perfil.
+      final listaPanel = find.descendant(
+        of: find.byKey(const Key('listaProfesionalesAreaMapa')),
+        matching: find.byType(Scrollable),
+      );
+      final ultimoProfesional = find.byKey(
+        const Key('itemProfesionalArea_ed-prof-20'),
+      );
+      await probador.scrollUntilVisible(
+        ultimoProfesional,
+        260,
+        scrollable: listaPanel,
+      );
+      await probador.pumpAndSettle();
+      expect(ultimoProfesional, findsOneWidget);
+
+      final botonPerfil20 = find.byKey(
+        const Key('botonVerPerfilArea_ed-prof-20'),
+      );
+      await probador.ensureVisible(botonPerfil20);
+      await probador.pumpAndSettle();
+      await probador.tap(botonPerfil20);
+      await probador.pumpAndSettle();
+
+      expect(find.text('Perfil del profesional'), findsOneWidget);
+      expect(
+        find.text('Perfil detallado del Especialista 20.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Soporta 50 profesionales en una ubicacion con scroll diferido y sin ubicacion del paciente',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(820, 1800);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      final cincuentaProfesionales = List<Profesional>.generate(50, (i) {
+        final codigo = (50 - i).toString().padLeft(2, '0');
+        return Profesional(
+          id: 'p50-$codigo',
+          nombre: 'Psicólogo $codigo',
+          especialidad: 'Psicología Familiar',
+          especialidades: const ['Psicología Familiar'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Centro Médico Riobamba',
+          direccionConsultorio: 'Centro Médico Riobamba, Of. $codigo',
+          latitud: -1.67120,
+          longitud: -78.64810,
+        );
+      });
+
+      final servicioSinPermiso = _ServicioUbicacionRechazadaPrueba();
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: cincuentaProfesionales,
+            ),
+            servicioUbicacion: servicioSinPermiso,
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Solo consulto permiso una vez al abrir y no bloqueo la carga del mapa.
+      expect(servicioSinPermiso.cantidadConsultas, 1);
+      expect(find.text('50 profesionales · 1 ubicación'), findsOneWidget);
+
+      final marcador50 = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.67120_-78.64810'),
+      );
+      expect(marcador50, findsOneWidget);
+      expect(
+        find.descendant(of: marcador50, matching: find.text('50')),
+        findsOneWidget,
+      );
+
+      await probador.tap(marcador50);
+      await probador.pumpAndSettle();
+
+      expect(find.text('50 profesionales'), findsOneWidget);
+      final listaPanel = find.descendant(
+        of: find.byKey(const Key('listaProfesionalesAreaMapa')),
+        matching: find.byType(Scrollable),
+      );
+      final item50 = find.byKey(const Key('itemProfesionalArea_p50-50'));
+      await probador.scrollUntilVisible(
+        item50,
+        360,
+        scrollable: listaPanel,
+        maxScrolls: 60,
+      );
+      await probador.pumpAndSettle();
+      expect(item50, findsOneWidget);
+      expect(probador.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Agrupa ubicaciones cercanas por area y permite acercar para separarlas',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      // Dos edificios separados ~90 metros (a zoom 15 se agrupan en 1 area de 2 ubicaciones).
+      const dosEdificiosCercanos = [
+        Profesional(
+          id: 'ed-a-1',
+          nombre: 'Dra. Beatriz León',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Calle Olmedo 100',
+          direccionConsultorio: 'Calle Olmedo 100',
+          latitud: -1.67000,
+          longitud: -78.64700,
+        ),
+        Profesional(
+          id: 'ed-b-1',
+          nombre: 'Dr. Andrés Vega',
+          especialidad: 'Psicología Educativa',
+          especialidades: ['Psicología Educativa'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Calle Guayaquil 210',
+          direccionConsultorio: 'Calle Guayaquil 210',
+          latitud: -1.67080,
+          longitud: -78.64700,
+        ),
+      ];
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: dosEdificiosCercanos,
+            ),
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Hay 2 profesionales en 2 ubicaciones distintas, agrupados inicialmente en 1 area.
+      expect(find.text('2 profesionales · 2 ubicaciones'), findsOneWidget);
+
+      final tarjetaArea = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith(
+              'tarjetaSelectorAreaMapa_area_',
+            ),
+      );
+      expect(tarjetaArea, findsOneWidget);
+
+      await probador.tap(tarjetaArea);
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('panelProfesionalesAreaMapa')),
+        findsOneWidget,
+      );
+      expect(find.text('2 ubicaciones'), findsOneWidget);
+      expect(find.byKey(const Key('botonAcercarAreaMapa')), findsOneWidget);
+
+      // Al pulsar "Acercar para ver ubicaciones separadas", el zoom sube y separa los 2 edificios.
+      await probador.tap(find.byKey(const Key('botonAcercarAreaMapa')));
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('marcadorConsultorio_ed-a-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('marcadorConsultorio_ed-b-1')),
+        findsOneWidget,
+      );
+      expect(probador.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'No calcula rutas automaticamente y permite pulsar Como llegar desde el panel del area',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      var invocacionesRuta = 0;
+      const mismoEdificio = [
+        Profesional(
+          id: 'ruta-b',
+          nombre: 'Dr. Bruno Paz',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Edificio Central',
+          direccionConsultorio: 'Edificio Central, Cons. 2',
+          latitud: -1.66850,
+          longitud: -78.65120,
+        ),
+        Profesional(
+          id: 'ruta-a',
+          nombre: 'Dra. Alina Cruz',
+          especialidad: 'Psicología Familiar',
+          especialidades: ['Psicología Familiar'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Edificio Central',
+          direccionConsultorio: 'Edificio Central, Cons. 1',
+          latitud: -1.66850,
+          longitud: -78.65120,
+        ),
+      ];
+
+      final servicioRutas = ServicioRutasConsultorio(
+        invocadorFuncionRuta:
+            ({
+              required origenLatitud,
+              required origenLongitud,
+              required destinoLatitud,
+              required destinoLongitud,
+            }) async {
+              invocacionesRuta++;
+              return <String, dynamic>{
+                'puntosRuta': <Map<String, double>>[
+                  {'latitud': origenLatitud, 'longitud': origenLongitud},
+                  {'latitud': -1.6700, 'longitud': -78.6490},
+                  {'latitud': destinoLatitud, 'longitud': destinoLongitud},
+                ],
+                'distanciaMetros': 980.0,
+                'duracionEstimadaSegundos': 240,
+                'incluyeTraficoTiempoReal': false,
+                'proveedor': 'openrouteservice',
+              };
+            },
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: mismoEdificio,
+            ),
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+            servicioRutas: servicioRutas,
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Nunca calcula rutas viales automaticamente al cargar el mapa.
+      expect(invocacionesRuta, 0);
+
+      final marcador = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.66850_-78.65120'),
+      );
+      await probador.tap(marcador);
+      await probador.pumpAndSettle();
+
+      // Abrir el panel tampoco dispara rutas automaticas.
+      expect(invocacionesRuta, 0);
+
+      // Pulsar "Como llegar" sobre Dr. Bruno Paz calcula la ruta y actualiza la ficha.
+      await probador.tap(find.byKey(const Key('botonComoLlegarArea_ruta-b')));
+      await probador.pumpAndSettle();
+
+      expect(invocacionesRuta, 1);
+      expect(
+        find.byKey(const Key('tarjetaResumenRutaConsultorio')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
+          matching: find.text('Dr. Bruno Paz'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Actualiza la ruta reactivamente dentro del mapa ampliado sin duplicar solicitudes',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      var invocacionesRuta = 0;
+      const mismoEdificio = [
+        Profesional(
+          id: 'amp-b',
+          nombre: 'Dr. Bruno Paz',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Edificio Central',
+          direccionConsultorio: 'Edificio Central, Cons. 2',
+          latitud: -1.66850,
+          longitud: -78.65120,
+        ),
+        Profesional(
+          id: 'amp-a',
+          nombre: 'Dra. Alina Cruz',
+          especialidad: 'Psicología Familiar',
+          especialidades: ['Psicología Familiar'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Consulta disponible',
+          distanciaTexto: 'Edificio Central',
+          direccionConsultorio: 'Edificio Central, Cons. 1',
+          latitud: -1.66850,
+          longitud: -78.65120,
+        ),
+      ];
+
+      final servicioRutas = ServicioRutasConsultorio(
+        invocadorFuncionRuta:
+            ({
+              required origenLatitud,
+              required origenLongitud,
+              required destinoLatitud,
+              required destinoLongitud,
+            }) async {
+              invocacionesRuta++;
+              return <String, dynamic>{
+                'puntosRuta': <Map<String, double>>[
+                  {'latitud': origenLatitud, 'longitud': origenLongitud},
+                  {'latitud': -1.6700, 'longitud': -78.6490},
+                  {'latitud': destinoLatitud, 'longitud': destinoLongitud},
+                ],
+                'distanciaMetros': 980.0,
+                'duracionEstimadaSegundos': 240,
+                'incluyeTraficoTiempoReal': false,
+                'proveedor': 'openrouteservice',
+              };
+            },
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: mismoEdificio,
+            ),
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+            servicioRutas: servicioRutas,
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Abre el mapa ampliado y solicita "Como llegar" desde el panel del area.
+      await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
+
+      final marcadorAmpliado = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.66850_-78.65120'),
+      );
+      await probador.tap(marcadorAmpliado);
+      await probador.pumpAndSettle();
+
+      await probador.tap(find.byKey(const Key('botonComoLlegarArea_amp-b')));
+      await probador.pumpAndSettle();
+
+      expect(invocacionesRuta, 1);
+      expect(find.byKey(const Key('resumenRutaMapaAmpliado')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('resumenRutaMapaAmpliado')),
+          matching: find.text('En auto · 4 min aprox.'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('transporteAmpliado_caminando')),
+        findsOneWidget,
+      );
+
+      await probador.tap(find.byKey(const Key('botonCerrarMapaAmpliado')));
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('tarjetaResumenRutaConsultorio')),
+        findsOneWidget,
+      );
+      expect(probador.takeException(), isNull);
+    },
+  );
 }
 
 class _ServicioUbicacionPacientePrueba extends ServicioUbicacionConsultorio {
@@ -422,6 +904,19 @@ class _ServicioUbicacionPacientePrueba extends ServicioUbicacionConsultorio {
     return const ResultadoUbicacionDispositivo.obtenida(
       latitud: -1.6725,
       longitud: -78.6460,
+    );
+  }
+}
+
+class _ServicioUbicacionRechazadaPrueba extends ServicioUbicacionConsultorio {
+  int cantidadConsultas = 0;
+
+  @override
+  Future<ResultadoUbicacionDispositivo> obtenerUbicacionActual() async {
+    cantidadConsultas++;
+    return const ResultadoUbicacionDispositivo.fallo(
+      EstadoUbicacionDispositivo.permisoRechazado,
+      'Permiso de ubicación rechazado.',
     );
   }
 }

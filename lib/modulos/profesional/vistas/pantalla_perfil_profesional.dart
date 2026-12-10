@@ -24,10 +24,10 @@ import 'package:boom/modulos/profesional/servicios/servicio_avisos_telegram.dart
 import 'package:boom/modulos/profesional/servicios/servicio_cobro_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_perfil_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
-import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
@@ -713,12 +713,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
 
   void _mostrarSnackBar(String mensaje, {required bool esError}) {
     if (!mounted) return;
-    NotificacionFlotanteBloom.mostrar(
+    AvisoTemporalBloom.mostrar(
       context,
       mensaje: mensaje,
-      tipo: esError
-          ? TipoNotificacionFlotante.error
-          : TipoNotificacionFlotante.exito,
+      tipo: esError ? TipoAvisoTemporal.error : TipoAvisoTemporal.exito,
     );
   }
 

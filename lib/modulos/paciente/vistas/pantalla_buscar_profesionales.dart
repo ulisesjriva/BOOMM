@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
-import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/filtro_profesional.dart';
@@ -124,11 +124,7 @@ class _PantallaBuscarProfesionalesState
 
   void _mostrarMensajeInformativo(String mensaje) {
     if (!mounted) return;
-    NotificacionFlotanteBloom.mostrar(
-      context,
-      mensaje: mensaje,
-      tipo: TipoNotificacionFlotante.informacion,
-    );
+    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {

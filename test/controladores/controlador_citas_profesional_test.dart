@@ -9,6 +9,7 @@ import 'package:boom/modulos/profesional/controladores/controlador_citas_profesi
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -883,7 +884,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.byKey(const Key('bannerExitoCitasProfesional')),
+          find.byKey(const Key('avisoCitaConfirmadaProfesional')),
           findsOneWidget,
         );
 
@@ -2090,6 +2091,160 @@ void main() {
           ),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'calendario mensual distingue citas confirmadas y pendientes sin contar horarios libres, y sincroniza Agenda al cambiar de pestaña',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Fecha controlada: 2026-11-15 (hoy en backend simulado).
+        // Agregamos 1 cita confirmada y 2 citas pendientes el 2026-11-16,
+        // mas un horario disponible sin cita ese mismo dia (NO debe contarse como cita).
+        backend.filasDisponibilidad.addAll(<Map<String, dynamic>>[
+          <String, dynamic>{
+            'id_disponibilidad': 'disp-16-conf',
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-11-16',
+            'hora_inicio': '11:00',
+            'hora_fin': '12:00',
+            'estado': 'reservada',
+          },
+          <String, dynamic>{
+            'id_disponibilidad': 'disp-16-pend-2',
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-11-16',
+            'hora_inicio': '15:00',
+            'hora_fin': '16:00',
+            'estado': 'reservada',
+          },
+          <String, dynamic>{
+            'id_disponibilidad': 'disp-16-libre',
+            'id_profesional': 'prof-distinto-101',
+            'fecha': '2026-11-16',
+            'hora_inicio': '17:00',
+            'hora_fin': '18:00',
+            'estado': 'disponible',
+          },
+        ]);
+
+        backend.filasCitas
+          ..clear()
+          ..addAll(<Map<String, dynamic>>[
+            <String, dynamic>{
+              'id_cita': 'cita-16-conf',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-16-conf',
+              'nombre_paciente': 'Lucia Andrade',
+              'estado': 'confirmada',
+              'fecha_solicitud': '2026-11-14T10:00:00Z',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-16-pend-1',
+              'id_paciente': 'pac-distinto-202',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-1',
+              'nombre_paciente': 'Mateo Salazar',
+              'estado': 'pendiente',
+              'fecha_solicitud': '2026-11-14T11:00:00Z',
+            },
+            <String, dynamic>{
+              'id_cita': 'cita-16-pend-2',
+              'id_paciente': 'pac-distinto-101',
+              'id_profesional': 'prof-distinto-101',
+              'id_disponibilidad': 'disp-16-pend-2',
+              'nombre_paciente': 'Camila Rojas',
+              'estado': 'pendiente',
+              'fecha_solicitud': '2026-11-14T12:00:00Z',
+            },
+          ]);
+
+        var llamadasListarAgenda = 0;
+        final servicioDisp = ServicioDisponibilidadProfesional(
+          lectorUsuarioActualId: () => 'usr-prof-1',
+          proveedorAhoraUtc: () => DateTime.utc(2026, 11, 15, 15, 0),
+          ejecutorRpc: (nombreFuncion, [parametros]) async {
+            if (nombreFuncion == 'listar_disponibilidad_profesional_propia') {
+              llamadasListarAgenda++;
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id_disponibilidad': 'disp-16-libre',
+                  'id_profesional': 'prof-distinto-101',
+                  'fecha': '2026-11-16',
+                  'hora_inicio': '17:00',
+                  'hora_fin': '18:00',
+                  'estado': 'disponible',
+                  'tiene_cita_vinculada': false,
+                },
+              ];
+            }
+            if (nombreFuncion ==
+                'listar_dias_no_laborables_profesional_propios') {
+              return const <Map<String, dynamic>>[];
+            }
+            return const <Map<String, dynamic>>[];
+          },
+        );
+
+        final servicio = backend.crearServicioProfesional('usr-prof-1');
+        const perfilProfesional = PerfilUsuario(
+          id: 'usr-prof-1',
+          nombre: 'Elena',
+          apellido: 'Viteri',
+          correo: 'elena@psicobloom.ec',
+          rol: 'profesional',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: perfilProfesional,
+              servicioCitas: servicio,
+              servicioDisponibilidad: servicioDisp,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. En el calendario mensual, el 2026-11-16 muestra 1 confirmada y 2 pendientes
+        //    (el horario libre disp-16-libre NO se cuenta como cita).
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('conteoConfirmadasDia_2026-11-16')),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('conteoPendientesDia_2026-11-16')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+
+        // 2. Seleccionar el 2026-11-16 muestra ambas insignias (1 cita confirmada y 2 pendientes)
+        await tester.tap(
+          find.byKey(const Key('selectorDiaInicioProfesional_2026-11-16')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('1 cita confirmada'), findsOneWidget);
+        expect(find.text('2 pendientes'), findsOneWidget);
+
+        // 3. Al cambiar a la pestaña Agenda, recarga horarios desde el servicio (sincronizacion)
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(llamadasListarAgenda, greaterThanOrEqualTo(1));
       },
     );
   });

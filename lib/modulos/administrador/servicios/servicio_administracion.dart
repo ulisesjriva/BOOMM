@@ -212,9 +212,15 @@ class ServicioAdministracion {
         'Indica el usuario cuyo estado deseas actualizar.',
       );
     }
-    if (motivo.trim().length < 5) {
+    final motivoLimpio = motivo.trim();
+    if (motivoLimpio.length < 5) {
       throw const ErrorAdministracion(
         'Indica un motivo de al menos 5 caracteres para cambiar el estado de la cuenta.',
+      );
+    }
+    if (motivoLimpio.length > 500) {
+      throw const ErrorAdministracion(
+        'El motivo administrativo no puede superar los 500 caracteres.',
       );
     }
     await _invocarRpc(
@@ -222,9 +228,36 @@ class ServicioAdministracion {
       parametros: {
         'p_usuario_id': idLimpio,
         'p_activo': activo,
-        'p_motivo': motivo.trim(),
+        'p_motivo': motivoLimpio,
       },
     );
+  }
+
+  /// Consulta el historial de activaciones y desactivaciones registrado en
+  /// la bitacora administrativa del servidor (solo administradores activos).
+  Future<List<RegistroEstadoCuentaAdmin>> listarHistorialEstadoCuenta({
+    String? usuarioId,
+    int limite = 50,
+  }) async {
+    final idLimpio = usuarioId?.trim();
+    final respuesta = await _invocarRpc(
+      'listar_historial_estado_cuenta_administracion',
+      parametros: {
+        'p_usuario_id': (idLimpio == null || idLimpio.isEmpty)
+            ? null
+            : idLimpio,
+        'p_limite': limite.clamp(1, 200),
+      },
+    );
+    if (respuesta is! List) return const [];
+    return respuesta
+        .whereType<Map>()
+        .map(
+          (fila) => RegistroEstadoCuentaAdmin.desdeMapa(
+            Map<String, dynamic>.from(fila),
+          ),
+        )
+        .toList();
   }
 
   Future<List<Especialidad>> listarEspecialidades() async {
