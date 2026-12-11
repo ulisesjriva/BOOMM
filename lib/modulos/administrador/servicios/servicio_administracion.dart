@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
@@ -356,6 +359,179 @@ class ServicioAdministracion {
         'p_numero_registro': numeroRegistro?.trim(),
       },
     );
+  }
+
+  /// Edita los campos de un profesional desde administracion usando la RPC consolidada.
+  Future<void> editarProfesionalCompleto({
+    required String usuarioId,
+    String? nombre,
+    String? apellido,
+    String? especialidadId,
+    List<String>? especialidadesIds,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+  }) async {
+    if (usuarioId.trim().isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    if (nombre != null && nombre.trim().length < 2) {
+      throw const ErrorAdministracion(
+        'El nombre debe tener al menos 2 caracteres.',
+      );
+    }
+    if (apellido != null && apellido.trim().length < 2) {
+      throw const ErrorAdministracion(
+        'El apellido debe tener al menos 2 caracteres.',
+      );
+    }
+    if (aniosExperiencia != null &&
+        (aniosExperiencia < 0 || aniosExperiencia > 80)) {
+      throw const ErrorAdministracion('Años de experiencia inválidos (0-80).');
+    }
+    final modalidadNormalizada = modalidad?.trim() == 'Híbrido'
+        ? 'Híbrida'
+        : modalidad?.trim();
+    if (modalidadNormalizada != null &&
+        modalidadNormalizada.isNotEmpty &&
+        !['Presencial', 'Virtual', 'Híbrida'].contains(modalidadNormalizada)) {
+      throw const ErrorAdministracion(
+        'Modalidad inválida. Valores permitidos: Presencial, Virtual, Híbrida.',
+      );
+    }
+
+    await _invocarRpc(
+      'editar_profesional_completo_administracion',
+      parametros: {
+        'p_usuario_id': usuarioId.trim(),
+        'p_nombre': nombre?.trim(),
+        'p_apellido': apellido?.trim(),
+        'p_especialidad_id': especialidadId?.trim().isNotEmpty == true
+            ? especialidadId!.trim()
+            : null,
+        'p_especialidades_ids':
+            (especialidadesIds != null && especialidadesIds.isNotEmpty)
+            ? especialidadesIds.where((e) => e.trim().isNotEmpty).toList()
+            : null,
+        'p_numero_registro': numeroRegistro?.trim(),
+        'p_descripcion': descripcion?.trim(),
+        'p_anios_experiencia': aniosExperiencia,
+        'p_telefono_contacto': telefonoContacto?.trim(),
+        'p_modalidad': modalidadNormalizada,
+        'p_direccion_consultorio': direccionConsultorio?.trim(),
+        'p_foto_url': fotoUrl?.trim(),
+      },
+    );
+  }
+
+  /// Sube una fotografia para un profesional mediante la Edge Function administrativa.
+  Future<String> subirFotoProfesionalAdmin({
+    required String usuarioIdObjetivo,
+    required Uint8List bytesImagen,
+    String extension = 'jpg',
+  }) async {
+    if (usuarioIdObjetivo.trim().isEmpty) {
+      throw const ErrorAdministracion('Usuario objetivo no válido.');
+    }
+    if (bytesImagen.isEmpty) {
+      throw const ErrorAdministracion('La imagen está vacía.');
+    }
+    if (bytesImagen.lengthInBytes > 5 * 1024 * 1024) {
+      throw const ErrorAdministracion(
+        'La fotografía supera el límite de 5 MB.',
+      );
+    }
+
+    final base64 = base64Encode(bytesImagen);
+    final respuesta = await _cliente.functions.invoke(
+      'subir-foto-profesional-admin',
+      body: {'archivoBase64': base64, 'usuario_id': usuarioIdObjetivo.trim()},
+    );
+
+    if (respuesta.status != 200) {
+      final datos = respuesta.data;
+      final mensaje = (datos is Map && datos['mensaje'] is String)
+          ? datos['mensaje'] as String
+          : 'No se pudo subir la fotografía.';
+      throw ErrorAdministracion(mensaje);
+    }
+
+    final datos = respuesta.data;
+    final url = (datos is Map && datos['fotoUrl'] is String)
+        ? datos['fotoUrl'] as String
+        : '';
+    if (url.isEmpty) {
+      throw const ErrorAdministracion(
+        'No se recibió una URL válida tras subir la fotografía.',
+      );
+    }
+    return url;
+  }
+
+  /// Actualiza la direccion y coordenadas del consultorio de un profesional.
+  Future<void> actualizarUbicacionProfesional({
+    required String usuarioId,
+    String? direccionConsultorio,
+    double? latitud,
+    double? longitud,
+  }) async {
+    if (usuarioId.trim().isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    if ((latitud == null) != (longitud == null)) {
+      throw const ErrorAdministracion(
+        'Debes proporcionar latitud y longitud juntas.',
+      );
+    }
+    if (latitud != null &&
+        (latitud < -90 || latitud > 90 || longitud! < -180 || longitud > 180)) {
+      throw const ErrorAdministracion(
+        'Las coordenadas están fuera del rango permitido.',
+      );
+    }
+
+    await _invocarRpc(
+      'actualizar_ubicacion_profesional_administracion',
+      parametros: {
+        'p_usuario_id': usuarioId.trim(),
+        'p_direccion_consultorio': direccionConsultorio?.trim(),
+        'p_latitud': latitud,
+        'p_longitud': longitud,
+      },
+    );
+  }
+
+  /// Consulta el historial de auditoria administrativa de un profesional.
+  Future<List<EntradaAuditoriaProfesional>>
+  obtenerHistorialAuditoriaProfesional({
+    required String usuarioId,
+    int limite = 50,
+    int offset = 0,
+  }) async {
+    if (usuarioId.trim().isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    final respuesta = await _invocarRpc(
+      'obtener_historial_auditoria_profesional',
+      parametros: {
+        'p_usuario_id': usuarioId.trim(),
+        'p_limite': limite.clamp(1, 100),
+        'p_offset': offset < 0 ? 0 : offset,
+      },
+    );
+    if (respuesta is! List) return const [];
+    return respuesta
+        .whereType<Map>()
+        .map(
+          (fila) => EntradaAuditoriaProfesional.desdeMapa(
+            Map<String, dynamic>.from(fila),
+          ),
+        )
+        .toList();
   }
 
   /// Genera un CSV RFC-4180 de las citas visibles y autorizadas sin modificar estados.

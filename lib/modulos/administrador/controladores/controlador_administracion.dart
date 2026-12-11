@@ -44,6 +44,7 @@ class ControladorAdministracion extends ChangeNotifier {
   bool _estaCargando = false;
   bool _estaProcesando = false;
   bool _cerrado = false;
+  bool _notificando = false;
   String? _mensajeError;
   String? _mensajeExito;
 
@@ -77,6 +78,27 @@ class ControladorAdministracion extends ChangeNotifier {
   void limpiarMensajes() {
     _mensajeError = null;
     _mensajeExito = null;
+  }
+
+  bool get _puedeNotificar => !_cerrado && hasListeners && !_notificando;
+
+  /// Notifica listeners evitando reentradas o carreras con dispose().
+  void _notifySafe() {
+    if (!_puedeNotificar) return;
+    _notificando = true;
+    try {
+      if (_cerrado || !hasListeners) return;
+      notifyListeners();
+    } on AssertionError catch (error) {
+      final mensaje = error.message?.toString() ?? '';
+      if (mensaje.contains('_dependents.isEmpty')) {
+        _cerrado = true;
+      } else {
+        rethrow;
+      }
+    } finally {
+      _notificando = false;
+    }
   }
 
   Future<void> cargarPendientes() async {
@@ -551,6 +573,185 @@ class ControladorAdministracion extends ChangeNotifier {
         _estaProcesando = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Edita los campos de un profesional desde administracion conservando su historial.
+  Future<bool> editarProfesionalCompleto({
+    required String usuarioId,
+    String? nombre,
+    String? apellido,
+    String? especialidadId,
+    List<String>? especialidadesIds,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      await servicio.editarProfesionalCompleto(
+        usuarioId: usuarioId,
+        nombre: nombre,
+        apellido: apellido,
+        especialidadId: especialidadId,
+        especialidadesIds: especialidadesIds,
+        numeroRegistro: numeroRegistro,
+        descripcion: descripcion,
+        aniosExperiencia: aniosExperiencia,
+        telefonoContacto: telefonoContacto,
+        modalidad: modalidad,
+        direccionConsultorio: direccionConsultorio,
+        fotoUrl: fotoUrl,
+      );
+      if (_cerrado) return false;
+      _profesionales = List.unmodifiable(
+        _profesionales.map((p) {
+          if (p.idUsuario != usuarioId) return p;
+          return p.copyWith(
+            nombre: nombre?.trim().isNotEmpty == true ? nombre!.trim() : null,
+            apellido: apellido?.trim().isNotEmpty == true
+                ? apellido!.trim()
+                : null,
+            numeroRegistro: numeroRegistro?.trim().isNotEmpty == true
+                ? numeroRegistro!.trim()
+                : null,
+            descripcion: descripcion?.trim().isNotEmpty == true
+                ? descripcion!.trim()
+                : null,
+            aniosExperiencia: aniosExperiencia,
+            telefonoContacto: telefonoContacto?.trim().isNotEmpty == true
+                ? telefonoContacto!.trim()
+                : null,
+            modalidad: modalidad?.trim().isNotEmpty == true
+                ? modalidad!.trim()
+                : null,
+            direccionConsultorio:
+                direccionConsultorio?.trim().isNotEmpty == true
+                ? direccionConsultorio!.trim()
+                : null,
+            fotoUrl: fotoUrl?.trim().isNotEmpty == true
+                ? fotoUrl!.trim()
+                : null,
+          );
+        }),
+      );
+      _mensajeExito = 'Profesional actualizado correctamente.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Sube una fotografia para un profesional (variante administrativa).
+  Future<String?> subirFotoProfesionalAdmin({
+    required String usuarioIdObjetivo,
+    required Uint8List bytesImagen,
+  }) async {
+    if (_cerrado || ocupado) return null;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final url = await servicio.subirFotoProfesionalAdmin(
+        usuarioIdObjetivo: usuarioIdObjetivo,
+        bytesImagen: bytesImagen,
+      );
+      if (_cerrado) return null;
+      _mensajeExito = 'Fotografía actualizada correctamente.';
+      return url;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return null;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Actualiza la direccion y coordenadas de un profesional desde administracion.
+  Future<bool> actualizarUbicacionProfesional({
+    required String usuarioId,
+    String? direccionConsultorio,
+    double? latitud,
+    double? longitud,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      await servicio.actualizarUbicacionProfesional(
+        usuarioId: usuarioId,
+        direccionConsultorio: direccionConsultorio,
+        latitud: latitud,
+        longitud: longitud,
+      );
+      if (_cerrado) return false;
+      _profesionales = List.unmodifiable(
+        _profesionales.map((p) {
+          if (p.idUsuario != usuarioId) return p;
+          return p.copyWith(
+            direccionConsultorio:
+                direccionConsultorio?.trim().isNotEmpty == true
+                ? direccionConsultorio!.trim()
+                : null,
+          );
+        }),
+      );
+      _mensajeExito = 'Ubicación actualizada correctamente.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Consulta el historial de auditoria administrativa de un profesional.
+  Future<List<EntradaAuditoriaProfesional>>
+  obtenerHistorialAuditoriaProfesional({
+    required String usuarioId,
+    int limite = 50,
+    int offset = 0,
+  }) async {
+    try {
+      return await servicio.obtenerHistorialAuditoriaProfesional(
+        usuarioId: usuarioId,
+        limite: limite,
+        offset: offset,
+      );
+    } catch (error) {
+      throw ErrorAdministracion(ServicioAdministracion.explicarError(error));
     }
   }
 

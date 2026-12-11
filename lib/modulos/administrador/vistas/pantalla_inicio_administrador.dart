@@ -11,6 +11,9 @@ import 'package:boom/modulos/administrador/controladores/controlador_administrac
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/componentes_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/dialogo_editar_profesional.dart';
+import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.dart';
+import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
@@ -106,13 +109,17 @@ class _PantallaInicioAdministradorState
     );
     _controlador.addListener(_actualizarVista);
     if (_esAdministrador && _debeCargar) {
-      unawaited(_inicializarInicio());
-      if (_indicePestana != 0) {
-        unawaited(_cargarDatosPestana(_indicePestana));
-      }
+      unawaited(_inicializarInicioConPestanaInicial());
     }
     if (_esAdministrador && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarNotificacionesAdmin());
+    }
+  }
+
+  Future<void> _inicializarInicioConPestanaInicial() async {
+    await _inicializarInicio();
+    if (mounted && _indicePestana != 0) {
+      await _cargarDatosPestana(_indicePestana);
     }
   }
 
@@ -1824,6 +1831,31 @@ class _PantallaInicioAdministradorState
     );
   }
 
+  Future<void> _abrirDialogoEditarProfesional(
+    ProfesionalAdministracion prof,
+  ) async {
+    if (_debeCargar && _controlador.especialidades.isEmpty) {
+      await _controlador.cargarEspecialidades();
+    }
+    if (!mounted) return;
+    final actualizado = await showDialog<bool>(
+      context: context,
+      builder: (_) => DialogoEditarProfesional(
+        profesional: prof,
+        especialidadesDisponibles: _controlador.especialidades,
+        controlador: _controlador,
+      ),
+    );
+    if (actualizado == true && mounted) {
+      if (_debeCargar) {
+        unawaited(_controlador.cargarProfesionales());
+      }
+      if (widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarNotificacionesAdmin());
+      }
+    }
+  }
+
   Widget _construirPestanaProfesionales() {
     return ContenedorRecargaBloom(
       alRecargar: () => _controlador.cargarProfesionales(),
@@ -2045,6 +2077,48 @@ class _PantallaInicioAdministradorState
                                 ),
                           icon: const Icon(Icons.history_rounded, size: 17),
                           label: const Text('Historial'),
+                        ),
+                        OutlinedButton.icon(
+                          key: Key(
+                            'botonEditarProfesionalAdmin_${prof.idUsuario}',
+                          ),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _abrirDialogoEditarProfesional(prof),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(96, 38),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          label: const Text('Editar'),
+                        ),
+                        TextButton.icon(
+                          key: Key(
+                            'botonVistaPreviaProfesionalAdmin_${prof.idUsuario}',
+                          ),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => DialogoVistaPreviaPaciente.mostrar(
+                                  context,
+                                  profesional: prof,
+                                  controlador: _controlador,
+                                  servicio: widget.servicioAdministracion,
+                                ),
+                          icon: const Icon(Icons.visibility_outlined, size: 17),
+                          label: const Text('Vista previa'),
+                        ),
+                        TextButton.icon(
+                          key: Key(
+                            'botonAuditoriaProfesionalAdmin_${prof.idUsuario}',
+                          ),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => DialogoHistorialAuditoria.mostrar(
+                                  context,
+                                  profesional: prof,
+                                  controlador: _controlador,
+                                ),
+                          icon: const Icon(Icons.fact_check_outlined, size: 17),
+                          label: const Text('Auditoría'),
                         ),
                       ],
                     ),
