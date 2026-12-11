@@ -115,7 +115,25 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
   }
 
-  Future<void> _abrirRevisionAdelanto(String idCita) async {
+  ResumenCitaParaHistorial _construirResumenCitaProfesional(
+    CitaProfesional cita,
+  ) {
+    return ResumenCitaParaHistorial(
+      nombrePersona: cita.nombrePaciente,
+      rolPersona: 'Paciente',
+      fechaLegible: cita.fechaLegible,
+      rangoHorario:
+          '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
+      modalidad: cita.modalidadProfesional,
+      fechaSolicitudUtc: cita.fechaSolicitud,
+    );
+  }
+
+  Future<void> _abrirRevisionAdelanto(
+    String idCita, {
+    bool? permiteCancelarReserva,
+    ResumenCitaParaHistorial? resumenCita,
+  }) async {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -123,6 +141,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           idCita: idCita,
           esProfesional: true,
           servicio: widget.servicioAdelantos,
+          permiteCancelarReserva: permiteCancelarReserva,
+          resumenCita: resumenCita,
           alActualizar: () {
             unawaited(_recargarTodo());
             widget.alCambiarCitas?.call();
@@ -1626,6 +1646,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             const SizedBox(height: 10),
             _construirBloqueAdelantoProfesional(
               _adelantosPorCita[cita.idCita]!,
+              permiteCancelarReserva: permiteCancelarAun,
+              resumenCita: _construirResumenCitaProfesional(cita),
             ),
           ],
           if (cita.esPendiente ||
@@ -1727,15 +1749,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 iconoBoton: permiteCancelarAun
                     ? Icons.event_busy_outlined
                     : Icons.history_rounded,
-                resumenCita: ResumenCitaParaHistorial(
-                  nombrePersona: cita.nombrePaciente,
-                  rolPersona: 'Paciente',
-                  fechaLegible: cita.fechaLegible,
-                  rangoHorario:
-                      '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
-                  modalidad: cita.modalidadProfesional,
-                  fechaSolicitudUtc: cita.fechaSolicitud,
-                ),
+                resumenCita: _construirResumenCitaProfesional(cita),
                 alActualizar: () {
                   if (mounted) {
                     unawaited(_recargarTodo());
@@ -1785,7 +1799,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     );
   }
 
-  Widget _construirBloqueAdelantoProfesional(ResumenAdelantoCita adelanto) {
+  Widget _construirBloqueAdelantoProfesional(
+    ResumenAdelantoCita adelanto, {
+    required bool permiteCancelarReserva,
+    required ResumenCitaParaHistorial resumenCita,
+  }) {
     return Container(
       key: Key('bloqueAdelantoProfesional_${adelanto.idCita}'),
       padding: const EdgeInsets.all(12),
@@ -1843,7 +1861,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: Key('botonRevisarAdelantoProfesional_${adelanto.idCita}'),
-              onPressed: () => _abrirRevisionAdelanto(adelanto.idCita),
+              onPressed: () => _abrirRevisionAdelanto(
+                adelanto.idCita,
+                permiteCancelarReserva: permiteCancelarReserva,
+                resumenCita: resumenCita,
+              ),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 36),
                 padding: const EdgeInsets.symmetric(

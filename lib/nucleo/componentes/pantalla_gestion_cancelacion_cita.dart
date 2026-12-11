@@ -8,6 +8,10 @@ import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
+/// Modos de presentacion disponibles para la pantalla de gestion de reserva.
+enum ModoGestionReserva { completo, historial, cancelar }
+
+/// Boton reutilizable para abrir historial o cancelacion segun el modo indicado.
 class BotonGestionCancelacion extends StatelessWidget {
   const BotonGestionCancelacion({
     super.key,
@@ -18,6 +22,9 @@ class BotonGestionCancelacion extends StatelessWidget {
     this.iconoBoton,
     this.resumenCita,
     this.rellenoSuperior = 6.0,
+    this.modo = ModoGestionReserva.completo,
+    this.colorContenido,
+    this.claveBoton,
   });
 
   final String idCita;
@@ -27,15 +34,19 @@ class BotonGestionCancelacion extends StatelessWidget {
   final IconData? iconoBoton;
   final ResumenCitaParaHistorial? resumenCita;
   final double rellenoSuperior;
+  final ModoGestionReserva modo;
+  final Color? colorContenido;
+  final Key? claveBoton;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(top: rellenoSuperior),
       child: TextButton.icon(
-        key: Key('gestionCancelacion_$idCita'),
+        key: claveBoton ?? Key('gestionCancelacion_$idCita'),
         style: TextButton.styleFrom(
-          foregroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          foregroundColor:
+              colorContenido ?? TemaPsicobloom.colorPrincipalOscuro,
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -56,6 +67,7 @@ class BotonGestionCancelacion extends StatelessWidget {
               builder: (_) => PantallaGestionCancelacionCita(
                 idCita: idCita,
                 resumenCita: resumenCita,
+                modo: modo,
                 servicio: ServicioCancelacionesCitas(
                   ejecutorRpc: servicioAdelantos.ejecutorRpc,
                   lectorUsuarioActualId:
@@ -64,8 +76,85 @@ class BotonGestionCancelacion extends StatelessWidget {
               ),
             ),
           );
-          alActualizar();
+          if (modo != ModoGestionReserva.historial) {
+            alActualizar();
+          }
         },
+      ),
+    );
+  }
+}
+
+/// Muestra de forma separada el acceso al historial y, cuando aplica, a la cancelacion.
+class AccionesHistorialYCancelacion extends StatelessWidget {
+  const AccionesHistorialYCancelacion({
+    super.key,
+    required this.idCita,
+    required this.servicioAdelantos,
+    required this.alActualizar,
+    required this.permiteCancelar,
+    this.resumenCita,
+    this.rellenoSuperior = 6.0,
+    this.claveVerHistorial,
+    this.claveCancelarCita,
+    this.etiquetaHistorial = 'Ver historial',
+    this.modoHistorial = ModoGestionReserva.historial,
+  });
+
+  final String idCita;
+  final ServicioAdelantosCitas servicioAdelantos;
+  final VoidCallback alActualizar;
+  final bool permiteCancelar;
+  final ResumenCitaParaHistorial? resumenCita;
+  final double rellenoSuperior;
+  final Key? claveVerHistorial;
+  final Key? claveCancelarCita;
+  final String etiquetaHistorial;
+  final ModoGestionReserva modoHistorial;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: rellenoSuperior),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(
+            hint: 'Abre el historial de la reserva sin modificarla',
+            child: BotonGestionCancelacion(
+              claveBoton:
+                  claveVerHistorial ?? Key('botonVerHistorialCita_$idCita'),
+              idCita: idCita,
+              servicioAdelantos: servicioAdelantos,
+              alActualizar: alActualizar,
+              etiquetaBoton: etiquetaHistorial,
+              iconoBoton: Icons.history_rounded,
+              modo: modoHistorial,
+              colorContenido: TemaPsicobloom.colorPrincipalOscuro,
+              rellenoSuperior: 0,
+              resumenCita: resumenCita,
+            ),
+          ),
+          if (permiteCancelar)
+            Semantics(
+              hint: 'Abre el formulario para cancelar esta cita',
+              child: BotonGestionCancelacion(
+                claveBoton:
+                    claveCancelarCita ?? Key('botonCancelarCita_$idCita'),
+                idCita: idCita,
+                servicioAdelantos: servicioAdelantos,
+                alActualizar: alActualizar,
+                etiquetaBoton: 'Cancelar cita',
+                iconoBoton: Icons.event_busy_outlined,
+                modo: ModoGestionReserva.cancelar,
+                colorContenido: TemaPsicobloom.colorError,
+                rellenoSuperior: 0,
+                resumenCita: resumenCita,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -77,11 +166,13 @@ class PantallaGestionCancelacionCita extends StatefulWidget {
     required this.idCita,
     this.servicio = const ServicioCancelacionesCitas(),
     this.resumenCita,
+    this.modo = ModoGestionReserva.completo,
   });
 
   final String idCita;
   final ServicioCancelacionesCitas servicio;
   final ResumenCitaParaHistorial? resumenCita;
+  final ModoGestionReserva modo;
 
   @override
   State<PantallaGestionCancelacionCita> createState() =>
@@ -407,9 +498,17 @@ class _PantallaGestionCancelacionCitaState
   @override
   Widget build(BuildContext context) {
     final g = _gestion;
-    final tituloPantalla = (g != null && !g.puedeCancelar && !g.estaCancelada)
-        ? 'Historial de la reserva'
-        : 'Cancelación y devolución';
+    final String tituloPantalla;
+    switch (widget.modo) {
+      case ModoGestionReserva.historial:
+        tituloPantalla = 'Historial de la reserva';
+      case ModoGestionReserva.cancelar:
+        tituloPantalla = 'Cancelar cita';
+      case ModoGestionReserva.completo:
+        tituloPantalla = (g != null && !g.puedeCancelar && !g.estaCancelada)
+            ? 'Historial de la reserva'
+            : 'Cancelación y devolución';
+    }
 
     return Scaffold(
       backgroundColor: TemaPsicobloom.colorFondo,
@@ -452,33 +551,140 @@ class _PantallaGestionCancelacionCitaState
                     _construirBannerMensaje(_aviso!, esError: false),
                     const SizedBox(height: 12),
                   ],
-                  if (g != null) ...[
-                    _construirTarjetaResumenEconomicoYCita(g),
-                    if (g.puedeCancelar) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaFormularioCancelacion(g),
-                    ],
-                    if (g.puedeRevisarPago) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaRevisionBancaria(),
-                    ],
-                    if (g.puedeRegistrarDevolucion) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaRegistroDevolucion(),
-                    ],
-                    const SizedBox(height: 14),
-                    _construirTarjetaHistorialCronologico(g),
-                    if (g.rutaComprobante != null) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaComprobanteDevolucion(),
-                    ],
-                  ],
+                  if (g != null) ..._construirContenidoSegunModo(g),
                 ],
                 const SizedBox(height: 24),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  List<Widget> _construirContenidoSegunModo(GestionCancelacionCita g) {
+    switch (widget.modo) {
+      case ModoGestionReserva.historial:
+        return [
+          _construirTarjetaResumenEconomicoYCita(g),
+          const SizedBox(height: 14),
+          _construirTarjetaHistorialCronologico(g),
+          if (g.rutaComprobante != null) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaComprobanteDevolucion(),
+          ],
+        ];
+      case ModoGestionReserva.cancelar:
+        return [
+          _construirTarjetaResumenEconomicoYCita(g),
+          const SizedBox(height: 14),
+          if (g.puedeCancelar)
+            _construirTarjetaFormularioCancelacion(g)
+          else
+            _construirTarjetaCancelacionNoDisponible(g),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('botonVerHistorialDesdeCancelar'),
+              style: TextButton.styleFrom(
+                foregroundColor: TemaPsicobloom.colorPrincipalOscuro,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              ),
+              onPressed: _ocupada ? null : _abrirSoloHistorial,
+              icon: const Icon(Icons.history_rounded, size: 18),
+              label: const Text(
+                'Ver historial de la reserva',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ];
+      case ModoGestionReserva.completo:
+        return [
+          _construirTarjetaResumenEconomicoYCita(g),
+          if (g.puedeCancelar) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaFormularioCancelacion(g),
+          ],
+          if (g.puedeRevisarPago) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaRevisionBancaria(),
+          ],
+          if (g.puedeRegistrarDevolucion) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaRegistroDevolucion(),
+          ],
+          const SizedBox(height: 14),
+          _construirTarjetaHistorialCronologico(g),
+          if (g.rutaComprobante != null) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaComprobanteDevolucion(),
+          ],
+        ];
+    }
+  }
+
+  Future<void> _abrirSoloHistorial() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaGestionCancelacionCita(
+          idCita: widget.idCita,
+          resumenCita: widget.resumenCita,
+          servicio: widget.servicio,
+          modo: ModoGestionReserva.historial,
+        ),
+      ),
+    );
+  }
+
+  Widget _construirTarjetaCancelacionNoDisponible(GestionCancelacionCita g) {
+    final yaCancelada = g.estaCancelada;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            yaCancelada ? Icons.check_circle_outline : Icons.info_outline,
+            color: yaCancelada
+                ? TemaPsicobloom.colorExito
+                : TemaPsicobloom.colorInformacion,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  yaCancelada ? 'Cita cancelada' : 'Cancelación no disponible',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: TemaPsicobloom.colorTexto,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  yaCancelada
+                      ? 'Esta reserva ya se encuentra cancelada. Puedes revisar los movimientos registrados en su historial.'
+                      : 'Esta reserva ya no admite cancelación desde aquí. Puedes consultar su historial completo.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -538,6 +539,341 @@ void main() {
         ),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'ModoGestionReserva.historial muestra solo lectura sin formulario ni mutaciones',
+    (tester) async {
+      var escrituras = 0;
+      final servicio = ServicioCancelacionesCitas(
+        lectorUsuarioActualId: () => 'paciente',
+        ejecutorRpc: (nombre, {parametros}) async {
+          if (nombre != 'obtener_gestion_cancelacion') {
+            escrituras++;
+          }
+          return datos(
+            cancelada: false,
+            pago: 'recibido',
+            devolucion: 'no_aplica',
+            criterio: true,
+            rol: 'paciente',
+          );
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PantallaGestionCancelacionCita(
+            idCita: 'cita-modo-historial',
+            servicio: servicio,
+            modo: ModoGestionReserva.historial,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Historial de la reserva'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('seccionHistorialGestionCita')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.byKey(const Key('seccionHistorialGestionCita')),
+        findsOneWidget,
+      );
+      expect(find.text('Revisar y cancelar cita'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(escrituras, 0);
+    },
+  );
+
+  testWidgets(
+    'ModoGestionReserva.cancelar oculta cronologia inline y ofrece enlace secundario al historial',
+    (tester) async {
+      var escrituras = 0;
+      final servicio = ServicioCancelacionesCitas(
+        lectorUsuarioActualId: () => 'paciente',
+        ejecutorRpc: (nombre, {parametros}) async {
+          if (nombre != 'obtener_gestion_cancelacion') {
+            escrituras++;
+          }
+          return datos(
+            cancelada: false,
+            pago: 'no_reportado',
+            devolucion: 'no_aplica',
+            criterio: true,
+            rol: 'paciente',
+          );
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PantallaGestionCancelacionCita(
+            idCita: 'cita-modo-cancelar',
+            servicio: servicio,
+            modo: ModoGestionReserva.cancelar,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelar cita'), findsOneWidget);
+      expect(find.text('Revisar y cancelar cita'), findsOneWidget);
+      expect(
+        find.byKey(const Key('seccionHistorialGestionCita')),
+        findsNothing,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('botonVerHistorialDesdeCancelar')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.byKey(const Key('botonVerHistorialDesdeCancelar')),
+        findsOneWidget,
+      );
+      expect(escrituras, 0);
+
+      await tester.tap(find.byKey(const Key('botonVerHistorialDesdeCancelar')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Historial de la reserva'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('seccionHistorialGestionCita')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.byKey(const Key('seccionHistorialGestionCita')),
+        findsOneWidget,
+      );
+      expect(escrituras, 0);
+    },
+  );
+
+  testWidgets(
+    'HojaDetalleAdelantoCita separa Ver historial y Cancelar cita segun datos autorizados de la reserva y nunca por inferencia del adelanto',
+    (tester) async {
+      var estadoAdelantoActual = 'pendiente_adelanto';
+      var puedeCancelarReserva = true;
+      var estadoCitaReserva = 'confirmada';
+      var fallarGestionReserva = false;
+      final servicio = ServicioAdelantosCitas(
+        lectorUsuarioActualId: () => 'paciente',
+        generadorUrlTemporal: (bucket, rutaObjeto) async => null,
+        ejecutorRpc: (nombre, {parametros}) async {
+          if (nombre == 'obtener_detalle_adelanto_cita') {
+            return <String, dynamic>{
+              'id_cita': 'cita-detalle-1',
+              'estado_adelanto': estadoAdelantoActual,
+              'moneda': 'USD',
+              'precio_consulta': '30.00',
+              'monto_adelanto': '10.00',
+              'saldo_despues_adelanto': '20.00',
+              'condiciones_aceptadas': 'Plazo de 24h antes de la cita.',
+              'banco_beneficiario': 'Banco Pichincha',
+              'titular_beneficiario': 'Dra. Elena Viteri',
+            };
+          }
+          if (nombre == 'obtener_gestion_cancelacion') {
+            if (fallarGestionReserva) {
+              throw const ErrorAdelantoCita('Sin datos autorizados de reserva');
+            }
+            return <String, dynamic>{
+              ...datos(
+                cancelada: estadoAdelantoActual == 'cancelado',
+                pago: estadoAdelantoActual == 'verificado'
+                    ? 'recibido'
+                    : 'no_reportado',
+                devolucion: 'no_aplica',
+                criterio: true,
+                rol: 'paciente',
+              ),
+              'id_cita': 'cita-detalle-1',
+              'estado_cita': estadoCitaReserva,
+              'puede_cancelar': puedeCancelarReserva,
+            };
+          }
+          throw StateError('RPC inesperada: $nombre');
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HojaDetalleAdelantoCita(
+              key: const ValueKey('adelanto-pendiente'),
+              idCita: 'cita-detalle-1',
+              esProfesional: false,
+              servicio: servicio,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelación e historial'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('botonCancelarCitaAdelanto_cita-detalle-1')),
+        findsOneWidget,
+      );
+
+      // Si faltan datos autorizados de la reserva, no se habilita Cancelar cita
+      // aunque el estado del adelanto sea pendiente_adelanto o verificado.
+      fallarGestionReserva = true;
+      estadoAdelantoActual = 'verificado';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HojaDetalleAdelantoCita(
+              key: const ValueKey('adelanto-sin-datos-reserva'),
+              idCita: 'cita-detalle-1',
+              esProfesional: false,
+              servicio: servicio,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('botonCancelarCitaAdelanto_cita-detalle-1')),
+        findsNothing,
+      );
+
+      fallarGestionReserva = false;
+      puedeCancelarReserva = false;
+      for (final caso in <(String, String)>[
+        ('cancelado', 'cancelada'),
+        ('vencido_sin_pago', 'pendiente'),
+      ]) {
+        estadoAdelantoActual = caso.$1;
+        estadoCitaReserva = caso.$2;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: HojaDetalleAdelantoCita(
+                key: ValueKey('adelanto-${caso.$1}'),
+                idCita: 'cita-detalle-1',
+                esProfesional: false,
+                servicio: servicio,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(
+          find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonCancelarCitaAdelanto_cita-detalle-1')),
+          findsNothing,
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'HojaDetalleAdelantoCita conserva el acceso del profesional a revision de pagos y devoluciones',
+    (tester) async {
+      final servicio = ServicioAdelantosCitas(
+        lectorUsuarioActualId: () => 'profesional',
+        generadorUrlTemporal: (bucket, rutaObjeto) async => null,
+        ejecutorRpc: (nombre, {parametros}) async {
+          if (nombre == 'obtener_detalle_adelanto_cita') {
+            return <String, dynamic>{
+              'id_cita': 'cita-prof-dev',
+              'estado_adelanto': 'cancelado',
+              'moneda': 'USD',
+              'precio_consulta': '30.00',
+              'monto_adelanto': '10.00',
+              'saldo_despues_adelanto': '20.00',
+              'condiciones_aceptadas': 'Plazo de 24h antes de la cita.',
+              'banco_beneficiario': 'Banco Pichincha',
+              'titular_beneficiario': 'Dra. Elena Viteri',
+            };
+          }
+          if (nombre == 'obtener_gestion_cancelacion') {
+            return <String, dynamic>{
+              ...datos(
+                cancelada: true,
+                pago: 'pendiente_verificacion',
+                devolucion: 'pendiente_verificacion',
+                criterio: true,
+                rol: 'profesional',
+              ),
+              'id_cita': 'cita-prof-dev',
+              'puede_revisar_pago': true,
+              'puede_registrar_devolucion': false,
+            };
+          }
+          throw StateError('RPC inesperada: $nombre');
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HojaDetalleAdelantoCita(
+              idCita: 'cita-prof-dev',
+              esProfesional: true,
+              servicio: servicio,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-prof-dev')),
+        200,
+        scrollable: find.byType(Scrollable).first, // modificado
+      );
+      expect(find.text('Historial y devolución'), findsOneWidget);
+      expect(
+        find.byKey(const Key('botonCancelarCitaAdelanto_cita-prof-dev')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-prof-dev')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelación y devolución'), findsOneWidget);
+      await tester.scrollUntilVisible(
+  find.text('Ingreso recibido'),
+  200,
+  scrollable: find.byType(Scrollable).first,
+);
+expect(find.text('Ingreso recibido'), findsOneWidget);
     },
   );
 }
