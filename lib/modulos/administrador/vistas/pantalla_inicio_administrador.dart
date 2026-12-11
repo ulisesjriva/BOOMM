@@ -109,13 +109,17 @@ class _PantallaInicioAdministradorState
     );
     _controlador.addListener(_actualizarVista);
     if (_esAdministrador && _debeCargar) {
-      unawaited(_inicializarInicio());
-      if (_indicePestana != 0) {
-        unawaited(_cargarDatosPestana(_indicePestana));
-      }
+      unawaited(_inicializarInicioConPestanaInicial());
     }
     if (_esAdministrador && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarNotificacionesAdmin());
+    }
+  }
+
+  Future<void> _inicializarInicioConPestanaInicial() async {
+    await _inicializarInicio();
+    if (mounted && _indicePestana != 0) {
+      await _cargarDatosPestana(_indicePestana);
     }
   }
 
@@ -1614,6 +1618,31 @@ class _PantallaInicioAdministradorState
     );
   }
 
+  Future<void> _abrirDialogoEditarProfesional(
+    ProfesionalAdministracion prof,
+  ) async {
+    if (_debeCargar && _controlador.especialidades.isEmpty) {
+      await _controlador.cargarEspecialidades();
+    }
+    if (!mounted) return;
+    final actualizado = await showDialog<bool>(
+      context: context,
+      builder: (_) => DialogoEditarProfesional(
+        profesional: prof,
+        especialidadesDisponibles: _controlador.especialidades,
+        controlador: _controlador,
+      ),
+    );
+    if (actualizado == true && mounted) {
+      if (_debeCargar) {
+        unawaited(_controlador.cargarProfesionales());
+      }
+      if (widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarNotificacionesAdmin());
+      }
+    }
+  }
+
   Widget _construirPestanaProfesionales() {
     return ContenedorRecargaBloom(
       alRecargar: () => _controlador.cargarProfesionales(),
@@ -1805,34 +1834,6 @@ class _PantallaInicioAdministradorState
         ),
       ],
     );
-  }
-
-  Future<void> _abrirDialogoEditarProfesional(
-    ProfesionalAdministracion profesional,
-  ) async {
-    try {
-      final guardado = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => DialogoEditarProfesional(
-          profesional: profesional,
-          especialidadesDisponibles: _controlador.especialidades,
-          controlador: _controlador,
-        ),
-      );
-
-      if (guardado == true && mounted) {
-        // El controlador ya recarga la lista internamente
-        setState(() {});
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al abrir editor: $e'),
-          backgroundColor: TemaPsicobloom.colorError,
-        ),
-      );
-    }
   }
 
   Widget _construirPestanaEspecialidades() {
@@ -2574,7 +2575,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
               children: [
                 // Botón EDITAR (siempre visible para admin)
                 OutlinedButton.icon(
-                  key: Key('botonEditarProf_${profesional.idUsuario}'),
+                  key: Key(
+                    'botonEditarProfesionalAdmin_${profesional.idUsuario}',
+                  ),
                   onPressed: controlador.ocupado ? null : onEditar,
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text('Editar datos'),
@@ -2651,7 +2654,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
 
                 // Botón historial de auditoría
                 OutlinedButton.icon(
-                  key: Key('botonHistorialProf_${profesional.idUsuario}'),
+                  key: Key(
+                    'botonAuditoriaProfesionalAdmin_${profesional.idUsuario}',
+                  ),
                   onPressed: controlador.ocupado
                       ? null
                       : () => DialogoHistorialAuditoria.mostrar(
@@ -2670,7 +2675,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
 
                 // Botón vista previa (ver como paciente)
                 OutlinedButton.icon(
-                  key: Key('botonVistaPreviaProf_${profesional.idUsuario}'),
+                  key: Key(
+                    'botonVistaPreviaProfesionalAdmin_${profesional.idUsuario}',
+                  ),
                   onPressed: controlador.ocupado
                       ? null
                       : () => DialogoVistaPreviaPaciente.mostrar(

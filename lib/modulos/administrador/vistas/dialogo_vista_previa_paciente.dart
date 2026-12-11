@@ -39,10 +39,12 @@ class DialogoVistaPreviaPaciente extends StatefulWidget {
   }
 
   @override
-  State<DialogoVistaPreviaPaciente> createState() => _DialogoVistaPreviaPacienteState();
+  State<DialogoVistaPreviaPaciente> createState() =>
+      _DialogoVistaPreviaPacienteState();
 }
 
-class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente> {
+class _DialogoVistaPreviaPacienteState
+    extends State<DialogoVistaPreviaPaciente> {
   Profesional? _perfilPublico;
   bool _cargando = true;
   String? _error;
@@ -56,7 +58,9 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
   Future<void> _cargarPerfilPublico() async {
     try {
       // Usar la RPC del directorio completo para obtener el perfil público
-      final respuesta = await widget.servicio.listarProfesionales(estado: 'aprobado');
+      final respuesta = await widget.servicio.listarProfesionales(
+        estado: 'aprobado',
+      );
       if (!mounted) return;
 
       // Buscar el profesional específico por ID
@@ -68,7 +72,8 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
       // Convertir a modelo Profesional (vista pública)
       final mapa = {
         'id': widget.profesional.idUsuario,
-        'id_profesional': widget.profesional.idProfesional ?? widget.profesional.idUsuario,
+        'id_profesional':
+            widget.profesional.idProfesional ?? widget.profesional.idUsuario,
         'nombre': widget.profesional.nombre,
         'apellido': widget.profesional.apellido,
         'especialidad': encontrado.especialidad,
@@ -105,10 +110,7 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
       backgroundColor: TemaPsicobloom.colorSuperficie,
       title: Row(
         children: [
-          Icon(
-            Icons.visibility_outlined,
-            color: TemaPsicobloom.colorPrincipal,
-          ),
+          Icon(Icons.visibility_outlined, color: TemaPsicobloom.colorPrincipal),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
@@ -139,32 +141,30 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
         child: _cargando
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.error_outline_rounded,
-                            size: 48,
-                            color: TemaPsicobloom.colorError,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: TemaPsicobloom.colorError,
-                            ),
-                          ),
-                        ],
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 48,
+                        color: TemaPsicobloom.colorError,
                       ),
-                    ),
-                  )
-                : _perfilPublico == null
-                    ? const Center(child: Text('Perfil no disponible'))
-                    : _buildPerfilPublico(_perfilPublico!),
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: TemaPsicobloom.colorError),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : _perfilPublico == null
+            ? const Center(child: Text('Perfil no disponible'))
+            : _buildPerfilPublico(_perfilPublico!),
       ),
       actions: [
         TextButton(
@@ -197,7 +197,10 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
                   height: 72,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: TemaPsicobloom.colorBorde, width: 2),
+                    border: Border.all(
+                      color: TemaPsicobloom.colorBorde,
+                      width: 2,
+                    ),
                   ),
                   child: ClipOval(
                     child: prof.fotoUrl != null && prof.fotoUrl!.isNotEmpty
@@ -206,7 +209,8 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
                             width: 72,
                             height: 72,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _avatarPlaceholder(prof.nombre),
+                            errorBuilder: (_, _, _) =>
+                                _avatarPlaceholder(prof.nombre),
                           )
                         : _avatarPlaceholder(prof.nombre),
                   ),
@@ -268,8 +272,8 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
                   icono: prof.modalidad == 'Virtual'
                       ? Icons.videocam_outlined
                       : prof.modalidad == 'Híbrido'
-                          ? Icons.devices_outlined
-                          : Icons.location_on_outlined,
+                      ? Icons.devices_outlined
+                      : Icons.location_on_outlined,
                   etiqueta: prof.modalidad,
                   color: TemaPsicobloom.colorSecundario,
                 ),
@@ -281,7 +285,10 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
 
           // --- UBICACIÓN Y MAPA ---
           if (prof.direccionConsultorio.isNotEmpty) ...[
-            _buildSeccionTitulo('Ubicación del consultorio', Icons.location_on_outlined),
+            _buildSeccionTitulo(
+              'Ubicación del consultorio',
+              Icons.location_on_outlined,
+            ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
@@ -388,7 +395,9 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
             decoration: BoxDecoration(
               color: TemaPsicobloom.colorLavanda,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.5)),
+              border: Border.all(
+                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.5),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -416,9 +425,13 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondoInformacion.withValues(alpha: 0.3),
+              color: TemaPsicobloom.colorFondoInformacion.withValues(
+                alpha: 0.3,
+              ),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: TemaPsicobloom.colorInformacion.withValues(alpha: 0.5)),
+              border: Border.all(
+                color: TemaPsicobloom.colorInformacion.withValues(alpha: 0.5),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,7 +461,11 @@ class _DialogoVistaPreviaPacienteState extends State<DialogoVistaPreviaPaciente>
   }
 
   Widget _avatarPlaceholder(String nombre) {
-    final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final partes = nombre
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     String iniciales = 'U';
     if (partes.isNotEmpty) {
       if (partes.length == 1) {

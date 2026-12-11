@@ -1,39 +1,54 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:http/http.dart' as http;
 
 import 'package:boom/nucleo/componentes/mapa_geoapify.dart';
+import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
-/// Bottom-sheet para seleccionar ubicación en mapa interactivo.
-/// Devuelve la coordenada seleccionada (LatLng) y opcionalmente la dirección.
+/// Resultado de la seleccion de ubicacion en el mapa administrativo.
+class ResultadoUbicacion {
+  final LatLng coordenadas;
+  final String? direccion;
+
+  const ResultadoUbicacion({required this.coordenadas, this.direccion});
+}
+
+/// Hoja modal para buscar y ajustar la ubicacion de un consultorio mediante
+/// [ServicioGeoapify] (Edge Function `geoapify`, sin llamadas directas a
+/// proveedores externos desde Flutter).
 class SelectorUbicacionMapa extends StatefulWidget {
   final LatLng? ubicacionInicial;
   final String? direccionInicial;
+  final ServicioGeoapify servicioGeoapify;
+  final TileProvider? proveedorTeselas;
 
   const SelectorUbicacionMapa({
     super.key,
     this.ubicacionInicial,
     this.direccionInicial,
+    this.servicioGeoapify = const ServicioGeoapify(),
+    this.proveedorTeselas,
   });
 
-  /// Abre el bottom-sheet y retorna la ubicación seleccionada.
+  /// Abre la hoja modal y retorna las coordenadas y direccion seleccionadas.
   static Future<ResultadoUbicacion?> mostrar(
     BuildContext context, {
     LatLng? ubicacionInicial,
     String? direccionInicial,
+    ServicioGeoapify servicioGeoapify = const ServicioGeoapify(),
+    TileProvider? proveedorTeselas,
   }) {
     return showModalBottomSheet<ResultadoUbicacion>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => SelectorUbicacionMapa(
+      builder: (_) => SelectorUbicacionMapa(
         ubicacionInicial: ubicacionInicial,
         direccionInicial: direccionInicial,
+        servicioGeoapify: servicioGeoapify,
+        proveedorTeselas: proveedorTeselas,
       ),
     );
   }
@@ -42,311 +57,339 @@ class SelectorUbicacionMapa extends StatefulWidget {
   State<SelectorUbicacionMapa> createState() => _SelectorUbicacionMapaState();
 }
 
-/// Resultado de la selección de ubicación en el mapa.
-class ResultadoUbicacion {
-  final LatLng coordenadas;
-  final String? direccion;
-
-  const ResultadoUbicacion({
-    required this.coordenadas,
-    this.direccion,
-  });
-}
-
 class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
+  static const LatLng _centroRiobamba = LatLng(-1.6714, -78.6527);
+
+  late final TextEditingController _controladorBusqueda;
   late LatLng _ubicacionActual;
   String? _direccionActual;
-  bool _cargandoDireccion = false;
-  bool _mapaListo = false;
-  final _controladorMapa = MapController();
+  bool _buscandoDireccion = false;
+  String? _errorBusqueda;
+  List<DireccionGeoapify> _sugerencias = const <DireccionGeoapify>[];
 
   @override
   void initState() {
     super.initState();
-    // Default a Riobamba, Ecuador si no hay ubicación inicial
-    _ubicacionActual = widget.ubicacionInicial ?? const LatLng(-1.6714, -78.6527);
-    _direccionActual = widget.direccionInicial;
+    _ubicacionActual = widget.ubicacionInicial ?? _centroRiobamba;
+    _direccionActual = widget.direccionInicial?.trim().isNotEmpty == true
+        ? widget.direccionInicial!.trim()
+        : null;
+    _controladorBusqueda = TextEditingController(text: _direccionActual ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controladorBusqueda.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buscarDireccion() async {
+    final consulta = _controladorBusqueda.text.trim();
+    if (consulta.length < 4) {
+      setState(() {
+        _errorBusqueda = 'Escribe al menos 4 caracteres para buscar.';
+        _sugerencias = const <DireccionGeoapify>[];
+      });
+      return;
+    }
+
+    setState(() {
+      _buscandoDireccion = true;
+      _errorBusqueda = null;
+    });
+
+    try {
+      final resultados = await widget.servicioGeoapify.buscarDireccion(
+        consulta,
+      );
+      if (!mounted) return;
+      setState(() {
+        _sugerencias = resultados;
+        if (resultados.isEmpty) {
+          _errorBusqueda = 'No se encontraron coincidencias en Riobamba. Intenta otra referencia o toca el mapa.';
+        }
+      });
+    } on ErrorGeoapify catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorBusqueda = error.mensaje;
+        _sugerencias = const <DireccionGeoapify>[];
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorBusqueda = 'No se pudo consultar la dirección en este momento.';
+        _sugerencias = const <DireccionGeoapify>[];
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _buscandoDireccion = false);
+      }
+    }
+  }
+
+  void _seleccionarSugerencia(DireccionGeoapify sugerencia) {
+    setState(() {
+      _ubicacionActual = LatLng(sugerencia.latitud, sugerencia.longitud);
+      _direccionActual = sugerencia.direccion;
+      _controladorBusqueda.text = sugerencia.direccion;
+      _sugerencias = const <DireccionGeoapify>[];
+      _errorBusqueda = null;
+    });
   }
 
   void _alTocarMapa(LatLng punto) {
-    if (!_mapaListo) return;
     setState(() {
       _ubicacionActual = punto;
-      _direccionActual = null;
-      _cargandoDireccion = true;
+      _sugerencias = const <DireccionGeoapify>[];
+      _errorBusqueda = null;
     });
-    _obtenerDireccionDesdeCoordenadas(punto);
-    _controladorMapa.move(punto, 17);
   }
 
-  Future<void> _obtenerDireccionDesdeCoordenadas(LatLng punto) async {
-    // Usar Nominatim (OpenStreetMap) para reverse geocoding gratuito
-    try {
-      final uri = Uri.https(
-        'nominatim.openstreetmap.org',
-        '/reverse',
-        {
-          'lat': punto.latitude.toString(),
-          'lon': punto.longitude.toString(),
-          'format': 'json',
-          'addressdetails': '1',
-          'accept-language': 'es',
-        },
-      );
-      final respuesta = await http.get(uri);
-      final datos = jsonDecode(respuesta.body);
-      if (mounted) {
-        setState(() {
-          _direccionActual = datos['display_name'] as String?;
-          _cargandoDireccion = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _cargandoDireccion = false);
-      }
-    }
+  void _confirmarUbicacion() {
+    final direccionEscrita = _controladorBusqueda.text.trim();
+    final direccionFinal = (_direccionActual?.trim().isNotEmpty ?? false)
+        ? _direccionActual!.trim()
+        : (direccionEscrita.isNotEmpty ? direccionEscrita : null);
+    Navigator.of(context).pop(
+      ResultadoUbicacion(
+        coordenadas: _ubicacionActual,
+        direccion: direccionFinal,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final alturaPantalla = MediaQuery.of(context).size.height;
-    final alturaBottomSheet = alturaPantalla * 0.85;
+    final alturaModal = alturaPantalla * 0.86;
 
-    return Container(
-      height: alturaBottomSheet,
-      decoration: const BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        children: [
-          // --- BARRA DE ARRASTRE ---
-          Container(
-            margin: const EdgeInsets.only(top: 12),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorBorde,
-              borderRadius: BorderRadius.circular(2),
+    return Material(
+      key: const Key('selectorUbicacionMapaAdmin'),
+      color: TemaPsicobloom.colorSuperficie,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: alturaModal,
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorBorde,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-
-          // --- CABECERA ---
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.map_outlined,
-                  color: TemaPsicobloom.colorPrincipal,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Seleccionar ubicación',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
-                        ),
-                      ),
-                      Text(
-                        'Toca en el mapa para elegir el consultorio',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
-                        ),
-                      ),
-                    ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_rounded,
+                    color: TemaPsicobloom.colorPrincipal,
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Cerrar',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          ),
-
-          // --- MAPA ---
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: MapaGeoapify(
-                  centro: _ubicacionActual,
-                  marcadores: [
-                    Marker(
-                      point: _ubicacionActual,
-                      width: 48,
-                      height: 48,
-                      child: Icon(
-                        Icons.location_on_rounded,
-                        color: TemaPsicobloom.colorError,
-                        size: 40,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            offset: const Offset(0, 2),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  alTocar: _alTocarMapa,
-                  altura: double.infinity,
-                  onMapReady: () => setState(() => _mapaListo = true),
-                ),
-              ),
-            ),
-          ),
-
-          // --- INFO DE UBICACIÓN SELECCIONADA ---
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondo,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              border: Border(
-                top: BorderSide(color: TemaPsicobloom.colorBorde),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.location_on_outlined,
-                      color: TemaPsicobloom.colorPrincipal,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Coordenadas',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTextoSecundario,
-                            ),
-                          ),
-                          Text(
-                            '${_ubicacionActual.latitude.toStringAsFixed(6)}, ${_ubicacionActual.longitude.toStringAsFixed(6)}',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontFamily: 'monospace',
-                              color: TemaPsicobloom.colorTexto,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_cargandoDireccion)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                  ],
-                ),
-                if (_direccionActual != null && !_cargandoDireccion) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorSuperficie,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: TemaPsicobloom.colorBorde),
-                    ),
-                    child: Row(
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.home_outlined,
-                          color: TemaPsicobloom.colorTextoSecundario,
-                          size: 18,
+                        Text(
+                          'Ubicación del consultorio',
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.bold,
+                            color: TemaPsicobloom.colorTexto,
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Dirección aproximada',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorTextoSecundario,
-                                ),
-                              ),
-                              Text(
-                                _direccionActual!,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: TemaPsicobloom.colorTexto,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                        Text(
+                          'Busca con Geoapify o toca el mapa para fijar el punto exacto',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: TemaPsicobloom.colorTextoSecundario,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
-
-          // --- BOTONES ---
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.cancel_outlined),
-                    label: const Text('Cancelar'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
+                  IconButton(
+                    tooltip: 'Cerrar selector de ubicación',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => Navigator.pop(
-                      context,
-                      ResultadoUbicacion(
-                        coordenadas: _ubicacionActual,
-                        direccion: _direccionActual,
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('campoBuscarDireccionAdmin'),
+                      controller: _controladorBusqueda,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _buscarDireccion(),
+                      decoration: const InputDecoration(
+                        hintText: 'Ej. Av. Daniel León Borja, Riobamba',
+                        prefixIcon: Icon(Icons.search_rounded),
+                        isDense: true,
                       ),
                     ),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Confirmar ubicación'),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    key: const Key('botonBuscarDireccionAdmin'),
+                    onPressed: _buscandoDireccion ? null : _buscarDireccion,
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: TemaPsicobloom.colorPrincipal,
+                      minimumSize: const Size(88, 44),
+                    ),
+                    child: _buscandoDireccion
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Buscar'),
+                  ),
+                ],
+              ),
+            ),
+            if (_errorBusqueda != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _errorBusqueda!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: TemaPsicobloom.colorError,
                     ),
                   ),
                 ),
-              ],
+              ),
+            if (_sugerencias.isNotEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 150),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  itemCount: _sugerencias.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, indice) {
+                    final sugerencia = _sugerencias[indice];
+                    return ListTile(
+                      key: Key('sugerenciaDireccionAdmin_$indice'),
+                      dense: true,
+                      leading: const Icon(
+                        Icons.place_outlined,
+                        color: TemaPsicobloom.colorPrincipal,
+                      ),
+                      title: Text(
+                        sugerencia.direccion,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      onTap: () => _seleccionarSugerencia(sugerencia),
+                    );
+                  },
+                ),
+              ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => MapaGeoapify(
+                    centro: _ubicacionActual,
+                    zoomInicial: 16,
+                    altura: constraints.maxHeight,
+                    proveedorTeselas: widget.proveedorTeselas,
+                    alTocar: _alTocarMapa,
+                    marcadores: [
+                      Marker(
+                        point: _ubicacionActual,
+                        width: 44,
+                        height: 44,
+                        child: const Icon(
+                          Icons.location_pin,
+                          color: TemaPsicobloom.colorPrincipal,
+                          size: 40,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: TemaPsicobloom.colorFondo,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _direccionActual ??
+                              'Punto seleccionado manualmente en el mapa',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: TemaPsicobloom.colorTexto,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Lat: ${_ubicacionActual.latitude.toStringAsFixed(6)}, '
+                          'Lon: ${_ubicacionActual.longitude.toStringAsFixed(6)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          key: const Key('botonConfirmarUbicacionAdmin'),
+                          onPressed: _confirmarUbicacion,
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text('Usar esta ubicación'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

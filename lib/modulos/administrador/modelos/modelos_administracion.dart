@@ -63,7 +63,8 @@ class EntradaAuditoriaProfesional {
     return EntradaAuditoriaProfesional(
       idAuditoria: (datos['id_auditoria'] as String? ?? '').trim(),
       idAdministrador: (datos['id_administrador'] as String? ?? '').trim(),
-      nombreAdministrador: (datos['nombre_administrador'] as String? ?? '').trim(),
+      nombreAdministrador: (datos['nombre_administrador'] as String? ?? '')
+          .trim(),
       accion: (datos['accion'] as String? ?? '').trim(),
       entidad: (datos['entidad'] as String? ?? '').trim(),
       idObjetivo: (datos['id_objetivo'] as String?)?.trim(),
@@ -244,41 +245,6 @@ class ProfesionalAdministracion {
     this.creadoEn,
   });
 
-  /// Crea una copia con campos modificados para formularios de edición.
-  ProfesionalAdministracion copyWith({
-    String? nombre,
-    String? apellido,
-    String? correo,
-    String? especialidad,
-    String? numeroRegistro,
-    String? descripcion,
-    int? aniosExperiencia,
-    String? telefonoContacto,
-    String? modalidad,
-    String? direccionConsultorio,
-    String? fotoUrl,
-  }) {
-    return ProfesionalAdministracion(
-      idUsuario: idUsuario,
-      idProfesional: idProfesional,
-      nombre: nombre ?? this.nombre,
-      apellido: apellido ?? this.apellido,
-      correo: correo ?? this.correo,
-      aprobacion: aprobacion,
-      cuentaActiva: cuentaActiva,
-      especialidad: especialidad ?? this.especialidad,
-      numeroRegistro: numeroRegistro ?? this.numeroRegistro,
-      descripcion: descripcion ?? this.descripcion,
-      aniosExperiencia: aniosExperiencia ?? this.aniosExperiencia,
-      telefonoContacto: telefonoContacto ?? this.telefonoContacto,
-      modalidad: modalidad ?? this.modalidad,
-      direccionConsultorio: direccionConsultorio ?? this.direccionConsultorio,
-      fotoUrl: fotoUrl ?? this.fotoUrl,
-      motivoRechazo: motivoRechazo,
-      creadoEn: creadoEn,
-    );
-  }
-
   String get nombreCompleto => '${nombre.trim()} ${apellido.trim()}'.trim();
 
   String get etiquetaEstado {
@@ -327,6 +293,43 @@ class ProfesionalAdministracion {
       fotoUrl: (datos['foto_url'] as String?)?.trim(),
       motivoRechazo: (datos['motivo_rechazo'] as String?)?.trim(),
       motivoEstadoCuenta: (datos['motivo_estado_cuenta'] as String?)?.trim(),
+      creadoEn: creadoEn,
+    );
+  }
+
+  /// Crea una copia con campos modificados para formularios de edicion administrativa.
+  ProfesionalAdministracion copyWith({
+    String? nombre,
+    String? apellido,
+    String? correo,
+    String? especialidad,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+    String? motivoEstadoCuenta,
+  }) {
+    return ProfesionalAdministracion(
+      idUsuario: idUsuario,
+      idProfesional: idProfesional,
+      nombre: nombre ?? this.nombre,
+      apellido: apellido ?? this.apellido,
+      correo: correo ?? this.correo,
+      aprobacion: aprobacion,
+      cuentaActiva: cuentaActiva,
+      especialidad: especialidad ?? this.especialidad,
+      numeroRegistro: numeroRegistro ?? this.numeroRegistro,
+      descripcion: descripcion ?? this.descripcion,
+      aniosExperiencia: aniosExperiencia ?? this.aniosExperiencia,
+      telefonoContacto: telefonoContacto ?? this.telefonoContacto,
+      modalidad: modalidad ?? this.modalidad,
+      direccionConsultorio: direccionConsultorio ?? this.direccionConsultorio,
+      fotoUrl: fotoUrl ?? this.fotoUrl,
+      motivoRechazo: motivoRechazo,
+      motivoEstadoCuenta: motivoEstadoCuenta ?? this.motivoEstadoCuenta,
       creadoEn: creadoEn,
     );
   }

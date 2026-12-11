@@ -25,7 +25,8 @@ class DialogoEditarProfesional extends StatefulWidget {
   });
 
   @override
-  State<DialogoEditarProfesional> createState() => _DialogoEditarProfesionalState();
+  State<DialogoEditarProfesional> createState() =>
+      _DialogoEditarProfesionalState();
 }
 
 class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
@@ -97,7 +98,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
 
   void _inicializarEspecialidades() {
     final especialidadActual = widget.profesional.especialidad.trim();
-    if (especialidadActual.isEmpty || especialidadActual == 'Psicología General') {
+    if (especialidadActual.isEmpty ||
+        especialidadActual == 'Psicología General') {
       _usarMultiplesEspecialidades = false;
       return;
     }
@@ -153,11 +155,13 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       }
 
       // Validar formato
-      final esJpg = bytes.length >= 3 &&
+      final esJpg =
+          bytes.length >= 3 &&
           bytes[0] == 0xFF &&
           bytes[1] == 0xD8 &&
           bytes[2] == 0xFF;
-      final esPng = bytes.length >= 8 &&
+      final esPng =
+          bytes.length >= 8 &&
           bytes[0] == 0x89 &&
           bytes[1] == 0x50 &&
           bytes[2] == 0x4E &&
@@ -210,6 +214,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
             backgroundColor: TemaPsicobloom.colorExito,
           ),
         );
+      } else {
+        setState(() {
+          _errorLocal =
+              widget.controlador.mensajeError ??
+              'No se pudo subir la fotografía.';
+        });
       }
     } catch (e) {
       if (!mounted) return;
@@ -231,7 +241,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
     try {
       final resultado = await SelectorUbicacionMapa.mostrar(
         context,
-        ubicacionInicial: (_latitudSeleccionada != null && _longitudSeleccionada != null)
+        ubicacionInicial:
+            (_latitudSeleccionada != null && _longitudSeleccionada != null)
             ? LatLng(_latitudSeleccionada!, _longitudSeleccionada!)
             : null,
         direccionInicial: _direccionSeleccionada,
@@ -254,7 +265,10 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
     // Validaciones
     if (_ctrlNombre.text.trim().length < 2 ||
         _ctrlApellido.text.trim().length < 2) {
-      setState(() => _errorLocal = 'Nombre y apellido requieren al menos 2 caracteres.');
+      setState(
+        () =>
+            _errorLocal = 'Nombre y apellido requieren al menos 2 caracteres.',
+      );
       return;
     }
 
@@ -286,7 +300,9 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
         usuarioId: widget.profesional.idUsuario,
         nombre: _ctrlNombre.text.trim(),
         apellido: _ctrlApellido.text.trim(),
-        especialidadId: _usarMultiplesEspecialidades ? null : _especialidadSeleccionadaId,
+        especialidadId: _usarMultiplesEspecialidades
+            ? null
+            : _especialidadSeleccionadaId,
         especialidadesIds: _usarMultiplesEspecialidades
             ? _especialidadesSeleccionadasIds
             : null,
@@ -312,17 +328,20 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       if (!mounted) return;
 
       // Si hay coordenadas nuevas, actualizar ubicación por separado
+      var okFinal = ok;
       if (ok && _latitudSeleccionada != null && _longitudSeleccionada != null) {
-        await widget.controlador.actualizarUbicacionProfesional(
+        okFinal = await widget.controlador.actualizarUbicacionProfesional(
           usuarioId: widget.profesional.idUsuario,
-          direccionConsultorio: _ctrlDireccion.text.trim().isEmpty ? null : _ctrlDireccion.text.trim(),
+          direccionConsultorio: _ctrlDireccion.text.trim().isEmpty
+              ? null
+              : _ctrlDireccion.text.trim(),
           latitud: _latitudSeleccionada,
           longitud: _longitudSeleccionada,
         );
       }
 
       if (!mounted) return;
-      if (ok) {
+      if (okFinal) {
         // Mostrar confirmación de guardado exitoso
         await showDialog<void>(
           context: context,
@@ -331,7 +350,11 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
             backgroundColor: TemaPsicobloom.colorSuperficie,
             title: Row(
               children: [
-                Icon(Icons.check_circle_rounded, color: TemaPsicobloom.colorExito, size: 28),
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: TemaPsicobloom.colorExito,
+                  size: 28,
+                ),
                 const SizedBox(width: 10),
                 const Text('Cambios guardados'),
               ],
@@ -387,7 +410,10 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // --- SECCIÓN: DATOS PERSONALES ---
-                _buildSeccionTitulo('Datos personales', Icons.person_outline_rounded),
+                _buildSeccionTitulo(
+                  'Datos personales',
+                  Icons.person_outline_rounded,
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -417,14 +443,18 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                 const SizedBox(height: 16),
 
                 // --- SECCIÓN: ESPECIALIDADES ---
-                _buildSeccionTitulo('Especialidad(es)', Icons.menu_book_outlined),
+                _buildSeccionTitulo(
+                  'Especialidad(es)',
+                  Icons.menu_book_outlined,
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Checkbox(
                       value: _usarMultiplesEspecialidades,
-                      onChanged: (valor) =>
-                          setState(() => _usarMultiplesEspecialidades = valor ?? false),
+                      onChanged: (valor) => setState(
+                        () => _usarMultiplesEspecialidades = valor ?? false,
+                      ),
                     ),
                     const Text('Múltiples especialidades'),
                   ],
@@ -432,7 +462,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                 const SizedBox(height: 8),
                 if (!_usarMultiplesEspecialidades)
                   DropdownButtonFormField<String>(
-                    initialValue: _especialidadSeleccionadaId?.isNotEmpty == true
+                    initialValue:
+                        _especialidadSeleccionadaId?.isNotEmpty == true
                         ? _especialidadSeleccionadaId
                         : null,
                     decoration: const InputDecoration(
@@ -451,15 +482,18 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                         ),
                       ),
                     ],
-                    onChanged: (valor) =>
-                        setState(() => _especialidadSeleccionadaId = valor?.isNotEmpty == true ? valor : null),
+                    onChanged: (valor) => setState(
+                      () => _especialidadSeleccionadaId =
+                          valor?.isNotEmpty == true ? valor : null,
+                    ),
                   )
                 else
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: especialidadesActivas.map((esp) {
-                      final seleccionada = _especialidadesSeleccionadasIds.contains(esp.id);
+                      final seleccionada = _especialidadesSeleccionadasIds
+                          .contains(esp.id);
                       return FilterChip(
                         label: Text(esp.nombre),
                         selected: seleccionada,
@@ -492,7 +526,10 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                 const SizedBox(height: 16),
 
                 // --- SECCIÓN: INFORMACIÓN PROFESIONAL ---
-                _buildSeccionTitulo('Información profesional', Icons.work_outline_rounded),
+                _buildSeccionTitulo(
+                  'Información profesional',
+                  Icons.work_outline_rounded,
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _ctrlNumeroRegistro,
@@ -520,16 +557,23 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'Presencial', child: Text('Presencial')),
+                    DropdownMenuItem(
+                      value: 'Presencial',
+                      child: Text('Presencial'),
+                    ),
                     DropdownMenuItem(value: 'Virtual', child: Text('Virtual')),
                     DropdownMenuItem(value: 'Híbrida', child: Text('Híbrida')),
                   ],
-                  onChanged: (valor) => setState(() => _modalidadSeleccionada = valor),
+                  onChanged: (valor) =>
+                      setState(() => _modalidadSeleccionada = valor),
                 ),
                 const SizedBox(height: 16),
 
                 // --- SECCIÓN: CONTACTO Y UBICACIÓN ---
-                _buildSeccionTitulo('Contacto y ubicación', Icons.contact_mail_outlined),
+                _buildSeccionTitulo(
+                  'Contacto y ubicación',
+                  Icons.contact_mail_outlined,
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _ctrlTelefono,
@@ -565,7 +609,9 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Icon(Icons.map_outlined, size: 24),
                           tooltip: 'Seleccionar en mapa',
@@ -576,15 +622,20 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                         ),
                       ],
                     ),
-                    if (_latitudSeleccionada != null && _longitudSeleccionada != null)
+                    if (_latitudSeleccionada != null &&
+                        _longitudSeleccionada != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorMenta.withValues(alpha: 0.3),
+                            color: TemaPsicobloom.colorMenta.withValues(
+                              alpha: 0.3,
+                            ),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: TemaPsicobloom.colorSecundario),
+                            border: Border.all(
+                              color: TemaPsicobloom.colorSecundario,
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -619,14 +670,18 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                 const SizedBox(height: 16),
 
                 // --- SECCIÓN: DESCRIPCIÓN ---
-                _buildSeccionTitulo('Descripción / Biografía', Icons.description_outlined),
+                _buildSeccionTitulo(
+                  'Descripción / Biografía',
+                  Icons.description_outlined,
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _ctrlDescripcion,
                   decoration: const InputDecoration(
                     labelText: 'Descripción profesional',
                     border: OutlineInputBorder(),
-                    hintText: 'Breve descripción de su experiencia, enfoque, etc.',
+                    hintText:
+                        'Breve descripción de su experiencia, enfoque, etc.',
                   ),
                   maxLines: 3,
                 ),
@@ -642,8 +697,11 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.error_outline_rounded,
-                            color: TemaPsicobloom.colorError, size: 20),
+                        Icon(
+                          Icons.error_outline_rounded,
+                          color: TemaPsicobloom.colorError,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -667,9 +725,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
         ),
         ElevatedButton(
           onPressed: _guardando ? null : _guardar,
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size(120, 42),
-          ),
+          style: ElevatedButton.styleFrom(minimumSize: const Size(120, 42)),
           child: _guardando
               ? const SizedBox(
                   width: 20,
@@ -735,7 +791,9 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
             // Cámara
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _subiendoFoto ? null : () => _seleccionarFotoCamara(),
+                onPressed: _subiendoFoto
+                    ? null
+                    : () => _seleccionarFotoCamara(),
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: const Text('Cámara'),
                 style: OutlinedButton.styleFrom(
@@ -753,7 +811,10 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.cloud_upload_outlined),
                   label: Text(_subiendoFoto ? 'Subiendo...' : 'Subir'),

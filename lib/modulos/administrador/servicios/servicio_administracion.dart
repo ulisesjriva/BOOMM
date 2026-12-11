@@ -361,9 +361,7 @@ class ServicioAdministracion {
     );
   }
 
-  /// Edita TODOS los campos de un profesional desde administración.
-  /// Incluye: nombre, apellido, especialidad(es), número de registro,
-  /// descripción, años de experiencia, teléfono, modalidad, dirección, foto.
+  /// Edita los campos de un profesional desde administración usando la RPC consolidada.
   Future<void> editarProfesionalCompleto({
     required String usuarioId,
     String? nombre,
@@ -382,12 +380,17 @@ class ServicioAdministracion {
       throw const ErrorAdministracion('Selecciona un profesional válido.');
     }
     if (nombre != null && nombre.trim().length < 2) {
-      throw const ErrorAdministracion('El nombre debe tener al menos 2 caracteres.');
+      throw const ErrorAdministracion(
+        'El nombre debe tener al menos 2 caracteres.',
+      );
     }
     if (apellido != null && apellido.trim().length < 2) {
-      throw const ErrorAdministracion('El apellido debe tener al menos 2 caracteres.');
+      throw const ErrorAdministracion(
+        'El apellido debe tener al menos 2 caracteres.',
+      );
     }
-    if (aniosExperiencia != null && (aniosExperiencia < 0 || aniosExperiencia > 80)) {
+    if (aniosExperiencia != null &&
+        (aniosExperiencia < 0 || aniosExperiencia > 80)) {
       throw const ErrorAdministracion('Años de experiencia inválidos (0-80).');
     }
     final modalidadNormalizada = modalidad?.trim() == 'Híbrido'
@@ -410,8 +413,8 @@ class ServicioAdministracion {
         'p_especialidad_id': especialidadId?.trim().isNotEmpty == true
             ? especialidadId!.trim()
             : null,
-        'p_especialidades_ids': (especialidadesIds != null &&
-                especialidadesIds.isNotEmpty)
+        'p_especialidades_ids':
+            (especialidadesIds != null && especialidadesIds.isNotEmpty)
             ? especialidadesIds.where((e) => e.trim().isNotEmpty).toList()
             : null,
         'p_numero_registro': numeroRegistro?.trim(),
@@ -425,9 +428,7 @@ class ServicioAdministracion {
     );
   }
 
-  /// Sube una fotografía para un profesional (variante admin).
-  /// Usa la Edge Function `subir-foto-profesional-admin` que valida rol admin
-  /// y sube a Cloudinary, luego actualiza foto_url via RPC.
+  /// Sube una fotografía para un profesional mediante la Edge Function administrativa.
   Future<String> subirFotoProfesionalAdmin({
     required String usuarioIdObjetivo,
     required Uint8List bytesImagen,
@@ -440,16 +441,15 @@ class ServicioAdministracion {
       throw const ErrorAdministracion('La imagen está vacía.');
     }
     if (bytesImagen.lengthInBytes > 5 * 1024 * 1024) {
-      throw const ErrorAdministracion('La fotografía supera el límite de 5 MB.');
+      throw const ErrorAdministracion(
+        'La fotografía supera el límite de 5 MB.',
+      );
     }
 
     final base64 = base64Encode(bytesImagen);
     final respuesta = await _cliente.functions.invoke(
       'subir-foto-profesional-admin',
-      body: {
-        'archivoBase64': base64,
-        'usuario_id': usuarioIdObjetivo.trim(),
-      },
+      body: {'archivoBase64': base64, 'usuario_id': usuarioIdObjetivo.trim()},
     );
 
     if (respuesta.status != 200) {
@@ -465,12 +465,14 @@ class ServicioAdministracion {
         ? datos['fotoUrl'] as String
         : '';
     if (url.isEmpty || !url.startsWith('https://')) {
-      throw const ErrorAdministracion('No se recibió una URL válida tras la subida.');
+      throw const ErrorAdministracion(
+        'No se recibió una URL válida tras subir la fotografía.',
+      );
     }
     return url;
   }
 
-  /// Actualiza la ubicación (dirección + coordenadas) de un profesional.
+  /// Actualiza la dirección y coordenadas del consultorio de un profesional.
   Future<void> actualizarUbicacionProfesional({
     required String usuarioId,
     String? direccionConsultorio,
@@ -481,10 +483,15 @@ class ServicioAdministracion {
       throw const ErrorAdministracion('Selecciona un profesional válido.');
     }
     if ((latitud == null) != (longitud == null)) {
-      throw const ErrorAdministracion('Debes proporcionar latitud y longitud juntas.');
+      throw const ErrorAdministracion(
+        'Debes proporcionar latitud y longitud juntas.',
+      );
     }
-    if (latitud != null && (latitud < -90 || latitud > 90 || longitud! < -180 || longitud > 180)) {
-      throw const ErrorAdministracion('Las coordenadas están fuera del rango permitido.');
+    if (latitud != null &&
+        (latitud < -90 || latitud > 90 || longitud! < -180 || longitud > 180)) {
+      throw const ErrorAdministracion(
+        'Las coordenadas están fuera del rango permitido.',
+      );
     }
 
     await _invocarRpc(
@@ -498,8 +505,9 @@ class ServicioAdministracion {
     );
   }
 
-  /// Obtiene el historial de auditoría de un profesional.
-  Future<List<EntradaAuditoriaProfesional>> obtenerHistorialAuditoriaProfesional({
+  /// Consulta el historial de auditoría administrativa de un profesional.
+  Future<List<EntradaAuditoriaProfesional>>
+  obtenerHistorialAuditoriaProfesional({
     required String usuarioId,
     int limite = 50,
     int offset = 0,
@@ -511,14 +519,18 @@ class ServicioAdministracion {
       'obtener_historial_auditoria_profesional',
       parametros: {
         'p_usuario_id': usuarioId.trim(),
-        'p_limite': limite,
-        'p_offset': offset,
+        'p_limite': limite.clamp(1, 100),
+        'p_offset': offset < 0 ? 0 : offset,
       },
     );
     if (respuesta is! List) return const [];
     return respuesta
         .whereType<Map>()
-        .map((fila) => EntradaAuditoriaProfesional.desdeMapa(Map<String, dynamic>.from(fila)))
+        .map(
+          (fila) => EntradaAuditoriaProfesional.desdeMapa(
+            Map<String, dynamic>.from(fila),
+          ),
+        )
         .toList();
   }
 
@@ -549,48 +561,18 @@ class ServicioAdministracion {
   static String explicarError(Object error) {
     if (error is ErrorAdministracion) return error.mensaje;
     if (error is PostgrestException) {
-      // 42501: insufficient_privilege / RLS policy / RAISE EXCEPTION con USING ERRCODE = '42501'
       if (error.code == '42501') {
         return error.message.trim().isNotEmpty
             ? error.message.trim()
             : 'Acceso denegado: esta operación requiere una cuenta de administrador activa.';
       }
-      // PGRST202 / 42883: function does not exist
       if (error.code == 'PGRST202' || error.code == '42883') {
         return 'Esta función administrativa aún no está habilitada en el servidor. Inténtalo más tarde.';
       }
-      // 23505: unique_violation
       if (error.code == '23505') {
         return 'Ya existe un registro con ese nombre.';
       }
-      // 23503: foreign_key_violation
-      if (error.code == '23503') {
-        return error.message.trim().isNotEmpty
-            ? error.message.trim()
-            : 'Violación de clave foránea: el registro referenciado no existe.';
-      }
-      // 22001: string_data_right_truncation (dato muy largo)
-      if (error.code == '22001') {
-        return 'Algún campo supera la longitud máxima permitida.';
-      }
-      // 22023: invalid_parameter_value (nuestros RAISE EXCEPTION USING ERRCODE = '22023')
-      if (error.code == '22023') {
-        return error.message.trim().isNotEmpty
-            ? error.message.trim()
-            : 'Valor de parámetro inválido.';
-      }
-      // P0001: raise_exception (RAISE EXCEPTION sin código específico)
-      if (error.code == 'P0001') {
-        return error.message.trim().isNotEmpty
-            ? error.message.trim()
-            : 'Error del servidor: operación no permitida.';
-      }
-      // 42601: syntax_error
-      if (error.code == '42601') {
-        return 'Error de sintaxis en la consulta.';
-      }
-      // Para cualquier otro código, intentar usar el mensaje de Postgres
-      if (error.message.trim().isNotEmpty) {
+      if (error.code == '22023' && error.message.trim().isNotEmpty) {
         return error.message.trim();
       }
       return TraductorErroresSupabase.traducirErrorBaseDatos(
@@ -598,11 +580,6 @@ class ServicioAdministracion {
         accionPorDefecto:
             'No se pudo completar la operación administrativa en este momento.',
       );
-    }
-    // Error genérico (Exception, Error, etc.)
-    final msg = error.toString();
-    if (msg.trim().isNotEmpty && msg != 'Exception') {
-      return msg.trim();
     }
     return TraductorErroresSupabase.traducirErrorBaseDatos(
       error,
