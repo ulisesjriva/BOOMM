@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Pantalla de Mantenimiento de informacion del modulo Administrador.
@@ -9,12 +11,14 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
   final VoidCallback alAbrirEspecialidades;
   final VoidCallback alAbrirProfesionalesDeshabilitados;
   final VoidCallback alAbrirUsuariosParaCorreccion;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaMantenimientoAdministracion({
     super.key,
     required this.alAbrirEspecialidades,
     required this.alAbrirProfesionalesDeshabilitados,
     required this.alAbrirUsuariosParaCorreccion,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   void _mostrarGestionEstados(BuildContext context) {
@@ -173,6 +177,12 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
               Navigator.pop(context);
               alAbrirUsuariosParaCorreccion();
             },
+          ),
+          const SizedBox(height: 16),
+          TarjetaPreferenciasNotificaciones(
+            key: const Key('tarjetaPreferenciasNotificacionesAdmin'),
+            rol: 'administrador',
+            servicio: servicioNotificaciones,
           ),
         ],
       ),

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1019239390210",
+    "project_id": "psicobloom-8f7af",
+    "storage_bucket": "psicobloom-8f7af.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1019239390210:android:da219cfda9752568b9db1b",
+        "android_client_info": {
+          "package_name": "com.example.boom"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCxI9zLEhu7MP8r8xHK-G-iZX9U5NKywF8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

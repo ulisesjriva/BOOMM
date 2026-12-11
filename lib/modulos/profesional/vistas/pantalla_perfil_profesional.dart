@@ -28,8 +28,10 @@ import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
@@ -59,6 +61,7 @@ class PantallaPerfilProfesional extends StatefulWidget {
   final SelectorArchivosHorarios selectorArchivos;
   final GuardadorArchivoExportacion guardadorArchivo;
   final ValueChanged<DateTime?>? alIrAAgendaConFecha;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaPerfilProfesional({
     super.key,
@@ -83,6 +86,7 @@ class PantallaPerfilProfesional extends StatefulWidget {
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.alIrAAgendaConFecha,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -761,6 +765,14 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       const SizedBox(height: 16),
                     ],
                     _construirSeccionDatosProfesionales(),
+                    const SizedBox(height: 16),
+                    TarjetaPreferenciasNotificaciones(
+                      key: const Key(
+                        'tarjetaPreferenciasNotificacionesProfesional',
+                      ),
+                      rol: 'profesional',
+                      servicio: widget.servicioNotificaciones,
+                    ),
                     const SizedBox(height: 16),
                     _construirSeccionAvisosTelegram(),
                     const SizedBox(height: 16),

@@ -20,8 +20,11 @@ import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart'
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
@@ -31,6 +34,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
   final ServicioSesion servicioSesion;
   final ServicioAdministracion servicioAdministracion;
   final ServicioAdelantosCitas servicioAdelantos;
+  final int pestanaInicial;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaInicioAdministrador({
     super.key,
@@ -38,6 +43,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
     this.servicioSesion = const ServicioSesion(),
     this.servicioAdministracion = const ServicioAdministracion(),
     this.servicioAdelantos = const ServicioAdelantosCitas(),
+    this.pestanaInicial = 0,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -56,6 +63,9 @@ class _PantallaInicioAdministradorState
   Map<String, ResumenAdelantoCita> _adelantosCitas = const {};
   String? _errorAdelantosAdmin;
   String? _ultimoMensajeExitoMostrado;
+  List<NotificacionSistema> _notificacionesServidor =
+      const <NotificacionSistema>[];
+  final Set<String> _idsAvisosLocalesLeidos = <String>{};
 
   Future<void> _cargarResumenAdelantosAdmin() async {
     try {
@@ -93,12 +103,36 @@ class _PantallaInicioAdministradorState
   @override
   void initState() {
     super.initState();
+    _indicePestana = widget.pestanaInicial.clamp(0, 4);
     _controlador = ControladorAdministracion(
       servicio: widget.servicioAdministracion,
     );
     _controlador.addListener(_actualizarVista);
     if (_esAdministrador && _debeCargar) {
       unawaited(_inicializarInicio());
+      if (_indicePestana != 0) {
+        unawaited(_cargarDatosPestana(_indicePestana));
+      }
+    }
+    if (_esAdministrador && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarNotificacionesAdmin());
+    }
+  }
+
+  Future<void> _cargarDatosPestana(int indice) async {
+    switch (indice) {
+      case 1:
+        await _controlador.cargarUsuarios(reiniciar: true);
+        break;
+      case 2:
+        await _controlador.cargarProfesionales();
+        break;
+      case 3:
+        await _controlador.cargarEspecialidades();
+        break;
+      case 4:
+        await _recargarCitasYAdelantosAdmin();
+        break;
     }
   }
 
@@ -196,6 +230,7 @@ class _PantallaInicioAdministradorState
       context,
       MaterialPageRoute<void>(
         builder: (_) => PantallaMantenimientoAdministracion(
+          servicioNotificaciones: widget.servicioNotificaciones,
           alAbrirEspecialidades: () => _cambiarPestana(3),
           alAbrirProfesionalesDeshabilitados: () {
             setState(() => _indicePestana = 2);
@@ -209,6 +244,133 @@ class _PantallaInicioAdministradorState
     );
   }
 
+  Future<void> _cargarNotificacionesAdmin() async {
+    if (!widget.servicioNotificaciones.estaDisponible) return;
+    try {
+      final lista = await widget.servicioNotificaciones.listarNotificaciones();
+      if (!mounted) return;
+      setState(() => _notificacionesServidor = lista);
+    } catch (_) {
+      // Si falla la red transitoriamente, conserva los avisos actuales.
+    }
+  }
+
+  List<NotificacionSistema> _construirAvisosOperativosAdmin() {
+    return _controlador.pendientes
+        .map((profesional) {
+          final especialidad =
+              (profesional.especialidad?.trim().isNotEmpty ?? false)
+              ? profesional.especialidad!.trim()
+              : 'Psicología General';
+          final idEvento = 'local_prof_pendiente_${profesional.idUsuario}';
+          return NotificacionSistema(
+            idEvento: idEvento,
+            tipoEvento: 'nuevo_profesional_pendiente',
+            titulo: 'Profesional pendiente de revisión',
+            cuerpo:
+                '${profesional.nombreCompleto} ($especialidad) espera aprobación.',
+            datos: <String, dynamic>{
+              'ruta': 'admin_profesionales',
+              'id_usuario_profesional': profesional.idUsuario,
+              if (profesional.idProfesional != null)
+                'id_profesional': profesional.idProfesional!,
+            },
+            leida: _idsAvisosLocalesLeidos.contains(idEvento),
+            creadoEn: profesional.creadoEn,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  int get _totalNotificacionesNoLeidasAdmin {
+    final servidorNoLeidas = _notificacionesServidor
+        .where((n) => !n.leida)
+        .toList(growable: false);
+    final idsCubiertos = <String>{};
+    for (final n in servidorNoLeidas) {
+      if (n.tipoEvento == 'nuevo_profesional_pendiente') {
+        final idUsr = n.datos['id_usuario_profesional']?.toString().trim();
+        final idProf = n.datos['id_profesional']?.toString().trim();
+        if (idUsr != null && idUsr.isNotEmpty) idsCubiertos.add(idUsr);
+        if (idProf != null && idProf.isNotEmpty) idsCubiertos.add(idProf);
+      }
+    }
+
+    var total = servidorNoLeidas.length;
+    for (final local in _construirAvisosOperativosAdmin()) {
+      if (local.leida) continue;
+      final idUsr = local.datos['id_usuario_profesional']?.toString().trim();
+      final idProf = local.datos['id_profesional']?.toString().trim();
+      final yaCubierto =
+          (idUsr != null && idsCubiertos.contains(idUsr)) ||
+          (idProf != null && idsCubiertos.contains(idProf));
+      if (!yaCubierto) {
+        total++;
+      }
+    }
+    return total;
+  }
+
+  Future<void> _abrirCentroNotificacionesAdmin() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    final avisosLocales = _construirAvisosOperativosAdmin();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HojaNotificacionesSistema(
+        servicio: widget.servicioNotificaciones,
+        descripcionSinNotificaciones: 'Cuando haya nuevos profesionales por revisar, alertas de moderación o resúmenes operativos aparecerán aquí.',
+        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+            ? null
+            : const <NotificacionSistema>[],
+        notificacionesAdicionales: avisosLocales,
+        alMarcarUnaLeidaLocal: (item) {
+          if (!mounted) return;
+          setState(() => _idsAvisosLocalesLeidos.add(item.idEvento));
+        },
+        alMarcarTodasLeidasLocal: () {
+          if (!mounted) return;
+          setState(() {
+            for (final item in avisosLocales) {
+              _idsAvisosLocalesLeidos.add(item.idEvento);
+            }
+          });
+        },
+        alSeleccionarNotificacion: _navegarDesdeNotificacionAdmin,
+      ),
+    );
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarNotificacionesAdmin());
+    }
+  }
+
+  void _navegarDesdeNotificacionAdmin(NotificacionSistema item) {
+    final ruta = item.destino.ruta;
+    if (ruta == 'admin_profesionales') {
+      _cambiarPestana(2);
+      if (_debeCargar) {
+        unawaited(_controlador.cargarProfesionales());
+        unawaited(_controlador.cargarPendientes());
+      }
+    } else if (ruta == 'admin_usuarios') {
+      _cambiarPestana(1);
+      if (_debeCargar) {
+        unawaited(_controlador.cargarUsuarios(reiniciar: true));
+      }
+    } else if (ruta == 'admin_citas_usuario') {
+      _cambiarPestana(4);
+      if (_debeCargar) {
+        unawaited(_recargarCitasYAdelantosAdmin());
+      }
+    } else {
+      _cambiarPestana(0);
+      if (_debeCargar) {
+        unawaited(_inicializarInicio());
+      }
+    }
+  }
+
   Future<void> _aprobar(String idUsuario) async {
     final ok = await _controlador.decidirSolicitud(
       profesionalId: idUsuario,
@@ -216,6 +378,9 @@ class _PantallaInicioAdministradorState
     );
     if (ok && mounted && _controlador.resumen != null) {
       unawaited(_controlador.cargarResumen());
+    }
+    if (ok && mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarNotificacionesAdmin());
     }
   }
 
@@ -293,6 +458,9 @@ class _PantallaInicioAdministradorState
     );
     if (ok && mounted && _controlador.resumen != null) {
       unawaited(_controlador.cargarResumen());
+    }
+    if (ok && mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarNotificacionesAdmin());
     }
   }
 
@@ -644,6 +812,9 @@ class _PantallaInicioAdministradorState
         mensaje: _controlador.mensajeExito!,
         tipo: TipoNotificacionFlotante.exito,
       );
+      if (widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarNotificacionesAdmin());
+      }
     }
   }
 
@@ -846,6 +1017,7 @@ class _PantallaInicioAdministradorState
               ],
             ),
           ),
+          _construirBotonNotificacionesAdmin(),
           IconButton(
             key: const Key('botonMantenimientoAdmin'),
             tooltip: 'Mantenimiento de información',
@@ -859,6 +1031,63 @@ class _PantallaInicioAdministradorState
             icon: const Icon(Icons.logout_rounded),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _construirBotonNotificacionesAdmin() {
+    final noLeidas = _totalNotificacionesNoLeidasAdmin;
+    final etiquetaAccesible = noLeidas == 0
+        ? 'Notificaciones, sin avisos pendientes'
+        : noLeidas == 1
+        ? 'Notificaciones, 1 aviso pendiente'
+        : 'Notificaciones, $noLeidas avisos pendientes';
+
+    return Semantics(
+      button: true,
+      label: etiquetaAccesible,
+      child: IconButton(
+        key: const Key('botonNotificacionesAdmin'),
+        tooltip: 'Notificaciones',
+        onPressed: _abrirCentroNotificacionesAdmin,
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              noLeidas > 0
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_none_rounded,
+            ),
+            if (noLeidas > 0)
+              Positioned(
+                right: -5,
+                top: -4,
+                child: Container(
+                  key: const Key('badgeNotificacionesAdmin'),
+                  constraints: const BoxConstraints(
+                    minWidth: 17,
+                    minHeight: 17,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorPrincipal,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    noLeidas > 9 ? '9+' : '$noLeidas',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -13,6 +13,8 @@ import 'modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'modulos/autenticacion/vistas/navegador_roles.dart';
 import 'modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'nucleo/modelos/notificacion_sistema.dart';
+import 'nucleo/servicios/servicio_notificaciones_push.dart';
 import 'nucleo/tema/tema_psicobloom.dart';
 import 'modulos/autenticacion/vistas/pantalla_carga.dart';
 import 'modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
@@ -75,6 +77,7 @@ Future<void> main() async {
   } else {
     debugPrint('[PsicoBloom] Falta SUPABASE_URL o SUPABASE_ANON_KEY.');
   }
+  await ServicioNotificacionesPush.instancia.inicializarFirebaseSiCorresponde();
   runApp(const AplicacionPsicoBloom());
 }
 
@@ -112,6 +115,15 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
         widget.obtenerEnlaceInicial != null ||
         !kIsWeb) {
       unawaited(_escucharEnlaces());
+    }
+    if (widget.flujoEnlaces == null && widget.obtenerEnlaceInicial == null) {
+      unawaited(
+        ServicioNotificacionesPush.instancia.inicializarEnArranque(
+          navegador: _navegador,
+          mensajero: _mensajero,
+          alAbrirDestino: _manejarAperturaNotificacionPush,
+        ),
+      );
     }
   }
 
@@ -181,6 +193,36 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     }
   }
 
+  Future<void> _manejarAperturaNotificacionPush(
+    DestinoNotificacionPush destino,
+  ) async {
+    if (!mounted) return;
+    // Validar siempre la sesion vigente para no navegar con un perfil anterior
+    // tras un cierre de sesion o cambio de cuenta/rol.
+    final resultado = await widget.servicioSesion.resolverSesionActual();
+    if (!mounted) return;
+    if (resultado.estado != EstadoResolucionSesion.autenticado ||
+        resultado.perfil == null ||
+        !resultado.perfil!.cuentaActiva) {
+      return;
+    }
+    final perfil = resultado.perfil!;
+
+    final navegador = _navegador.currentState;
+    if (navegador == null) return;
+    final destinoWidget = NavegadorRoles.construirDestinoPorPerfil(
+      perfil,
+      servicioSesion: widget.servicioSesion,
+      destinoNotificacionInicial: destino,
+    );
+    unawaited(
+      navegador.pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(builder: (_) => destinoWidget),
+        (_) => false,
+      ),
+    );
+  }
+
   void _navegarSegunResultadoSesion(ResultadoResolucionSesion resultado) {
     final navegador = _navegador.currentState;
     if (navegador == null) return;
@@ -192,11 +234,19 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
       );
     }
 
+    DestinoNotificacionPush? destinoNotificacionPendiente;
+    if (resultado.estado == EstadoResolucionSesion.autenticado &&
+        resultado.perfil != null) {
+      destinoNotificacionPendiente = ServicioNotificacionesPush.instancia
+          .tomarDestinoPendienteInicio();
+    }
+
     final Widget destino = switch (resultado.estado) {
       EstadoResolucionSesion.autenticado when resultado.perfil != null =>
         NavegadorRoles.construirDestinoPorPerfil(
           resultado.perfil!,
           servicioSesion: widget.servicioSesion,
+          destinoNotificacionInicial: destinoNotificacionPendiente,
         ),
       EstadoResolucionSesion.cuentaInactiva => PantallaEstadoCuenta(
         perfil: resultado.perfil,

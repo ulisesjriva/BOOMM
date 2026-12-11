@@ -299,18 +299,22 @@ class _HojaNotificacionesProfesionalState
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: TemaPsicobloom.colorLavanda.withValues(
                         alpha: 0.45,
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.notifications_active_rounded,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
-                      size: 20,
+                    child: ExcludeSemantics(
+                      child: Icon(
+                        _noLeidas > 0
+                            ? Icons.notifications_active_rounded
+                            : Icons.notifications_none_rounded,
+                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        size: 20,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -318,37 +322,44 @@ class _HojaNotificacionesProfesionalState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Notificaciones',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorPrincipalOscuro,
+                        Semantics(
+                          header: true,
+                          child: const Text(
+                            'Notificaciones',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: TemaPsicobloom.colorPrincipalOscuro,
+                            ),
                           ),
                         ),
-                        Text(
-                          _noLeidas == 0
-                              ? 'Estás al día con tus avisos'
-                              : _noLeidas == 1
-                              ? '1 aviso pendiente de revisar'
-                              : '$_noLeidas avisos pendientes de revisar',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _noLeidas == 0
+                                ? 'Estás al día con tus avisos'
+                                : _noLeidas == 1
+                                ? '1 aviso pendiente de revisar'
+                                : '$_noLeidas avisos pendientes de revisar',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: TemaPsicobloom.colorTextoSecundario,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                   if (_noLeidas > 0)
-                    TextButton(
+                    TextButton.icon(
                       key: const Key('botonMarcarNotificacionesLeidas'),
                       onPressed: _marcarTodas,
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 36),
+                        minimumSize: const Size(44, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      child: const Text(
+                      icon: const Icon(Icons.check_rounded, size: 16),
+                      label: const Text(
                         'Marcar leídas',
                         style: TextStyle(
                           fontSize: 12.5,
@@ -359,6 +370,10 @@ class _HojaNotificacionesProfesionalState
                   IconButton(
                     key: const Key('botonCerrarHojaNotificacionesProfesional'),
                     tooltip: 'Cerrar notificaciones',
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -372,17 +387,25 @@ class _HojaNotificacionesProfesionalState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: const BoxDecoration(
-                        color: TemaPsicobloom.colorFondoExito,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.done_all_rounded,
-                        color: TemaPsicobloom.colorExito,
-                        size: 30,
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 62,
+                        height: 62,
+                        decoration: BoxDecoration(
+                          color: TemaPsicobloom.colorFondoExito,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: TemaPsicobloom.colorExito.withValues(
+                              alpha: 0.28,
+                            ),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.check_rounded,
+                          color: TemaPsicobloom.colorExito,
+                          size: 32,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -440,7 +463,7 @@ class _HojaNotificacionesProfesionalState
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.done_rounded,
+                              Icons.check_circle_outline_rounded,
                               color: TemaPsicobloom.colorExito,
                               size: 20,
                             ),
@@ -607,7 +630,7 @@ class _HojaNotificacionesProfesionalState
     switch (tipo) {
       case TipoNotificacionProfesional.solicitudPendiente:
         return const _EstiloItemNotificacion(
-          icono: Icons.mark_email_unread_outlined,
+          icono: Icons.pending_actions_rounded,
           colorAcento: TemaPsicobloom.colorAdvertencia,
           colorFondo: TemaPsicobloom.colorFondoAdvertencia,
         );
@@ -619,7 +642,7 @@ class _HojaNotificacionesProfesionalState
         );
       case TipoNotificacionProfesional.solicitudVencida:
         return const _EstiloItemNotificacion(
-          icono: Icons.schedule_rounded,
+          icono: Icons.history_toggle_off_rounded,
           colorAcento: TemaPsicobloom.colorTextoSecundario,
           colorFondo: TemaPsicobloom.colorFondo,
         );
@@ -637,7 +660,7 @@ class _HojaNotificacionesProfesionalState
         );
       case TipoNotificacionProfesional.estadoCuenta:
         return const _EstiloItemNotificacion(
-          icono: Icons.verified_user_outlined,
+          icono: Icons.verified_user_rounded,
           colorAcento: TemaPsicobloom.colorPrincipalOscuro,
           colorFondo: TemaPsicobloom.colorFondoInformacion,
         );

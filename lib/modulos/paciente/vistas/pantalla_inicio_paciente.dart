@@ -3,11 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -46,6 +51,8 @@ class PantallaInicioPaciente extends StatefulWidget {
   final RepositorioProfesionales? repositorio;
   final ServicioCitasPaciente? servicioCitas;
   final GuardadorArchivoExportacion guardadorArchivo;
+  final DestinoNotificacionPush? destinoNotificacionInicial;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaInicioPaciente({
     super.key,
@@ -56,6 +63,8 @@ class PantallaInicioPaciente extends StatefulWidget {
     this.servicioCitas,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
+    this.destinoNotificacionInicial,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -72,6 +81,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   late DateTime _mesVisibleCalendario;
   late DateTime _fechaSeleccionadaCalendario;
   bool _estaExportandoCitas = false;
+  int _notificacionesNoLeidas = 0;
 
   bool get _usaDatosReales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
@@ -124,6 +134,18 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
     if (_usaDatosReales) {
       _cargarProfesionalesReales();
+    }
+    if (widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+    if (widget.destinoNotificacionInicial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            _navegarADestinoNotificacion(widget.destinoNotificacionInicial!),
+          );
+        }
+      });
     }
   }
 
@@ -292,6 +314,88 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (mounted && _controladorCitas != null) {
       unawaited(_controladorCitas!.cargarCitasPropias());
     }
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+  }
+
+  Future<void> _cargarConteoNotificacionesPaciente() async {
+    if (!widget.servicioNotificaciones.estaDisponible) return;
+    try {
+      final lista = await widget.servicioNotificaciones.listarNotificaciones();
+      if (!mounted) return;
+      final noLeidas = lista.where((n) => !n.leida).length;
+      if (noLeidas != _notificacionesNoLeidas) {
+        setState(() => _notificacionesNoLeidas = noLeidas);
+      }
+    } catch (_) {
+      // Mantiene el conteo actual si la consulta falla de forma transitoria.
+    }
+  }
+
+  Future<void> _abrirCentroNotificacionesPaciente() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HojaNotificacionesSistema(
+        servicio: widget.servicioNotificaciones,
+        descripcionSinNotificaciones: 'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+            ? null
+            : const <NotificacionSistema>[],
+        alCambiarNoLeidas: (total) {
+          if (mounted) {
+            setState(() => _notificacionesNoLeidas = total);
+          }
+        },
+        alSeleccionarNotificacion: (item) {
+          unawaited(_navegarADestinoNotificacion(item.destino));
+        },
+      ),
+    );
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+  }
+
+  Future<void> _navegarADestinoNotificacion(
+    DestinoNotificacionPush destino,
+  ) async {
+    if (!mounted) return;
+    if (destino.ruta == 'estado_cuenta') {
+      final motivo = destino.motivo?.trim();
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PantallaEstadoCuenta(
+            perfil: _perfilActual,
+            mensaje: (motivo != null && motivo.isNotEmpty)
+                ? 'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo'
+                : 'Tu cuenta recibió una actualización administrativa.',
+            servicioSesion: widget.servicioSesion,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final seccion =
+        destino.filtro == 'rechazadas' || destino.tipoEvento == 'cita_rechazada'
+        ? SeccionMisCitas.historial
+        : (destino.ruta == 'detalle_cita_paciente' ||
+              destino.tipoEvento == 'cita_confirmada' ||
+              destino.tipoEvento == 'recordatorio_cita_24h' ||
+              destino.tipoEvento == 'recordatorio_cita_1h')
+        ? SeccionMisCitas.proximas
+        : SeccionMisCitas.pendientes;
+
+    final fecha = (destino.fechaIso != null && destino.fechaIso!.isNotEmpty)
+        ? DateTime.tryParse(destino.fechaIso!)
+        : null;
+
+    await _abrirMisCitas(seccionInicial: seccion, fechaSeleccionada: fecha);
   }
 
   Future<void> _exportarCitasDesdeInicioPaciente() async {
@@ -881,34 +985,68 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             ),
           ],
         ),
-        Stack(
+        _construirBotonNotificacionesPaciente(),
+      ],
+    );
+  }
+
+  Widget _construirBotonNotificacionesPaciente() {
+    final etiquetaAccesible = _notificacionesNoLeidas == 0
+        ? 'Notificaciones, sin avisos nuevos'
+        : _notificacionesNoLeidas == 1
+        ? 'Notificaciones, 1 aviso sin leer'
+        : 'Notificaciones, $_notificacionesNoLeidas avisos sin leer';
+
+    return Semantics(
+      button: true,
+      label: etiquetaAccesible,
+      child: IconButton(
+        key: const Key('botonNotificacionesPaciente'),
+        tooltip: 'Notificaciones',
+        onPressed: _abrirCentroNotificacionesPaciente,
+        icon: Stack(
+          clipBehavior: Clip.none,
           children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: TemaPsicobloom.colorTexto,
-                size: 26,
-              ),
-              tooltip: 'Notificaciones',
-              onPressed: () {
-                _mostrarMensajeInformativo('No tienes nuevas notificaciones.');
-              },
+            Icon(
+              _notificacionesNoLeidas > 0
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_none_rounded,
+              color: TemaPsicobloom.colorTexto,
+              size: 26,
             ),
-            Positioned(
-              top: 10,
-              right: 12,
-              child: Container(
-                width: 9,
-                height: 9,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorPrincipal,
-                  shape: BoxShape.circle,
+            if (_notificacionesNoLeidas > 0)
+              Positioned(
+                right: -5,
+                top: -4,
+                child: Container(
+                  key: const Key('badgeNotificacionesPaciente'),
+                  constraints: const BoxConstraints(
+                    minWidth: 17,
+                    minHeight: 17,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorPrincipal,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _notificacionesNoLeidas > 9
+                        ? '9+'
+                        : '$_notificacionesNoLeidas',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      height: 1.0,
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-      ],
+      ),
     );
   }
 

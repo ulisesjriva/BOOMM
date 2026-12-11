@@ -19,6 +19,8 @@ import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
@@ -31,6 +33,7 @@ class PantallaPerfilPaciente extends StatefulWidget {
   final Future<ImagenCrudaPaciente?> Function(BuildContext)?
   capturadorCamaraWeb;
   final ValueChanged<PerfilUsuario>? alActualizarPerfil;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaPerfilPaciente({
     super.key,
@@ -40,6 +43,7 @@ class PantallaPerfilPaciente extends StatefulWidget {
     this.repositorio,
     this.capturadorCamaraWeb,
     this.alActualizarPerfil,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -504,6 +508,12 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   _construirFormularioDatos(correoMostrado),
                   const SizedBox(height: 20),
                   _construirSeccionSesion(),
+                  const SizedBox(height: 20),
+                  TarjetaPreferenciasNotificaciones(
+                    key: const Key('tarjetaPreferenciasNotificacionesPaciente'),
+                    rol: 'paciente',
+                    servicio: widget.servicioNotificaciones,
+                  ),
                 ],
               ],
             ),
