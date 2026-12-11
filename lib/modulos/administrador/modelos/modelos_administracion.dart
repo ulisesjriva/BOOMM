@@ -29,6 +29,50 @@ class EventoActividadAdmin {
   }
 }
 
+/// Entrada de historial de auditoría administrativa para un profesional.
+class EntradaAuditoriaProfesional {
+  final String idAuditoria;
+  final String idAdministrador;
+  final String nombreAdministrador;
+  final String accion;
+  final String entidad;
+  final String? idObjetivo;
+  final String detalle;
+  final DateTime creadoEn;
+
+  const EntradaAuditoriaProfesional({
+    required this.idAuditoria,
+    required this.idAdministrador,
+    required this.nombreAdministrador,
+    required this.accion,
+    required this.entidad,
+    this.idObjetivo,
+    required this.detalle,
+    required this.creadoEn,
+  });
+
+  factory EntradaAuditoriaProfesional.desdeMapa(Map<String, dynamic> datos) {
+    final creadoRaw = datos['creado_en'];
+    DateTime creadoEn = DateTime.now();
+    if (creadoRaw is String && creadoRaw.trim().isNotEmpty) {
+      creadoEn = DateTime.tryParse(creadoRaw.trim()) ?? DateTime.now();
+    } else if (creadoRaw is DateTime) {
+      creadoEn = creadoRaw;
+    }
+
+    return EntradaAuditoriaProfesional(
+      idAuditoria: (datos['id_auditoria'] as String? ?? '').trim(),
+      idAdministrador: (datos['id_administrador'] as String? ?? '').trim(),
+      nombreAdministrador: (datos['nombre_administrador'] as String? ?? '').trim(),
+      accion: (datos['accion'] as String? ?? '').trim(),
+      entidad: (datos['entidad'] as String? ?? '').trim(),
+      idObjetivo: (datos['id_objetivo'] as String?)?.trim(),
+      detalle: (datos['detalle'] as String? ?? '').trim(),
+      creadoEn: creadoEn,
+    );
+  }
+}
+
 /// Indicadores reales del panel general calculados sobre todos los registros autorizados.
 class ResumenAdministracion {
   final int usuariosRegistrados;
@@ -199,6 +243,41 @@ class ProfesionalAdministracion {
     this.motivoEstadoCuenta,
     this.creadoEn,
   });
+
+  /// Crea una copia con campos modificados para formularios de edición.
+  ProfesionalAdministracion copyWith({
+    String? nombre,
+    String? apellido,
+    String? correo,
+    String? especialidad,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+  }) {
+    return ProfesionalAdministracion(
+      idUsuario: idUsuario,
+      idProfesional: idProfesional,
+      nombre: nombre ?? this.nombre,
+      apellido: apellido ?? this.apellido,
+      correo: correo ?? this.correo,
+      aprobacion: aprobacion,
+      cuentaActiva: cuentaActiva,
+      especialidad: especialidad ?? this.especialidad,
+      numeroRegistro: numeroRegistro ?? this.numeroRegistro,
+      descripcion: descripcion ?? this.descripcion,
+      aniosExperiencia: aniosExperiencia ?? this.aniosExperiencia,
+      telefonoContacto: telefonoContacto ?? this.telefonoContacto,
+      modalidad: modalidad ?? this.modalidad,
+      direccionConsultorio: direccionConsultorio ?? this.direccionConsultorio,
+      fotoUrl: fotoUrl ?? this.fotoUrl,
+      motivoRechazo: motivoRechazo,
+      creadoEn: creadoEn,
+    );
+  }
 
   String get nombreCompleto => '${nombre.trim()} ${apellido.trim()}'.trim();
 

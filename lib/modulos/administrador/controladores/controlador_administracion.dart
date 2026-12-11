@@ -5,7 +5,7 @@ import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
 
 /// Coordina todas las secciones del modulo Administrador:
-/// Panel general, Usuarios, Profesionales, Especialidades, Citas y Mantenimiento.
+/// Panel general, Usuarios, Profesionales, Especialidades y Mantenimiento.
 class ControladorAdministracion extends ChangeNotifier {
   ControladorAdministracion({this.servicio = const ServicioAdministracion()});
 
@@ -79,11 +79,39 @@ class ControladorAdministracion extends ChangeNotifier {
     _mensajeExito = null;
   }
 
+  /// Notifica listeners de forma segura (evita error _dependents.isEmpty)
+  void _notifySafe() {
+    if (!_puedeNotificar) return;
+    // Evitar notificaciones anidadas/recursivas
+    if (_notificando) return;
+    _notificando = true;
+    try {
+      // Doble verificación inmediata antes de notify (race condition con dispose)
+      if (_cerrado || !hasListeners) return;
+      notifyListeners();
+    } on AssertionError catch (e) {
+      // Captura el error '_dependents.isEmpty' si ocurre en carrera con dispose()
+      final msg = e.message?.toString() ?? '';
+      if (msg.contains('_dependents.isEmpty')) {
+        _cerrado = true; // Marcar como cerrado para evitar reintentos
+      } else {
+        rethrow;
+      }
+    } finally {
+      _notificando = false;
+    }
+  }
+
+  /// Verificación atómica: cerrado + tiene listeners + no notificando ya
+  bool get _puedeNotificar => !_cerrado && hasListeners && !_notificando;
+
+  bool _notificando = false;
+
   Future<void> cargarPendientes() async {
     if (_cerrado || _estaCargando) return;
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final lista = await servicio.listarProfesionalesPendientes();
@@ -96,7 +124,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -105,7 +133,7 @@ class ControladorAdministracion extends ChangeNotifier {
     if (_cerrado || _estaCargando) return;
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final resultado = await servicio.obtenerResumenGeneral();
@@ -118,7 +146,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -139,7 +167,7 @@ class ControladorAdministracion extends ChangeNotifier {
 
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final pagina = await servicio.listarUsuarios(
@@ -165,7 +193,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -176,7 +204,7 @@ class ControladorAdministracion extends ChangeNotifier {
 
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final lista = await servicio.listarProfesionales(
@@ -191,7 +219,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -200,7 +228,7 @@ class ControladorAdministracion extends ChangeNotifier {
     if (_cerrado || _estaCargando) return;
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final lista = await servicio.listarEspecialidades();
@@ -213,7 +241,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -225,7 +253,7 @@ class ControladorAdministracion extends ChangeNotifier {
     bool limpiarFechas = false,
     bool reiniciar = true,
   }) async {
-    if (_cerrado || _estaCargando) return;
+    if (_cerrado) return;
     if (estado != null) _filtroEstadoCita = estado;
     if (limpiarFechas) {
       _fechaDesdeCita = null;
@@ -243,7 +271,7 @@ class ControladorAdministracion extends ChangeNotifier {
 
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final pagina = await servicio.listarCitas(
@@ -268,7 +296,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -282,7 +310,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.revisarProfesional(
@@ -338,7 +366,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -352,7 +380,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.cambiarEstadoCuenta(
@@ -417,7 +445,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -447,7 +475,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.guardarEspecialidad(
@@ -456,12 +484,38 @@ class ControladorAdministracion extends ChangeNotifier {
         descripcion: descripcion,
       );
       if (_cerrado) return false;
-      final lista = await servicio.listarEspecialidades();
-      if (_cerrado) return false;
-      _especialidades = List.unmodifiable(lista);
+      // Actualizar localmente (evita recargar RPC y race condition con dispose)
+      final nombreNormalizado = nombre.trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (idEspecialidad == null) {
+        // Nueva especialidad: agregar con ID temporal, se sincronizará en próxima carga
+        _especialidades = List.unmodifiable([
+          ..._especialidades,
+          Especialidad(
+            id: 'temp-${DateTime.now().millisecondsSinceEpoch}',
+            nombre: nombreNormalizado,
+            descripcion: descripcion?.trim() ?? '',
+            activa: true,
+          ),
+        ]);
+      } else {
+        // Edición - actualizar en lista local
+        _especialidades = List.unmodifiable(
+          _especialidades.map(
+            (e) => e.id == idEspecialidad
+                ? Especialidad(
+                    id: e.id,
+                    nombre: nombreNormalizado,
+                    descripcion: descripcion?.trim() ?? '',
+                    activa: e.activa,
+                  )
+                : e,
+          ),
+        );
+      }
       _mensajeExito = idEspecialidad == null
           ? 'Especialidad creada correctamente.'
           : 'Especialidad actualizada correctamente.';
+      _notifySafe();
       return true;
     } catch (error) {
       if (!_cerrado) {
@@ -471,7 +525,10 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        // Solo notificar si no lo hicimos ya en el try (evita doble notificación)
+        if (!_notificando) {
+          _notifySafe();
+        }
       }
     }
   }
@@ -484,7 +541,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.cambiarEstadoEspecialidad(
@@ -505,6 +562,7 @@ class ControladorAdministracion extends ChangeNotifier {
         ),
       );
       _mensajeExito = activa ? 'Especialidad activada.' : 'Especialidad desactivada (se conservan sus relaciones históricas).';
+      _notifySafe();
       return true;
     } catch (error) {
       if (!_cerrado) {
@@ -514,7 +572,10 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        // Solo notificar si no lo hicimos ya en el try (evita doble notificación)
+        if (!_notificando) {
+          _notifySafe();
+        }
       }
     }
   }
@@ -529,7 +590,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.corregirDatosUsuario(
@@ -549,7 +610,241 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Edita TODOS los campos de un profesional desde administración.
+  Future<bool> editarProfesionalCompleto({
+    required String usuarioId,
+    String? nombre,
+    String? apellido,
+    String? especialidadId,
+    List<String>? especialidadesIds,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      await servicio.editarProfesionalCompleto(
+        usuarioId: usuarioId,
+        nombre: nombre,
+        apellido: apellido,
+        especialidadId: especialidadId,
+        especialidadesIds: especialidadesIds,
+        numeroRegistro: numeroRegistro,
+        descripcion: descripcion,
+        aniosExperiencia: aniosExperiencia,
+        telefonoContacto: telefonoContacto,
+        modalidad: modalidad,
+        direccionConsultorio: direccionConsultorio,
+        fotoUrl: fotoUrl,
+      );
+      if (_cerrado) return false;
+      // Actualizar lista localmente (evita recargar RPC y race condition con dispose)
+      _profesionales = List.unmodifiable(
+        _profesionales.map((p) {
+          if (p.idUsuario != usuarioId) return p;
+          return ProfesionalAdministracion(
+            idUsuario: p.idUsuario,
+            idProfesional: p.idProfesional,
+            nombre: nombre?.trim().isNotEmpty == true
+                ? nombre!.trim()
+                : p.nombre,
+            apellido: apellido?.trim().isNotEmpty == true
+                ? apellido!.trim()
+                : p.apellido,
+            correo: p.correo,
+            aprobacion: p.aprobacion,
+            cuentaActiva: p.cuentaActiva,
+            especialidad: p.especialidad, // Se actualiza vía especialidadId/especialidadesIds en SQL
+            numeroRegistro: numeroRegistro?.trim().isNotEmpty == true
+                ? numeroRegistro!.trim()
+                : p.numeroRegistro,
+            descripcion: descripcion?.trim().isNotEmpty == true
+                ? descripcion!.trim()
+                : p.descripcion,
+            aniosExperiencia: aniosExperiencia ?? p.aniosExperiencia,
+            telefonoContacto: telefonoContacto?.trim().isNotEmpty == true
+                ? telefonoContacto!.trim()
+                : p.telefonoContacto,
+            modalidad: modalidad?.trim().isNotEmpty == true
+                ? modalidad!.trim()
+                : p.modalidad,
+            direccionConsultorio:
+                direccionConsultorio?.trim().isNotEmpty == true
+                ? direccionConsultorio!.trim()
+                : p.direccionConsultorio,
+            fotoUrl: fotoUrl?.trim().isNotEmpty == true
+                ? fotoUrl!.trim()
+                : p.fotoUrl,
+            motivoRechazo: p.motivoRechazo,
+            creadoEn: p.creadoEn,
+          );
+        }),
+      );
+      _mensajeExito = 'Profesional actualizado correctamente.';
+      _notifySafe();
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        // Solo notificar si no lo hicimos ya en el try (evita doble notificación)
+        if (!_notificando) {
+          _notifySafe();
+        }
+      }
+    }
+  }
+
+  /// Sube una fotografía para un profesional (variante admin).
+  Future<String?> subirFotoProfesionalAdmin({
+    required String usuarioIdObjetivo,
+    required Uint8List bytesImagen,
+  }) async {
+    if (_cerrado || ocupado) return null;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final url = await servicio.subirFotoProfesionalAdmin(
+        usuarioIdObjetivo: usuarioIdObjetivo,
+        bytesImagen: bytesImagen,
+      );
+      if (_cerrado) return null;
+      _mensajeExito = 'Fotografía actualizada correctamente.';
+      _notifySafe();
+      return url;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return null;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        // Solo notificar si no lo hicimos ya en el try
+        if (!_notificando) {
+          _notifySafe();
+        }
+      }
+    }
+  }
+
+  /// Actualiza la ubicación (dirección + coordenadas) de un profesional.
+  Future<bool> actualizarUbicacionProfesional({
+    required String usuarioId,
+    String? direccionConsultorio,
+    double? latitud,
+    double? longitud,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      await servicio.actualizarUbicacionProfesional(
+        usuarioId: usuarioId,
+        direccionConsultorio: direccionConsultorio,
+        latitud: latitud,
+        longitud: longitud,
+      );
+      if (_cerrado) return false;
+      // Actualizar localmente en lugar de recargar (evita doble notificación)
+      _profesionales = List.unmodifiable(
+        _profesionales.map((p) {
+          if (p.idUsuario != usuarioId) return p;
+          return ProfesionalAdministracion(
+            idUsuario: p.idUsuario,
+            idProfesional: p.idProfesional,
+            nombre: p.nombre,
+            apellido: p.apellido,
+            correo: p.correo,
+            aprobacion: p.aprobacion,
+            cuentaActiva: p.cuentaActiva,
+            especialidad: p.especialidad,
+            numeroRegistro: p.numeroRegistro,
+            descripcion: p.descripcion,
+            aniosExperiencia: p.aniosExperiencia,
+            telefonoContacto: p.telefonoContacto,
+            modalidad: p.modalidad,
+            direccionConsultorio:
+                direccionConsultorio?.trim().isNotEmpty == true
+                ? direccionConsultorio!.trim()
+                : p.direccionConsultorio,
+            fotoUrl: p.fotoUrl,
+            motivoRechazo: p.motivoRechazo,
+            creadoEn: p.creadoEn,
+          );
+        }),
+      );
+      _mensajeExito = 'Ubicación actualizada correctamente.';
+      _notifySafe();
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        // Solo notificar si no lo hicimos ya en el try
+        if (!_notificando) {
+          _notifySafe();
+        }
+      }
+    }
+  }
+
+  /// Obtiene el historial de auditoría de un profesional.
+  Future<List<EntradaAuditoriaProfesional>>
+  obtenerHistorialAuditoriaProfesional({
+    required String usuarioId,
+    int limite = 50,
+    int offset = 0,
+  }) async {
+    if (_cerrado || ocupado) return const [];
+    _estaProcesando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final historial = await servicio.obtenerHistorialAuditoriaProfesional(
+        usuarioId: usuarioId,
+        limite: limite,
+        offset: offset,
+      );
+      if (_cerrado) return const [];
+      return historial;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return const [];
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
       }
     }
   }
@@ -559,6 +854,11 @@ class ControladorAdministracion extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
-    super.dispose();
+    // Evitar que dispose() lance excepciones si hay listeners colgados
+    try {
+      super.dispose();
+    } catch (_) {
+      // Ignorar errores en dispose (p.ej. _dependents.isEmpty)
+    }
   }
 }

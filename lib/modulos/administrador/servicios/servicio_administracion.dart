@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
@@ -358,6 +361,167 @@ class ServicioAdministracion {
     );
   }
 
+  /// Edita TODOS los campos de un profesional desde administración.
+  /// Incluye: nombre, apellido, especialidad(es), número de registro,
+  /// descripción, años de experiencia, teléfono, modalidad, dirección, foto.
+  Future<void> editarProfesionalCompleto({
+    required String usuarioId,
+    String? nombre,
+    String? apellido,
+    String? especialidadId,
+    List<String>? especialidadesIds,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+  }) async {
+    if (usuarioId.trim().isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    if (nombre != null && nombre.trim().length < 2) {
+      throw const ErrorAdministracion('El nombre debe tener al menos 2 caracteres.');
+    }
+    if (apellido != null && apellido.trim().length < 2) {
+      throw const ErrorAdministracion('El apellido debe tener al menos 2 caracteres.');
+    }
+    if (aniosExperiencia != null && (aniosExperiencia < 0 || aniosExperiencia > 80)) {
+      throw const ErrorAdministracion('Años de experiencia inválidos (0-80).');
+    }
+    final modalidadNormalizada = modalidad?.trim() == 'Híbrido'
+        ? 'Híbrida'
+        : modalidad?.trim();
+    if (modalidadNormalizada != null &&
+        modalidadNormalizada.isNotEmpty &&
+        !['Presencial', 'Virtual', 'Híbrida'].contains(modalidadNormalizada)) {
+      throw const ErrorAdministracion(
+        'Modalidad inválida. Valores permitidos: Presencial, Virtual, Híbrida.',
+      );
+    }
+
+    await _invocarRpc(
+      'editar_profesional_completo_administracion',
+      parametros: {
+        'p_usuario_id': usuarioId.trim(),
+        'p_nombre': nombre?.trim(),
+        'p_apellido': apellido?.trim(),
+        'p_especialidad_id': especialidadId?.trim().isNotEmpty == true
+            ? especialidadId!.trim()
+            : null,
+        'p_especialidades_ids': (especialidadesIds != null &&
+                especialidadesIds.isNotEmpty)
+            ? especialidadesIds.where((e) => e.trim().isNotEmpty).toList()
+            : null,
+        'p_numero_registro': numeroRegistro?.trim(),
+        'p_descripcion': descripcion?.trim(),
+        'p_anios_experiencia': aniosExperiencia,
+        'p_telefono_contacto': telefonoContacto?.trim(),
+        'p_modalidad': modalidadNormalizada,
+        'p_direccion_consultorio': direccionConsultorio?.trim(),
+        'p_foto_url': fotoUrl?.trim(),
+      },
+    );
+  }
+
+  /// Sube una fotografía para un profesional (variante admin).
+  /// Usa la Edge Function `subir-foto-profesional-admin` que valida rol admin
+  /// y sube a Cloudinary, luego actualiza foto_url via RPC.
+  Future<String> subirFotoProfesionalAdmin({
+    required String usuarioIdObjetivo,
+    required Uint8List bytesImagen,
+    String extension = 'jpg',
+  }) async {
+    if (usuarioIdObjetivo.trim().isEmpty) {
+      throw const ErrorAdministracion('Usuario objetivo no válido.');
+    }
+    if (bytesImagen.isEmpty) {
+      throw const ErrorAdministracion('La imagen está vacía.');
+    }
+    if (bytesImagen.lengthInBytes > 5 * 1024 * 1024) {
+      throw const ErrorAdministracion('La fotografía supera el límite de 5 MB.');
+    }
+
+    final base64 = base64Encode(bytesImagen);
+    final respuesta = await _cliente.functions.invoke(
+      'subir-foto-profesional-admin',
+      body: {
+        'archivoBase64': base64,
+        'usuario_id': usuarioIdObjetivo.trim(),
+      },
+    );
+
+    if (respuesta.status != 200) {
+      final datos = respuesta.data;
+      final mensaje = (datos is Map && datos['mensaje'] is String)
+          ? datos['mensaje'] as String
+          : 'No se pudo subir la fotografía.';
+      throw ErrorAdministracion(mensaje);
+    }
+
+    final datos = respuesta.data;
+    final url = (datos is Map && datos['fotoUrl'] is String)
+        ? datos['fotoUrl'] as String
+        : '';
+    if (url.isEmpty || !url.startsWith('https://')) {
+      throw const ErrorAdministracion('No se recibió una URL válida tras la subida.');
+    }
+    return url;
+  }
+
+  /// Actualiza la ubicación (dirección + coordenadas) de un profesional.
+  Future<void> actualizarUbicacionProfesional({
+    required String usuarioId,
+    String? direccionConsultorio,
+    double? latitud,
+    double? longitud,
+  }) async {
+    if (usuarioId.trim().isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    if ((latitud == null) != (longitud == null)) {
+      throw const ErrorAdministracion('Debes proporcionar latitud y longitud juntas.');
+    }
+    if (latitud != null && (latitud < -90 || latitud > 90 || longitud! < -180 || longitud > 180)) {
+      throw const ErrorAdministracion('Las coordenadas están fuera del rango permitido.');
+    }
+
+    await _invocarRpc(
+      'actualizar_ubicacion_profesional_administracion',
+      parametros: {
+        'p_usuario_id': usuarioId.trim(),
+        'p_direccion_consultorio': direccionConsultorio?.trim(),
+        'p_latitud': latitud,
+        'p_longitud': longitud,
+      },
+    );
+  }
+
+  /// Obtiene el historial de auditoría de un profesional.
+  Future<List<EntradaAuditoriaProfesional>> obtenerHistorialAuditoriaProfesional({
+    required String usuarioId,
+    int limite = 50,
+    int offset = 0,
+  }) async {
+    if (usuarioId.trim().isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    final respuesta = await _invocarRpc(
+      'obtener_historial_auditoria_profesional',
+      parametros: {
+        'p_usuario_id': usuarioId.trim(),
+        'p_limite': limite,
+        'p_offset': offset,
+      },
+    );
+    if (respuesta is! List) return const [];
+    return respuesta
+        .whereType<Map>()
+        .map((fila) => EntradaAuditoriaProfesional.desdeMapa(Map<String, dynamic>.from(fila)))
+        .toList();
+  }
+
   /// Genera un CSV RFC-4180 de las citas visibles y autorizadas sin modificar estados.
   String exportarCitasCsv(List<CitaAdministracion> citas) {
     String escapar(String valor) {
@@ -385,22 +549,60 @@ class ServicioAdministracion {
   static String explicarError(Object error) {
     if (error is ErrorAdministracion) return error.mensaje;
     if (error is PostgrestException) {
+      // 42501: insufficient_privilege / RLS policy / RAISE EXCEPTION con USING ERRCODE = '42501'
       if (error.code == '42501') {
         return error.message.trim().isNotEmpty
             ? error.message.trim()
             : 'Acceso denegado: esta operación requiere una cuenta de administrador activa.';
       }
+      // PGRST202 / 42883: function does not exist
       if (error.code == 'PGRST202' || error.code == '42883') {
         return 'Esta función administrativa aún no está habilitada en el servidor. Inténtalo más tarde.';
       }
+      // 23505: unique_violation
       if (error.code == '23505') {
         return 'Ya existe un registro con ese nombre.';
+      }
+      // 23503: foreign_key_violation
+      if (error.code == '23503') {
+        return error.message.trim().isNotEmpty
+            ? error.message.trim()
+            : 'Violación de clave foránea: el registro referenciado no existe.';
+      }
+      // 22001: string_data_right_truncation (dato muy largo)
+      if (error.code == '22001') {
+        return 'Algún campo supera la longitud máxima permitida.';
+      }
+      // 22023: invalid_parameter_value (nuestros RAISE EXCEPTION USING ERRCODE = '22023')
+      if (error.code == '22023') {
+        return error.message.trim().isNotEmpty
+            ? error.message.trim()
+            : 'Valor de parámetro inválido.';
+      }
+      // P0001: raise_exception (RAISE EXCEPTION sin código específico)
+      if (error.code == 'P0001') {
+        return error.message.trim().isNotEmpty
+            ? error.message.trim()
+            : 'Error del servidor: operación no permitida.';
+      }
+      // 42601: syntax_error
+      if (error.code == '42601') {
+        return 'Error de sintaxis en la consulta.';
+      }
+      // Para cualquier otro código, intentar usar el mensaje de Postgres
+      if (error.message.trim().isNotEmpty) {
+        return error.message.trim();
       }
       return TraductorErroresSupabase.traducirErrorBaseDatos(
         error,
         accionPorDefecto:
             'No se pudo completar la operación administrativa en este momento.',
       );
+    }
+    // Error genérico (Exception, Error, etc.)
+    final msg = error.toString();
+    if (msg.trim().isNotEmpty && msg != 'Exception') {
+      return msg.trim();
     }
     return TraductorErroresSupabase.traducirErrorBaseDatos(
       error,
