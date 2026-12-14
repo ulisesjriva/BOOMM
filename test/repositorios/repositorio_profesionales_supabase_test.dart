@@ -135,6 +135,21 @@ void main() {
       expect(porServicio.length, equals(1));
       expect(porServicio.first.id, equals('prof-real-2'));
 
+      // Busqueda por palabras clave presentes en descripcion (ignorando tildes)
+      final porAnsiedad = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(textoBusqueda: 'ansiedad'),
+      );
+      expect(porAnsiedad.length, equals(1));
+      expect(porAnsiedad.first.id, equals('prof-real-1'));
+
+      final porDepresionSinTilde = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(
+          textoBusqueda: 'depresion adultos',
+        ),
+      );
+      expect(porDepresionSinTilde.length, equals(1));
+      expect(porDepresionSinTilde.first.id, equals('prof-real-1'));
+
       // Filtro por especialidad asociada en el arreglo
       final porEspecialidad = await repositorio.buscarProfesionales(
         FiltroProfesional.inicial().copiarCon(
