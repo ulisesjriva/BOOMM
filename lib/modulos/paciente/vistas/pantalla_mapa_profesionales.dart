@@ -127,6 +127,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     )..addListener(_actualizarVistaRuta);
     unawaited(_cargarProfesionalesDisponibles());
     unawaited(_obtenerUbicacionPacienteOpcional());
+    unawaited(GestorFavoritos.instancia.cargarFavoritos());
   }
 
   void _actualizarVistaRuta() {
@@ -382,15 +383,8 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     }
   }
 
-  void _alternarFavorito(String idProfesional) {
-    final esFavorito = GestorFavoritos.instancia.alternarFavorito(
-      idProfesional,
-    );
-    _mostrarMensajeInformativo(
-      esFavorito
-          ? 'Guardado en tus profesionales favoritos'
-          : 'Eliminado de tus profesionales favoritos',
-    );
+  void _alternarFavorito(Profesional profesional) {
+    unawaited(alternarFavoritoConAviso(context, profesional: profesional));
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
@@ -1561,22 +1555,32 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       );
     }
 
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: GestorFavoritos.instancia.favoritos,
-      builder: (context, conjuntoFavoritos, child) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[
+        GestorFavoritos.instancia.favoritos,
+        GestorFavoritos.instancia.enProceso,
+      ]),
+      builder: (context, child) {
         return Column(
           children: _profesionales.map((profesional) {
-            final esFavorito = conjuntoFavoritos.contains(profesional.id);
+            final esFavorito = GestorFavoritos.instancia.esFavoritoProfesional(
+              profesional,
+            );
+            final estaProcesando = GestorFavoritos.instancia.estaProcesando(
+              profesional.id,
+              idAlterno: profesional.idProfesionalEfectivo,
+            );
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 12.0),
               child: TarjetaProfesional(
                 profesional: profesional,
                 esFavorito: esFavorito,
+                estaProcesandoFavorito: estaProcesando,
                 mostrarDireccionConsultorio: true,
                 mostrarEtiquetaDisponibilidad: false,
                 disenoCompactoInicio: true,
-                alAlternarFavorito: () => _alternarFavorito(profesional.id),
+                alAlternarFavorito: () => _alternarFavorito(profesional),
                 alVerPerfil: () => _abrirPerfilPublico(profesional),
               ),
             );

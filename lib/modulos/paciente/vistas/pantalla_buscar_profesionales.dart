@@ -10,7 +10,9 @@ import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/filtro_profesional.dart';
+import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -31,12 +33,16 @@ class PantallaBuscarProfesionales extends StatefulWidget {
   final RepositorioProfesionales? repositorio;
   final ServicioUbicacionConsultorio servicioUbicacion;
   final ServicioRutasConsultorio servicioRutas;
+  final ServicioFavoritosPaciente? servicioFavoritos;
+  final bool soloFavoritosInicial;
 
   const PantallaBuscarProfesionales({
     super.key,
     this.repositorio,
     this.servicioUbicacion = const ServicioUbicacionConsultorio(),
     this.servicioRutas = const ServicioRutasConsultorio(),
+    this.servicioFavoritos,
+    this.soloFavoritosInicial = false,
   });
 
   @override
@@ -48,6 +54,7 @@ class _PantallaBuscarProfesionalesState
     extends State<PantallaBuscarProfesionales> {
   late final ControladorBuscarProfesionales _controlador;
   final TextEditingController _controladorBusqueda = TextEditingController();
+  late bool _soloFavoritos = widget.soloFavoritosInicial;
 
   @override
   void initState() {
@@ -63,6 +70,21 @@ class _PantallaBuscarProfesionalesState
     );
     _controlador.addListener(_actualizarVista);
     unawaited(_controlador.inicializar());
+    unawaited(
+      GestorFavoritos.instancia.cargarFavoritos(
+        servicio: widget.servicioFavoritos,
+      ),
+    );
+  }
+
+  Future<void> _recargarDirectorioYFavoritos() async {
+    await Future.wait(<Future<void>>[
+      _controlador.inicializar(),
+      GestorFavoritos.instancia.cargarFavoritos(
+        servicio: widget.servicioFavoritos,
+        forzar: true,
+      ),
+    ]);
   }
 
   void _actualizarVista() {
@@ -111,14 +133,13 @@ class _PantallaBuscarProfesionalesState
     unawaited(_controlador.cambiarOrdenamiento(nuevoOrden));
   }
 
-  void _alternarFavorito(String idProfesional) {
-    final esFavorito = GestorFavoritos.instancia.alternarFavorito(
-      idProfesional,
-    );
-    _mostrarMensajeInformativo(
-      esFavorito
-          ? 'Guardado en tus profesionales favoritos'
-          : 'Eliminado de tus profesionales favoritos',
+  void _alternarFavorito(Profesional profesional) {
+    unawaited(
+      alternarFavoritoConAviso(
+        context,
+        profesional: profesional,
+        servicio: widget.servicioFavoritos,
+      ),
     );
   }
 
@@ -188,7 +209,7 @@ class _PantallaBuscarProfesionalesState
             children: [
               Expanded(
                 child: ContenedorRecargaBloom(
-                  alRecargar: _controlador.inicializar,
+                  alRecargar: _recargarDirectorioYFavoritos,
                   child: ListView(
                     physics: ContenedorRecargaBloom.fisicaDesplazamiento,
                     padding: const EdgeInsets.symmetric(
@@ -203,14 +224,43 @@ class _PantallaBuscarProfesionalesState
                       _construirCampoBusqueda(),
                       const SizedBox(height: 16),
                       _construirFilaFiltros(),
+                      const SizedBox(height: 14),
+                      _construirSelectorTodosOFavoritos(),
                       if (_controlador.mensajeCercania != null) ...[
                         const SizedBox(height: 12),
                         _construirAvisoCercania(_controlador.mensajeCercania!),
                       ],
-                      const SizedBox(height: 20),
-                      _construirBarraResultadosYOrden(),
-                      const SizedBox(height: 12),
-                      _construirCuerpoResultados(),
+                      const SizedBox(height: 18),
+                      ListenableBuilder(
+                        listenable: Listenable.merge(<Listenable>[
+                          GestorFavoritos.instancia.favoritos,
+                          GestorFavoritos.instancia.enProceso,
+                          GestorFavoritos.instancia.errorCarga,
+                        ]),
+                        builder: (context, _) {
+                          final profesionalesMostrados = _soloFavoritos
+                              ? _controlador.profesionales
+                                    .where(
+                                      GestorFavoritos
+                                          .instancia
+                                          .esFavoritoProfesional,
+                                    )
+                                    .toList(growable: false)
+                              : _controlador.profesionales;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _construirBarraResultadosYOrden(
+                                cantidad: profesionalesMostrados.length,
+                              ),
+                              const SizedBox(height: 12),
+                              _construirCuerpoResultados(
+                                profesionalesMostrados,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                       const SizedBox(height: 20),
                     ],
                   ),
@@ -698,8 +748,106 @@ class _PantallaBuscarProfesionalesState
     );
   }
 
+  Widget _construirSelectorTodosOFavoritos() {
+    return Container(
+      key: const Key('selectorTodosFavoritos'),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _construirSegmentoModo(
+              clave: const Key('selectorTodosProfesionales'),
+              etiqueta: 'Todos',
+              icono: Icons.people_outline_rounded,
+              seleccionado: !_soloFavoritos,
+              alPulsar: () {
+                if (_soloFavoritos) {
+                  setState(() => _soloFavoritos = false);
+                }
+              },
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _construirSegmentoModo(
+              clave: const Key('selectorFavoritosProfesionales'),
+              etiqueta: 'Favoritos',
+              icono: _soloFavoritos
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_outline_rounded,
+              seleccionado: _soloFavoritos,
+              alPulsar: () {
+                if (!_soloFavoritos) {
+                  setState(() => _soloFavoritos = true);
+                }
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirSegmentoModo({
+    required Key clave,
+    required String etiqueta,
+    required IconData icono,
+    required bool seleccionado,
+    required VoidCallback alPulsar,
+  }) {
+    return Semantics(
+      button: true,
+      selected: seleccionado,
+      label: 'Mostrar $etiqueta',
+      child: Material(
+        color: seleccionado
+            ? TemaPsicobloom.colorPrincipal
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          key: clave,
+          borderRadius: BorderRadius.circular(10),
+          onTap: alPulsar,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icono,
+                  size: 16,
+                  color: seleccionado
+                      ? TemaPsicobloom.colorSobrePrincipal
+                      : TemaPsicobloom.colorPrincipalOscuro,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  etiqueta,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: seleccionado
+                        ? TemaPsicobloom.colorSobrePrincipal
+                        : TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Encabezado contextual de resultados y opciones de ordenamiento / limpiar filtros.
-  Widget _construirBarraResultadosYOrden() {
+  Widget _construirBarraResultadosYOrden({required int cantidad}) {
     final filtro = _controlador.filtro;
     final textoBuscado = filtro.textoBusqueda.trim();
     final tieneBusqueda = textoBuscado.isNotEmpty;
@@ -708,12 +856,28 @@ class _PantallaBuscarProfesionalesState
         filtro.disponibilidad != 'Todas' ||
         filtro.modalidad != 'Todas' ||
         filtro.cercania != FiltroProfesional.opcionCercaniaTodos;
-    final cantidad = _controlador.profesionales.length;
     final hayResultados = cantidad > 0;
 
     final String tituloResultados;
     final String subtituloResultados;
-    if (tieneBusqueda) {
+    if (_soloFavoritos) {
+      if (tieneBusqueda) {
+        tituloResultados = 'Favoritos para $textoBuscado';
+        subtituloResultados = cantidad == 1
+            ? '1 coincidencia'
+            : '$cantidad coincidencias';
+      } else if (tieneFiltrosSeleccionados) {
+        tituloResultados = 'Favoritos filtrados';
+        subtituloResultados = cantidad == 1
+            ? '1 favorito encontrado'
+            : '$cantidad favoritos encontrados';
+      } else {
+        tituloResultados = 'Tus profesionales favoritos';
+        subtituloResultados = cantidad == 1
+            ? '1 profesional guardado'
+            : '$cantidad profesionales guardados';
+      }
+    } else if (tieneBusqueda) {
       tituloResultados = 'Resultados para $textoBuscado';
       subtituloResultados = cantidad == 1
           ? '1 coincidencia'
@@ -864,7 +1028,7 @@ class _PantallaBuscarProfesionalesState
   }
 
   /// Listado de resultados o estado vacio cuando no hay coincidencias.
-  Widget _construirCuerpoResultados() {
+  Widget _construirCuerpoResultados(List<Profesional> profesionalesMostrados) {
     if (_controlador.estaCargando) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40.0),
@@ -883,56 +1047,123 @@ class _PantallaBuscarProfesionalesState
           Text(mensajeError, textAlign: TextAlign.center),
           const SizedBox(height: 12),
           OutlinedButton(
-            onPressed: () => unawaited(_controlador.inicializar()),
+            onPressed: () => unawaited(_recargarDirectorioYFavoritos()),
             child: const Text('Reintentar'),
           ),
         ],
       );
     }
 
-    if (_controlador.profesionales.isEmpty) {
+    final errorFavoritos = GestorFavoritos.instancia.errorCarga.value;
+    if (_soloFavoritos &&
+        errorFavoritos != null &&
+        GestorFavoritos.instancia.favoritos.value.isEmpty) {
+      return Column(
+        children: [
+          Text(errorFavoritos, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => unawaited(
+              GestorFavoritos.instancia.cargarFavoritos(
+                servicio: widget.servicioFavoritos,
+                forzar: true,
+              ),
+            ),
+            child: const Text('Reintentar'),
+          ),
+        ],
+      );
+    }
+
+    if (profesionalesMostrados.isEmpty) {
       return _construirEstadoVacio();
     }
 
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: GestorFavoritos.instancia.favoritos,
-      builder: (context, conjuntoFavoritos, child) {
-        return Column(
-          children: _controlador.profesionales.map((profesional) {
-            final bool esFavorito = conjuntoFavoritos.contains(profesional.id);
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
-              child: TarjetaProfesional(
-                profesional: profesional,
-                esFavorito: esFavorito,
-                mostrarEtiquetaDisponibilidad: false,
-                disenoCompactoInicio: true,
-                textoUbicacionPersonalizado: _controlador
-                    .obtenerResumenCercania(profesional.id),
-                alAlternarFavorito: () => _alternarFavorito(profesional.id),
-                alVerPerfil: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => PantallaPerfilPublicoProfesional(
-                        profesional: profesional,
-                        mostrarMapaInteractivo:
-                            ConfiguracionSupabase.estaConfigurado,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            );
-          }).toList(),
+    return Column(
+      children: profesionalesMostrados.map((profesional) {
+        final bool esFavorito = GestorFavoritos.instancia.esFavoritoProfesional(
+          profesional,
         );
-      },
+        final bool estaProcesando = GestorFavoritos.instancia.estaProcesando(
+          profesional.id,
+          idAlterno: profesional.idProfesionalEfectivo,
+        );
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12.0),
+          child: TarjetaProfesional(
+            profesional: profesional,
+            esFavorito: esFavorito,
+            estaProcesandoFavorito: estaProcesando,
+            mostrarEtiquetaDisponibilidad: false,
+            disenoCompactoInicio: true,
+            textoUbicacionPersonalizado: _controlador.obtenerResumenCercania(
+              profesional.id,
+            ),
+            alAlternarFavorito: () => _alternarFavorito(profesional),
+            alVerPerfil: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => PantallaPerfilPublicoProfesional(
+                    profesional: profesional,
+                    mostrarMapaInteractivo:
+                        ConfiguracionSupabase.estaConfigurado,
+                    servicioUbicacion: widget.servicioUbicacion,
+                    servicioRutas: widget.servicioRutas,
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      }).toList(),
     );
   }
 
-  /// Mensaje visual claro cuando ningun profesional coincide con los filtros.
+  /// Mensaje visual claro cuando ningun profesional coincide con los filtros o favoritos.
   Widget _construirEstadoVacio() {
+    final tieneFavoritosGuardados =
+        GestorFavoritos.instancia.favoritos.value.isNotEmpty;
+    final tieneFiltrosActivos = _controlador.filtro.tieneFiltrosActivos;
+
+    final IconData icono;
+    final String titulo;
+    final String descripcion;
+    final String etiquetaBoton;
+    final Key claveBoton;
+    final VoidCallback accionBoton;
+
+    if (_soloFavoritos && !tieneFavoritosGuardados) {
+      icono = Icons.favorite_outline_rounded;
+      titulo = 'Aún no tienes profesionales guardados en favoritos';
+      descripcion = 'Toca el corazón en la tarjeta de un profesional para guardarlo aquí y consultar su disponibilidad cuando quieras.';
+      etiquetaBoton = 'Explorar profesionales';
+      claveBoton = const Key('botonExplorarDesdeFavoritosVacios');
+      accionBoton = () => setState(() => _soloFavoritos = false);
+    } else if (_soloFavoritos && tieneFiltrosActivos) {
+      icono = Icons.search_off_rounded;
+      titulo = 'Ninguno de tus favoritos coincide con tu búsqueda';
+      descripcion = 'Prueba con otro término o limpia los filtros para volver a ver tus profesionales favoritos.';
+      etiquetaBoton = 'Limpiar filtros';
+      claveBoton = const Key('botonLimpiarFiltrosFavoritos');
+      accionBoton = _limpiarFiltros;
+    } else if (_soloFavoritos) {
+      icono = Icons.favorite_border_rounded;
+      titulo = 'Aún no tienes favoritos disponibles en el directorio';
+      descripcion = 'Los profesionales guardados que ya no están disponibles no se muestran. Explora el directorio para encontrar atención disponible.';
+      etiquetaBoton = 'Explorar profesionales';
+      claveBoton = const Key('botonExplorarDesdeFavoritosNoDisponibles');
+      accionBoton = () => setState(() => _soloFavoritos = false);
+    } else {
+      icono = Icons.search_off_rounded;
+      titulo = 'No encontramos profesionales que coincidan con tu búsqueda';
+      descripcion = 'Prueba con otro término o limpia los filtros para ver todos los profesionales disponibles.';
+      etiquetaBoton = 'Mostrar todos los profesionales';
+      claveBoton = const Key('botonMostrarTodosProfesionales');
+      accionBoton = _limpiarFiltros;
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36.0, horizontal: 20.0),
       decoration: BoxDecoration(
@@ -952,17 +1183,13 @@ class _PantallaBuscarProfesionalesState
               color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.search_off_rounded,
-              color: TemaPsicobloom.colorPrincipal,
-              size: 36,
-            ),
+            child: Icon(icono, color: TemaPsicobloom.colorPrincipal, size: 36),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'No encontramos profesionales que coincidan con tu búsqueda',
+          Text(
+            titulo,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 16.5,
               fontWeight: FontWeight.bold,
               color: TemaPsicobloom.colorTexto,
@@ -970,10 +1197,10 @@ class _PantallaBuscarProfesionalesState
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Prueba con otro término o limpia los filtros para ver todos los profesionales disponibles.',
+          Text(
+            descripcion,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
               color: TemaPsicobloom.colorTextoSecundario,
               height: 1.35,
@@ -981,13 +1208,10 @@ class _PantallaBuscarProfesionalesState
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
-            key: const Key('botonMostrarTodosProfesionales'),
-            onPressed: _limpiarFiltros,
+            key: claveBoton,
+            onPressed: accionBoton,
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text(
-              'Mostrar todos los profesionales',
-              textAlign: TextAlign.center,
-            ),
+            label: Text(etiquetaBoton, textAlign: TextAlign.center),
             style: ElevatedButton.styleFrom(
               backgroundColor: TemaPsicobloom.colorPrincipal,
               foregroundColor: TemaPsicobloom.colorSobrePrincipal,
