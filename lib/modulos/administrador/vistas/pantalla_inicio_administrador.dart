@@ -62,10 +62,10 @@ class _PantallaInicioAdministradorState
   bool _estaCerrandoSesion = false;
   Map<String, ResumenAdelantoCita> _adelantosCitas = const {};
   String? _errorAdelantosAdmin;
+  String? _ultimoMensajeExitoMostrado;
   List<NotificacionSistema> _notificacionesServidor =
       const <NotificacionSistema>[];
   final Set<String> _idsAvisosLocalesLeidos = <String>{};
-  String? _ultimoMensajeExitoMostrado;
 
   Future<void> _cargarResumenAdelantosAdmin() async {
     try {
@@ -825,94 +825,13 @@ class _PantallaInicioAdministradorState
   Future<void> _mostrarDialogoCorreccionUsuario(
     UsuarioAdministracion usuario,
   ) async {
-    final ctrlNombre = TextEditingController(text: usuario.nombre);
-    final ctrlApellido = TextEditingController(text: usuario.apellido);
-    final ctrlRegistro = TextEditingController();
-    String? errorLocal;
-
     final guardado = await showDialog<bool>(
       context: context,
-      builder: (contextoDialogo) => StatefulBuilder(
-        builder: (contextoEstado, actualizarEstado) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
-          title: const Text('Corregir datos de cuenta'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: ctrlNombre,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: ctrlApellido,
-                  decoration: const InputDecoration(labelText: 'Apellido'),
-                ),
-                if (usuario.rol == 'profesional') ...[
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: ctrlRegistro,
-                    decoration: const InputDecoration(
-                      labelText: 'Número de registro (opcional)',
-                    ),
-                  ),
-                ],
-                if (errorLocal != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    errorLocal!,
-                    style: const TextStyle(
-                      color: TemaPsicobloom.colorError,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(contextoDialogo, false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (ctrlNombre.text.trim().length < 2 ||
-                    ctrlApellido.text.trim().length < 2) {
-                  actualizarEstado(
-                    () => errorLocal =
-                        'Nombre y apellido requieren al menos 2 caracteres.',
-                  );
-                  return;
-                }
-                final ok = await _controlador.corregirDatosUsuario(
-                  usuarioId: usuario.id,
-                  nombre: ctrlNombre.text,
-                  apellido: ctrlApellido.text,
-                  numeroRegistro: usuario.rol == 'profesional'
-                      ? ctrlRegistro.text
-                      : null,
-                );
-                if (!contextoDialogo.mounted) return;
-                if (ok) {
-                  Navigator.pop(contextoDialogo, true);
-                } else {
-                  actualizarEstado(
-                    () => errorLocal = _controlador.mensajeError,
-                  );
-                }
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
+      builder: (_) => _DialogoCorreccionUsuario(
+        usuario: usuario,
+        controlador: _controlador,
       ),
     );
-
-    ctrlNombre.dispose();
-    ctrlApellido.dispose();
-    ctrlRegistro.dispose();
 
     if (guardado == true && mounted) {
       unawaited(_controlador.cargarUsuarios(reiniciar: true));
@@ -920,158 +839,26 @@ class _PantallaInicioAdministradorState
   }
 
   Future<void> _mostrarDialogoEspecialidad([Especialidad? existente]) async {
-    final ctrlNombre = TextEditingController(text: existente?.nombre ?? '');
-    final ctrlDescripcion = TextEditingController(
-      text: existente?.descripcion ?? '',
-    );
-    String? errorLocal;
-
     final guardada = await showDialog<bool>(
       context: context,
-      builder: (contextoDialogo) => StatefulBuilder(
-        builder: (contextoEstado, actualizarEstado) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
-          title: Text(
-            existente == null ? 'Nueva especialidad' : 'Editar especialidad',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  key: const Key('campoNombreEspecialidad'),
-                  controller: ctrlNombre,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de la especialidad',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const Key('campoDescripcionEspecialidad'),
-                  controller: ctrlDescripcion,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Descripción (opcional)',
-                  ),
-                ),
-                if (errorLocal != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    errorLocal!,
-                    style: const TextStyle(
-                      color: TemaPsicobloom.colorError,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(contextoDialogo, false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              key: const Key('botonGuardarEspecialidad'),
-              onPressed: () async {
-                final limpio = ctrlNombre.text.trim().replaceAll(
-                  RegExp(r'\s+'),
-                  ' ',
-                );
-                if (limpio.length < 3) {
-                  actualizarEstado(
-                    () => errorLocal =
-                        'El nombre debe tener al menos 3 caracteres.',
-                  );
-                  return;
-                }
-                final duplicadoLocal = _controlador.especialidades.any(
-                  (e) =>
-                      e.nombre
-                              .trim()
-                              .replaceAll(RegExp(r'\s+'), ' ')
-                              .toLowerCase() ==
-                          limpio.toLowerCase() &&
-                      e.id != existente?.id,
-                );
-                if (duplicadoLocal) {
-                  actualizarEstado(
-                    () => errorLocal =
-                        'Ya existe una especialidad registrada con ese nombre.',
-                  );
-                  return;
-                }
-                final ok = await _controlador.guardarEspecialidad(
-                  idEspecialidad: existente?.id,
-                  nombre: limpio,
-                  descripcion: ctrlDescripcion.text,
-                );
-                if (!contextoDialogo.mounted) return;
-                if (ok) {
-                  Navigator.pop(contextoDialogo, true);
-                } else {
-                  actualizarEstado(
-                    () => errorLocal = _controlador.mensajeError,
-                  );
-                }
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) =>
+          _DialogoEspecialidad(existente: existente, controlador: _controlador),
     );
 
-    ctrlNombre.dispose();
-    ctrlDescripcion.dispose();
+    // No hacer setState aquí - el controller ya notificó y la UI se actualiza sola
+    // Mostrar SnackBar de confirmación si se guardó
     if (guardada == true && mounted) {
-      setState(() {});
-    }
-  }
-
-  Future<void> _exportarCitasCsv() async {
-    final csv = _controlador.generarCsvCitas();
-    unawaited(Clipboard.setData(ClipboardData(text: csv)).catchError((_) {}));
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
-        title: const Text('Exportación CSV lista'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Se generó el CSV con ${_controlador.citas.length} citas y se intentó copiar al portapapeles.',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondo,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
-                ),
-                child: SelectableText(
-                  csv,
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-              ),
-            ],
-          ),
+      final mensaje = existente == null
+          ? 'Especialidad creada correctamente.'
+          : 'Especialidad actualizada correctamente.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(mensaje),
+          backgroundColor: TemaPsicobloom.colorExito,
+          duration: const Duration(seconds: 2),
         ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(contextoDialogo),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
+      );
+    }
   }
 
   @override
@@ -1863,23 +1650,64 @@ class _PantallaInicioAdministradorState
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          const Text(
-            'Profesionales',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
-            ),
+          // --- CABECERA CON TÍTULO Y BUSCADOR ---
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Profesionales',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: TemaPsicobloom.colorTexto,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Gestiona aprobación, activación y datos de profesionales.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 280,
+                child: TextField(
+                  key: const Key('buscadorProfesionalesAdmin'),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar por nombre, correo, registro...',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    isDense: true,
+                  ),
+                  onSubmitted: (valor) =>
+                      _filtrarProfesionalesLocal(valor.trim()),
+                  onChanged: (valor) {
+                    if (valor.trim().isEmpty) {
+                      _filtrarProfesionalesLocal('');
+                    }
+                  },
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          const Text(
-            'Gestiona aprobación y activación de profesionales.',
-            style: TextStyle(
-              fontSize: 13,
-              color: TemaPsicobloom.colorTextoSecundario,
-            ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+
+          // --- FILTROS DE ESTADO ---
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -1902,55 +1730,109 @@ class _PantallaInicioAdministradorState
             ],
           ),
           const SizedBox(height: 12),
-          if (_controlador.estaCargando && _controlador.profesionales.isEmpty)
+
+          // --- CONTADOR Y ESTADO DE CARGA ---
+          if (_controlador.estaCargando && _profesionalesFiltrados.isEmpty)
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: CircularProgressIndicator(),
               ),
             )
-          else if (_controlador.profesionales.isEmpty)
+          else if (_profesionalesFiltrados.isEmpty)
             _construirEstadoVacio(
-              'No hay profesionales para este filtro.',
+              _controlador.profesionales.isEmpty
+                  ? 'No hay profesionales para este filtro.'
+                  : 'No hay profesionales que coincidan con la búsqueda.',
               () => _controlador.cargarProfesionales(),
             )
           else
-            ..._controlador.profesionales.map(
-              (prof) => _TarjetaProfesionalAdmin(
-                profesional: prof,
-                ocupado: _controlador.ocupado,
-                alAprobar: () => _aprobar(prof.idUsuario),
-                alRechazar: () => _rechazar(
-                  idUsuario: prof.idUsuario,
-                  nombreCompleto: prof.nombreCompleto,
-                ),
-                alCambiarEstadoCuenta: () => _confirmarCambioEstadoCuenta(
-                  usuarioId: prof.idUsuario,
-                  nombreCuenta: prof.nombreCompleto,
-                  correoCuenta: prof.correo,
-                  activar: !prof.cuentaActiva,
-                ),
-                alVerHistorialCuenta: () => _mostrarHistorialEstadoCuenta(
-                  usuarioId: prof.idUsuario,
-                  nombreCuenta: prof.nombreCompleto,
-                  correoCuenta: prof.correo,
-                ),
-                alEditar: () => _abrirDialogoEditarProfesional(prof),
-                alVerVistaPrevia: () => DialogoVistaPreviaPaciente.mostrar(
-                  context,
-                  profesional: prof,
-                  controlador: _controlador,
-                  servicio: widget.servicioAdministracion,
-                ),
-                alVerAuditoria: () => DialogoHistorialAuditoria.mostrar(
-                  context,
-                  profesional: prof,
-                  controlador: _controlador,
-                ),
-              ),
-            ),
+            _construirListaProfesionales(),
         ],
       ),
+    );
+  }
+
+  /// Lista filtrada localmente (búsqueda por texto)
+  List<ProfesionalAdministracion> get _profesionalesFiltrados {
+    final busqueda = _busquedaProfesionalLocal.toLowerCase();
+    if (busqueda.isEmpty) return _controlador.profesionales;
+
+    return _controlador.profesionales.where((prof) {
+      final nombreCompleto = prof.nombreCompleto.toLowerCase();
+      final correo = prof.correo.toLowerCase();
+      final registro = (prof.numeroRegistro ?? '').toLowerCase();
+      final especialidad = prof.especialidad.toLowerCase();
+      return nombreCompleto.contains(busqueda) ||
+          correo.contains(busqueda) ||
+          registro.contains(busqueda) ||
+          especialidad.contains(busqueda);
+    }).toList();
+  }
+
+  String _busquedaProfesionalLocal = '';
+
+  void _filtrarProfesionalesLocal(String valor) {
+    setState(() => _busquedaProfesionalLocal = valor);
+  }
+
+  Widget _construirListaProfesionales() {
+    return Column(
+      children: [
+        // Contador
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              Text(
+                'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: TemaPsicobloom.colorTextoSecundario,
+                ),
+              ),
+              const Spacer(),
+              if (_busquedaProfesionalLocal.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => _filtrarProfesionalesLocal(''),
+                  icon: const Icon(Icons.clear_rounded, size: 16),
+                  label: const Text('Limpiar búsqueda'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorTextoSecundario,
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // Lista de tarjetas mejoradas
+        ..._profesionalesFiltrados.map(
+          (prof) => _TarjetaProfesionalAdmin(
+            key: Key('tarjetaProfesionalAdmin_${prof.idUsuario}'),
+            profesional: prof,
+            especialidadesDisponibles: _controlador.especialidades,
+            controlador: _controlador,
+            servicioAdministracion: widget.servicioAdministracion,
+            onAprobar: () => _aprobar(prof.idUsuario),
+            onRechazar: () => _rechazar(
+              idUsuario: prof.idUsuario,
+              nombreCompleto: prof.nombreCompleto,
+            ),
+            onCambiarEstadoCuenta: () => _confirmarCambioEstadoCuenta(
+              usuarioId: prof.idUsuario,
+              nombreCuenta: prof.nombreCompleto,
+              correoCuenta: prof.correo,
+              activar: !prof.cuentaActiva,
+            ),
+            onEditar: () => _abrirDialogoEditarProfesional(prof),
+            onHistorialEstadoCuenta: () => _mostrarHistorialEstadoCuenta(
+              usuarioId: prof.idUsuario,
+              nombreCuenta: prof.nombreCompleto,
+              correoCuenta: prof.correo,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -2095,6 +1977,50 @@ class _PantallaInicioAdministradorState
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _exportarCitasCsv() async {
+    final csv = _controlador.generarCsvCitas();
+    unawaited(Clipboard.setData(ClipboardData(text: csv)).catchError((_) {}));
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (contextoDialogo) => AlertDialog(
+        backgroundColor: TemaPsicobloom.colorSuperficie,
+        title: const Text('Exportación CSV lista'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Se generó el CSV con ${_controlador.citas.length} citas y se intentó copiar al portapapeles.',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: TemaPsicobloom.colorFondo,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                ),
+                child: SelectableText(
+                  csv,
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(contextoDialogo),
+            child: const Text('Cerrar'),
+          ),
         ],
       ),
     );
@@ -2322,41 +2248,45 @@ class _PantallaInicioAdministradorState
   }
 }
 
-/// Tarjeta enriquecida para la gestion de profesionales en el panel Administrador,
-/// con indicador de completitud, fichas estructuradas y acciones directas.
+/// Tarjeta mejorada para mostrar un profesional en la administración
+/// con mejor organización visual, indicador de completitud y edición completa.
 class _TarjetaProfesionalAdmin extends StatelessWidget {
   final ProfesionalAdministracion profesional;
-  final bool ocupado;
-  final VoidCallback alAprobar;
-  final VoidCallback alRechazar;
-  final VoidCallback alCambiarEstadoCuenta;
-  final VoidCallback alVerHistorialCuenta;
-  final VoidCallback alEditar;
-  final VoidCallback alVerVistaPrevia;
-  final VoidCallback alVerAuditoria;
+  final List<Especialidad> especialidadesDisponibles;
+  final ControladorAdministracion controlador;
+  final ServicioAdministracion servicioAdministracion;
+  final VoidCallback onAprobar;
+  final VoidCallback onRechazar;
+  final VoidCallback onCambiarEstadoCuenta;
+  final VoidCallback onEditar;
+  final VoidCallback onHistorialEstadoCuenta;
 
   const _TarjetaProfesionalAdmin({
+    super.key,
     required this.profesional,
-    required this.ocupado,
-    required this.alAprobar,
-    required this.alRechazar,
-    required this.alCambiarEstadoCuenta,
-    required this.alVerHistorialCuenta,
-    required this.alEditar,
-    required this.alVerVistaPrevia,
-    required this.alVerAuditoria,
+    required this.especialidadesDisponibles,
+    required this.controlador,
+    required this.servicioAdministracion,
+    required this.onAprobar,
+    required this.onRechazar,
+    required this.onCambiarEstadoCuenta,
+    required this.onEditar,
+    required this.onHistorialEstadoCuenta,
   });
 
   @override
   Widget build(BuildContext context) {
     final tieneDatosCompletos =
-        (profesional.numeroRegistro?.isNotEmpty ?? false) &&
-        (profesional.descripcion?.isNotEmpty ?? false) &&
-        (profesional.telefonoContacto?.isNotEmpty ?? false) &&
-        (profesional.direccionConsultorio?.isNotEmpty ?? false);
+        profesional.numeroRegistro != null &&
+        profesional.numeroRegistro!.isNotEmpty &&
+        profesional.descripcion != null &&
+        profesional.descripcion!.isNotEmpty &&
+        profesional.telefonoContacto != null &&
+        profesional.telefonoContacto!.isNotEmpty &&
+        profesional.direccionConsultorio != null &&
+        profesional.direccionConsultorio!.isNotEmpty;
 
     return Container(
-      key: Key('tarjetaProfesionalAdmin_${profesional.idUsuario}'),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
@@ -2436,12 +2366,11 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
           ),
           const Divider(height: 1, color: TemaPsicobloom.colorBorde),
           Padding(
-            padding: const EdgeInsets.fromLTRB(15, 12, 15, 14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: _InfoItem(
@@ -2450,7 +2379,20 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                         valor: profesional.correo,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    if (profesional.numeroRegistro != null &&
+                        profesional.numeroRegistro!.isNotEmpty)
+                      Expanded(
+                        child: _InfoItem(
+                          icono: Icons.badge_outlined,
+                          etiqueta: 'Registro',
+                          valor: profesional.numeroRegistro!,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
                     Expanded(
                       child: _InfoItem(
                         icono: Icons.devices_outlined,
@@ -2458,38 +2400,20 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                         valor: profesional.modalidad,
                       ),
                     ),
+                    if (profesional.telefonoContacto != null &&
+                        profesional.telefonoContacto!.isNotEmpty)
+                      Expanded(
+                        child: _InfoItem(
+                          icono: Icons.phone_outlined,
+                          etiqueta: 'Teléfono',
+                          valor: profesional.telefonoContacto!,
+                        ),
+                      ),
                   ],
                 ),
-                if ((profesional.numeroRegistro?.isNotEmpty ?? false) ||
-                    (profesional.telefonoContacto?.isNotEmpty ?? false)) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (profesional.numeroRegistro?.isNotEmpty ?? false)
-                        Expanded(
-                          child: _InfoItem(
-                            icono: Icons.badge_outlined,
-                            etiqueta: 'Registro',
-                            valor: profesional.numeroRegistro!,
-                          ),
-                        ),
-                      if ((profesional.numeroRegistro?.isNotEmpty ?? false) &&
-                          (profesional.telefonoContacto?.isNotEmpty ?? false))
-                        const SizedBox(width: 10),
-                      if (profesional.telefonoContacto?.isNotEmpty ?? false)
-                        Expanded(
-                          child: _InfoItem(
-                            icono: Icons.phone_outlined,
-                            etiqueta: 'Teléfono',
-                            valor: profesional.telefonoContacto!,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-                if (profesional.direccionConsultorio?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 10),
+                if (profesional.direccionConsultorio != null &&
+                    profesional.direccionConsultorio!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
                   _InfoItem(
                     icono: Icons.location_on_outlined,
                     etiqueta: 'Consultorio',
@@ -2499,7 +2423,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                 ],
                 if (profesional.aniosExperiencia != null &&
                     profesional.aniosExperiencia! > 0) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   _InfoItem(
                     icono: Icons.work_history_outlined,
                     etiqueta: 'Experiencia',
@@ -2507,54 +2431,54 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     anchoCompleto: true,
                   ),
                 ],
-                if (profesional.descripcion?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 10),
+                if (profesional.descripcion != null &&
+                    profesional.descripcion!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: TemaPsicobloom.colorFondo,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: TemaPsicobloom.colorBorde),
                     ),
-                    child: Text(
-                      profesional.descripcion!,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: TemaPsicobloom.colorTexto,
-                        height: 1.35,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.description_outlined,
+                              size: 16,
+                              color: TemaPsicobloom.colorTextoSecundario,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Descripción profesional',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: TemaPsicobloom.colorTextoSecundario,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          profesional.descripcion!,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: TemaPsicobloom.colorTexto,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-                if (profesional.motivoRechazo?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondoError,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: TemaPsicobloom.colorError.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Text(
-                      'Motivo rechazo: ${profesional.motivoRechazo}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: TemaPsicobloom.colorError,
-                      ),
-                    ),
-                  ),
-                ],
-                if (profesional.motivoEstadoCuenta?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 10),
+                if (profesional.motivoEstadoCuenta != null &&
+                    profesional.motivoEstadoCuenta!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
                   Container(
                     key: Key(
                       'motivoEstadoProfesional_${profesional.idUsuario}',
@@ -2562,7 +2486,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 8,
+                      vertical: 7,
                     ),
                     decoration: BoxDecoration(
                       color: TemaPsicobloom.colorFondo,
@@ -2578,81 +2502,176 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ElevatedButton.icon(
-                      key: Key(
-                        'botonEditarProfesionalAdmin_${profesional.idUsuario}',
-                      ),
-                      onPressed: ocupado ? null : alEditar,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: TemaPsicobloom.colorPrincipal,
-                        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
-                        minimumSize: const Size(116, 40),
-                      ),
-                      icon: const Icon(Icons.edit_outlined, size: 17),
-                      label: const Text('Editar'),
+                if (profesional.motivoRechazo != null &&
+                    profesional.motivoRechazo!.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: TemaPsicobloom.colorFondoError,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: TemaPsicobloom.colorError),
                     ),
-                    if (profesional.cuentaActiva &&
-                        profesional.aprobacion != 'aprobado')
-                      ElevatedButton(
-                        onPressed: ocupado ? null : alAprobar,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: TemaPsicobloom.colorSecundario,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(106, 40),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.block_outlined,
+                              size: 16,
+                              color: TemaPsicobloom.colorError,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Motivo de rechazo',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: TemaPsicobloom.colorError,
+                              ),
+                            ),
+                          ],
                         ),
-                        child: const Text('Aprobar'),
-                      ),
-                    if (profesional.cuentaActiva &&
-                        profesional.aprobacion == 'pendiente')
-                      OutlinedButton(
-                        onPressed: ocupado ? null : alRechazar,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: TemaPsicobloom.colorError,
-                          minimumSize: const Size(106, 40),
+                        const SizedBox(height: 6),
+                        Text(
+                          profesional.motivoRechazo!,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: TemaPsicobloom.colorError,
+                            height: 1.4,
+                          ),
                         ),
-                        child: const Text('Rechazar'),
-                      ),
-                    OutlinedButton(
-                      onPressed: ocupado ? null : alCambiarEstadoCuenta,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(130, 40),
-                      ),
-                      child: Text(
-                        profesional.cuentaActiva
-                            ? 'Desactivar cuenta'
-                            : 'Reactivar cuenta',
-                      ),
+                      ],
                     ),
-                    TextButton.icon(
-                      key: Key(
-                        'botonVistaPreviaProfesionalAdmin_${profesional.idUsuario}',
-                      ),
-                      onPressed: ocupado ? null : alVerVistaPrevia,
-                      icon: const Icon(Icons.visibility_outlined, size: 17),
-                      label: const Text('Vista previa'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  key: Key(
+                    'botonEditarProfesionalAdmin_${profesional.idUsuario}',
+                  ),
+                  onPressed: controlador.ocupado ? null : onEditar,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Editar datos'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorPrincipal,
+                    side: const BorderSide(
+                      color: TemaPsicobloom.colorPrincipal,
                     ),
-                    TextButton.icon(
-                      key: Key(
-                        'botonAuditoriaProfesionalAdmin_${profesional.idUsuario}',
-                      ),
-                      onPressed: ocupado ? null : alVerAuditoria,
-                      icon: const Icon(Icons.fact_check_outlined, size: 17),
-                      label: const Text('Auditoría'),
+                    minimumSize: const Size(120, 40),
+                  ),
+                ),
+                if (profesional.cuentaActiva &&
+                    profesional.aprobacion != 'aprobado')
+                  ElevatedButton.icon(
+                    key: Key('botonAprobarProf_${profesional.idUsuario}'),
+                    onPressed: controlador.ocupado ? null : onAprobar,
+                    icon: const Icon(Icons.check_circle_outlined, size: 18),
+                    label: const Text('Aprobar'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: TemaPsicobloom.colorExito,
+                      minimumSize: const Size(110, 40),
                     ),
-                    TextButton.icon(
-                      key: Key(
-                        'botonHistorialCuentaProf_${profesional.idUsuario}',
-                      ),
-                      onPressed: ocupado ? null : alVerHistorialCuenta,
-                      icon: const Icon(Icons.history_rounded, size: 17),
-                      label: const Text('Historial'),
+                  ),
+                if (profesional.cuentaActiva &&
+                    profesional.aprobacion == 'pendiente')
+                  OutlinedButton.icon(
+                    key: Key('botonRechazarProf_${profesional.idUsuario}'),
+                    onPressed: controlador.ocupado ? null : onRechazar,
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Rechazar'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: TemaPsicobloom.colorError,
+                      side: const BorderSide(color: TemaPsicobloom.colorError),
+                      minimumSize: const Size(110, 40),
                     ),
-                  ],
+                  ),
+                OutlinedButton.icon(
+                  key: Key('botonEstadoCuentaProf_${profesional.idUsuario}'),
+                  onPressed: controlador.ocupado ? null : onCambiarEstadoCuenta,
+                  icon: Icon(
+                    profesional.cuentaActiva
+                        ? Icons.block_outlined
+                        : Icons.check_circle_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    profesional.cuentaActiva ? 'Desactivar' : 'Reactivar',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: profesional.cuentaActiva
+                        ? TemaPsicobloom.colorError
+                        : TemaPsicobloom.colorSecundario,
+                    side: BorderSide(
+                      color: profesional.cuentaActiva
+                          ? TemaPsicobloom.colorError
+                          : TemaPsicobloom.colorSecundario,
+                    ),
+                    minimumSize: const Size(120, 40),
+                  ),
+                ),
+                TextButton.icon(
+                  key: Key('botonHistorialCuentaProf_${profesional.idUsuario}'),
+                  onPressed: controlador.ocupado
+                      ? null
+                      : onHistorialEstadoCuenta,
+                  icon: const Icon(Icons.manage_history_rounded, size: 18),
+                  label: const Text('Historial de cuenta'),
+                ),
+                OutlinedButton.icon(
+                  key: Key(
+                    'botonAuditoriaProfesionalAdmin_${profesional.idUsuario}',
+                  ),
+                  onPressed: controlador.ocupado
+                      ? null
+                      : () => DialogoHistorialAuditoria.mostrar(
+                          context,
+                          profesional: profesional,
+                          controlador: controlador,
+                        ),
+                  icon: const Icon(Icons.history_rounded, size: 18),
+                  label: const Text('Historial de cambios'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorPrincipal,
+                    side: const BorderSide(
+                      color: TemaPsicobloom.colorPrincipal,
+                    ),
+                    minimumSize: const Size(110, 40),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  key: Key(
+                    'botonVistaPreviaProfesionalAdmin_${profesional.idUsuario}',
+                  ),
+                  onPressed: controlador.ocupado
+                      ? null
+                      : () => DialogoVistaPreviaPaciente.mostrar(
+                          context,
+                          profesional: profesional,
+                          controlador: controlador,
+                          servicio: servicioAdministracion,
+                        ),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Ver como paciente'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorSecundario,
+                    side: const BorderSide(
+                      color: TemaPsicobloom.colorSecundario,
+                    ),
+                    minimumSize: const Size(140, 40),
+                  ),
                 ),
               ],
             ),
@@ -2672,9 +2691,9 @@ class _IndicadorCompletitud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: completo ? 'Perfil completo' : 'Perfil incompleto: faltan datos (registro, descripción, teléfono o consultorio)',
+      message: completo ? 'Perfil completo' : 'Perfil incompleto: faltan datos (registro, descripción, teléfono o dirección)',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: completo
               ? TemaPsicobloom.colorFondoExito
@@ -2688,7 +2707,7 @@ class _IndicadorCompletitud extends StatelessWidget {
               completo
                   ? Icons.check_circle_rounded
                   : Icons.warning_amber_rounded,
-              size: 13,
+              size: 14,
               color: completo
                   ? TemaPsicobloom.colorExito
                   : TemaPsicobloom.colorAdvertencia,
@@ -2733,8 +2752,8 @@ class _InfoItem extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icono, size: 14, color: TemaPsicobloom.colorTextoSecundario),
-            const SizedBox(width: 5),
+            Icon(icono, size: 15, color: TemaPsicobloom.colorTextoSecundario),
+            const SizedBox(width: 6),
             Text(
               etiqueta,
               style: const TextStyle(
@@ -2762,5 +2781,239 @@ class _InfoItem extends StatelessWidget {
       return SizedBox(width: double.infinity, child: contenido);
     }
     return contenido;
+  }
+}
+
+/// Diálogo con ciclo de vida propio para corregir datos básicos de una cuenta.
+class _DialogoCorreccionUsuario extends StatefulWidget {
+  const _DialogoCorreccionUsuario({
+    required this.usuario,
+    required this.controlador,
+  });
+
+  final UsuarioAdministracion usuario;
+  final ControladorAdministracion controlador;
+
+  @override
+  State<_DialogoCorreccionUsuario> createState() =>
+      _DialogoCorreccionUsuarioState();
+}
+
+class _DialogoCorreccionUsuarioState extends State<_DialogoCorreccionUsuario> {
+  late final TextEditingController _ctrlNombre;
+  late final TextEditingController _ctrlApellido;
+  late final TextEditingController _ctrlRegistro;
+  String? _errorLocal;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrlNombre = TextEditingController(text: widget.usuario.nombre);
+    _ctrlApellido = TextEditingController(text: widget.usuario.apellido);
+    _ctrlRegistro = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _ctrlNombre.dispose();
+    _ctrlApellido.dispose();
+    _ctrlRegistro.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    if (_ctrlNombre.text.trim().length < 2 ||
+        _ctrlApellido.text.trim().length < 2) {
+      setState(
+        () =>
+            _errorLocal = 'Nombre y apellido requieren al menos 2 caracteres.',
+      );
+      return;
+    }
+    final ok = await widget.controlador.corregirDatosUsuario(
+      usuarioId: widget.usuario.id,
+      nombre: _ctrlNombre.text,
+      apellido: _ctrlApellido.text,
+      numeroRegistro: widget.usuario.rol == 'profesional'
+          ? _ctrlRegistro.text
+          : null,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _errorLocal = widget.controlador.mensajeError);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: TemaPsicobloom.colorSuperficie,
+      title: const Text('Corregir datos de cuenta'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _ctrlNombre,
+              decoration: const InputDecoration(labelText: 'Nombre'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _ctrlApellido,
+              decoration: const InputDecoration(labelText: 'Apellido'),
+            ),
+            if (widget.usuario.rol == 'profesional') ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ctrlRegistro,
+                decoration: const InputDecoration(
+                  labelText: 'Número de registro (opcional)',
+                ),
+              ),
+            ],
+            if (_errorLocal != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _errorLocal!,
+                style: const TextStyle(
+                  color: TemaPsicobloom.colorError,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(onPressed: _guardar, child: const Text('Guardar')),
+      ],
+    );
+  }
+}
+
+/// Diálogo con ciclo de vida propio para crear o editar una especialidad.
+class _DialogoEspecialidad extends StatefulWidget {
+  const _DialogoEspecialidad({required this.controlador, this.existente});
+
+  final Especialidad? existente;
+  final ControladorAdministracion controlador;
+
+  @override
+  State<_DialogoEspecialidad> createState() => _DialogoEspecialidadState();
+}
+
+class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
+  late final TextEditingController _ctrlNombre;
+  late final TextEditingController _ctrlDescripcion;
+  String? _errorLocal;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrlNombre = TextEditingController(text: widget.existente?.nombre ?? '');
+    _ctrlDescripcion = TextEditingController(
+      text: widget.existente?.descripcion ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrlNombre.dispose();
+    _ctrlDescripcion.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    final limpio = _ctrlNombre.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (limpio.length < 3) {
+      setState(
+        () => _errorLocal = 'El nombre debe tener al menos 3 caracteres.',
+      );
+      return;
+    }
+    final duplicadoLocal = widget.controlador.especialidades.any(
+      (e) =>
+          e.nombre.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase() ==
+              limpio.toLowerCase() &&
+          e.id != widget.existente?.id,
+    );
+    if (duplicadoLocal) {
+      setState(
+        () => _errorLocal =
+            'Ya existe una especialidad registrada con ese nombre.',
+      );
+      return;
+    }
+    final ok = await widget.controlador.guardarEspecialidad(
+      idEspecialidad: widget.existente?.id,
+      nombre: limpio,
+      descripcion: _ctrlDescripcion.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _errorLocal = widget.controlador.mensajeError);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: TemaPsicobloom.colorSuperficie,
+      title: Text(
+        widget.existente == null ? 'Nueva especialidad' : 'Editar especialidad',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('campoNombreEspecialidad'),
+              controller: _ctrlNombre,
+              decoration: const InputDecoration(
+                labelText: 'Nombre de la especialidad',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('campoDescripcionEspecialidad'),
+              controller: _ctrlDescripcion,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Descripción (opcional)',
+              ),
+            ),
+            if (_errorLocal != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _errorLocal!,
+                style: const TextStyle(
+                  color: TemaPsicobloom.colorError,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          key: const Key('botonGuardarEspecialidad'),
+          onPressed: _guardar,
+          child: const Text('Guardar'),
+        ),
+      ],
+    );
   }
 }

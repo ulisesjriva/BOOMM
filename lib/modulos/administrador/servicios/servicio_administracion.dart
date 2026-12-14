@@ -361,7 +361,7 @@ class ServicioAdministracion {
     );
   }
 
-  /// Edita los campos de un profesional desde administracion usando la RPC consolidada.
+  /// Edita los campos de un profesional desde administración usando la RPC consolidada.
   Future<void> editarProfesionalCompleto({
     required String usuarioId,
     String? nombre,
@@ -428,7 +428,7 @@ class ServicioAdministracion {
     );
   }
 
-  /// Sube una fotografia para un profesional mediante la Edge Function administrativa.
+  /// Sube una fotografía para un profesional mediante la Edge Function administrativa.
   Future<String> subirFotoProfesionalAdmin({
     required String usuarioIdObjetivo,
     required Uint8List bytesImagen,
@@ -464,7 +464,7 @@ class ServicioAdministracion {
     final url = (datos is Map && datos['fotoUrl'] is String)
         ? datos['fotoUrl'] as String
         : '';
-    if (url.isEmpty) {
+    if (url.isEmpty || !url.startsWith('https://')) {
       throw const ErrorAdministracion(
         'No se recibió una URL válida tras subir la fotografía.',
       );
@@ -472,7 +472,7 @@ class ServicioAdministracion {
     return url;
   }
 
-  /// Actualiza la direccion y coordenadas del consultorio de un profesional.
+  /// Actualiza la dirección y coordenadas del consultorio de un profesional.
   Future<void> actualizarUbicacionProfesional({
     required String usuarioId,
     String? direccionConsultorio,
@@ -505,7 +505,7 @@ class ServicioAdministracion {
     );
   }
 
-  /// Consulta el historial de auditoria administrativa de un profesional.
+  /// Consulta el historial de auditoría administrativa de un profesional.
   Future<List<EntradaAuditoriaProfesional>>
   obtenerHistorialAuditoriaProfesional({
     required String usuarioId,
@@ -571,6 +571,9 @@ class ServicioAdministracion {
       }
       if (error.code == '23505') {
         return 'Ya existe un registro con ese nombre.';
+      }
+      if (error.code == '22023' && error.message.trim().isNotEmpty) {
+        return error.message.trim();
       }
       return TraductorErroresSupabase.traducirErrorBaseDatos(
         error,

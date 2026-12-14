@@ -214,6 +214,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
             backgroundColor: TemaPsicobloom.colorExito,
           ),
         );
+      } else {
+        setState(() {
+          _errorLocal =
+              widget.controlador.mensajeError ??
+              'No se pudo subir la fotografía.';
+        });
       }
     } catch (e) {
       if (!mounted) return;
@@ -322,8 +328,9 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       if (!mounted) return;
 
       // Si hay coordenadas nuevas, actualizar ubicación por separado
+      var okFinal = ok;
       if (ok && _latitudSeleccionada != null && _longitudSeleccionada != null) {
-        await widget.controlador.actualizarUbicacionProfesional(
+        okFinal = await widget.controlador.actualizarUbicacionProfesional(
           usuarioId: widget.profesional.idUsuario,
           direccionConsultorio: _ctrlDireccion.text.trim().isEmpty
               ? null
@@ -334,7 +341,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       }
 
       if (!mounted) return;
-      if (ok) {
+      if (okFinal) {
         // Mostrar confirmación de guardado exitoso
         await showDialog<void>(
           context: context,

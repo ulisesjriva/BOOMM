@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
 import 'package:boom/modulos/paciente/modelos/cuestionario_orientacion.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
@@ -17,6 +19,31 @@ class _ServicioSesionConFotoGoogle extends ServicioSesion {
   String? obtenerFotoUsuarioActual() => fotoGoogle;
 }
 
+class _ServicioFavoritosInicioSimulado extends ServicioFavoritosPaciente {
+  const _ServicioFavoritosInicioSimulado();
+
+  @override
+  bool get tieneBackendDisponible => true;
+
+  @override
+  String? obtenerUsuarioActualId() => 'paciente-inicio-prueba';
+
+  @override
+  Future<List<RegistroFavoritoPaciente>> listarFavoritos() async {
+    return const <RegistroFavoritoPaciente>[];
+  }
+
+  @override
+  Future<RegistroFavoritoPaciente> agregarFavorito(String idProfesional) async {
+    return RegistroFavoritoPaciente(idProfesional: idProfesional);
+  }
+
+  @override
+  Future<RegistroFavoritoPaciente> quitarFavorito(String idProfesional) async {
+    return RegistroFavoritoPaciente(idProfesional: idProfesional);
+  }
+}
+
 void main() {
   setUp(() {
     GestorResultadoOrientacion.instancia.limpiar();
@@ -24,6 +51,8 @@ void main() {
 
   tearDown(() {
     GestorResultadoOrientacion.instancia.limpiar();
+    GestorFavoritos.instancia.limpiar();
+    GestorFavoritos.instancia.restablecerServicio();
   });
 
   Widget crearPantallaDePrueba({String nombrePaciente = 'María'}) {
@@ -36,6 +65,10 @@ void main() {
   testWidgets(
     'Verificacion de elementos visuales principales de la Pantalla de Inicio',
     (WidgetTester probador) async {
+      GestorFavoritos.instancia.configurarServicioParaPruebas(
+        const _ServicioFavoritosInicioSimulado(),
+      );
+
       await probador.pumpWidget(crearPantallaDePrueba());
       await probador.pump();
 
@@ -131,6 +164,10 @@ void main() {
   testWidgets(
     'Interaccion con tarjetas de accion rapida muestra mensajes y navega a buscar',
     (WidgetTester probador) async {
+      GestorFavoritos.instancia.configurarServicioParaPruebas(
+        const _ServicioFavoritosInicioSimulado(),
+      );
+
       await probador.pumpWidget(crearPantallaDePrueba());
       await probador.pump();
 
@@ -168,6 +205,10 @@ void main() {
         ),
       );
 
+      GestorFavoritos.instancia.configurarServicioParaPruebas(
+        const _ServicioFavoritosInicioSimulado(),
+      );
+
       await probador.pumpWidget(crearPantallaDePrueba());
       await probador.pump();
 
@@ -189,6 +230,10 @@ void main() {
       probador.view.devicePixelRatio = 2.0;
       addTearDown(probador.view.resetPhysicalSize);
       addTearDown(probador.view.resetDevicePixelRatio);
+
+      GestorFavoritos.instancia.configurarServicioParaPruebas(
+        const _ServicioFavoritosInicioSimulado(),
+      );
 
       await probador.pumpWidget(crearPantallaDePrueba());
       await probador.pump();

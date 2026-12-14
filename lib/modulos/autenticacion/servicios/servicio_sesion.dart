@@ -202,6 +202,8 @@ class ServicioSesion {
     try {
       await ServicioNotificacionesPush.instancia
           .desvincularTokenAlCerrarSesion();
+    } catch (_) {}
+    try {
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {
       // Incluso si falla la red, intentamos limpiar la sesion local.
@@ -217,6 +219,8 @@ class ServicioSesion {
     try {
       await ServicioNotificacionesPush.instancia
           .desvincularTokenAlCerrarSesion();
+    } catch (_) {}
+    try {
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
   }

@@ -29,7 +29,7 @@ class EventoActividadAdmin {
   }
 }
 
-/// Entrada de historial de auditoria administrativa para un profesional.
+/// Entrada de historial de auditoría administrativa para un profesional.
 class EntradaAuditoriaProfesional {
   final String idAuditoria;
   final String idAdministrador;

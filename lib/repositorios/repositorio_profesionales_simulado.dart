@@ -28,16 +28,10 @@ class RepositorioProfesionalesSimulado implements RepositorioProfesionales {
     final disponibilidadLimpia = _normalizarTexto(filtro.disponibilidad.trim());
 
     final resultados = _fuenteDatos.where((profesional) {
-      // 1. Filtro por busqueda textual (nombre o especialidad)
-      if (textoLimpio.isNotEmpty) {
-        final nombreLimpio = _normalizarTexto(profesional.nombre);
-        final especialidadProfLimpia = _normalizarTexto(
-          profesional.especialidad,
-        );
-        final coincideTexto =
-            nombreLimpio.contains(textoLimpio) ||
-            especialidadProfLimpia.contains(textoLimpio);
-        if (!coincideTexto) return false;
+      // 1. Filtro por busqueda textual (nombre, especialidad, descripcion, servicios y consultorio)
+      if (textoLimpio.isNotEmpty &&
+          !_coincideBusquedaTextual(profesional, textoLimpio)) {
+        return false;
       }
 
       // 2. Filtro por especialidad
@@ -45,7 +39,12 @@ class RepositorioProfesionalesSimulado implements RepositorioProfesionales {
         final especialidadProfLimpia = _normalizarTexto(
           profesional.especialidad,
         );
-        if (especialidadProfLimpia != especialidadLimpia) return false;
+        final coincideEspecialidad =
+            especialidadProfLimpia == especialidadLimpia ||
+            profesional.especialidades.any(
+              (item) => _normalizarTexto(item) == especialidadLimpia,
+            );
+        if (!coincideEspecialidad) return false;
       }
 
       // 3. Filtro por modalidad de atencion
@@ -72,13 +71,22 @@ class RepositorioProfesionalesSimulado implements RepositorioProfesionales {
     // 5. Ordenamiento segun el criterio seleccionado
     switch (filtro.ordenamiento) {
       case CriterioOrdenamiento.nombreAscendente:
-        resultados.sort((a, b) => a.nombre.compareTo(b.nombre));
+        resultados.sort(
+          (a, b) => _compararNombresAlfabeticamente(a.nombre, b.nombre),
+        );
         break;
       case CriterioOrdenamiento.calificacionDescendente:
         resultados.sort((a, b) => b.calificacion.compareTo(a.calificacion));
         break;
       case CriterioOrdenamiento.especialidadAscendente:
-        resultados.sort((a, b) => a.especialidad.compareTo(b.especialidad));
+        resultados.sort((a, b) {
+          final compEspecialidad = _compararTextosAlfabeticamente(
+            a.especialidad,
+            b.especialidad,
+          );
+          if (compEspecialidad != 0) return compEspecialidad;
+          return _compararNombresAlfabeticamente(a.nombre, b.nombre);
+        });
         break;
     }
 
@@ -113,6 +121,58 @@ class RepositorioProfesionalesSimulado implements RepositorioProfesionales {
   @override
   Future<List<String>> obtenerDisponibilidades() async {
     return const ['Todas', 'Hoy', 'Mañana', 'Esta semana'];
+  }
+
+  bool _coincideBusquedaTextual(Profesional profesional, String textoLimpio) {
+    final terminos = textoLimpio
+        .split(RegExp(r'\s+'))
+        .where((termino) => termino.isNotEmpty)
+        .toList(growable: false);
+    if (terminos.isEmpty) return true;
+
+    final textoBuscable = _normalizarTexto(
+      <String>[
+        profesional.nombre,
+        profesional.especialidad,
+        ...profesional.especialidades,
+        profesional.descripcion,
+        profesional.servicios,
+        profesional.modalidad,
+        profesional.direccionConsultorio,
+      ].join(' '),
+    );
+
+    return terminos.every(textoBuscable.contains);
+  }
+
+  int _compararTextosAlfabeticamente(String a, String b) {
+    final normA = _normalizarTexto(a.trim());
+    final normB = _normalizarTexto(b.trim());
+    final comp = normA.compareTo(normB);
+    if (comp != 0) return comp;
+    return a.trim().compareTo(b.trim());
+  }
+
+  int _compararNombresAlfabeticamente(String a, String b) {
+    final sinPrefijoA = _quitarPrefijoProfesional(a);
+    final sinPrefijoB = _quitarPrefijoProfesional(b);
+    final compSinPrefijo = sinPrefijoA.compareTo(sinPrefijoB);
+    if (compSinPrefijo != 0) return compSinPrefijo;
+    return _compararTextosAlfabeticamente(a, b);
+  }
+
+  String _quitarPrefijoProfesional(String nombre) {
+    final norm = _normalizarTexto(nombre.trim());
+    if (norm.isEmpty) return '';
+    final limpio = norm
+        .replaceFirst(
+          RegExp(
+            r'^(?:(?:dra|dr|lic|lcda|lcdo|psic|ps|mgs|mgtr|msc|mg)\b\.?\s+)+',
+          ),
+          '',
+        )
+        .trim();
+    return limpio.isNotEmpty ? limpio : norm;
   }
 
   /// Elimina tildes, dieresis y pasa a minusculas para comparaciones insensibles.

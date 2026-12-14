@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'configuracion/configuracion_supabase.dart';
-import 'modelos/perfil_usuario.dart';
 import 'modulos/autenticacion/modelos/enlace_autenticacion.dart';
 import 'modulos/autenticacion/controladores/controlador_enlaces_autenticacion.dart';
 import 'modulos/autenticacion/servicios/servicio_sesion.dart';
@@ -106,7 +105,6 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
   final _controladorEnlaces = ControladorEnlacesAutenticacion();
   Future<ResultadoResolucionSesion>? _resolucionSesion;
   bool _resolviendoArranque = false;
-  PerfilUsuario? _perfilAutenticadoActual;
 
   @override
   void initState() {
@@ -199,16 +197,16 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     DestinoNotificacionPush destino,
   ) async {
     if (!mounted) return;
-    PerfilUsuario? perfil = _perfilAutenticadoActual;
-    if (perfil == null) {
-      final resultado = await widget.servicioSesion.resolverSesionActual();
-      if (!mounted) return;
-      if (resultado.estado == EstadoResolucionSesion.autenticado) {
-        perfil = resultado.perfil;
-        _perfilAutenticadoActual = perfil;
-      }
+    // Validar siempre la sesion vigente para no navegar con un perfil anterior
+    // tras un cierre de sesion o cambio de cuenta/rol.
+    final resultado = await widget.servicioSesion.resolverSesionActual();
+    if (!mounted) return;
+    if (resultado.estado != EstadoResolucionSesion.autenticado ||
+        resultado.perfil == null ||
+        !resultado.perfil!.cuentaActiva) {
+      return;
     }
-    if (perfil == null || !perfil.cuentaActiva) return;
+    final perfil = resultado.perfil!;
 
     final navegador = _navegador.currentState;
     if (navegador == null) return;
@@ -239,11 +237,8 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     DestinoNotificacionPush? destinoNotificacionPendiente;
     if (resultado.estado == EstadoResolucionSesion.autenticado &&
         resultado.perfil != null) {
-      _perfilAutenticadoActual = resultado.perfil;
       destinoNotificacionPendiente = ServicioNotificacionesPush.instancia
           .tomarDestinoPendienteInicio();
-    } else {
-      _perfilAutenticadoActual = null;
     }
 
     final Widget destino = switch (resultado.estado) {

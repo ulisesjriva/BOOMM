@@ -108,19 +108,10 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
     final disponibilidadLimpia = _normalizarTexto(filtro.disponibilidad.trim());
 
     final resultados = listado.where((profesional) {
-      // 1. Filtro por nombre, especialidad o servicio
-      if (textoLimpio.isNotEmpty) {
-        final nombreLimpio = _normalizarTexto(profesional.nombre);
-        final espLimpia = _normalizarTexto(profesional.especialidad);
-        final serviciosLimpios = _normalizarTexto(profesional.servicios);
-        final coincide =
-            nombreLimpio.contains(textoLimpio) ||
-            espLimpia.contains(textoLimpio) ||
-            serviciosLimpios.contains(textoLimpio) ||
-            profesional.especialidades.any(
-              (item) => _normalizarTexto(item).contains(textoLimpio),
-            );
-        if (!coincide) return false;
+      // 1. Filtro por nombre, especialidad, descripcion, servicios y datos del consultorio
+      if (textoLimpio.isNotEmpty &&
+          !_coincideBusquedaTextual(profesional, textoLimpio)) {
+        return false;
       }
 
       // 2. Filtro por especialidad del catalogo
@@ -156,13 +147,22 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
 
     switch (filtro.ordenamiento) {
       case CriterioOrdenamiento.nombreAscendente:
-        resultados.sort((a, b) => a.nombre.compareTo(b.nombre));
+        resultados.sort(
+          (a, b) => _compararNombresAlfabeticamente(a.nombre, b.nombre),
+        );
         break;
       case CriterioOrdenamiento.calificacionDescendente:
         resultados.sort((a, b) => b.calificacion.compareTo(a.calificacion));
         break;
       case CriterioOrdenamiento.especialidadAscendente:
-        resultados.sort((a, b) => a.especialidad.compareTo(b.especialidad));
+        resultados.sort((a, b) {
+          final compEspecialidad = _compararTextosAlfabeticamente(
+            a.especialidad,
+            b.especialidad,
+          );
+          if (compEspecialidad != 0) return compEspecialidad;
+          return _compararNombresAlfabeticamente(a.nombre, b.nombre);
+        });
         break;
     }
 
@@ -213,6 +213,58 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
   @override
   Future<List<String>> obtenerDisponibilidades() async {
     return const ['Todas', 'Consulta de perfil disponible'];
+  }
+
+  bool _coincideBusquedaTextual(Profesional profesional, String textoLimpio) {
+    final terminos = textoLimpio
+        .split(RegExp(r'\s+'))
+        .where((termino) => termino.isNotEmpty)
+        .toList(growable: false);
+    if (terminos.isEmpty) return true;
+
+    final textoBuscable = _normalizarTexto(
+      <String>[
+        profesional.nombre,
+        profesional.especialidad,
+        ...profesional.especialidades,
+        profesional.descripcion,
+        profesional.servicios,
+        profesional.modalidad,
+        profesional.direccionConsultorio,
+      ].join(' '),
+    );
+
+    return terminos.every(textoBuscable.contains);
+  }
+
+  int _compararTextosAlfabeticamente(String a, String b) {
+    final normA = _normalizarTexto(a.trim());
+    final normB = _normalizarTexto(b.trim());
+    final comp = normA.compareTo(normB);
+    if (comp != 0) return comp;
+    return a.trim().compareTo(b.trim());
+  }
+
+  int _compararNombresAlfabeticamente(String a, String b) {
+    final sinPrefijoA = _quitarPrefijoProfesional(a);
+    final sinPrefijoB = _quitarPrefijoProfesional(b);
+    final compSinPrefijo = sinPrefijoA.compareTo(sinPrefijoB);
+    if (compSinPrefijo != 0) return compSinPrefijo;
+    return _compararTextosAlfabeticamente(a, b);
+  }
+
+  String _quitarPrefijoProfesional(String nombre) {
+    final norm = _normalizarTexto(nombre.trim());
+    if (norm.isEmpty) return '';
+    final limpio = norm
+        .replaceFirst(
+          RegExp(
+            r'^(?:(?:dra|dr|lic|lcda|lcdo|psic|ps|mgs|mgtr|msc|mg)\b\.?\s+)+',
+          ),
+          '',
+        )
+        .trim();
+    return limpio.isNotEmpty ? limpio : norm;
   }
 
   String _normalizarTexto(String entrada) {

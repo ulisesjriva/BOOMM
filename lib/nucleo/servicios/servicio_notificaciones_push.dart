@@ -233,6 +233,7 @@ class ServicioNotificacionesPush {
       // No impedir el cierre de sesion si no hay red.
     } finally {
       _ultimoTokenRegistrado = null;
+      _destinoPendienteInicio = null;
     }
   }
 
