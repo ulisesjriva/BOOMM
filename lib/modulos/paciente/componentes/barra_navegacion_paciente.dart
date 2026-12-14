@@ -39,7 +39,6 @@ class BarraNavegacionPaciente extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _construirBotonPestana(
                 context: context,
@@ -95,41 +94,48 @@ class BarraNavegacionPaciente extends StatelessWidget {
         ? TemaPsicobloom.colorPrincipal
         : TemaPsicobloom.colorTextoSecundario;
 
-    return InkWell(
-      onTap: () => alCambiarPestana(indice),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              esActiva ? iconoActivo : iconoInactivo,
-              color: colorActual,
-              size: 24,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              etiqueta,
-              style: TextStyle(
+    return Expanded(
+      child: InkWell(
+        onTap: () => alCambiarPestana(indice),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                esActiva ? iconoActivo : iconoInactivo,
                 color: colorActual,
-                fontSize: 12,
-                fontWeight: esActiva ? FontWeight.bold : FontWeight.w500,
+                size: 24,
               ),
-            ),
-            const SizedBox(height: 3),
-            // Punto indicador de la pestana activa segun el boceto
-            Container(
-              width: 5,
-              height: 5,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: esActiva
-                    ? TemaPsicobloom.colorPrincipal
-                    : Colors.transparent,
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  etiqueta,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: colorActual,
+                    fontSize: 12,
+                    fontWeight: esActiva ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              // Punto indicador de la pestana activa segun el boceto
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: esActiva
+                      ? TemaPsicobloom.colorPrincipal
+                      : Colors.transparent,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

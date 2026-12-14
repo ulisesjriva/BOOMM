@@ -1,6 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -10,9 +22,13 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/datos/profesionales_simulados.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
+import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
+import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
@@ -34,6 +50,9 @@ class PantallaInicioPaciente extends StatefulWidget {
   final ServicioSesion servicioSesion;
   final RepositorioProfesionales? repositorio;
   final ServicioCitasPaciente? servicioCitas;
+  final GuardadorArchivoExportacion guardadorArchivo;
+  final DestinoNotificacionPush? destinoNotificacionInicial;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaInicioPaciente({
     super.key,
@@ -42,6 +61,10 @@ class PantallaInicioPaciente extends StatefulWidget {
     this.servicioSesion = const ServicioSesion(),
     this.repositorio,
     this.servicioCitas,
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
+    this.destinoNotificacionInicial,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -54,9 +77,17 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   List<Profesional> _profesionalesReales = const <Profesional>[];
   bool _estaCargandoProfesionales = false;
   String? _mensajeErrorProfesionales;
+  ControladorCitasPaciente? _controladorCitas;
+  late DateTime _mesVisibleCalendario;
+  late DateTime _fechaSeleccionadaCalendario;
+  bool _estaExportandoCitas = false;
+  int _notificacionesNoLeidas = 0;
 
   bool get _usaDatosReales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
+
+  bool get _puedeConsultarCitas =>
+      widget.servicioCitas != null || ConfiguracionSupabase.estaConfigurado;
 
   bool get _habilitaPerfilPublico =>
       _usaDatosReales || widget.perfilInicial != null;
@@ -67,15 +98,77 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     _perfilActual = widget.perfilInicial;
     final sincronizado = ServicioSesion.perfilPacienteSincronizado.value;
     if (sincronizado != null &&
-        _perfilActual != null &&
-        sincronizado.id == _perfilActual!.id) {
+        (_perfilActual == null || sincronizado.id == _perfilActual!.id)) {
       _perfilActual = sincronizado;
     }
     ServicioSesion.perfilPacienteSincronizado.addListener(
       _alCambiarPerfilSincronizado,
     );
+    if (_puedeConsultarCitas) {
+      _controladorCitas = ControladorCitasPaciente(
+        servicio: widget.servicioCitas,
+      )..addListener(_alCambiarCitasInicio);
+      final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+        HorarioDisponibilidad.obtenerAhoraEnEcuador(
+          referenciaUtc: _controladorCitas!.obtenerAhoraUtc(),
+        ),
+      );
+      _fechaSeleccionadaCalendario = hoyEcuador;
+      _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        hoyEcuador,
+      );
+      unawaited(_controladorCitas!.cargarCitasPropias());
+    } else {
+      final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+        HorarioDisponibilidad.obtenerAhoraEnEcuador(),
+      );
+      _fechaSeleccionadaCalendario = hoyEcuador;
+      _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        hoyEcuador,
+      );
+    }
+    if (ConfiguracionSupabase.estaConfigurado &&
+        (_perfilActual == null ||
+            !(_perfilActual!.fotoUrl?.trim().isNotEmpty ?? false))) {
+      unawaited(_sincronizarPerfilDesdeServidor());
+    }
     if (_usaDatosReales) {
       _cargarProfesionalesReales();
+    }
+    if (widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+    if (widget.destinoNotificacionInicial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            _navegarADestinoNotificacion(widget.destinoNotificacionInicial!),
+          );
+        }
+      });
+    }
+  }
+
+  void _alCambiarCitasInicio() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _sincronizarPerfilDesdeServidor() async {
+    try {
+      final perfilServidor = await const ServicioPerfilPaciente()
+          .obtenerPerfilPropio();
+      if (!mounted) return;
+      if (_perfilActual != null && perfilServidor.id != _perfilActual!.id) {
+        return;
+      }
+      setState(() {
+        _perfilActual = perfilServidor;
+      });
+      ServicioSesion.notificarPerfilPacienteActualizado(perfilServidor);
+    } catch (_) {
+      // Mantiene el perfil inicial si no hay sesion remota o falla la red.
     }
   }
 
@@ -86,7 +179,6 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (_perfilActual != null && actualizado.id != _perfilActual!.id) {
       return;
     }
-    if (_perfilActual == null) return;
     setState(() {
       _perfilActual = actualizado;
     });
@@ -97,7 +189,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     super.didUpdateWidget(oldWidget);
     if (widget.perfilInicial != oldWidget.perfilInicial &&
         widget.perfilInicial != null) {
-      _perfilActual = widget.perfilInicial;
+      final nuevo = widget.perfilInicial!;
+      final actualTieneFoto =
+          _perfilActual != null &&
+          _perfilActual!.id == nuevo.id &&
+          (_perfilActual!.fotoUrl?.trim().isNotEmpty ?? false);
+      final nuevoTieneFoto = nuevo.fotoUrl?.trim().isNotEmpty ?? false;
+      if (!actualTieneFoto || nuevoTieneFoto) {
+        _perfilActual = nuevo;
+      }
     }
   }
 
@@ -106,6 +206,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     ServicioSesion.perfilPacienteSincronizado.removeListener(
       _alCambiarPerfilSincronizado,
     );
+    _controladorCitas?.removeListener(_alCambiarCitasInicio);
+    _controladorCitas?.dispose();
     super.dispose();
   }
 
@@ -187,45 +289,159 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: TemaPsicobloom.colorLavanda,
-              size: 18,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                mensaje,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
-                ),
-              ),
-            ),
-          ],
+    if (!mounted) return;
+    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
+  }
+
+  Future<void> _abrirMisCitas({
+    SeccionMisCitas? seccionInicial,
+    DateTime? fechaSeleccionada,
+  }) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => PantallaMisCitasPaciente(
+          servicioCitas: widget.servicioCitas,
+          perfilInicial: _perfilActual,
+          servicioSesion: widget.servicioSesion,
+          repositorio: widget.repositorio,
+          seccionInicial: seccionInicial,
+          fechaInicialSeleccionada: fechaSeleccionada,
+          guardadorArchivo: widget.guardadorArchivo,
         ),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        elevation: 3,
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 2200),
       ),
     );
+    if (mounted && _controladorCitas != null) {
+      unawaited(_controladorCitas!.cargarCitasPropias());
+    }
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+  }
+
+  Future<void> _cargarConteoNotificacionesPaciente() async {
+    if (!widget.servicioNotificaciones.estaDisponible) return;
+    try {
+      final lista = await widget.servicioNotificaciones.listarNotificaciones();
+      if (!mounted) return;
+      final noLeidas = lista.where((n) => !n.leida).length;
+      if (noLeidas != _notificacionesNoLeidas) {
+        setState(() => _notificacionesNoLeidas = noLeidas);
+      }
+    } catch (_) {
+      // Mantiene el conteo actual si la consulta falla de forma transitoria.
+    }
+  }
+
+  Future<void> _abrirCentroNotificacionesPaciente() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HojaNotificacionesSistema(
+        servicio: widget.servicioNotificaciones,
+        descripcionSinNotificaciones: 'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+            ? null
+            : const <NotificacionSistema>[],
+        alCambiarNoLeidas: (total) {
+          if (mounted) {
+            setState(() => _notificacionesNoLeidas = total);
+          }
+        },
+        alSeleccionarNotificacion: (item) {
+          unawaited(_navegarADestinoNotificacion(item.destino));
+        },
+      ),
+    );
+    if (mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+  }
+
+  Future<void> _navegarADestinoNotificacion(
+    DestinoNotificacionPush destino,
+  ) async {
+    if (!mounted) return;
+    if (destino.ruta == 'estado_cuenta') {
+      final motivo = destino.motivo?.trim();
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PantallaEstadoCuenta(
+            perfil: _perfilActual,
+            mensaje: (motivo != null && motivo.isNotEmpty)
+                ? 'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo'
+                : 'Tu cuenta recibió una actualización administrativa.',
+            servicioSesion: widget.servicioSesion,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final seccion =
+        destino.filtro == 'rechazadas' || destino.tipoEvento == 'cita_rechazada'
+        ? SeccionMisCitas.historial
+        : (destino.ruta == 'detalle_cita_paciente' ||
+              destino.tipoEvento == 'cita_confirmada' ||
+              destino.tipoEvento == 'recordatorio_cita_24h' ||
+              destino.tipoEvento == 'recordatorio_cita_1h')
+        ? SeccionMisCitas.proximas
+        : SeccionMisCitas.pendientes;
+
+    final fecha = (destino.fechaIso != null && destino.fechaIso!.isNotEmpty)
+        ? DateTime.tryParse(destino.fechaIso!)
+        : null;
+
+    await _abrirMisCitas(seccionInicial: seccion, fechaSeleccionada: fecha);
+  }
+
+  Future<void> _exportarCitasDesdeInicioPaciente() async {
+    final controlador = _controladorCitas;
+    if (_estaExportandoCitas || controlador == null) return;
+    final formato =
+        await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
+          context: context,
+          titulo: 'Descargar mis citas',
+          subtitulo:
+              'Exporta tus citas agendadas actualizadas en Excel, CSV o PDF.',
+          totalRegistros: controlador.citasPropias.length,
+          prefijoClaveOpcion: 'opcionExportarInicioPaciente',
+        );
+    if (formato == null || !mounted) return;
+
+    setState(() => _estaExportandoCitas = true);
+    try {
+      final archivo = ServicioExportacionAgendaCitas.generarReportePaciente(
+        formato: formato,
+        citas: controlador.citasPropias,
+        nombrePaciente: _nombreCompletoMostrado,
+        referenciaUtc: controlador.obtenerAhoraUtc(),
+      );
+      final ruta = await widget.guardadorArchivo(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: 'Guardar mis citas agendadas',
+      );
+      if (mounted && ruta != null) {
+        _mostrarMensajeInformativo(
+          'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _mostrarMensajeInformativo(
+          'No se pudo descargar el archivo de tus citas.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _estaExportandoCitas = false);
+      }
+    }
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
@@ -248,17 +464,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         );
         break;
       case 3:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => PantallaMisCitasPaciente(
-              servicioCitas: widget.servicioCitas,
-              perfilInicial: _perfilActual,
-              servicioSesion: widget.servicioSesion,
-              repositorio: widget.repositorio,
-            ),
-          ),
-        );
+        unawaited(_abrirMisCitas());
         break;
       case 4:
         Navigator.push(
@@ -292,6 +498,20 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
   }
 
+  Future<void> _recargarInicioPaciente() async {
+    final tareas = <Future<void>>[
+      if (_usaDatosReales) _cargarProfesionalesReales(),
+      if (_controladorCitas != null) _controladorCitas!.cargarCitasPropias(),
+    ];
+    if (tareas.isNotEmpty) {
+      await Future.wait(tareas);
+      return;
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -304,26 +524,409 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20.0,
-              vertical: 16.0,
-            ),
-            children: [
-              _construirCabeceraSuperior(),
-              const SizedBox(height: 20),
-              _construirSeccionBienvenida(),
-              const SizedBox(height: 22),
-              _construirTarjetasAccionRapida(),
-              const SizedBox(height: 26),
-              _construirEncabezadoSeccionProfesionales(),
-              const SizedBox(height: 12),
-              if (!_usaDatosReales) ...[
-                _construirAvisoDemostracion(),
-                const SizedBox(height: 14),
+          child: ContenedorRecargaBloom(
+            alRecargar: _recargarInicioPaciente,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 16.0,
+              ),
+              children: [
+                _construirCabeceraSuperior(),
+                const SizedBox(height: 16),
+                _construirSeccionBienvenida(),
+                const SizedBox(height: 18),
+                _construirTarjetasAccionRapida(),
+                if (_controladorCitas != null) ...[
+                  const SizedBox(height: 20),
+                  _construirSeccionCalendarioCitasPaciente(),
+                ],
+                const SizedBox(height: 22),
+                _construirEncabezadoSeccionProfesionales(),
+                const SizedBox(height: 12),
+                if (!_usaDatosReales) ...[
+                  _construirAvisoDemostracion(),
+                  const SizedBox(height: 14),
+                ],
+                _construirListaProfesionales(),
+                if (_controladorCitas == null) ...[
+                  const SizedBox(height: 14),
+                  _construirSeccionCalendarioCitasPaciente(),
+                ],
+                const SizedBox(height: 24),
               ],
-              _construirListaProfesionales(),
-              const SizedBox(height: 24),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Seccion integrada que conecta Inicio del paciente con Mis citas mediante
+  /// un calendario mensual interactivo y acceso rapido a descarga (sin subida).
+  Widget _construirSeccionCalendarioCitasPaciente() {
+    final controlador = _controladorCitas;
+    if (controlador == null) {
+      return Material(
+        key: const Key('seccionCalendarioCitasInicioPaciente'),
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          key: const Key('botonIrAMisCitasDesdeInicioPaciente'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => unawaited(_abrirMisCitas()),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: TemaPsicobloom.colorBorde),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.calendar_month_rounded,
+                  color: TemaPsicobloom.colorPrincipal,
+                  size: 22,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mi calendario y citas',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Revisa tus próximas citas, solicitudes y descárgalas en Excel, CSV o PDF.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: TemaPsicobloom.colorTextoSecundario,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final referenciaUtc = controlador.obtenerAhoraUtc();
+    final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+      HorarioDisponibilidad.obtenerAhoraEnEcuador(referenciaUtc: referenciaUtc),
+    );
+    final citasTodas = controlador.citasPropias;
+    final fechaSelIso = HorarioDisponibilidad.formatearFechaIso(
+      _fechaSeleccionadaCalendario,
+    );
+    final citasDelDia = citasTodas
+        .where((c) => c.fechaIso == fechaSelIso)
+        .toList(growable: false);
+    final proximaCita = controlador.citasProximas.isNotEmpty
+        ? controlador.citasProximas.first
+        : (controlador.citasPendientes.isNotEmpty
+              ? controlador.citasPendientes.first
+              : null);
+
+    return Container(
+      key: const Key('seccionCalendarioCitasInicioPaciente'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: TemaPsicobloom.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_month_rounded,
+                size: 20,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Mi calendario y citas',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('botonDescargarCitasDesdeInicioPaciente'),
+                tooltip: 'Descargar mis citas',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                onPressed: _estaExportandoCitas
+                    ? null
+                    : _exportarCitasDesdeInicioPaciente,
+                icon: const Icon(
+                  Icons.download_rounded,
+                  size: 20,
+                  color: TemaPsicobloom.colorPrincipal,
+                ),
+              ),
+              TextButton(
+                key: const Key('botonIrAMisCitasDesdeInicioPaciente'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => unawaited(_abrirMisCitas()),
+                child: const Text(
+                  'Mis citas',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          CalendarioMensualBloom(
+            claveContenedor: const Key('calendarioMensualInicioPaciente'),
+            claveBotonMesAnterior: const Key('botonMesAnteriorInicioPaciente'),
+            claveBotonMesSiguiente: const Key(
+              'botonMesSiguienteInicioPaciente',
+            ),
+            claveBotonHoy: const Key('botonHoyInicioPaciente'),
+            claveTextoMes: const Key('textoMesVisibleInicioPaciente'),
+            prefijoClaveDia: 'celdaDiaInicioPaciente',
+            mesVisible: _mesVisibleCalendario,
+            fechaSeleccionada: _fechaSeleccionadaCalendario,
+            fechaHoy: hoyEcuador,
+            compacto: true,
+            alCambiarMes: (nuevoMes) {
+              setState(() => _mesVisibleCalendario = nuevoMes);
+            },
+            alIrAHoy: () {
+              setState(() {
+                _fechaSeleccionadaCalendario = hoyEcuador;
+                _mesVisibleCalendario =
+                    CalendarioMensualBloom.obtenerPrimerDiaDelMes(hoyEcuador);
+              });
+            },
+            alSeleccionarFecha: (fecha) {
+              final normalizada = HorarioDisponibilidad.normalizarFechaSoloDia(
+                fecha,
+              );
+              setState(() {
+                _fechaSeleccionadaCalendario = normalizada;
+                _mesVisibleCalendario =
+                    CalendarioMensualBloom.obtenerPrimerDiaDelMes(normalizada);
+              });
+            },
+            constructorEstadoDia: (fechaDia) {
+              final iso = HorarioDisponibilidad.formatearFechaIso(fechaDia);
+              final citasDia = citasTodas
+                  .where((c) => c.fechaIso == iso)
+                  .toList(growable: false);
+              final proximas = citasDia
+                  .where(
+                    (c) =>
+                        c.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                        SeccionMisCitas.proximas,
+                  )
+                  .length;
+              final pendientes = citasDia
+                  .where(
+                    (c) =>
+                        c.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                        SeccionMisCitas.pendientes,
+                  )
+                  .length;
+              return EstadoCeldaCalendario(
+                destacado: proximas > 0,
+                indicadores: <IndicadorDiaCalendario>[
+                  if (proximas > 0)
+                    IndicadorDiaCalendario(
+                      color: TemaPsicobloom.colorExito,
+                      etiquetaSemantica: proximas == 1
+                          ? '1 cita confirmada'
+                          : '$proximas citas confirmadas',
+                      cantidad: proximas,
+                    ),
+                  if (pendientes > 0)
+                    IndicadorDiaCalendario(
+                      color: TemaPsicobloom.colorAdvertencia,
+                      etiquetaSemantica: pendientes == 1
+                          ? '1 solicitud pendiente'
+                          : '$pendientes solicitudes pendientes',
+                      cantidad: pendientes,
+                    ),
+                ],
+              );
+            },
+            itemsLeyenda: const <ItemLeyendaCalendario>[
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorExito,
+                etiqueta: 'Confirmadas',
+              ),
+              ItemLeyendaCalendario(
+                color: TemaPsicobloom.colorAdvertencia,
+                etiqueta: 'Pendientes',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (controlador.estaCargandoCitasPropias && citasTodas.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                ),
+              ),
+            )
+          else if (citasDelDia.isNotEmpty)
+            ...citasDelDia.take(2).map((cita) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _construirTarjetaResumenCitaInicio(
+                  cita: cita,
+                  referenciaUtc: referenciaUtc,
+                ),
+              );
+            })
+          else if (proximaCita != null)
+            _construirTarjetaResumenCitaInicio(
+              cita: proximaCita,
+              referenciaUtc: referenciaUtc,
+              etiquetaEncabezado: proximaCita.esConfirmada
+                  ? 'Próxima cita confirmada'
+                  : 'Próxima solicitud pendiente',
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorFondo,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: TemaPsicobloom.colorBorde),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'No tienes citas programadas para esta fecha.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 30),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: _navegarABuscar,
+                    child: const Text(
+                      'Agendar',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaResumenCitaInicio({
+    required CitaPaciente cita,
+    required DateTime referenciaUtc,
+    String? etiquetaEncabezado,
+  }) {
+    final seccion = cita.clasificarSeccion(referenciaUtc: referenciaUtc);
+    final estadoVisible = cita.etiquetaEstadoEnEcuador(
+      referenciaUtc: referenciaUtc,
+    );
+
+    return Material(
+      color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        key: Key('tarjetaResumenCitaInicioPaciente_${cita.idCita}'),
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => unawaited(
+          _abrirMisCitas(
+            seccionInicial: seccion,
+            fechaSeleccionada: cita.fecha,
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (etiquetaEncabezado != null) ...[
+                      Text(
+                        etiquetaEncabezado,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: TemaPsicobloom.colorPrincipalOscuro,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    Text(
+                      '${cita.nombreProfesional} · ${cita.rangoHorarioTexto}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: TemaPsicobloom.colorTexto,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${cita.fechaLegible} · $estadoVisible',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: TemaPsicobloom.colorPrincipalOscuro,
+              ),
             ],
           ),
         ),
@@ -382,41 +985,75 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             ),
           ],
         ),
-        Stack(
+        _construirBotonNotificacionesPaciente(),
+      ],
+    );
+  }
+
+  Widget _construirBotonNotificacionesPaciente() {
+    final etiquetaAccesible = _notificacionesNoLeidas == 0
+        ? 'Notificaciones, sin avisos nuevos'
+        : _notificacionesNoLeidas == 1
+        ? 'Notificaciones, 1 aviso sin leer'
+        : 'Notificaciones, $_notificacionesNoLeidas avisos sin leer';
+
+    return Semantics(
+      button: true,
+      label: etiquetaAccesible,
+      child: IconButton(
+        key: const Key('botonNotificacionesPaciente'),
+        tooltip: 'Notificaciones',
+        onPressed: _abrirCentroNotificacionesPaciente,
+        icon: Stack(
+          clipBehavior: Clip.none,
           children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: TemaPsicobloom.colorTexto,
-                size: 26,
-              ),
-              tooltip: 'Notificaciones',
-              onPressed: () {
-                _mostrarMensajeInformativo('No tienes nuevas notificaciones.');
-              },
+            Icon(
+              _notificacionesNoLeidas > 0
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_none_rounded,
+              color: TemaPsicobloom.colorTexto,
+              size: 26,
             ),
-            Positioned(
-              top: 10,
-              right: 12,
-              child: Container(
-                width: 9,
-                height: 9,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorPrincipal,
-                  shape: BoxShape.circle,
+            if (_notificacionesNoLeidas > 0)
+              Positioned(
+                right: -5,
+                top: -4,
+                child: Container(
+                  key: const Key('badgeNotificacionesPaciente'),
+                  constraints: const BoxConstraints(
+                    minWidth: 17,
+                    minHeight: 17,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorPrincipal,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.4),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _notificacionesNoLeidas > 9
+                        ? '9+'
+                        : '$_notificacionesNoLeidas',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      height: 1.0,
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
-      ],
+      ),
     );
   }
 
   /// Saludo al paciente acompañado de su foto circular o avatar con iniciales.
   Widget _construirSeccionBienvenida() {
     return Container(
-      padding: const EdgeInsets.all(18.0),
+      padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 12.0),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
@@ -436,28 +1073,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hola, $_nombreMostrado 👋',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  '¿En qué podemos ayudarte?',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: TemaPsicobloom.colorTextoSecundario,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
+            child: Text(
+              'Hola, $_nombreMostrado 👋',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: TemaPsicobloom.colorTexto,
+                letterSpacing: -0.4,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -474,7 +1097,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       key: const Key('avatarPacienteInicio'),
       nombreCompleto: _nombreCompletoMostrado,
       fotoUrl: _fotoPacienteMostrada,
-      diametro: 68,
+      diametro: 56,
     );
   }
 
@@ -486,37 +1109,41 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         children: [
           Expanded(
             child: _construirTarjetaAccion(
+              clave: const Key('tarjetaAccionBuscarProfesional'),
               titulo: 'Buscar profesional',
-              descripcion: 'Encuentra psicólogos y psicólogas cerca de ti.',
-              icono: Icons.search_rounded,
-              colorFondoIcono: TemaPsicobloom.colorLavanda,
-              colorIcono: TemaPsicobloom.colorPrincipal,
+              rutaImagen: 'assets/imagenes/mascota_buscar_profesional.png',
+              colorFondo: const Color(0xFFF5EFFC),
+              colorBorde: const Color(0xFFB69ACF),
+              colorBrillo: const Color(0xFFC8A2F0),
               alPresionar: _navegarABuscar,
             ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: _construirTarjetaAccion(
+              clave: const Key('tarjetaAccionOrientarme'),
               titulo: 'Orientarme',
-              descripcion: 'Recibe recomendaciones según tus necesidades.',
-              icono: Icons.explore_outlined,
-              colorFondoIcono: TemaPsicobloom.colorMenta,
-              colorIcono: TemaPsicobloom.colorSecundario,
+              rutaImagen: 'assets/imagenes/mascota_orientarme.png',
+              colorFondo: const Color(0xFFF0FAF5),
+              colorBorde: const Color(0xFFA1D4BF),
+              colorBrillo: const Color(0xFF98DFC3),
               alPresionar: () {
                 if (GestorResultadoOrientacion.instancia.tieneResultado) {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (context) =>
-                          const PantallaCuestionarioCompletado(),
+                      builder: (context) => PantallaCuestionarioCompletado(
+                        repositorio: widget.repositorio,
+                      ),
                     ),
                   );
                 } else {
                   Navigator.push(
                     context,
                     MaterialPageRoute<void>(
-                      builder: (context) =>
-                          const PantallaCuestionarioOrientacion(),
+                      builder: (context) => PantallaCuestionarioOrientacion(
+                        repositorio: widget.repositorio,
+                      ),
                     ),
                   );
                 }
@@ -529,87 +1156,81 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   Widget _construirTarjetaAccion({
+    required Key clave,
     required String titulo,
-    required String descripcion,
-    required IconData icono,
-    required Color colorFondoIcono,
-    required Color colorIcono,
+    required String rutaImagen,
+    required Color colorFondo,
+    required Color colorBorde,
+    required Color colorBrillo,
     required VoidCallback alPresionar,
   }) {
     return Material(
-      color: TemaPsicobloom.colorSuperficie,
-      borderRadius: BorderRadius.circular(18),
+      key: clave,
+      color: colorFondo,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: alPresionar,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
+        splashColor: colorBorde.withValues(alpha: 0.25),
+        highlightColor: colorBorde.withValues(alpha: 0.14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+          padding: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 12.0),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
-              width: 1.2,
-            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: colorBorde, width: 1.4),
             boxShadow: [
               BoxShadow(
-                color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
-                blurRadius: 10,
+                color: colorBorde.withValues(alpha: 0.16),
+                blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: colorFondoIcono,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icono, color: colorIcono, size: 22),
-                  ),
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondo,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: TemaPsicobloom.colorBorde,
-                        width: 1.0,
+              SizedBox(
+                height: 104,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 104,
+                      height: 104,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            colorBrillo.withValues(alpha: 0.44),
+                            colorBrillo.withValues(alpha: 0.18),
+                            colorBrillo.withValues(alpha: 0.0),
+                          ],
+                          stops: const [0.0, 0.58, 1.0],
+                        ),
                       ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 15,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                    Image.asset(
+                      rutaImagen,
+                      height: 96,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               Text(
                 titulo,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: TemaPsicobloom.colorTexto,
                   letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                descripcion,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                  height: 1.3,
+                  height: 1.2,
                 ),
               ),
             ],
@@ -769,14 +1390,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             final bool esFavorito = conjuntoFavoritos.contains(profesional.id);
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14.0),
+              padding: const EdgeInsets.only(bottom: 12.0),
               child: TarjetaProfesional(
                 profesional: profesional,
                 esFavorito: esFavorito,
+                mostrarEtiquetaDisponibilidad: false,
+                disenoCompactoInicio: true,
                 alAlternarFavorito: () => _alternarFavorito(profesional.id),
-                alVerPerfil: () {
+                alVerPerfil: () async {
                   if (_habilitaPerfilPublico) {
-                    Navigator.push(
+                    await Navigator.push(
                       context,
                       MaterialPageRoute<void>(
                         builder: (_) => PantallaPerfilPublicoProfesional(
@@ -785,6 +1408,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                         ),
                       ),
                     );
+                    if (mounted && _controladorCitas != null) {
+                      unawaited(_controladorCitas!.cargarCitasPropias());
+                    }
                   } else {
                     _mostrarMensajeInformativo(
                       'La visualización de perfil detallado se implementará en etapas posteriores.',

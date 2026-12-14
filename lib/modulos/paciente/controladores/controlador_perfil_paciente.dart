@@ -235,6 +235,64 @@ class ControladorPerfilPaciente extends ChangeNotifier {
       );
     }
 
+    return _subirYPersistirFotografia(seleccionada);
+  }
+
+  /// Captura una fotografía mediante un proveedor dedicado (por ejemplo, la vista
+  /// previa de cámara en navegador web), la valida localmente y ejecuta el mismo
+  /// flujo de subida y sincronización del perfil.
+  Future<ResultadoOperacionFotoPaciente> cambiarFotografiaDesdeCaptura(
+    Future<ImagenCrudaPaciente?> Function() capturarFotografia,
+  ) async {
+    if (_cerrado || ocupado) {
+      return const ResultadoOperacionFotoPaciente(
+        estado: EstadoOperacionFotoPaciente.cancelada,
+      );
+    }
+
+    _estaSeleccionandoFoto = true;
+    notifyListeners();
+
+    ArchivoFotoPacienteSeleccionada? seleccionada;
+    try {
+      final cruda = await capturarFotografia();
+      if (cruda != null) {
+        seleccionada = ServicioPerfilPaciente.validarFotografiaLocal(
+          cruda.bytes,
+          nombreArchivo: cruda.nombreArchivo,
+        );
+      }
+    } catch (error) {
+      if (!_cerrado) {
+        _estaSeleccionandoFoto = false;
+        notifyListeners();
+      }
+      return ResultadoOperacionFotoPaciente(
+        estado: EstadoOperacionFotoPaciente.errorSeleccion,
+        mensaje: ServicioPerfilPaciente.explicarError(error),
+      );
+    }
+
+    if (_cerrado) {
+      return const ResultadoOperacionFotoPaciente(
+        estado: EstadoOperacionFotoPaciente.cancelada,
+      );
+    }
+
+    _estaSeleccionandoFoto = false;
+    if (seleccionada == null) {
+      notifyListeners();
+      return const ResultadoOperacionFotoPaciente(
+        estado: EstadoOperacionFotoPaciente.cancelada,
+      );
+    }
+
+    return _subirYPersistirFotografia(seleccionada);
+  }
+
+  Future<ResultadoOperacionFotoPaciente> _subirYPersistirFotografia(
+    ArchivoFotoPacienteSeleccionada seleccionada,
+  ) async {
     // Muestra la nueva fotografia temporalmente mientras se persiste en servidor.
     _fotoTemporal = seleccionada;
     _estaProcesandoFoto = true;
@@ -256,14 +314,22 @@ class ControladorPerfilPaciente extends ChangeNotifier {
         estado: EstadoOperacionFotoPaciente.actualizada,
         mensaje: 'Foto actualizada',
       );
-    } catch (_) {
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[PsicoBloom][ControladorFotoPaciente] Fallo al subir foto: ${error.runtimeType}',
+        );
+      }
       if (!_cerrado) {
         // Recupera la fotografia anterior descartando la vista previa temporal.
         _fotoTemporal = null;
       }
-      return const ResultadoOperacionFotoPaciente(
+      final mensaje = error is ErrorPerfilPaciente
+          ? error.mensaje
+          : 'No se pudo actualizar la foto';
+      return ResultadoOperacionFotoPaciente(
         estado: EstadoOperacionFotoPaciente.errorServidor,
-        mensaje: 'No se pudo actualizar la foto',
+        mensaje: mensaje,
       );
     } finally {
       if (!_cerrado) {

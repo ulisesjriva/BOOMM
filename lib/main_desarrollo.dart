@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'configuracion/configuracion_supabase.dart';
+import 'nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'nucleo/tema/tema_psicobloom.dart';
 
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
@@ -33,6 +34,7 @@ class AplicacionPsicoBloomDesarrollo extends StatelessWidget {
     return MaterialApp(
       title: 'PsicoBloom (Modo Desarrollo)',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const ComportamientoDesplazamientoBloom(),
       theme: TemaPsicobloom.obtenerTema(),
       home: const PantallaInicioPaciente(nombrePaciente: 'María'),
     );

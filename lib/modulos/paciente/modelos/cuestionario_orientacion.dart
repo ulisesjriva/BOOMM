@@ -1,8 +1,5 @@
 /// Tipos de preguntas admitidas en el cuestionario de orientacion.
-enum TipoPreguntaOrientacion {
-  siNo,
-  seleccionMultiple,
-}
+enum TipoPreguntaOrientacion { siNo, seleccionMultiple }
 
 /// Representa una pregunta individual dentro del cuestionario de salud mental.
 class PreguntaOrientacion {
@@ -53,15 +50,19 @@ enum EtapaCuestionario {
   const EtapaCuestionario(this.numero, this.titulo);
 }
 
+/// Origen confirmado del resultado de orientacion.
+enum OrigenResultadoOrientacion { iaConfirmada, reglasLocales }
+
 /// Resultado de la evaluacion generado por el analisis de orientacion.
+/// No incluye nombres ficticios de profesionales ni afirmaciones de afinidad
+/// sin respaldo en el directorio real.
 class ResultadoOrientacion {
   final String especialidadRecomendada;
   final String descripcion;
   final List<String> categoriasDetectadas;
   final List<String> centrosRecomendadosRiobamba;
   final bool requiereAtencionPrioritaria;
-  final String? profesionalSugerido;
-  final String? razonMatch;
+  final OrigenResultadoOrientacion origen;
 
   const ResultadoOrientacion({
     required this.especialidadRecomendada,
@@ -69,7 +70,14 @@ class ResultadoOrientacion {
     required this.categoriasDetectadas,
     required this.centrosRecomendadosRiobamba,
     this.requiereAtencionPrioritaria = false,
-    this.profesionalSugerido,
-    this.razonMatch,
+    this.origen = OrigenResultadoOrientacion.reglasLocales,
   });
+
+  /// Indica si el servidor confirmo explicitamente que la respuesta provino de IA.
+  bool get esOrientacionIa => origen == OrigenResultadoOrientacion.iaConfirmada;
+
+  /// Etiqueta visible que diferencia claramente IA confirmada frente a reglas locales.
+  String get etiquetaOrigen => esOrientacionIa
+      ? 'Orientación con IA'
+      : 'Orientación local basada en reglas';
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,9 +15,11 @@ import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 /// Mapa real, compartido por el directorio, perfil publico y selector del profesional.
 class MapaGeoapify extends StatefulWidget {
   final LatLng centro;
+  final double zoomInicial;
   final List<Marker> marcadores;
   final List<LatLng> ruta;
   final ValueChanged<LatLng>? alTocar;
+  final ValueChanged<double>? alCambiarZoom;
   final double altura;
   final TileProvider? proveedorTeselas;
   final VoidCallback? alAmpliar;
@@ -24,9 +27,11 @@ class MapaGeoapify extends StatefulWidget {
   const MapaGeoapify({
     super.key,
     required this.centro,
+    this.zoomInicial = 15,
     this.marcadores = const [],
     this.ruta = const [],
     this.alTocar,
+    this.alCambiarZoom,
     this.altura = 220,
     this.proveedorTeselas,
     this.alAmpliar,
@@ -43,6 +48,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
   StreamSubscription<AuthState>? _sesion;
   bool _lista = false;
   bool _moverMapa = false;
+  double? _ultimoZoomNotificado;
   late final ClienteTeselasGeoapify _clienteTeselas;
 
   bool get _tieneAcceso =>
@@ -74,21 +80,33 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
   @override
   void didUpdateWidget(covariant MapaGeoapify oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.centro != widget.centro ||
-        !listEquals(oldWidget.ruta, widget.ruta)) {
+    final cambioCentro = oldWidget.centro != widget.centro;
+    final cambioZoom = oldWidget.zoomInicial != widget.zoomInicial;
+    final esZoomProgramatico =
+        cambioZoom &&
+        (_ultimoZoomNotificado == null ||
+            (widget.zoomInicial - _ultimoZoomNotificado!).abs() >= 0.01);
+    final cambioRuta = !listEquals(oldWidget.ruta, widget.ruta);
+    if (cambioCentro || esZoomProgramatico || cambioRuta) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _encuadrar();
+          _encuadrar(
+            ajustarZoomObjetivo: esZoomProgramatico,
+            forzarEncuadreRuta: cambioRuta,
+          );
         }
       });
     }
   }
 
-  void _encuadrar() {
+  void _encuadrar({
+    bool ajustarZoomObjetivo = true,
+    bool forzarEncuadreRuta = true,
+  }) {
     if (!_lista) {
       return;
     }
-    if (widget.ruta.length >= 2) {
+    if (forzarEncuadreRuta && widget.ruta.length >= 2) {
       _camara.fitCamera(
         CameraFit.coordinates(
           coordinates: widget.ruta,
@@ -96,9 +114,35 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
           maxZoom: 16,
         ),
       );
+      _notificarCambioZoom(_camara.camera.zoom);
     } else {
-      _camara.move(widget.centro, 15);
+      final zoomBase = ajustarZoomObjetivo
+          ? widget.zoomInicial
+          : _camara.camera.zoom;
+      final zoomDestino = zoomBase.clamp(10.0, 19.0).toDouble();
+      _camara.move(widget.centro, zoomDestino);
+      _notificarCambioZoom(zoomDestino);
     }
+  }
+
+  void _notificarCambioZoom(double nuevoZoom) {
+    final callback = widget.alCambiarZoom;
+    if (callback == null || !nuevoZoom.isFinite) return;
+    if (_ultimoZoomNotificado != null &&
+        (nuevoZoom - _ultimoZoomNotificado!).abs() < 0.25) {
+      return;
+    }
+    _ultimoZoomNotificado = nuevoZoom;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          callback(nuevoZoom);
+        }
+      });
+      return;
+    }
+    callback(nuevoZoom);
   }
 
   Future<void> _abrirCredito(String direccion) async {
@@ -136,7 +180,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                   mapController: _camara,
                   options: MapOptions(
                     initialCenter: widget.centro,
-                    initialZoom: 15,
+                    initialZoom: widget.zoomInicial
+                        .clamp(10.0, 19.0)
+                        .toDouble(),
                     minZoom: 10,
                     maxZoom: 19,
                     // En una ficha desplazable, un arrastre normal debe mover la pagina.
@@ -146,6 +192,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                           ? InteractiveFlag.all
                           : InteractiveFlag.none,
                     ),
+                    onPositionChanged: (camera, _) {
+                      _notificarCambioZoom(camera.zoom);
+                    },
                     onMapReady: () {
                       _lista = true;
                       widget.onMapReady?.call();
@@ -191,12 +240,14 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     left: 8,
                     right: 8,
                     top: 8,
-                    child: Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text(
-                          'Inicia sesión para cargar el mapa.',
-                          textAlign: TextAlign.center,
+                    child: IgnorePointer(
+                      child: Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Text(
+                            'Inicia sesión para cargar el mapa.',
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     ),
@@ -207,30 +258,24 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     right: 6,
                     child: Column(
                       children: [
-                        _boton(
-                          Icons.add,
-                          'Acercar mapa',
-                          () => _camara.move(
-                            _camara.camera.center,
-                            (_camara.camera.zoom + 1)
-                                .clamp(10.0, 19.0)
-                                .toDouble(),
-                          ),
-                        ),
-                        _boton(
-                          Icons.remove,
-                          'Alejar mapa',
-                          () => _camara.move(
-                            _camara.camera.center,
-                            (_camara.camera.zoom - 1)
-                                .clamp(10.0, 19.0)
-                                .toDouble(),
-                          ),
-                        ),
+                        _boton(Icons.add, 'Acercar mapa', () {
+                          final destino = (_camara.camera.zoom + 1)
+                              .clamp(10.0, 19.0)
+                              .toDouble();
+                          _camara.move(_camara.camera.center, destino);
+                          _notificarCambioZoom(destino);
+                        }),
+                        _boton(Icons.remove, 'Alejar mapa', () {
+                          final destino = (_camara.camera.zoom - 1)
+                              .clamp(10.0, 19.0)
+                              .toDouble();
+                          _camara.move(_camara.camera.center, destino);
+                          _notificarCambioZoom(destino);
+                        }),
                         _boton(
                           Icons.center_focus_strong,
                           'Centrar mapa',
-                          _encuadrar,
+                          () => _encuadrar(ajustarZoomObjetivo: false),
                         ),
                         _boton(
                           _moverMapa

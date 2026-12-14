@@ -3,6 +3,101 @@ import 'package:flutter/material.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../../../modelos/profesional.dart';
 
+/// Recuadro redondeado con la fotografia del profesional o sus iniciales
+/// sobre fondo lavanda suave, compartido entre Inicio, Buscar, Mapa y Mis citas.
+class AvatarProfesional extends StatelessWidget {
+  const AvatarProfesional({
+    super.key,
+    required this.nombre,
+    this.fotoUrl,
+    this.tamano = 52,
+    this.radio = 13,
+    this.mostrarIndicadorDisponible = false,
+  });
+
+  final String nombre;
+  final String? fotoUrl;
+  final double tamano;
+  final double radio;
+  final bool mostrarIndicadorDisponible;
+
+  static String obtenerIniciales(String nombreCompleto) {
+    final partes = nombreCompleto
+        .replaceAll('Dra. ', '')
+        .replaceAll('Dr. ', '')
+        .replaceAll('Lic. ', '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (partes.length >= 2) {
+      return '${partes[0][0]}${partes[1][0]}'.toUpperCase();
+    } else if (partes.isNotEmpty) {
+      return partes[0][0].toUpperCase();
+    }
+    return 'PB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urlLimpia = fotoUrl?.trim();
+    final double tamanoFuente = tamano >= 80 ? 22 : (tamano >= 56 ? 18 : 16);
+    final iniciales = Center(
+      child: Text(
+        obtenerIniciales(nombre),
+        style: TextStyle(
+          fontSize: tamanoFuente,
+          fontWeight: FontWeight.bold,
+          color: TemaPsicobloom.colorPrincipal,
+        ),
+      ),
+    );
+
+    return Stack(
+      children: [
+        Container(
+          width: tamano,
+          height: tamano,
+          decoration: BoxDecoration(
+            color: TemaPsicobloom.colorLavanda,
+            borderRadius: BorderRadius.circular(radio),
+            border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.0),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular((radio - 1).clamp(0, radio)),
+            child: (urlLimpia != null && urlLimpia.isNotEmpty)
+                ? Image.network(
+                    urlLimpia,
+                    width: tamano,
+                    height: tamano,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => iniciales,
+                  )
+                : iniciales,
+          ),
+        ),
+        if (mostrarIndicadorDisponible)
+          Positioned(
+            right: 3,
+            bottom: 3,
+            child: Container(
+              width: tamano >= 80 ? 14 : 12,
+              height: tamano >= 80 ? 14 : 12,
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorExito,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: TemaPsicobloom.colorSuperficie,
+                  width: 2.0,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Tarjeta reutilizable que presenta la informacion clave de un profesional
 /// de la salud mental en las pantallas de Inicio y Buscar profesionales.
 class TarjetaProfesional extends StatelessWidget {
@@ -12,6 +107,8 @@ class TarjetaProfesional extends StatelessWidget {
   final VoidCallback alVerPerfil;
   final bool mostrarDireccionConsultorio;
   final String? textoUbicacionPersonalizado;
+  final bool mostrarEtiquetaDisponibilidad;
+  final bool disenoCompactoInicio;
 
   const TarjetaProfesional({
     super.key,
@@ -21,6 +118,8 @@ class TarjetaProfesional extends StatelessWidget {
     required this.alVerPerfil,
     this.mostrarDireccionConsultorio = false,
     this.textoUbicacionPersonalizado,
+    this.mostrarEtiquetaDisponibilidad = true,
+    this.disenoCompactoInicio = false,
   });
 
   String get _textoEspecialidades {
@@ -48,10 +147,197 @@ class TarjetaProfesional extends StatelessWidget {
     return profesional.distanciaTexto;
   }
 
+  Widget _construirAvatar({required double tamano, required double radio}) {
+    return AvatarProfesional(
+      nombre: profesional.nombre,
+      fotoUrl: profesional.fotoUrl,
+      tamano: tamano,
+      radio: radio,
+      mostrarIndicadorDisponible: profesional.estaDisponible,
+    );
+  }
+
+  Widget _construirTarjetaCompactaInicio(Widget botonVerPerfil) {
+    return Container(
+      padding: const EdgeInsets.all(12.0),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _construirAvatar(tamano: 82, radio: 16),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Primera fila: nombre del profesional e icono de favoritos
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          profesional.nombre,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                            color: TemaPsicobloom.colorTexto,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        esFavorito
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_outline_rounded,
+                        color: esFavorito
+                            ? TemaPsicobloom.colorPrincipal
+                            : TemaPsicobloom.colorTextoSecundario,
+                        size: 21,
+                      ),
+                      tooltip: esFavorito
+                          ? 'Quitar de favoritos'
+                          : 'Agregar a favoritos',
+                      onPressed: alAlternarFavorito,
+                    ),
+                  ],
+                ),
+                // Segunda fila: especialidades
+                Text(
+                  _textoEspecialidades,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                    fontWeight: FontWeight.w500,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                // Tercera fila: icono de ubicacion y direccion del consultorio
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 14,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        _textoUbicacion,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: TemaPsicobloom.colorTextoSecundario,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Cuarta fila: modalidad a la izquierda y boton Ver perfil a la derecha
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TemaPsicobloom.colorFondo,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: TemaPsicobloom.colorBorde,
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Text(
+                          profesional.modalidad,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    botonVerPerfil,
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final botonVerPerfil = ElevatedButton(
+      onPressed: alVerPerfil,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: TemaPsicobloom.colorPrincipal,
+        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+        minimumSize: const Size(98, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        elevation: 0,
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Ver perfil',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          SizedBox(width: 4),
+          Icon(Icons.arrow_forward_rounded, size: 13),
+        ],
+      ),
+    );
+
+    if (disenoCompactoInicio) {
+      return _construirTarjetaCompactaInicio(botonVerPerfil);
+    }
+
     return Container(
-      padding: const EdgeInsets.all(14.0),
+      padding: mostrarEtiquetaDisponibilidad
+          ? const EdgeInsets.all(14.0)
+          : const EdgeInsets.fromLTRB(14.0, 12.0, 14.0, 10.0),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
@@ -226,86 +512,62 @@ class TarjetaProfesional extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
-          const SizedBox(height: 10),
-          // Fila inferior: Disponibilidad y boton Ver perfil
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: profesional.estaDisponible
-                        ? TemaPsicobloom.colorFondoExito
-                        : TemaPsicobloom.colorFondoAdvertencia,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 13,
-                        color: profesional.estaDisponible
-                            ? TemaPsicobloom.colorExito
-                            : TemaPsicobloom.colorAdvertencia,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          profesional.disponibilidadTexto,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: profesional.estaDisponible
-                                ? TemaPsicobloom.colorExito
-                                : TemaPsicobloom.colorAdvertencia,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: alVerPerfil,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: TemaPsicobloom.colorPrincipal,
-                  foregroundColor: TemaPsicobloom.colorSobrePrincipal,
-                  minimumSize: const Size(104, 36),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Ver perfil',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+          if (mostrarEtiquetaDisponibilidad) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+            const SizedBox(height: 10),
+            // Fila inferior: Disponibilidad y boton Ver perfil
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_rounded, size: 13),
-                  ],
+                    decoration: BoxDecoration(
+                      color: profesional.estaDisponible
+                          ? TemaPsicobloom.colorFondoExito
+                          : TemaPsicobloom.colorFondoAdvertencia,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: profesional.estaDisponible
+                              ? TemaPsicobloom.colorExito
+                              : TemaPsicobloom.colorAdvertencia,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            profesional.disponibilidadTexto,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: profesional.estaDisponible
+                                  ? TemaPsicobloom.colorExito
+                                  : TemaPsicobloom.colorAdvertencia,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                botonVerPerfil,
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerRight, child: botonVerPerfil),
+          ],
         ],
       ),
     );

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
@@ -121,45 +123,8 @@ class _PantallaBuscarProfesionalesState
   }
 
   void _mostrarMensajeInformativo(String mensaje) {
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: TemaPsicobloom.colorLavanda,
-              size: 18,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                mensaje,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.25,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
-        behavior: SnackBarBehavior.floating,
-        elevation: 3,
-        margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        duration: const Duration(milliseconds: 2200),
-      ),
-    );
+    if (!mounted) return;
+    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
@@ -222,29 +187,33 @@ class _PantallaBuscarProfesionalesState
           child: Column(
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20.0,
-                    vertical: 16.0,
-                  ),
-                  children: [
-                    _construirCabeceraSuperior(),
-                    const SizedBox(height: 18),
-                    _construirSeccionTitulo(),
-                    const SizedBox(height: 18),
-                    _construirCampoBusqueda(),
-                    const SizedBox(height: 16),
-                    _construirFilaFiltros(),
-                    if (_controlador.mensajeCercania != null) ...[
+                child: ContenedorRecargaBloom(
+                  alRecargar: _controlador.inicializar,
+                  child: ListView(
+                    physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20.0,
+                      vertical: 16.0,
+                    ),
+                    children: [
+                      _construirCabeceraSuperior(),
+                      const SizedBox(height: 18),
+                      _construirSeccionTitulo(),
+                      const SizedBox(height: 18),
+                      _construirCampoBusqueda(),
+                      const SizedBox(height: 16),
+                      _construirFilaFiltros(),
+                      if (_controlador.mensajeCercania != null) ...[
+                        const SizedBox(height: 12),
+                        _construirAvisoCercania(_controlador.mensajeCercania!),
+                      ],
+                      const SizedBox(height: 20),
+                      _construirBarraResultadosYOrden(),
                       const SizedBox(height: 12),
-                      _construirAvisoCercania(_controlador.mensajeCercania!),
+                      _construirCuerpoResultados(),
+                      const SizedBox(height: 20),
                     ],
-                    const SizedBox(height: 20),
-                    _construirBarraResultadosYOrden(),
-                    const SizedBox(height: 12),
-                    _construirCuerpoResultados(),
-                    const SizedBox(height: 20),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -336,59 +305,58 @@ class _PantallaBuscarProfesionalesState
     );
   }
 
-  /// Titulo y subtitulo principal con ilustracion de bienestar emocional.
+  /// Banner ilustrado con la mascota de PsicoBloom y mensaje de bienvenida.
   Widget _construirSeccionTitulo() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      key: const Key('bannerBuscarProfesional'),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: const Color(0xFFF6F1FC),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
-          width: 1.0,
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.05),
-            blurRadius: 14,
+            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.06),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Buscar profesional',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
-                    letterSpacing: -0.4,
-                  ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 165),
+              child: AspectRatio(
+                aspectRatio: 1024 / 411,
+                child: Image.asset(
+                  'assets/imagenes/banner_buscar_profesional.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  filterQuality: FilterQuality.medium,
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Encuentra el apoyo que necesitas',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: TemaPsicobloom.colorTextoSecundario,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Icon(
-            Icons.person_search_outlined,
-            key: const Key('iconoEncabezadoBuscar'),
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.72),
-            size: 28,
-          ),
-        ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 9.0),
+              child: Text(
+                'Encuentra el apoyo que necesitas',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  letterSpacing: -0.1,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -730,106 +698,167 @@ class _PantallaBuscarProfesionalesState
     );
   }
 
-  /// Contador de resultados y opciones de ordenamiento / limpiar filtros.
+  /// Encabezado contextual de resultados y opciones de ordenamiento / limpiar filtros.
   Widget _construirBarraResultadosYOrden() {
+    final filtro = _controlador.filtro;
+    final textoBuscado = filtro.textoBusqueda.trim();
+    final tieneBusqueda = textoBuscado.isNotEmpty;
+    final tieneFiltrosSeleccionados =
+        filtro.especialidad != 'Todas' ||
+        filtro.disponibilidad != 'Todas' ||
+        filtro.modalidad != 'Todas' ||
+        filtro.cercania != FiltroProfesional.opcionCercaniaTodos;
     final cantidad = _controlador.profesionales.length;
-    final String textoContador = cantidad == 1
-        ? '1 profesional encontrado'
-        : '$cantidad profesionales encontrados';
+    final hayResultados = cantidad > 0;
+
+    final String tituloResultados;
+    final String subtituloResultados;
+    if (tieneBusqueda) {
+      tituloResultados = 'Resultados para $textoBuscado';
+      subtituloResultados = cantidad == 1
+          ? '1 coincidencia'
+          : '$cantidad coincidencias';
+    } else if (tieneFiltrosSeleccionados) {
+      tituloResultados = 'Resultados filtrados';
+      subtituloResultados = cantidad == 1
+          ? '1 profesional encontrado'
+          : '$cantidad profesionales encontrados';
+    } else {
+      tituloResultados = 'Explora profesionales';
+      subtituloResultados = cantidad == 1
+          ? '1 profesional disponible'
+          : '$cantidad profesionales disponibles';
+    }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Text(
-            textoContador,
-            style: const TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tituloResultados,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: TemaPsicobloom.colorTexto,
+                  height: 1.2,
+                ),
+              ),
+              if (!_controlador.estaCargando &&
+                  _controlador.mensajeError == null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtituloResultados,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_controlador.filtro.tieneFiltrosActivos) ...[
-              TextButton.icon(
-                onPressed: _limpiarFiltros,
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text(
-                  'Limpiar filtros',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: TemaPsicobloom.colorPrincipal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
+        if (hayResultados) ...[
+          const SizedBox(width: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (filtro.tieneFiltrosActivos) ...[
+                TextButton.icon(
+                  onPressed: _limpiarFiltros,
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text(
+                    'Limpiar filtros',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
-                  visualDensity: VisualDensity.compact,
+                  style: TextButton.styleFrom(
+                    foregroundColor: TemaPsicobloom.colorPrincipal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
+                const SizedBox(width: 4),
+              ],
+              PopupMenuButton<CriterioOrdenamiento>(
+                initialValue:
+                    filtro.ordenamiento ==
+                        CriterioOrdenamiento.especialidadAscendente
+                    ? CriterioOrdenamiento.especialidadAscendente
+                    : CriterioOrdenamiento.nombreAscendente,
+                tooltip: 'Ordenar resultados',
+                onSelected: _cambiarOrdenamiento,
+                color: TemaPsicobloom.colorSuperficie,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: TemaPsicobloom.colorBorde),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorSuperficie,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Ordenar',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                      SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ],
+                  ),
+                ),
+                itemBuilder: (context) {
+                  const criteriosVisibles = <CriterioOrdenamiento>[
+                    CriterioOrdenamiento.nombreAscendente,
+                    CriterioOrdenamiento.especialidadAscendente,
+                  ];
+                  return criteriosVisibles.map((criterio) {
+                    return PopupMenuItem<CriterioOrdenamiento>(
+                      value: criterio,
+                      child: Text(
+                        criterio.etiqueta,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: criterio == filtro.ordenamiento
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: criterio == filtro.ordenamiento
+                              ? TemaPsicobloom.colorPrincipal
+                              : TemaPsicobloom.colorTexto,
+                        ),
+                      ),
+                    );
+                  }).toList();
+                },
               ),
-              const SizedBox(width: 4),
             ],
-            PopupMenuButton<CriterioOrdenamiento>(
-              initialValue: _controlador.filtro.ordenamiento,
-              tooltip: 'Ordenar resultados',
-              onSelected: _cambiarOrdenamiento,
-              color: TemaPsicobloom.colorSuperficie,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: TemaPsicobloom.colorBorde),
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Ordenar',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorTexto,
-                      ),
-                    ),
-                    SizedBox(width: 2),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: TemaPsicobloom.colorTextoSecundario,
-                    ),
-                  ],
-                ),
-              ),
-              itemBuilder: (context) {
-                return CriterioOrdenamiento.values.map((criterio) {
-                  return PopupMenuItem<CriterioOrdenamiento>(
-                    value: criterio,
-                    child: Text(
-                      criterio.etiqueta,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: criterio == _controlador.filtro.ordenamiento
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                        color: criterio == _controlador.filtro.ordenamiento
-                            ? TemaPsicobloom.colorPrincipal
-                            : TemaPsicobloom.colorTexto,
-                      ),
-                    ),
-                  );
-                }).toList();
-              },
-            ),
-          ],
-        ),
+          ),
+        ],
       ],
     );
   }
@@ -873,10 +902,12 @@ class _PantallaBuscarProfesionalesState
             final bool esFavorito = conjuntoFavoritos.contains(profesional.id);
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14.0),
+              padding: const EdgeInsets.only(bottom: 12.0),
               child: TarjetaProfesional(
                 profesional: profesional,
                 esFavorito: esFavorito,
+                mostrarEtiquetaDisponibilidad: false,
+                disenoCompactoInicio: true,
                 textoUbicacionPersonalizado: _controlador
                     .obtenerResumenCercania(profesional.id),
                 alAlternarFavorito: () => _alternarFavorito(profesional.id),
@@ -929,16 +960,18 @@ class _PantallaBuscarProfesionalesState
           ),
           const SizedBox(height: 16),
           const Text(
-            'No encontramos profesionales',
+            'No encontramos profesionales que coincidan con tu búsqueda',
+            textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 17,
+              fontSize: 16.5,
               fontWeight: FontWeight.bold,
               color: TemaPsicobloom.colorTexto,
+              height: 1.25,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           const Text(
-            'Prueba buscando con otra palabra clave o restablece los filtros para ver todos los consultorios.',
+            'Prueba con otro término o limpia los filtros para ver todos los profesionales disponibles.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -948,13 +981,18 @@ class _PantallaBuscarProfesionalesState
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
+            key: const Key('botonMostrarTodosProfesionales'),
             onPressed: _limpiarFiltros,
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Restablecer filtros'),
+            label: const Text(
+              'Mostrar todos los profesionales',
+              textAlign: TextAlign.center,
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: TemaPsicobloom.colorPrincipal,
               foregroundColor: TemaPsicobloom.colorSobrePrincipal,
-              minimumSize: const Size(180, 44),
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

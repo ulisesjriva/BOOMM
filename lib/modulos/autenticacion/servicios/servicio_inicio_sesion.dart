@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_registro.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 
 class ErrorInicioSesion implements Exception {
@@ -45,18 +46,42 @@ class ServicioInicioSesion {
 
       // Reutiliza getUser, perfil_del_usuario_actual y la validacion de id
       // implementados en ServicioRegistro.
-      final perfil = await const ServicioRegistro().comprobarConfirmacion(
+      final perfilBase = await const ServicioRegistro().comprobarConfirmacion(
         correo,
       );
-      if (perfil == null) {
+      if (perfilBase == null) {
         throw const ErrorInicioSesion(
           'Confirma tu correo electrónico mediante el enlace enviado antes de iniciar sesión.',
         );
       }
-      if (!perfil.cuentaActiva) {
+      if (!perfilBase.cuentaActiva) {
         throw const ErrorInicioSesion(
           'Tu cuenta no se encuentra activa en este momento. Si necesitas ayuda, comunícate con soporte.',
         );
+      }
+
+      var perfil = perfilBase;
+      // Enriquecer el perfil del paciente con su fotografia persistida desde
+      // `obtener_perfil_paciente_propio()` para evitar inicializar con foto nula.
+      if (perfil.rol == 'paciente') {
+        try {
+          final datosPaciente = await cliente.rpc(
+            'obtener_perfil_paciente_propio',
+          );
+          if (datosPaciente is List &&
+              datosPaciente.length == 1 &&
+              datosPaciente.first is Map) {
+            final perfilPaciente = PerfilUsuario.desdeMapa(
+              Map<String, dynamic>.from(datosPaciente.first as Map),
+            );
+            if (perfilPaciente.id == perfil.id) {
+              perfil = perfilPaciente;
+            }
+          }
+        } catch (_) {
+          // Mantiene compatibilidad si la RPC dedicada no responde en este instante.
+        }
+        ServicioSesion.notificarPerfilPacienteActualizado(perfil);
       }
       return perfil;
     } catch (error) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -95,6 +96,11 @@ class ServicioPerfilPaciente {
       if (proveedorSeleccionFoto != null) {
         cruda = await proveedorSeleccionFoto!(origen);
       } else {
+        if (kIsWeb && origen == ImageSource.camera) {
+          throw const ErrorPerfilPaciente(
+            'No se pudo abrir la cámara en este navegador.',
+          );
+        }
         final selector = ImagePicker();
         final archivo = await selector.pickImage(
           source: origen,
@@ -244,15 +250,40 @@ class ServicioPerfilPaciente {
     return _cliente.rpc(nombreFuncion, params: parametros);
   }
 
+  Future<Map<String, String>?> _obtenerCabecerasAuthVigentes() async {
+    var sesion = _cliente.auth.currentSession;
+    if (sesion != null && sesion.isExpired) {
+      try {
+        final refrescada = await _cliente.auth.refreshSession();
+        sesion = refrescada.session ?? _cliente.auth.currentSession;
+      } catch (_) {
+        // Si el refresco falla, la Edge Function validará la sesión y devolverá 401.
+      }
+    }
+    final token = sesion?.accessToken.trim() ?? '';
+    if (token.isEmpty) {
+      return null;
+    }
+    return <String, String>{'Authorization': 'Bearer $token'};
+  }
+
+  void _registrarDiagnosticoFoto(String mensaje) {
+    if (kDebugMode) {
+      debugPrint('[PsicoBloom][FotoPaciente] $mensaje');
+    }
+  }
+
   Future<RespuestaFotoPacienteEdge> _invocarEdgeFoto(
     Map<String, dynamic> cuerpo,
   ) async {
     if (invocadorFotoEdge != null) {
       return invocadorFotoEdge!(nombreFuncionGestionarFoto, cuerpo: cuerpo);
     }
+    final cabeceras = await _obtenerCabecerasAuthVigentes();
     final respuesta = await _cliente.functions.invoke(
       nombreFuncionGestionarFoto,
       body: cuerpo,
+      headers: cabeceras,
     );
     return RespuestaFotoPacienteEdge(
       estado: respuesta.status,
@@ -311,15 +342,25 @@ class ServicioPerfilPaciente {
       );
     }
 
-    validarFotografiaLocal(imagen.bytes, nombreArchivo: imagen.nombreArchivo);
+    final validada = validarFotografiaLocal(
+      imagen.bytes,
+      nombreArchivo: imagen.nombreArchivo,
+    );
+    _registrarDiagnosticoFoto(
+      'Iniciando subida (${validada.tipoMime}, ${validada.tamanoBytes} bytes).',
+    );
 
     try {
       final respuesta = await _invocarEdgeFoto(<String, dynamic>{
         'accion': 'subir',
-        'archivoBase64': base64Encode(imagen.bytes),
+        'archivoBase64': base64Encode(validada.bytes),
       }).timeout(tiempoEsperaFoto);
 
       if (respuesta.estado != 200) {
+        final mapaError = _normalizarMapaRespuesta(respuesta.datos);
+        _registrarDiagnosticoFoto(
+          'Edge Function respondió HTTP ${respuesta.estado} (codigo=${mapaError?['codigo'] ?? 'desconocido'}).',
+        );
         throw ErrorPerfilPaciente(
           _mapearMensajeErrorEdge(respuesta.estado, respuesta.datos),
         );
@@ -328,6 +369,7 @@ class ServicioPerfilPaciente {
       final datosMapa = _normalizarMapaRespuesta(respuesta.datos);
       final urlSubida = (datosMapa?['fotoUrl'] as String?)?.trim() ?? '';
       if (!urlSubida.startsWith('https://')) {
+        _registrarDiagnosticoFoto('Respuesta 200 sin fotoUrl HTTPS válida.');
         throw const ErrorPerfilPaciente(
           'No se pudo obtener una URL válida para la fotografía subida.',
         );
@@ -338,22 +380,34 @@ class ServicioPerfilPaciente {
       if (fotoAsociada.isEmpty ||
           fotoAsociada != urlSubida ||
           !perfilVerificado.tieneFotoPersonalizada) {
+        _registrarDiagnosticoFoto(
+          'Verificación post-subida no coincidió (tienePersonalizada=${perfilVerificado.tieneFotoPersonalizada}, fotoVacia=${fotoAsociada.isEmpty}).',
+        );
         throw const ErrorPerfilPaciente(
           'No se pudo confirmar la actualización de la fotografía.',
         );
       }
+      _registrarDiagnosticoFoto('Subida y persistencia confirmadas.');
       return perfilVerificado;
     } on TimeoutException {
+      _registrarDiagnosticoFoto('Tiempo de espera agotado en subida.');
       throw const ErrorPerfilPaciente(
         'La actualización de la fotografía tardó demasiado.',
       );
     } on FunctionException catch (error) {
+      final mapaError = _normalizarMapaRespuesta(error.details);
+      _registrarDiagnosticoFoto(
+        'FunctionException HTTP ${error.status} (codigo=${mapaError?['codigo'] ?? error.reasonPhrase ?? 'sin_detalle'}).',
+      );
       throw ErrorPerfilPaciente(
         _mapearMensajeErrorEdge(error.status, error.details),
       );
     } on ErrorPerfilPaciente {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      _registrarDiagnosticoFoto(
+        'Excepción inesperada en subida: ${error.runtimeType}.',
+      );
       throw const ErrorPerfilPaciente('No se pudo actualizar la foto');
     }
   }
@@ -473,6 +527,9 @@ class ServicioPerfilPaciente {
     }
     if (estado == 400 || estado == 413 || estado == 415) {
       return 'Solo se permiten fotografías JPG o PNG de hasta 5 MB.';
+    }
+    if (estado == 404) {
+      return 'El servicio de actualización de fotografías no está disponible en este servidor.';
     }
     return 'No se pudo actualizar la foto';
   }

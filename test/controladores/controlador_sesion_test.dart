@@ -278,17 +278,20 @@ void main() {
           findsNothing,
         );
 
-        // La campana de notificaciones muestra aviso informativo y NUNCA cierra sesion
+        // La campana de notificaciones abre el centro real y NUNCA cierra sesion
         await probador.tap(
           find.byKey(const Key('botonNotificacionesProfesional')),
         );
-        await probador.pump();
+        await probador.pumpAndSettle();
         expect(
-          find.text('Las notificaciones estarán disponibles próximamente'),
+          find.byKey(const Key('hojaNotificacionesProfesional')),
           findsOneWidget,
         );
         expect(servicio.llamadasCerrarSesion, equals(0));
-        await probador.pumpAndSettle(const Duration(seconds: 3));
+        await probador.tap(
+          find.byKey(const Key('botonCerrarHojaNotificacionesProfesional')),
+        );
+        await probador.pumpAndSettle();
 
         // El cierre de sesion funciona desde la seccion Perfil
         await probador.tap(find.byKey(const Key('pestanaProfesional_perfil')));

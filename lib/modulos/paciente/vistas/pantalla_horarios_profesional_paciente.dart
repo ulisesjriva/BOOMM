@@ -2,12 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/componentes/tarjeta_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
+import 'package:boom/modulos/paciente/controladores/controlador_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_info_economica_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
+import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'pantalla_mis_citas_paciente.dart';
@@ -17,10 +24,12 @@ class PantallaHorariosProfesionalPaciente extends StatefulWidget {
     super.key,
     required this.profesional,
     this.servicioCitas,
+    this.servicioInfoEconomica,
   });
 
   final Profesional profesional;
   final ServicioCitasPaciente? servicioCitas;
+  final ServicioInfoEconomicaProfesional? servicioInfoEconomica;
 
   @override
   State<PantallaHorariosProfesionalPaciente> createState() =>
@@ -30,34 +39,136 @@ class PantallaHorariosProfesionalPaciente extends StatefulWidget {
 class _PantallaHorariosProfesionalPacienteState
     extends State<PantallaHorariosProfesionalPaciente> {
   late final ControladorCitasPaciente _controlador;
+  late final ControladorInfoEconomicaProfesional _controladorInfoEconomica;
+  bool _aceptaCondicionesAdelanto = false;
+  String? _ultimaVersionOfertaVista;
+  late DateTime _mesVisibleCalendario;
+  DateTime? _fechaFiltroCalendario;
+  bool _mesInicialSincronizado = false;
+  bool? _calendarioExpandidoManual;
 
   String get _idProfesionalEfectivo => widget.profesional.idProfesionalEfectivo;
+
+  bool get _debeConsultarInfoEconomica =>
+      ConfiguracionSupabase.estaConfigurado ||
+      widget.servicioInfoEconomica != null;
+
+  bool get _puedeEnviarSegunInfoEconomica {
+    if (!_debeConsultarInfoEconomica) {
+      return true;
+    }
+    if (_controladorInfoEconomica.estaCargando ||
+        _controladorInfoEconomica.mensajeError != null) {
+      return false;
+    }
+    final info = _controladorInfoEconomica.info;
+    if (info == null || !info.profesionalVisible) {
+      return false;
+    }
+    if (info.exigeAdelanto && !_aceptaCondicionesAdelanto) {
+      return false;
+    }
+    return true;
+  }
 
   @override
   void initState() {
     super.initState();
     _controlador = ControladorCitasPaciente(servicio: widget.servicioCitas)
       ..addListener(_actualizarVista);
+    _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      HorarioDisponibilidad.obtenerAhoraEnEcuador(
+        referenciaUtc: _controlador.obtenerAhoraUtc(),
+      ),
+    );
+    _controladorInfoEconomica = ControladorInfoEconomicaProfesional(
+      servicio: widget.servicioInfoEconomica,
+    )..addListener(_actualizarVista);
     unawaited(_controlador.cargarHorariosDisponibles(_idProfesionalEfectivo));
+    if (_debeConsultarInfoEconomica) {
+      unawaited(_controladorInfoEconomica.cargar(_idProfesionalEfectivo));
+    }
+  }
+
+  @override
+  void didUpdateWidget(
+    covariant PantallaHorariosProfesionalPaciente oldWidget,
+  ) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profesional.idProfesionalEfectivo != _idProfesionalEfectivo) {
+      unawaited(_controlador.cargarHorariosDisponibles(_idProfesionalEfectivo));
+      if (_debeConsultarInfoEconomica) {
+        unawaited(_controladorInfoEconomica.cargar(_idProfesionalEfectivo));
+      }
+    }
   }
 
   void _actualizarVista() {
-    if (mounted) {
-      setState(() {});
+    if (!mounted) return;
+    final versionActual = _controladorInfoEconomica.info?.versionOferta;
+    if (versionActual != _ultimaVersionOfertaVista) {
+      _ultimaVersionOfertaVista = versionActual;
+      _aceptaCondicionesAdelanto = false;
     }
+    if (!_mesInicialSincronizado &&
+        _controlador.horariosDisponibles.isNotEmpty) {
+      _mesInicialSincronizado = true;
+      _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+        _controlador.horariosDisponibles.first.fecha,
+      );
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
     _controlador.removeListener(_actualizarVista);
     _controlador.dispose();
+    _controladorInfoEconomica.removeListener(_actualizarVista);
+    _controladorInfoEconomica.dispose();
     super.dispose();
   }
 
   Future<void> _enviarSolicitud() async {
-    await _controlador.enviarSolicitudCita(
+    if (!_puedeEnviarSegunInfoEconomica) {
+      return;
+    }
+    final info = _controladorInfoEconomica.info;
+    final exigeAdelanto = info != null && info.exigeAdelanto;
+    final enviada = await _controlador.enviarSolicitudCita(
       idProfesional: _idProfesionalEfectivo,
+      aceptaCondicionesAdelanto: exigeAdelanto
+          ? _aceptaCondicionesAdelanto
+          : null,
+      versionOfertaAdelanto: exigeAdelanto ? info.versionOferta : null,
     );
+    if (!mounted) return;
+    if (enviada) {
+      setState(() => _aceptaCondicionesAdelanto = false);
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoSolicitudCitaEnviadaPaciente'),
+        mensaje: 'Solicitud de cita enviada. Quedó pendiente de confirmación.',
+        tipo: TipoNotificacionFlotante.exito,
+        icono: Icons.event_available_rounded,
+      );
+    } else if (_controlador.ofertaDesactualizada) {
+      setState(() => _aceptaCondicionesAdelanto = false);
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: 'Las condiciones de la consulta cambiaron. Revisa la información actualizada.',
+        tipo: TipoNotificacionFlotante.advertencia,
+      );
+      if (_debeConsultarInfoEconomica) {
+        await _controladorInfoEconomica.cargar(_idProfesionalEfectivo);
+      }
+    } else if (_controlador.mensajeErrorSolicitud != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        mensaje: _controlador.mensajeErrorSolicitud!,
+        tipo: TipoNotificacionFlotante.error,
+      );
+    }
   }
 
   void _abrirMisCitas() {
@@ -70,6 +181,14 @@ class _PantallaHorariosProfesionalPacienteState
     );
   }
 
+  Future<void> _recargarPantalla() async {
+    await Future.wait([
+      _controlador.cargarHorariosDisponibles(_idProfesionalEfectivo),
+      if (_debeConsultarInfoEconomica)
+        _controladorInfoEconomica.cargar(_idProfesionalEfectivo),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final prof = widget.profesional;
@@ -78,50 +197,37 @@ class _PantallaHorariosProfesionalPacienteState
 
     return Scaffold(
       backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(
-        title: const Text('Consultar horarios'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar horarios',
-            onPressed:
-                (_controlador.estaCargandoHorarios ||
-                    _controlador.estaEnviandoSolicitud)
-                ? null
-                : () => unawaited(
-                    _controlador.cargarHorariosDisponibles(
-                      _idProfesionalEfectivo,
-                    ),
-                  ),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Consultar horarios')),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
         child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              _construirTarjetaProfesional(prof),
-              const SizedBox(height: 16),
-              if (citaSolicitada != null) ...[
-                _construirConfirmacionSolicitud(citaSolicitada),
+          child: ContenedorRecargaBloom(
+            alRecargar: _recargarPantalla,
+            child: ListView(
+              physics: ContenedorRecargaBloom.fisicaDesplazamiento,
+              padding: const EdgeInsets.all(20),
+              children: [
+                _construirTarjetaProfesional(prof),
                 const SizedBox(height: 16),
+                if (citaSolicitada != null) ...[
+                  _construirConfirmacionSolicitud(citaSolicitada),
+                  const SizedBox(height: 16),
+                ],
+                if (_controlador.mensajeErrorSolicitud != null) ...[
+                  _construirBannerErrorSolicitud(
+                    _controlador.mensajeErrorSolicitud!,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (horarioSeleccionado != null) ...[
+                  _construirResumenSolicitud(prof, horarioSeleccionado),
+                  const SizedBox(height: 16),
+                ],
+                _construirSeccionListaHorarios(),
+                const SizedBox(height: 24),
               ],
-              if (_controlador.mensajeErrorSolicitud != null) ...[
-                _construirBannerErrorSolicitud(
-                  _controlador.mensajeErrorSolicitud!,
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (horarioSeleccionado != null) ...[
-                _construirResumenSolicitud(prof, horarioSeleccionado),
-                const SizedBox(height: 16),
-              ],
-              _construirSeccionListaHorarios(),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),
@@ -363,6 +469,55 @@ class _PantallaHorariosProfesionalPacienteState
           _construirFilaResumen('Hora de fin', horario.horaFinNormalizada),
           const SizedBox(height: 6),
           _construirFilaResumen('Duración', '${horario.duracionMinutos} min'),
+          if (_debeConsultarInfoEconomica) ...[
+            const SizedBox(height: 12),
+            TarjetaInfoEconomicaProfesional(
+              controlador: _controladorInfoEconomica,
+              alReintentar: () =>
+                  unawaited(_controladorInfoEconomica.reintentar()),
+              mostrarAvisoResumenSolicitud: true,
+            ),
+          ],
+          if (_controladorInfoEconomica.info?.exigeAdelanto == true) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: _controlador.estaEnviandoSolicitud
+                  ? null
+                  : () => setState(
+                      () => _aceptaCondicionesAdelanto =
+                          !_aceptaCondicionesAdelanto,
+                    ),
+              borderRadius: BorderRadius.circular(10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Checkbox(
+                    key: const Key('casillaAceptarCondicionesAdelanto'),
+                    value: _aceptaCondicionesAdelanto,
+                    activeColor: TemaPsicobloom.colorPrincipal,
+                    onChanged: _controlador.estaEnviandoSolicitud
+                        ? null
+                        : (valor) => setState(
+                            () => _aceptaCondicionesAdelanto = valor ?? false,
+                          ),
+                  ),
+                  const Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 10),
+                      child: Text(
+                        'Acepto las condiciones de adelanto: límite hasta 24 horas antes de la cita para transferir y adjuntar comprobante privado, y revisión del profesional en hasta 12 horas.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: TemaPsicobloom.colorTexto,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -385,7 +540,9 @@ class _PantallaHorariosProfesionalPacienteState
             width: double.infinity,
             child: ElevatedButton.icon(
               key: const Key('botonEnviarSolicitudCita'),
-              onPressed: _controlador.estaEnviandoSolicitud
+              onPressed:
+                  (_controlador.estaEnviandoSolicitud ||
+                      !_puedeEnviarSegunInfoEconomica)
                   ? null
                   : () => unawaited(_enviarSolicitud()),
               icon: _controlador.estaEnviandoSolicitud
@@ -535,27 +692,226 @@ class _PantallaHorariosProfesionalPacienteState
       );
     }
 
+    final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
+      HorarioDisponibilidad.obtenerAhoraEnEcuador(
+        referenciaUtc: _controlador.obtenerAhoraUtc(),
+      ),
+    );
+    final primerDiaMesActual = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+      hoyEcuador,
+    );
+    final conteoPorFechaIso = <String, int>{};
+    for (final horario in horarios) {
+      conteoPorFechaIso[horario.fechaIso] =
+          (conteoPorFechaIso[horario.fechaIso] ?? 0) + 1;
+    }
+
+    final fechaFiltroIso = _fechaFiltroCalendario != null
+        ? HorarioDisponibilidad.formatearFechaIso(_fechaFiltroCalendario!)
+        : null;
+    final horariosFiltrados = fechaFiltroIso == null
+        ? horarios
+        : horarios
+              .where((horario) => horario.fechaIso == fechaFiltroIso)
+              .toList(growable: false);
+    final mostrarCalendarioExpandido =
+        _calendarioExpandidoManual ?? conteoPorFechaIso.length > 1;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Horarios disponibles',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorTexto,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: TemaPsicobloom.colorSuperficie,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: TemaPsicobloom.colorBorde),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_month_rounded,
+                    size: 18,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'Calendario de disponibilidad',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        color: TemaPsicobloom.colorTexto,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('botonAlternarCalendarioHorariosPaciente'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _calendarioExpandidoManual =
+                            !mostrarCalendarioExpandido;
+                      });
+                    },
+                    child: Text(
+                      mostrarCalendarioExpandido ? 'Ocultar' : 'Ver mes',
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+              if (mostrarCalendarioExpandido) ...[
+                const SizedBox(height: 8),
+                CalendarioMensualBloom(
+                  claveContenedor: const Key(
+                    'calendarioMensualHorariosPaciente',
+                  ),
+                  claveBotonMesAnterior: const Key(
+                    'botonMesAnteriorHorariosPaciente',
+                  ),
+                  claveBotonMesSiguiente: const Key(
+                    'botonMesSiguienteHorariosPaciente',
+                  ),
+                  claveBotonHoy: const Key('botonHoyHorariosPaciente'),
+                  claveTextoMes: const Key('textoMesVisibleHorariosPaciente'),
+                  prefijoClaveDia: 'celdaDiaHorariosPaciente',
+                  mesVisible: _mesVisibleCalendario,
+                  fechaSeleccionada: _fechaFiltroCalendario,
+                  fechaHoy: hoyEcuador,
+                  compacto: true,
+                  puedeRetrocederMes: _mesVisibleCalendario.isAfter(
+                    primerDiaMesActual,
+                  ),
+                  alCambiarMes: (nuevoMes) {
+                    setState(() {
+                      _mesVisibleCalendario = nuevoMes;
+                    });
+                  },
+                  alIrAHoy: () {
+                    setState(() {
+                      _mesVisibleCalendario = primerDiaMesActual;
+                      _fechaFiltroCalendario = null;
+                    });
+                  },
+                  alSeleccionarFecha: (fecha) {
+                    final normalizada =
+                        HorarioDisponibilidad.normalizarFechaSoloDia(fecha);
+                    setState(() {
+                      if (_fechaFiltroCalendario != null &&
+                          HorarioDisponibilidad.formatearFechaIso(
+                                _fechaFiltroCalendario!,
+                              ) ==
+                              HorarioDisponibilidad.formatearFechaIso(
+                                normalizada,
+                              )) {
+                        _fechaFiltroCalendario = null;
+                      } else {
+                        _fechaFiltroCalendario = normalizada;
+                        _mesVisibleCalendario =
+                            CalendarioMensualBloom.obtenerPrimerDiaDelMes(
+                              normalizada,
+                            );
+                      }
+                    });
+                  },
+                  constructorEstadoDia: (fechaDia) {
+                    final iso = HorarioDisponibilidad.formatearFechaIso(
+                      fechaDia,
+                    );
+                    final total = conteoPorFechaIso[iso] ?? 0;
+                    final esPasado = fechaDia.isBefore(hoyEcuador);
+                    return EstadoCeldaCalendario(
+                      habilitado: !esPasado,
+                      destacado: total > 0,
+                      contadorPrincipal: total > 0 ? total : null,
+                      indicadores: total > 0
+                          ? <IndicadorDiaCalendario>[
+                              IndicadorDiaCalendario(
+                                color: TemaPsicobloom.colorExito,
+                                etiquetaSemantica: total == 1
+                                    ? '1 horario disponible'
+                                    : '$total horarios disponibles',
+                                cantidad: total,
+                              ),
+                            ]
+                          : const <IndicadorDiaCalendario>[],
+                    );
+                  },
+                  itemsLeyenda: const <ItemLeyendaCalendario>[
+                    ItemLeyendaCalendario(
+                      color: TemaPsicobloom.colorExito,
+                      etiqueta: 'Días con horarios disponibles',
+                    ),
+                  ],
+                ),
+              ],
+            ],
           ),
         ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _fechaFiltroCalendario == null
+                    ? 'Horarios disponibles (${horarios.length})'
+                    : 'Horarios del ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: TemaPsicobloom.colorTexto,
+                ),
+              ),
+            ),
+            if (_fechaFiltroCalendario != null)
+              TextButton(
+                key: const Key('chipVerTodasFechasHorariosPaciente'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => setState(() => _fechaFiltroCalendario = null),
+                child: const Text('Ver todas'),
+              ),
+          ],
+        ),
         const SizedBox(height: 10),
-        ...horarios.map((horario) {
-          final seleccionado =
-              _controlador.horarioSeleccionado?.idDisponibilidad ==
-              horario.idDisponibilidad;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _construirTarjetaHorarioDisponible(horario, seleccionado),
-          );
-        }),
+        if (horariosFiltrados.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: TemaPsicobloom.colorSuperficie,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: TemaPsicobloom.colorBorde),
+            ),
+            child: const Text(
+              'No hay turnos disponibles en esta fecha. Toca otro día resaltado en verde o pulsa "Ver todas".',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: TemaPsicobloom.colorTextoSecundario,
+              ),
+            ),
+          )
+        else
+          ...horariosFiltrados.map((horario) {
+            final seleccionado =
+                _controlador.horarioSeleccionado?.idDisponibilidad ==
+                horario.idDisponibilidad;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _construirTarjetaHorarioDisponible(horario, seleccionado),
+            );
+          }),
       ],
     );
   }

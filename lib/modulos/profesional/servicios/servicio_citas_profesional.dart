@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:boom/configuracion/configuracion_supabase.dart';
+
 import '../modelos/cita_profesional.dart';
 
 typedef EjecutorRpcCitasProfesional = Future<dynamic> Function(
@@ -8,6 +10,13 @@ typedef EjecutorRpcCitasProfesional = Future<dynamic> Function(
 ]);
 typedef LectorUsuarioActualIdCitasProfesional = String? Function();
 typedef ProveedorAhoraUtcCitasProfesional = DateTime Function();
+typedef LectorCitasOcultasProfesional = Future<Set<String>> Function(
+  String idUsuario,
+);
+typedef GuardadorCitasOcultasProfesional = Future<void> Function(
+  String idUsuario,
+  Set<String> idsOcultos,
+);
 
 class ErrorCitasProfesional implements Exception {
   const ErrorCitasProfesional(
@@ -30,12 +39,26 @@ class ServicioCitasProfesional {
     this.ejecutorRpc,
     this.lectorUsuarioActualId,
     this.proveedorAhoraUtc,
+    this.lectorCitasOcultas,
+    this.guardadorCitasOcultas,
   });
+
+  static const String claveMetadatosCitasOcultas = 'citas_ocultas_profesional';
+  static const int _maximoCitasOcultasPersistidas = 300;
+
+  static final Map<String, Set<String>> _citasOcultasMemoriaPorUsuario =
+      <String, Set<String>>{};
+
+  static void limpiarCitasOcultasMemoriaParaPruebas() {
+    _citasOcultasMemoriaPorUsuario.clear();
+  }
 
   final SupabaseClient? cliente;
   final EjecutorRpcCitasProfesional? ejecutorRpc;
   final LectorUsuarioActualIdCitasProfesional? lectorUsuarioActualId;
   final ProveedorAhoraUtcCitasProfesional? proveedorAhoraUtc;
+  final LectorCitasOcultasProfesional? lectorCitasOcultas;
+  final GuardadorCitasOcultasProfesional? guardadorCitasOcultas;
 
   SupabaseClient get _supabase => cliente ?? Supabase.instance.client;
 
@@ -153,6 +176,105 @@ class ServicioCitasProfesional {
     return copia;
   }
 
+  Future<Set<String>> obtenerIdsCitasOcultas() async {
+    final idUsuario = _obtenerIdUsuarioActualExigido();
+    final conjunto = <String>{...?_citasOcultasMemoriaPorUsuario[idUsuario]};
+
+    if (lectorCitasOcultas != null) {
+      final leidas = await lectorCitasOcultas!(idUsuario);
+      conjunto.addAll(
+        leidas.map((id) => id.trim()).where((id) => id.isNotEmpty),
+      );
+      _citasOcultasMemoriaPorUsuario[idUsuario] = Set<String>.from(conjunto);
+      return conjunto;
+    }
+
+    if (cliente != null || ConfiguracionSupabase.estaConfigurado) {
+      try {
+        final usuarioActual = _supabase.auth.currentUser;
+        if (usuarioActual != null && usuarioActual.id.trim() == idUsuario) {
+          final crudo = usuarioActual.userMetadata?[claveMetadatosCitasOcultas];
+          if (crudo is Iterable) {
+            for (final item in crudo) {
+              final limpio = item?.toString().trim() ?? '';
+              if (limpio.isNotEmpty) {
+                conjunto.add(limpio);
+              }
+            }
+          }
+        }
+      } catch (_) {
+        // En entornos de prueba sin cliente Auth activo se conserva la copia en memoria.
+      }
+    }
+
+    _citasOcultasMemoriaPorUsuario[idUsuario] = Set<String>.from(conjunto);
+    return conjunto;
+  }
+
+  Future<void> ocultarCitaDeBandeja(String idCita) async {
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) {
+      return;
+    }
+    final idUsuario = _obtenerIdUsuarioActualExigido();
+    final actual = await obtenerIdsCitasOcultas();
+    actual.add(idLimpio);
+    await _persistirCitasOcultas(idUsuario, actual);
+  }
+
+  Future<void> restaurarCitaEnBandeja(String idCita) async {
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) {
+      return;
+    }
+    final idUsuario = _obtenerIdUsuarioActualExigido();
+    final actual = await obtenerIdsCitasOcultas();
+    if (!actual.remove(idLimpio)) {
+      return;
+    }
+    await _persistirCitasOcultas(idUsuario, actual);
+  }
+
+  Future<void> _persistirCitasOcultas(
+    String idUsuario,
+    Set<String> idsOcultos,
+  ) async {
+    final listaOrdenada = idsOcultos
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final listaRecortada = listaOrdenada.length > _maximoCitasOcultasPersistidas
+        ? listaOrdenada.sublist(
+            listaOrdenada.length - _maximoCitasOcultasPersistidas,
+          )
+        : listaOrdenada;
+    final conjuntoFinal = listaRecortada.toSet();
+    _citasOcultasMemoriaPorUsuario[idUsuario] = conjuntoFinal;
+
+    if (guardadorCitasOcultas != null) {
+      await guardadorCitasOcultas!(idUsuario, conjuntoFinal);
+      return;
+    }
+
+    if (cliente != null || ConfiguracionSupabase.estaConfigurado) {
+      try {
+        final usuarioActual = _supabase.auth.currentUser;
+        if (usuarioActual != null && usuarioActual.id.trim() == idUsuario) {
+          await _supabase.auth.updateUser(
+            UserAttributes(
+              data: <String, dynamic>{
+                claveMetadatosCitasOcultas: listaRecortada,
+              },
+            ),
+          );
+        }
+      } catch (_) {
+        // Conserva el estado en memoria de la sesion actual aunque falle la red secundaria.
+      }
+    }
+  }
+
   Future<List<CitaProfesional>> listarCitasPropias() async {
     _obtenerIdUsuarioActualExigido();
     final respuesta = await _invocarRpc('listar_citas_profesional_propias');
@@ -160,12 +282,15 @@ class ServicioCitasProfesional {
       return const <CitaProfesional>[];
     }
 
+    final idsOcultos = await obtenerIdsCitasOcultas();
     final citas = respuesta
         .whereType<Map>()
         .map(
           (fila) => CitaProfesional.desdeMapa(Map<String, dynamic>.from(fila)),
         )
-        .where((cita) => cita.idCita.isNotEmpty)
+        .where(
+          (cita) => cita.idCita.isNotEmpty && !idsOcultos.contains(cita.idCita),
+        )
         .toList();
 
     return _ordenarCitas(citas);

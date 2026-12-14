@@ -8,13 +8,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:boom/modelos/filtro_profesional.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 Uint8List _crearPngValido({int rojo = 109, int verde = 75, int azul = 195}) {
   Uint8List bloque(String tipo, Uint8List datos) {
@@ -155,6 +160,29 @@ class _ServicioSesionFalso extends ServicioSesion {
     llamadasCerrar++;
     ServicioSesion.limpiarPerfilPacienteSincronizado();
   }
+}
+
+class _RepositorioProfesionalesFalso implements RepositorioProfesionales {
+  @override
+  Future<List<Profesional>> obtenerProfesionales() async =>
+      const <Profesional>[];
+
+  @override
+  Future<List<Profesional>> buscarProfesionales(
+    FiltroProfesional filtro,
+  ) async => const <Profesional>[];
+
+  @override
+  Future<Profesional?> obtenerProfesionalPorId(String id) async => null;
+
+  @override
+  Future<List<String>> obtenerEspecialidades() async => const <String>[];
+
+  @override
+  Future<List<String>> obtenerModalidades() async => const <String>[];
+
+  @override
+  Future<List<String>> obtenerDisponibilidades() async => const <String>[];
 }
 
 void main() {
@@ -555,115 +583,109 @@ void main() {
       expect(perfilEliminado.fotoUrl, isNull);
     });
 
-    test(
-      'Bloquea operaciones concurrentes de subida o eliminacion mientras hay una foto en proceso',
-      () async {
-        final esperaSubida = Completer<void>();
-        final servicio = _ServicioPerfilPacienteFalso(
-          perfilAlmacenado: perfilConFotoPersonalizada,
-          esperaSubidaFoto: esperaSubida,
-          proveedorSeleccionFoto: (_) async => ImagenCrudaPaciente(
-            bytes: _crearPngValido(),
-            nombreArchivo: 'primera.png',
-          ),
-        );
-        final controlador = ControladorPerfilPaciente(
-          servicio: servicio,
-          perfilInicial: perfilConFotoPersonalizada,
-        );
+    test('Bloquea operaciones concurrentes de subida o eliminacion mientras hay una foto en proceso', () async {
+      final esperaSubida = Completer<void>();
+      final servicio = _ServicioPerfilPacienteFalso(
+        perfilAlmacenado: perfilConFotoPersonalizada,
+        esperaSubidaFoto: esperaSubida,
+        proveedorSeleccionFoto: (_) async => ImagenCrudaPaciente(
+          bytes: _crearPngValido(),
+          nombreArchivo: 'primera.png',
+        ),
+      );
+      final controlador = ControladorPerfilPaciente(
+        servicio: servicio,
+        perfilInicial: perfilConFotoPersonalizada,
+      );
 
-        final futuraPrimeraSubida = controlador.cambiarFotografia(
-          origen: ImageSource.gallery,
-        );
-        await Future<void>.delayed(Duration.zero);
+      final futuraPrimeraSubida = controlador.cambiarFotografia(
+        origen: ImageSource.gallery,
+      );
+      await Future<void>.delayed(Duration.zero);
 
-        expect(controlador.estaProcesandoFoto, isTrue);
+      expect(controlador.estaProcesandoFoto, isTrue);
 
-        // Intentos concurrentes de segunda subida o eliminacion deben quedar bloqueados.
-        final segundaSubida = await controlador.cambiarFotografia(
-          origen: ImageSource.camera,
-        );
-        final eliminacionConcurrente = await controlador.eliminarFotografia();
+      // Intentos concurrentes de segunda subida o eliminacion deben quedar bloqueados.
+      final segundaSubida = await controlador.cambiarFotografia(
+        origen: ImageSource.camera,
+      );
+      final eliminacionConcurrente = await controlador.eliminarFotografia();
 
-        expect(
-          segundaSubida.estado,
-          equals(EstadoOperacionFotoPaciente.cancelada),
-        );
-        expect(
-          eliminacionConcurrente.estado,
-          equals(EstadoOperacionFotoPaciente.cancelada),
-        );
-        expect(servicio.llamadasSubirFoto, equals(1));
-        expect(servicio.llamadasEliminarFoto, equals(0));
+      expect(
+        segundaSubida.estado,
+        equals(EstadoOperacionFotoPaciente.cancelada),
+      );
+      expect(
+        eliminacionConcurrente.estado,
+        equals(EstadoOperacionFotoPaciente.cancelada),
+      );
+      expect(servicio.llamadasSubirFoto, equals(1));
+      expect(servicio.llamadasEliminarFoto, equals(0));
 
-        esperaSubida.complete();
-        final resultadoPrimera = await futuraPrimeraSubida;
-        expect(
-          resultadoPrimera.estado,
-          equals(EstadoOperacionFotoPaciente.actualizada),
-        );
-        expect(controlador.estaProcesandoFoto, isFalse);
-      },
-    );
+      esperaSubida.complete();
+      final resultadoPrimera = await futuraPrimeraSubida;
+      expect(
+        resultadoPrimera.estado,
+        equals(EstadoOperacionFotoPaciente.actualizada),
+      );
+      expect(controlador.estaProcesandoFoto, isFalse);
+    });
 
-    test(
-      'ServicioPerfilPaciente hace fallback compatible si obtener_perfil_paciente_propio aun no existe y tolera limpieza pendiente en Cloudinary',
-      () async {
-        final rpcsInvocadas = <String>[];
-        final servicioFallback = ServicioPerfilPaciente(
-          lectorUsuarioActualId: () => 'pac-10',
-          ejecutorRpc: (nombreFuncion, {parametros}) async {
-            rpcsInvocadas.add(nombreFuncion);
-            if (nombreFuncion == 'obtener_perfil_paciente_propio') {
-              throw const PostgrestException(
-                message: 'Could not find the function',
-                code: 'PGRST202',
-              );
-            }
-            return <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 'pac-10',
-                'nombre': 'Lucía',
-                'apellido': 'Mendoza',
-                'correo': 'lucia@ejemplo.com',
-                'rol': 'paciente',
-                'aprobacion': 'no_aplica',
-                'cuenta_activa': true,
-              },
-            ];
-          },
-          invocadorFotoEdge: (nombreFuncion, {required cuerpo}) async {
-            expect(cuerpo['accion'], equals('eliminar'));
-            return const RespuestaFotoPacienteEdge(
-              estado: 200,
-              datos: <String, dynamic>{
-                'eliminada': true,
-                'fotoUrl': null,
-                'tieneFotoPersonalizada': false,
-                'limpiezaAlmacenamientoPendiente': true,
-              },
+    test('ServicioPerfilPaciente hace fallback compatible si obtener_perfil_paciente_propio aun no existe y tolera limpieza pendiente en Cloudinary', () async {
+      final rpcsInvocadas = <String>[];
+      final servicioFallback = ServicioPerfilPaciente(
+        lectorUsuarioActualId: () => 'pac-10',
+        ejecutorRpc: (nombreFuncion, {parametros}) async {
+          rpcsInvocadas.add(nombreFuncion);
+          if (nombreFuncion == 'obtener_perfil_paciente_propio') {
+            throw const PostgrestException(
+              message: 'Could not find the function',
+              code: 'PGRST202',
             );
-          },
-        );
+          }
+          return <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'pac-10',
+              'nombre': 'Lucía',
+              'apellido': 'Mendoza',
+              'correo': 'lucia@ejemplo.com',
+              'rol': 'paciente',
+              'aprobacion': 'no_aplica',
+              'cuenta_activa': true,
+            },
+          ];
+        },
+        invocadorFotoEdge: (nombreFuncion, {required cuerpo}) async {
+          expect(cuerpo['accion'], equals('eliminar'));
+          return const RespuestaFotoPacienteEdge(
+            estado: 200,
+            datos: <String, dynamic>{
+              'eliminada': true,
+              'fotoUrl': null,
+              'tieneFotoPersonalizada': false,
+              'limpiezaAlmacenamientoPendiente': true,
+            },
+          );
+        },
+      );
 
-        final perfilFallback = await servicioFallback.obtenerPerfilPropio();
-        expect(
-          rpcsInvocadas,
-          equals(<String>[
-            'obtener_perfil_paciente_propio',
-            'perfil_del_usuario_actual',
-          ]),
-        );
-        expect(perfilFallback.nombre, equals('Lucía'));
-        expect(perfilFallback.tieneFotoPersonalizada, isFalse);
+      final perfilFallback = await servicioFallback.obtenerPerfilPropio();
+      expect(
+        rpcsInvocadas,
+        equals(<String>[
+          'obtener_perfil_paciente_propio',
+          'perfil_del_usuario_actual',
+        ]),
+      );
+      expect(perfilFallback.nombre, equals('Lucía'));
+      expect(perfilFallback.tieneFotoPersonalizada, isFalse);
 
-        // Si Cloudinary queda pendiente de reintento pero Supabase ya confirmo la eliminacion,
-        // el servicio confirma el perfil sin foto personalizada y sin referencias rotas.
-        final perfilEliminado = await servicioFallback.eliminarFotografia();
-        expect(perfilEliminado.tieneFotoPersonalizada, isFalse);
-        expect(perfilEliminado.fotoUrl, isNull);
-      },
-    );
+      // Si Cloudinary queda pendiente de reintento pero Supabase ya confirmo la eliminacion,
+      // el servicio confirma el perfil sin foto personalizada y sin referencias rotas.
+      final perfilEliminado = await servicioFallback.eliminarFotografia();
+      expect(perfilEliminado.tieneFotoPersonalizada, isFalse);
+      expect(perfilEliminado.fotoUrl, isNull);
+    });
   });
 
   group('PantallaPerfilPaciente - Rediseño, menu emergente y foto automatica', () {
@@ -706,7 +728,17 @@ void main() {
         );
         expect(find.text('Lucía Mendoza'), findsOneWidget);
         expect(find.text('lucia@ejemplo.com'), findsAtLeastNWidgets(1));
-        expect(find.text('Rol: Paciente · Cuenta activa'), findsOneWidget);
+        expect(find.text('Rol: Paciente · Cuenta activa'), findsNothing);
+        expect(
+          find.text(
+            'Al cerrar sesión se limpiarán tus datos temporales en este dispositivo.',
+          ),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('botonCerrarSesionPaciente')),
+          findsOneWidget,
+        );
 
         // Elementos eliminados
         expect(find.text('Toca para cambiar tu foto'), findsNothing);
@@ -1055,6 +1087,262 @@ void main() {
         );
         expect(
           avatarActual.fotoUrl,
+          equals(perfilConFotoPersonalizada.fotoUrl),
+        );
+      },
+    );
+
+    testWidgets(
+      'Navegar a Mapa desde la barra inferior abre PantallaMapaProfesionales sin mensaje provisional',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1080, 2400);
+        probador.view.devicePixelRatio = 2.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        final servicioPerfil = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilInicial,
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilInicial,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              repositorio: _RepositorioProfesionalesFalso(),
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        await probador.tap(find.text('Mapa'));
+        await probador.pumpAndSettle();
+
+        expect(find.byType(PantallaMapaProfesionales), findsOneWidget);
+        expect(
+          find.text(
+            'El Mapa interactivo de profesionales se encuentra en la pestaña de consulta.',
+          ),
+          findsNothing,
+        );
+
+        final barra = probador.widget<BarraNavegacionPaciente>(
+          find.byType(BarraNavegacionPaciente),
+        );
+        expect(barra.indiceSeleccionado, equals(2));
+      },
+    );
+
+    testWidgets(
+      'Tomar foto mediante captura web actualiza avatar, maneja cancelación y permiso denegado',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1080, 2400);
+        probador.view.devicePixelRatio = 2.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        final bytesCapturados = _crearPngValido(rojo: 90, verde: 60, azul: 170);
+        var modoCaptura = 'exito';
+        var llamadasCaptura = 0;
+
+        final servicioPerfil = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilInicial,
+        );
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilInicial,
+              servicio: servicioPerfil,
+              servicioSesion: _ServicioSesionFalso(),
+              capturadorCamaraWeb: (_) async {
+                llamadasCaptura++;
+                if (modoCaptura == 'cancelar') return null;
+                if (modoCaptura == 'denegado') {
+                  throw const ErrorPerfilPaciente(
+                    'Permiso de cámara denegado. Habilítalo en tu navegador e inténtalo nuevamente.',
+                  );
+                }
+                return ImagenCrudaPaciente(
+                  bytes: bytesCapturados,
+                  nombreArchivo: 'foto_camara_web.jpg',
+                );
+              },
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        // 1. Captura exitosa actualiza foto y sincroniza sesión
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(llamadasCaptura, equals(1));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+        expect(find.text('Foto actualizada'), findsOneWidget);
+        expect(
+          ServicioSesion.perfilPacienteSincronizado.value?.fotoUrl,
+          equals(servicioPerfil.urlFotoSubida),
+        );
+
+        // 2. Cancelar captura no dispara subida
+        modoCaptura = 'cancelar';
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(llamadasCaptura, equals(2));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+
+        // 3. Permiso denegado muestra mensaje claro y no dispara subida
+        modoCaptura = 'denegado';
+        await probador.tap(find.byKey(const Key('botonCambiarFotoPaciente')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('opcionFotoCamara')));
+        await probador.pumpAndSettle();
+
+        expect(llamadasCaptura, equals(3));
+        expect(servicioPerfil.llamadasSubirFoto, equals(1));
+        expect(
+          find.textContaining('Permiso de cámara denegado'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    test('Propaga mensaje real de ErrorPerfilPaciente y conserva foto anterior si falla almacenamiento o confirmación', () async {
+      final servicioErrorEspecifico = ServicioPerfilPaciente(
+        lectorUsuarioActualId: () => 'pac-10',
+        invocadorFotoEdge: (nombreFuncion, {required cuerpo}) async {
+          return const RespuestaFotoPacienteEdge(
+            estado: 502,
+            datos: <String, dynamic>{
+              'codigo': 'ERROR_PROVEEDOR_IMAGEN',
+              'mensaje': 'No se pudo subir la fotografía en este momento. Inténtalo nuevamente.',
+            },
+          );
+        },
+      );
+
+      final controlador = ControladorPerfilPaciente(
+        servicio: servicioErrorEspecifico,
+        perfilInicial: perfilConFotoPersonalizada,
+      );
+      addTearDown(controlador.dispose);
+
+      final resultado = await controlador.cambiarFotografiaDesdeCaptura(
+        () async => ImagenCrudaPaciente(
+          bytes: _crearPngValido(),
+          nombreArchivo: 'foto_camara_web.png',
+        ),
+      );
+
+      expect(
+        resultado.estado,
+        equals(EstadoOperacionFotoPaciente.errorServidor),
+      );
+      expect(
+        resultado.mensaje,
+        equals(
+          'No se pudo subir la fotografía en este momento. Inténtalo nuevamente.',
+        ),
+      );
+      expect(controlador.fotoTemporal, isNull);
+      expect(
+        controlador.perfil?.fotoUrl,
+        equals(perfilConFotoPersonalizada.fotoUrl),
+      );
+    });
+
+    test('Propaga mensaje real de ErrorPerfilPaciente y conserva foto anterior si falla almacenamiento o confirmación', () async {
+      final servicioErrorEspecifico = ServicioPerfilPaciente(
+        lectorUsuarioActualId: () => 'pac-10',
+        invocadorFotoEdge: (nombreFuncion, {required cuerpo}) async {
+          return const RespuestaFotoPacienteEdge(
+            estado: 502,
+            datos: <String, dynamic>{
+              'codigo': 'ERROR_PROVEEDOR_IMAGEN',
+              'mensaje': 'No se pudo subir la fotografía en este momento. Inténtalo nuevamente.',
+            },
+          );
+        },
+      );
+
+      final controlador = ControladorPerfilPaciente(
+        servicio: servicioErrorEspecifico,
+        perfilInicial: perfilConFotoPersonalizada,
+      );
+      addTearDown(controlador.dispose);
+
+      final resultado = await controlador.cambiarFotografiaDesdeCaptura(
+        () async => ImagenCrudaPaciente(
+          bytes: _crearPngValido(),
+          nombreArchivo: 'foto_camara_web.png',
+        ),
+      );
+
+      expect(
+        resultado.estado,
+        equals(EstadoOperacionFotoPaciente.errorServidor),
+      );
+      expect(
+        resultado.mensaje,
+        equals(
+          'No se pudo subir la fotografía en este momento. Inténtalo nuevamente.',
+        ),
+      );
+      expect(controlador.fotoTemporal, isNull);
+      expect(
+        controlador.perfil?.fotoUrl,
+        equals(perfilConFotoPersonalizada.fotoUrl),
+      );
+    });
+
+    testWidgets(
+      'Al abrir Mi perfil con perfilInicial sin foto, consulta obtener_perfil_paciente_propio y recupera la foto persistida',
+      (WidgetTester probador) async {
+        probador.view.physicalSize = const Size(1080, 2400);
+        probador.view.devicePixelRatio = 2.0;
+        addTearDown(probador.view.resetPhysicalSize);
+        addTearDown(probador.view.resetDevicePixelRatio);
+
+        // El servidor ya tiene la foto personalizada almacenada, pero perfilInicial
+        // llega sin fotoUrl (como ocurre tras perfil_del_usuario_actual o navegación).
+        final servicioConFotoPersistida = _ServicioPerfilPacienteFalso(
+          perfilAlmacenado: perfilConFotoPersonalizada,
+        );
+        PerfilUsuario? perfilNotificado;
+
+        await probador.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaPerfilPaciente(
+              perfilInicial: perfilInicial,
+              servicio: servicioConFotoPersistida,
+              servicioSesion: _ServicioSesionFalso(),
+              alActualizarPerfil: (nuevo) => perfilNotificado = nuevo,
+            ),
+          ),
+        );
+        await probador.pumpAndSettle();
+
+        final avatar = probador.widget<AvatarPaciente>(
+          find.byKey(const Key('avatarPacientePerfil')),
+        );
+        expect(avatar.fotoUrl, equals(perfilConFotoPersonalizada.fotoUrl));
+        expect(
+          perfilNotificado?.fotoUrl,
+          equals(perfilConFotoPersonalizada.fotoUrl),
+        );
+        expect(perfilNotificado?.tieneFotoPersonalizada, isTrue);
+        expect(
+          ServicioSesion.perfilPacienteSincronizado.value?.fotoUrl,
           equals(perfilConFotoPersonalizada.fotoUrl),
         );
       },

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -176,6 +177,11 @@ class ServicioPerfilProfesional {
     ImageSource origen = ImageSource.gallery,
   }) async {
     try {
+      if (kIsWeb && origen == ImageSource.camera) {
+        throw const ErrorPerfilProfesional(
+          'No se pudo abrir la cámara en este navegador.',
+        );
+      }
       final selector = ImagePicker();
       final archivo = await selector.pickImage(
         source: origen,
@@ -187,14 +193,94 @@ class ServicioPerfilProfesional {
         return null; // Cancelado por el usuario
       }
       final bytes = await archivo.readAsBytes();
-      return _construirArchivoValidado(bytes);
+      return validarFotografiaLocal(bytes);
     } on ErrorPerfilProfesional {
       rethrow;
-    } catch (_) {
+    } on UnimplementedError {
+      throw ErrorPerfilProfesional(
+        origen == ImageSource.camera
+            ? 'La cámara no está disponible en esta plataforma.'
+            : 'No se pudo acceder a la galería en esta plataforma.',
+      );
+    } on UnsupportedError {
+      throw ErrorPerfilProfesional(
+        origen == ImageSource.camera
+            ? 'La cámara no está disponible en este dispositivo.'
+            : 'La galería no está disponible en este dispositivo.',
+      );
+    } on PlatformException catch (error) {
+      final codigo = error.code.toLowerCase();
+      if (origen == ImageSource.camera) {
+        if (codigo.contains('denied') || codigo.contains('permission')) {
+          throw const ErrorPerfilProfesional(
+            'Permiso de cámara denegado. Habilítalo en la configuración del dispositivo.',
+          );
+        }
+        throw const ErrorPerfilProfesional(
+          'La cámara no está disponible en este dispositivo o no se otorgaron permisos.',
+        );
+      }
+      if (codigo.contains('denied') || codigo.contains('permission')) {
+        throw const ErrorPerfilProfesional(
+          'Permiso de galería denegado. Habilítalo en la configuración del dispositivo.',
+        );
+      }
       throw const ErrorPerfilProfesional(
-        'No se pudo acceder a la galería o cámara. Verifica los permisos del dispositivo.',
+        'No se pudo acceder a la galería del dispositivo. Verifica los permisos e inténtalo nuevamente.',
+      );
+    } catch (_) {
+      throw ErrorPerfilProfesional(
+        origen == ImageSource.camera
+            ? 'La cámara no está disponible en este dispositivo o no se otorgaron permisos.'
+            : 'No se pudo acceder a la galería del dispositivo. Verifica los permisos e inténtalo nuevamente.',
       );
     }
+  }
+
+  /// Valida localmente tamaño (<= 5 MB) y formato real (JPG o PNG) de una fotografía.
+  static ArchivoImagenSeleccionada validarFotografiaLocal(Uint8List bytes) {
+    if (bytes.isEmpty) {
+      throw const ErrorPerfilProfesional('El archivo seleccionado está vacío.');
+    }
+    if (bytes.lengthInBytes > limiteBytesFotografia) {
+      throw const ErrorPerfilProfesional(
+        'La fotografía supera el límite de 5 MB. Elige una imagen más ligera.',
+      );
+    }
+
+    final formato = _detectarFormatoImagenEstatico(bytes);
+    if (formato == null) {
+      throw const ErrorPerfilProfesional(
+        'Solo se permiten fotografías en formato JPG o PNG.',
+      );
+    }
+
+    return ArchivoImagenSeleccionada(
+      bytes: bytes,
+      extensionArchivo: formato.$1,
+      tipoMime: formato.$2,
+    );
+  }
+
+  static (String, String)? _detectarFormatoImagenEstatico(Uint8List bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return ('jpg', 'image/jpeg');
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A) {
+      return ('png', 'image/png');
+    }
+    return null;
   }
 
   /// Envia la fotografia autenticada a la Edge Function `subir-foto-profesional`
@@ -210,11 +296,16 @@ class ServicioPerfilProfesional {
       );
     }
 
-    _construirArchivoValidado(imagen.bytes);
+    final validada = validarFotografiaLocal(imagen.bytes);
+    if (kDebugMode) {
+      debugPrint(
+        '[PsicoBloom][FotoProfesional] Iniciando subida (${validada.tipoMime}, ${validada.bytes.lengthInBytes} bytes).',
+      );
+    }
 
     try {
       final cuerpo = <String, dynamic>{
-        'archivoBase64': base64Encode(imagen.bytes),
+        'archivoBase64': base64Encode(validada.bytes),
       };
 
       final respuesta =
@@ -224,6 +315,12 @@ class ServicioPerfilProfesional {
               .timeout(tiempoEsperaSubidaFoto);
 
       if (respuesta.estado != 200) {
+        if (kDebugMode) {
+          final mapaError = _normalizarMapaRespuesta(respuesta.datos);
+          debugPrint(
+            '[PsicoBloom][FotoProfesional] Edge Function respondió HTTP ${respuesta.estado} (codigo=${mapaError?['codigo'] ?? 'desconocido'}).',
+          );
+        }
         throw ErrorPerfilProfesional(
           _mapearMensajeErrorEdge(respuesta.estado, respuesta.datos),
         );
@@ -270,67 +367,36 @@ class ServicioPerfilProfesional {
     }
   }
 
+  Future<Map<String, String>?> _obtenerCabecerasAuthVigentes() async {
+    var sesion = _cliente.auth.currentSession;
+    if (sesion != null && sesion.isExpired) {
+      try {
+        final refrescada = await _cliente.auth.refreshSession();
+        sesion = refrescada.session ?? _cliente.auth.currentSession;
+      } catch (_) {
+        // Si el refresco falla, la Edge Function validará la sesión y devolverá 401.
+      }
+    }
+    final token = sesion?.accessToken.trim() ?? '';
+    if (token.isEmpty) {
+      return null;
+    }
+    return <String, String>{'Authorization': 'Bearer $token'};
+  }
+
   Future<RespuestaSubidaFotoEdge> _invocarEdgeSubirFoto(
     Map<String, dynamic> cuerpo,
   ) async {
+    final cabeceras = await _obtenerCabecerasAuthVigentes();
     final respuesta = await _cliente.functions.invoke(
       nombreFuncionSubirFoto,
       body: cuerpo,
+      headers: cabeceras,
     );
     return RespuestaSubidaFotoEdge(
       estado: respuesta.status,
       datos: respuesta.data,
     );
-  }
-
-  ArchivoImagenSeleccionada _construirArchivoValidado(Uint8List bytes) {
-    if (bytes.isEmpty) {
-      throw const ErrorPerfilProfesional('El archivo seleccionado está vacío.');
-    }
-    if (bytes.lengthInBytes > limiteBytesFotografia) {
-      throw const ErrorPerfilProfesional(
-        'La fotografía supera el límite de 5 MB. Elige una imagen más ligera.',
-      );
-    }
-
-    final formato = _detectarFormatoImagen(bytes);
-    if (formato == null) {
-      throw const ErrorPerfilProfesional(
-        'Solo se permiten fotografías en formato JPG o PNG.',
-      );
-    }
-    return formato;
-  }
-
-  ArchivoImagenSeleccionada? _detectarFormatoImagen(Uint8List bytes) {
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xFF &&
-        bytes[1] == 0xD8 &&
-        bytes[2] == 0xFF) {
-      return ArchivoImagenSeleccionada(
-        bytes: bytes,
-        extensionArchivo: 'jpg',
-        tipoMime: 'image/jpeg',
-      );
-    }
-
-    if (bytes.length >= 8 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47 &&
-        bytes[4] == 0x0D &&
-        bytes[5] == 0x0A &&
-        bytes[6] == 0x1A &&
-        bytes[7] == 0x0A) {
-      return ArchivoImagenSeleccionada(
-        bytes: bytes,
-        extensionArchivo: 'png',
-        tipoMime: 'image/png',
-      );
-    }
-
-    return null;
   }
 
   Map<String, dynamic>? _normalizarMapaRespuesta(dynamic datos) {
