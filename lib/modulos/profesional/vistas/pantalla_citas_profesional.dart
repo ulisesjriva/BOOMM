@@ -1288,7 +1288,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         descripcionEstado = 'Tu registro está despejado. Aquí se archivarán las solicitudes que decidas no aceptar.';
         break;
       case FiltroEstadoCitaProfesional.canceladas:
-        rutaIlustracion = 'assets/imagenes/ilustracion_rechazadas_vacio.png';
+        rutaIlustracion = 'assets/imagenes/ilustracion_canceladas_vacio.png';
         claveIlustracion = const Key('ilustracionCanceladasVacio');
         tituloEstado = 'Sin citas canceladas';
         descripcionEstado =
@@ -1306,26 +1306,30 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       ),
       child: Column(
         children: [
-          Image.asset(
-            rutaIlustracion,
-            key: claveIlustracion,
-            height: 168,
-            fit: BoxFit.contain,
-            semanticLabel: tituloEstado,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.spa_outlined,
-              size: 64,
-              color: TemaPsicobloom.colorPrincipal,
+          ExcludeSemantics(
+            child: Image.asset(
+              rutaIlustracion,
+              key: claveIlustracion,
+              height: 172,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.spa_outlined,
+                size: 64,
+                color: TemaPsicobloom.colorPrincipal,
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            tituloEstado,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: TemaPsicobloom.colorTexto,
+          Semantics(
+            header: true,
+            child: Text(
+              tituloEstado,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: TemaPsicobloom.colorTexto,
+              ),
             ),
           ),
           const SizedBox(height: 6),

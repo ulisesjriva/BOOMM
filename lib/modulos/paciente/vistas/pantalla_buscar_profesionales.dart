@@ -884,26 +884,38 @@ class _PantallaBuscarProfesionalesState
       ),
       child: Column(
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.search_off_rounded,
-              color: TemaPsicobloom.colorPrincipal,
-              size: 36,
+          ExcludeSemantics(
+            child: Image.asset(
+              'assets/imagenes/mascota_buscar_profesional.png',
+              key: const Key('ilustracionBuscarProfesionalesVacio'),
+              height: 132,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.search_off_rounded,
+                  color: TemaPsicobloom.colorPrincipal,
+                  size: 36,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'No encontramos profesionales',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: const Text(
+              'No encontramos profesionales',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17.5,
+                fontWeight: FontWeight.w800,
+                color: TemaPsicobloom.colorTexto,
+              ),
             ),
           ),
           const SizedBox(height: 6),
@@ -911,22 +923,22 @@ class _PantallaBuscarProfesionalesState
             'Prueba buscando con otra palabra clave o restablece los filtros para ver todos los consultorios.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               color: TemaPsicobloom.colorTextoSecundario,
-              height: 1.35,
+              height: 1.38,
             ),
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
             onPressed: _limpiarFiltros,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
+            icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
             label: const Text('Restablecer filtros'),
             style: ElevatedButton.styleFrom(
               backgroundColor: TemaPsicobloom.colorPrincipal,
               foregroundColor: TemaPsicobloom.colorSobrePrincipal,
-              minimumSize: const Size(180, 44),
+              minimumSize: const Size(196, 48),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),

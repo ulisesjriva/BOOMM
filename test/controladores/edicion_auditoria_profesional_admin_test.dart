@@ -8,6 +8,12 @@ import 'package:boom/modulos/administrador/servicios/servicio_administracion.dar
 import 'package:boom/modulos/administrador/vistas/pantalla_inicio_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/selector_ubicacion_mapa.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
+import 'package:boom/modulos/profesional/controladores/controlador_citas_profesional.dart';
+import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
+import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -292,6 +298,88 @@ void main() {
           find.byKey(const Key('botonAuditoriaProfesionalAdmin_usr-prof-1')),
           findsOneWidget,
         );
+        expect(find.text('Incompleto'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'PantallaMisCitasPaciente omite el boton de refresco redundante y muestra la mascota con CTA',
+      (tester) async {
+        final servicioCitasPac = ServicioCitasPaciente(
+          lectorUsuarioActualId: () => 'usr-pac-1',
+          ejecutorRpc: (nombreFuncion, [parametros]) async =>
+              const <Map<String, dynamic>>[],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaMisCitasPaciente(
+              servicioCitas: servicioCitasPac,
+              servicioSesion: const _ServicioSesionPrueba(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('botonActualizarMisCitas')), findsNothing);
+        expect(
+          find.text('Horario de Ecuador (América/Guayaquil)'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('ilustracionPacienteProximasVacio')),
+          findsOneWidget,
+        );
+        expect(find.text('No tienes citas próximas'), findsOneWidget);
+        expect(find.text('Buscar profesional'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'PantallaCitasProfesional muestra ilustraciones distintas para Rechazadas y Canceladas vacias',
+      (tester) async {
+        final controlador = ControladorCitasProfesional(
+          servicio: ServicioCitasProfesional(
+            lectorUsuarioActualId: () => 'usr-prof-1',
+            ejecutorRpc: (nombreFuncion, [parametros]) async =>
+                const <Map<String, dynamic>>[],
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Scaffold(
+              body: PantallaCitasProfesional(controlador: controlador),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        controlador.cambiarFiltro(FiltroEstadoCitaProfesional.rechazadas);
+        await tester.pumpAndSettle();
+        final imgRechazadas = tester.widget<Image>(
+          find.byKey(const Key('ilustracionRechazadasVacio')),
+        );
+        final rutaRechazadas = (imgRechazadas.image as AssetImage).assetName;
+
+        controlador.cambiarFiltro(FiltroEstadoCitaProfesional.canceladas);
+        await tester.pumpAndSettle();
+        final imgCanceladas = tester.widget<Image>(
+          find.byKey(const Key('ilustracionCanceladasVacio')),
+        );
+        final rutaCanceladas = (imgCanceladas.image as AssetImage).assetName;
+
+        expect(
+          rutaRechazadas,
+          'assets/imagenes/ilustracion_rechazadas_vacio.png',
+        );
+        expect(
+          rutaCanceladas,
+          'assets/imagenes/ilustracion_canceladas_vacio.png',
+        );
+        expect(rutaRechazadas, isNot(equals(rutaCanceladas)));
       },
     );
   });
