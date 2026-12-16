@@ -3,6 +3,131 @@ import 'dart:math' as math;
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/modelos/ruta_consultorio.dart';
 
+/// Limites geograficos rectangulares del area visible en el mapa.
+class LimitesZonaMapa {
+  final double latitudSur;
+  final double latitudNorte;
+  final double longitudOeste;
+  final double longitudEste;
+
+  const LimitesZonaMapa({
+    required this.latitudSur,
+    required this.latitudNorte,
+    required this.longitudOeste,
+    required this.longitudEste,
+  });
+
+  bool get esValida =>
+      latitudSur.isFinite &&
+      latitudNorte.isFinite &&
+      longitudOeste.isFinite &&
+      longitudEste.isFinite &&
+      latitudNorte >= latitudSur &&
+      longitudEste >= longitudOeste;
+
+  bool contiene(double latitud, double longitud) {
+    if (!esValida || !latitud.isFinite || !longitud.isFinite) return false;
+    return latitud >= latitudSur &&
+        latitud <= latitudNorte &&
+        longitud >= longitudOeste &&
+        longitud <= longitudEste;
+  }
+
+  /// Amplia el rectangulo manteniendo el mismo centro para abarcar mas ubicaciones.
+  LimitesZonaMapa ampliar({double factorMargen = 0.6}) {
+    final deltaLat = math.max(
+      (latitudNorte - latitudSur).abs() * factorMargen,
+      0.008,
+    );
+    final deltaLng = math.max(
+      (longitudEste - longitudOeste).abs() * factorMargen,
+      0.008,
+    );
+    return LimitesZonaMapa(
+      latitudSur: (latitudSur - deltaLat).clamp(-85.0, 85.0).toDouble(),
+      latitudNorte: (latitudNorte + deltaLat).clamp(-85.0, 85.0).toDouble(),
+      longitudOeste: (longitudOeste - deltaLng).clamp(-180.0, 180.0).toDouble(),
+      longitudEste: (longitudEste + deltaLng).clamp(-180.0, 180.0).toDouble(),
+    );
+  }
+
+  CoordenadaMapa get centro => CoordenadaMapa(
+    latitud: (latitudSur + latitudNorte) / 2,
+    longitud: (longitudOeste + longitudEste) / 2,
+  );
+}
+
+/// Profesional elegible del directorio ordenado por distancia aproximada en
+/// linea recta respecto al punto de busqueda indicado por el paciente.
+class ProfesionalCercanoMapa {
+  final Profesional profesional;
+  final double distanciaMetros;
+
+  const ProfesionalCercanoMapa({
+    required this.profesional,
+    required this.distanciaMetros,
+  });
+
+  double get distanciaKilometros => distanciaMetros / 1000.0;
+
+  String get textoDistanciaLugarBuscado {
+    if (!distanciaMetros.isFinite || distanciaMetros < 0) {
+      return 'Distancia aproximada no disponible';
+    }
+    return 'A unos ${distanciaKilometros.toStringAsFixed(1)} km del lugar elegido.';
+  }
+}
+
+/// Ubicacion fisica de Nivel 1 incluida en una busqueda por radio, junto con
+/// su distancia aproximada en linea recta al punto de referencia buscado.
+class UbicacionCercanaMapa {
+  final UbicacionProfesionalesMapa ubicacion;
+  final double distanciaMetros;
+
+  const UbicacionCercanaMapa({
+    required this.ubicacion,
+    required this.distanciaMetros,
+  });
+
+  double get distanciaKilometros => distanciaMetros / 1000.0;
+
+  int get cantidadProfesionales => ubicacion.cantidadProfesionales;
+
+  String get textoDistanciaLugarBuscado {
+    if (!distanciaMetros.isFinite || distanciaMetros < 0) {
+      return 'Distancia aproximada no disponible';
+    }
+    return 'A unos ${distanciaKilometros.toStringAsFixed(1)} km del lugar elegido.';
+  }
+}
+
+/// Resultado de una busqueda por radio progresivo sobre el directorio local.
+class ResultadoBusquedaRadioMapa {
+  final CoordenadaMapa puntoReferencia;
+  final int? radioEfectivoKm;
+  final bool fueAmpliada;
+  final bool esAlternativaExterior;
+  final List<ProfesionalCercanoMapa> resultados;
+  final List<UbicacionCercanaMapa> ubicaciones;
+
+  const ResultadoBusquedaRadioMapa({
+    required this.puntoReferencia,
+    required this.radioEfectivoKm,
+    required this.fueAmpliada,
+    required this.esAlternativaExterior,
+    required this.resultados,
+    this.ubicaciones = const <UbicacionCercanaMapa>[],
+  });
+
+  bool get tieneResultados => resultados.isNotEmpty;
+
+  List<Profesional> get profesionales =>
+      resultados.map((r) => r.profesional).toList(growable: false);
+
+  double? get radioEfectivoMetros =>
+      radioEfectivoKm == null ? null : radioEfectivoKm! * 1000.0;
+}
+
 /// Agrupacion estructural (Nivel 1): profesionales que comparten una misma
 /// ubicacion fisica identificable (mismas coordenadas o mismo edificio).
 class UbicacionProfesionalesMapa {
@@ -105,6 +230,239 @@ class AgrupadorMapaProfesionales {
   static const double _radioAgrupacionPixeles = 52.0;
 
   static const double _radioTierraMetros = 6371000.0;
+
+  /// Radios progresivos centralizados en kilometros para la busqueda local.
+  static const List<int> radiosProgresivosKm = <int>[1, 3, 5, 10];
+
+  static const double latitudMinimaRiobamba = -1.90;
+  static const double latitudMaximaRiobamba = -1.45;
+  static const double longitudMinimaRiobamba = -78.85;
+  static const double longitudMaximaRiobamba = -78.45;
+
+  /// Comprueba que las coordenadas se encuentren dentro del alcance actual de
+  /// Riobamba usado por el mapa y el buscador de direcciones.
+  static bool estaDentroDeRiobamba(double latitud, double longitud) {
+    if (!latitud.isFinite || !longitud.isFinite) return false;
+    return latitud >= latitudMinimaRiobamba &&
+        latitud <= latitudMaximaRiobamba &&
+        longitud >= longitudMinimaRiobamba &&
+        longitud <= longitudMaximaRiobamba;
+  }
+
+  static List<ProfesionalCercanoMapa> _ordenarElegiblesPorDistancia({
+    required Iterable<Profesional> profesionales,
+    required CoordenadaMapa puntoReferencia,
+  }) {
+    if (!puntoReferencia.esValida) {
+      return const <ProfesionalCercanoMapa>[];
+    }
+    final vistos = <String>{};
+    final candidatos = <ProfesionalCercanoMapa>[];
+    for (final profesional in profesionales) {
+      if (!profesional.estaDisponible ||
+          !profesional.tieneCoordenadasValidas ||
+          !estaDentroDeRiobamba(profesional.latitud, profesional.longitud)) {
+        continue;
+      }
+      final clave = _claveCanonProfesional(profesional);
+      if (!vistos.add(clave)) continue;
+      final metros = calcularDistanciaMetros(
+        puntoReferencia.latitud,
+        puntoReferencia.longitud,
+        profesional.latitud,
+        profesional.longitud,
+      );
+      if (!metros.isFinite || metros < 0) continue;
+      candidatos.add(
+        ProfesionalCercanoMapa(
+          profesional: profesional,
+          distanciaMetros: metros,
+        ),
+      );
+    }
+    candidatos.sort((a, b) {
+      final compDistancia = a.distanciaMetros.compareTo(b.distanciaMetros);
+      if (compDistancia != 0) return compDistancia;
+      return compararProfesionalesPorNombre(a.profesional, b.profesional);
+    });
+    return candidatos;
+  }
+
+  /// Devuelve hasta [limite] profesionales elegibles (disponibles, con
+  /// coordenadas validas y dentro de Riobamba) ordenados por distancia
+  /// geografica ascendente en linea recta y desempatados por nombre.
+  static List<ProfesionalCercanoMapa> buscarMasCercanos({
+    required Iterable<Profesional> profesionales,
+    required CoordenadaMapa puntoReferencia,
+    int limite = 5,
+  }) {
+    if (!puntoReferencia.esValida || limite <= 0) {
+      return const <ProfesionalCercanoMapa>[];
+    }
+    final ordenados = _ordenarElegiblesPorDistancia(
+      profesionales: profesionales,
+      puntoReferencia: puntoReferencia,
+    );
+    return List<ProfesionalCercanoMapa>.unmodifiable(ordenados.take(limite));
+  }
+
+  /// Construye un [AreaMapaProfesionales] para una sola ubicacion de Nivel 1.
+  static AreaMapaProfesionales crearAreaDesdeUbicacion({
+    required UbicacionProfesionalesMapa ubicacion,
+    CoordenadaMapa? ubicacionPaciente,
+  }) {
+    final ubicacionPacienteValida =
+        ubicacionPaciente != null && ubicacionPaciente.esValida
+        ? ubicacionPaciente
+        : null;
+    return _construirArea(
+      ubicacionesGrupo: <UbicacionProfesionalesMapa>[ubicacion],
+      ubicacionPaciente: ubicacionPacienteValida,
+    );
+  }
+
+  /// Busca ubicaciones elegibles ya cargadas evaluando sucesivamente
+  /// [radiosKm] (por defecto 1, 3, 5 y 10 km). Se detiene en el primer radio
+  /// con coincidencias conservando todos los profesionales elegibles de cada
+  /// ubicacion incluida. Si ninguno tiene resultados, selecciona las opciones
+  /// mas cercanas sin recortar las ubicaciones compartidas incluidas.
+  static ResultadoBusquedaRadioMapa buscarPorRadioProgresivo({
+    required Iterable<Profesional> profesionales,
+    required CoordenadaMapa puntoReferencia,
+    List<int> radiosKm = radiosProgresivosKm,
+    int limiteAlternativaExterior = 5,
+  }) {
+    final vacio = ResultadoBusquedaRadioMapa(
+      puntoReferencia: puntoReferencia,
+      radioEfectivoKm: null,
+      fueAmpliada: false,
+      esAlternativaExterior: false,
+      resultados: const <ProfesionalCercanoMapa>[],
+      ubicaciones: const <UbicacionCercanaMapa>[],
+    );
+    if (!puntoReferencia.esValida) {
+      return vacio;
+    }
+    final elegibles = _ordenarElegiblesPorDistancia(
+      profesionales: profesionales,
+      puntoReferencia: puntoReferencia,
+    );
+    if (elegibles.isEmpty) {
+      return vacio;
+    }
+
+    final ubicacionesFisicas = agruparPorMismaUbicacion(
+      elegibles.map((e) => e.profesional).toList(growable: false),
+    );
+    final ubicacionesCercanas =
+        <UbicacionCercanaMapa>[
+          for (final ubicacion in ubicacionesFisicas)
+            UbicacionCercanaMapa(
+              ubicacion: ubicacion,
+              distanciaMetros: calcularDistanciaMetros(
+                puntoReferencia.latitud,
+                puntoReferencia.longitud,
+                ubicacion.latitud,
+                ubicacion.longitud,
+              ),
+            ),
+        ]..sort((a, b) {
+          final compDist = a.distanciaMetros.compareTo(b.distanciaMetros);
+          if (compDist != 0) return compDist;
+          final compTitulo = compararAlfabeticamente(
+            a.ubicacion.titulo,
+            b.ubicacion.titulo,
+          );
+          if (compTitulo != 0) return compTitulo;
+          return a.ubicacion.id.compareTo(b.ubicacion.id);
+        });
+
+    final porClaveProfesional = <String, ProfesionalCercanoMapa>{
+      for (final cercano in elegibles)
+        _claveCanonProfesional(cercano.profesional): cercano,
+    };
+    final ubicacionPorClaveProfesional = <String, String>{};
+    for (final ubicacion in ubicacionesFisicas) {
+      for (final prof in ubicacion.profesionales) {
+        ubicacionPorClaveProfesional[_claveCanonProfesional(prof)] =
+            ubicacion.id;
+      }
+    }
+
+    List<ProfesionalCercanoMapa> expandirUbicaciones(
+      List<UbicacionCercanaMapa> seleccionadas,
+    ) {
+      final vistos = <String>{};
+      final resultado = <ProfesionalCercanoMapa>[];
+      for (final item in seleccionadas) {
+        for (final prof in item.ubicacion.profesionales) {
+          final clave = _claveCanonProfesional(prof);
+          if (!vistos.add(clave)) continue;
+          final cercano = porClaveProfesional[clave];
+          if (cercano != null) {
+            resultado.add(cercano);
+          }
+        }
+      }
+      resultado.sort((a, b) {
+        final compDist = a.distanciaMetros.compareTo(b.distanciaMetros);
+        if (compDist != 0) return compDist;
+        return compararProfesionalesPorNombre(a.profesional, b.profesional);
+      });
+      return List<ProfesionalCercanoMapa>.unmodifiable(resultado);
+    }
+
+    final radiosOrdenados =
+        radiosKm.where((r) => r > 0).toSet().toList(growable: false)..sort();
+    if (radiosOrdenados.isNotEmpty) {
+      final radioInicial = radiosOrdenados.first;
+      for (final radioKm in radiosOrdenados) {
+        final limiteMetros = radioKm * 1000.0;
+        final enRadioUbicaciones = ubicacionesCercanas
+            .where((u) => u.distanciaMetros <= limiteMetros)
+            .toList(growable: false);
+        if (enRadioUbicaciones.isNotEmpty) {
+          return ResultadoBusquedaRadioMapa(
+            puntoReferencia: puntoReferencia,
+            radioEfectivoKm: radioKm,
+            fueAmpliada: radioKm > radioInicial,
+            esAlternativaExterior: false,
+            resultados: expandirUbicaciones(enRadioUbicaciones),
+            ubicaciones: List<UbicacionCercanaMapa>.unmodifiable(
+              enRadioUbicaciones,
+            ),
+          );
+        }
+      }
+    }
+
+    final idsUbicacionesIncluidas = <String>{};
+    if (limiteAlternativaExterior > 0) {
+      for (final cercano in elegibles.take(limiteAlternativaExterior)) {
+        final idUbicacion =
+            ubicacionPorClaveProfesional[_claveCanonProfesional(
+              cercano.profesional,
+            )];
+        if (idUbicacion != null) {
+          idsUbicacionesIncluidas.add(idUbicacion);
+        }
+      }
+    }
+    final ubicacionesExteriores = ubicacionesCercanas
+        .where((u) => idsUbicacionesIncluidas.contains(u.ubicacion.id))
+        .toList(growable: false);
+
+    return ResultadoBusquedaRadioMapa(
+      puntoReferencia: puntoReferencia,
+      radioEfectivoKm: null,
+      fueAmpliada: false,
+      esAlternativaExterior: ubicacionesExteriores.isNotEmpty,
+      resultados: expandirUbicaciones(ubicacionesExteriores),
+      ubicaciones: List<UbicacionCercanaMapa>.unmodifiable(
+        ubicacionesExteriores,
+      ),
+    );
+  }
 
   /// Agrupa profesionales con coordenadas validas en Nivel 1 (ubicaciones) y
   /// Nivel 2 (areas segun [zoomActual]), ordenando las areas por cercania al
@@ -405,23 +763,27 @@ class AgrupadorMapaProfesionales {
     return a.trim().compareTo(b.trim());
   }
 
+  /// Compara dos profesionales alfabeticamente (A-Z) por su nombre real,
+  /// ignorando prefijos profesionales y manteniendo un desempate estable.
+  static int compararProfesionalesPorNombre(Profesional a, Profesional b) {
+    final compNombreReal = quitarPrefijoProfesional(a.nombre)
+        .compareTo(quitarPrefijoProfesional(b.nombre));
+    if (compNombreReal != 0) return compNombreReal;
+    final compNombreCompleto = compararAlfabeticamente(a.nombre, b.nombre);
+    if (compNombreCompleto != 0) return compNombreCompleto;
+    final compIdCanon = _claveCanonProfesional(a)
+        .compareTo(_claveCanonProfesional(b));
+    if (compIdCanon != 0) return compIdCanon;
+    return a.id.trim().compareTo(b.id.trim());
+  }
+
   /// Ordena profesionales alfabeticamente (A-Z) por su nombre real, ignorando
   /// prefijos profesionales y manteniendo un desempate estable para homonimos.
   static List<Profesional> ordenarProfesionalesAlfabeticamente(
     Iterable<Profesional> profesionales,
   ) {
     final lista = profesionales.toList(growable: false);
-    lista.sort((a, b) {
-      final compNombreReal = quitarPrefijoProfesional(a.nombre)
-          .compareTo(quitarPrefijoProfesional(b.nombre));
-      if (compNombreReal != 0) return compNombreReal;
-      final compNombreCompleto = compararAlfabeticamente(a.nombre, b.nombre);
-      if (compNombreCompleto != 0) return compNombreCompleto;
-      final compIdCanon = _claveCanonProfesional(a)
-          .compareTo(_claveCanonProfesional(b));
-      if (compIdCanon != 0) return compIdCanon;
-      return a.id.trim().compareTo(b.id.trim());
-    });
+    lista.sort(compararProfesionalesPorNombre);
     return List<Profesional>.unmodifiable(lista);
   }
 

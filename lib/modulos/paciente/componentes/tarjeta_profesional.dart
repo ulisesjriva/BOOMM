@@ -127,6 +127,69 @@ class AvatarProfesional extends StatelessWidget {
   }
 }
 
+/// Botón accesible reutilizable para guardar o quitar un profesional de favoritos.
+class BotonFavoritoProfesional extends StatelessWidget {
+  final Profesional profesional;
+  final bool esFavorito;
+  final bool estaProcesando;
+  final VoidCallback alAlternar;
+  final double tamanoIcono;
+  final bool compacto;
+  final Key? claveBoton;
+
+  const BotonFavoritoProfesional({
+    super.key,
+    required this.profesional,
+    required this.esFavorito,
+    this.estaProcesando = false,
+    required this.alAlternar,
+    this.tamanoIcono = 22,
+    this.compacto = false,
+    this.claveBoton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final etiqueta = esFavorito
+        ? 'Quitar a ${profesional.nombre} de favoritos'
+        : 'Agregar a ${profesional.nombre} a favoritos';
+    return Semantics(
+      button: true,
+      toggled: esFavorito,
+      enabled: !estaProcesando,
+      label: etiqueta,
+      child: IconButton(
+        key: claveBoton ?? Key('botonFavorito_${profesional.id}'),
+        padding: compacto ? EdgeInsets.zero : const EdgeInsets.all(8),
+        constraints: compacto
+            ? const BoxConstraints(minWidth: 34, minHeight: 34)
+            : null,
+        visualDensity: compacto ? VisualDensity.compact : null,
+        icon: estaProcesando
+            ? SizedBox(
+                width: tamanoIcono - 4,
+                height: tamanoIcono - 4,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: TemaPsicobloom.colorPrincipal,
+                ),
+              )
+            : Icon(
+                esFavorito
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_outline_rounded,
+                color: esFavorito
+                    ? TemaPsicobloom.colorPrincipal
+                    : TemaPsicobloom.colorTextoSecundario,
+                size: tamanoIcono,
+              ),
+        tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
+        onPressed: estaProcesando ? null : alAlternar,
+      ),
+    );
+  }
+}
+
 /// Tarjeta reutilizable que presenta la informacion clave de un profesional
 /// de la salud mental en las pantallas de Inicio y Buscar profesionales.
 class TarjetaProfesional extends StatelessWidget {
@@ -157,42 +220,13 @@ class TarjetaProfesional extends StatelessWidget {
     required double tamanoIcono,
     bool compacto = false,
   }) {
-    final etiqueta = esFavorito
-        ? 'Quitar a ${profesional.nombre} de favoritos'
-        : 'Agregar a ${profesional.nombre} a favoritos';
-    return Semantics(
-      button: true,
-      toggled: esFavorito,
-      enabled: !estaProcesandoFavorito,
-      label: etiqueta,
-      child: IconButton(
-        key: Key('botonFavorito_${profesional.id}'),
-        padding: compacto ? EdgeInsets.zero : const EdgeInsets.all(8),
-        constraints: compacto
-            ? const BoxConstraints(minWidth: 34, minHeight: 34)
-            : null,
-        visualDensity: compacto ? VisualDensity.compact : null,
-        icon: estaProcesandoFavorito
-            ? SizedBox(
-                width: tamanoIcono - 4,
-                height: tamanoIcono - 4,
-                child: const CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: TemaPsicobloom.colorPrincipal,
-                ),
-              )
-            : Icon(
-                esFavorito
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_outline_rounded,
-                color: esFavorito
-                    ? TemaPsicobloom.colorPrincipal
-                    : TemaPsicobloom.colorTextoSecundario,
-                size: tamanoIcono,
-              ),
-        tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
-        onPressed: estaProcesandoFavorito ? null : alAlternarFavorito,
-      ),
+    return BotonFavoritoProfesional(
+      profesional: profesional,
+      esFavorito: esFavorito,
+      estaProcesando: estaProcesandoFavorito,
+      alAlternar: alAlternarFavorito,
+      tamanoIcono: tamanoIcono,
+      compacto: compacto,
     );
   }
 
