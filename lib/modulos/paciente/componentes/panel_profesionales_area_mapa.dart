@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
+import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
+import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/modelos/area_mapa_profesionales.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -43,29 +47,33 @@ class PanelProfesionalesAreaMapa extends StatefulWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) {
-        return PanelProfesionalesAreaMapa(
-          area: area,
-          idProfesionalSeleccionado: idProfesionalSeleccionado,
-          alVerPerfil: (profesional) {
-            Navigator.of(sheetContext).pop();
-            alVerPerfil(profesional);
-          },
-          alComoLlegar: (profesional) {
-            Navigator.of(sheetContext).pop();
-            alComoLlegar(profesional);
-          },
-          alSeleccionarProfesional: alSeleccionarProfesional == null
-              ? null
-              : (profesional) {
-                  Navigator.of(sheetContext).pop();
-                  alSeleccionarProfesional(profesional);
-                },
-          alAcercarArea: alAcercarArea == null
-              ? null
-              : () {
-                  Navigator.of(sheetContext).pop();
-                  alAcercarArea();
-                },
+        final espacioTeclado = MediaQuery.viewInsetsOf(sheetContext).bottom;
+        return Padding(
+          padding: EdgeInsets.only(bottom: espacioTeclado),
+          child: PanelProfesionalesAreaMapa(
+            area: area,
+            idProfesionalSeleccionado: idProfesionalSeleccionado,
+            alVerPerfil: (profesional) {
+              Navigator.of(sheetContext).pop();
+              alVerPerfil(profesional);
+            },
+            alComoLlegar: (profesional) {
+              Navigator.of(sheetContext).pop();
+              alComoLlegar(profesional);
+            },
+            alSeleccionarProfesional: alSeleccionarProfesional == null
+                ? null
+                : (profesional) {
+                    Navigator.of(sheetContext).pop();
+                    alSeleccionarProfesional(profesional);
+                  },
+            alAcercarArea: alAcercarArea == null
+                ? null
+                : () {
+                    Navigator.of(sheetContext).pop();
+                    alAcercarArea();
+                  },
+          ),
         );
       },
     );
@@ -78,35 +86,100 @@ class PanelProfesionalesAreaMapa extends StatefulWidget {
 
 class _PanelProfesionalesAreaMapaState
     extends State<PanelProfesionalesAreaMapa> {
+  static const int _umbralBuscadorProfesionales = 5;
+
   late final ScrollController _controladorDesplazamiento;
+  late final TextEditingController _controladorBusqueda;
+  String _consultaBusqueda = '';
 
   @override
   void initState() {
     super.initState();
     _controladorDesplazamiento = ScrollController();
+    _controladorBusqueda = TextEditingController();
   }
 
   @override
   void dispose() {
+    _controladorBusqueda.dispose();
     _controladorDesplazamiento.dispose();
     super.dispose();
+  }
+
+  void _actualizarBusqueda(String valor) {
+    setState(() {
+      _consultaBusqueda = valor;
+    });
+    if (_controladorDesplazamiento.hasClients &&
+        _controladorDesplazamiento.offset > 0) {
+      _controladorDesplazamiento.jumpTo(0);
+    }
+  }
+
+  void _limpiarBusqueda() {
+    _controladorBusqueda.clear();
+    _actualizarBusqueda('');
+  }
+
+  bool _coincideBusqueda(Profesional profesional, String consultaNormalizada) {
+    if (consultaNormalizada.isEmpty) return true;
+    final nombre = AgrupadorMapaProfesionales.normalizarTextoComparacion(
+      profesional.nombre,
+    );
+    final especialidad = AgrupadorMapaProfesionales.normalizarTextoComparacion(
+      profesional.especialidad,
+    );
+    final especialidades =
+        AgrupadorMapaProfesionales.normalizarTextoComparacion(
+          profesional.especialidades.join(' '),
+        );
+    return nombre.contains(consultaNormalizada) ||
+        especialidad.contains(consultaNormalizada) ||
+        especialidades.contains(consultaNormalizada);
   }
 
   @override
   Widget build(BuildContext context) {
     final alturaPantalla = MediaQuery.sizeOf(context).height;
-    final alturaMaxima = (alturaPantalla * 0.68).clamp(320.0, 560.0);
+    final alturaTeclado = MediaQuery.viewInsetsOf(context).bottom;
+    final alturaSinTeclado = (alturaPantalla - alturaTeclado).clamp(
+      140.0,
+      alturaPantalla,
+    );
+    final limiteSuperior = alturaSinTeclado.clamp(140.0, 560.0);
     final area = widget.area;
     final profesionales = area.profesionales;
+    final mostrarBuscador = profesionales.length > _umbralBuscadorProfesionales;
+    final consultaNormalizada =
+        AgrupadorMapaProfesionales.normalizarTextoComparacion(
+          _consultaBusqueda,
+        );
+    final hayFiltroActivo = mostrarBuscador && consultaNormalizada.isNotEmpty;
+    final profesionalesVisibles = hayFiltroActivo
+        ? profesionales
+              .where((p) => _coincideBusqueda(p, consultaNormalizada))
+              .toList(growable: false)
+        : profesionales;
     final textoDistancia = area.distanciaAproximadaTexto;
-    final esListaLarga = profesionales.length > 4;
+    final esListaLarga = profesionalesVisibles.length > 4;
+    final factorAltura = (esListaLarga || alturaTeclado > 0) ? 0.86 : 0.72;
+    final alturaMaxima = (alturaSinTeclado * factorAltura).clamp(
+      140.0,
+      limiteSuperior,
+    );
+    final pantallaCompacta = alturaSinTeclado < 340;
     final alSeleccionar = widget.alSeleccionarProfesional;
 
     return ConstrainedBox(
       key: const Key('panelProfesionalesAreaMapa'),
       constraints: BoxConstraints(maxHeight: alturaMaxima),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+        padding: EdgeInsets.fromLTRB(
+          18,
+          pantallaCompacta ? 8 : 10,
+          18,
+          pantallaCompacta ? 10 : 16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,7 +194,7 @@ class _PanelProfesionalesAreaMapaState
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: pantallaCompacta ? 8 : 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -147,6 +220,8 @@ class _PanelProfesionalesAreaMapaState
                     children: [
                       Text(
                         area.titulo,
+                        maxLines: pantallaCompacta ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -221,7 +296,95 @@ class _PanelProfesionalesAreaMapaState
                 ),
               ),
             ],
-            if (profesionales.length > 1) ...[
+            if (mostrarBuscador) ...[
+              SizedBox(height: pantallaCompacta ? 8 : 10),
+              TextField(
+                key: const Key('buscadorPanelAreaMapa'),
+                controller: _controladorBusqueda,
+                textInputAction: TextInputAction.search,
+                onChanged: _actualizarBusqueda,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: TemaPsicobloom.colorTexto,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Buscar por nombre o especialidad',
+                  hintStyle: const TextStyle(
+                    fontSize: 13,
+                    color: TemaPsicobloom.colorTextoSecundario,
+                  ),
+                  isDense: true,
+                  filled: true,
+                  fillColor: TemaPsicobloom.colorFondo,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 19,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                  suffixIcon: _consultaBusqueda.isNotEmpty
+                      ? IconButton(
+                          key: const Key('limpiarBusquedaPanelAreaMapa'),
+                          tooltip: 'Limpiar búsqueda',
+                          onPressed: _limpiarBusqueda,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: TemaPsicobloom.colorTextoSecundario,
+                          ),
+                        )
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: TemaPsicobloom.colorBorde,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: TemaPsicobloom.colorBorde,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: TemaPsicobloom.colorPrincipal,
+                      width: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (hayFiltroActivo) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Mostrando ${profesionalesVisibles.length} de ${profesionales.length} profesionales',
+                      key: const Key('conteoFiltradoPanelAreaMapa'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'A–Z',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: TemaPsicobloom.colorTextoSecundario,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (profesionales.length > 1 && !pantallaCompacta) ...[
               const SizedBox(height: 8),
               const Text(
                 'Ordenados alfabéticamente (A–Z)',
@@ -232,35 +395,114 @@ class _PanelProfesionalesAreaMapaState
                 ),
               ),
             ],
-            const SizedBox(height: 10),
+            SizedBox(height: pantallaCompacta ? 8 : 10),
             const Divider(height: 1, color: TemaPsicobloom.colorBorde),
-            const SizedBox(height: 10),
+            SizedBox(height: pantallaCompacta ? 8 : 10),
             Flexible(
-              child: Scrollbar(
-                controller: _controladorDesplazamiento,
-                thumbVisibility: esListaLarga,
-                child: ListView.separated(
-                  key: const Key('listaProfesionalesAreaMapa'),
-                  controller: _controladorDesplazamiento,
-                  shrinkWrap: !esListaLarga,
-                  itemCount: profesionales.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, indice) {
-                    final profesional = profesionales[indice];
-                    final esSeleccionado =
-                        profesional.id == widget.idProfesionalSeleccionado;
-                    return _TarjetaProfesionalEnArea(
-                      profesional: profesional,
-                      seleccionado: esSeleccionado,
-                      alTocar: alSeleccionar == null
-                          ? null
-                          : () => alSeleccionar(profesional),
-                      alVerPerfil: () => widget.alVerPerfil(profesional),
-                      alComoLlegar: () => widget.alComoLlegar(profesional),
-                    );
-                  },
-                ),
-              ),
+              child: profesionalesVisibles.isEmpty
+                  ? SingleChildScrollView(
+                      child: Container(
+                        key: const Key('estadoVacioBusquedaPanelAreaMapa'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 18,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TemaPsicobloom.colorFondo,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: TemaPsicobloom.colorBorde),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.search_off_rounded,
+                              size: 28,
+                              color: TemaPsicobloom.colorPrincipal,
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'No encontramos coincidencias. Prueba con otro nombre o especialidad.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: TemaPsicobloom.colorTexto,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Ningún profesional de esta ${area.agrupaMultiplesUbicaciones ? 'área' : 'ubicación'} coincide con "${_consultaBusqueda.trim()}".',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: TemaPsicobloom.colorTextoSecundario,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _limpiarBusqueda,
+                              icon: const Icon(Icons.clear_rounded, size: 16),
+                              label: const Text('Limpiar búsqueda'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListenableBuilder(
+                      listenable: Listenable.merge(<Listenable>[
+                        GestorFavoritos.instancia.favoritos,
+                        GestorFavoritos.instancia.enProceso,
+                      ]),
+                      builder: (context, _) {
+                        return Scrollbar(
+                          controller: _controladorDesplazamiento,
+                          thumbVisibility: esListaLarga,
+                          child: ListView.separated(
+                            key: const Key('listaProfesionalesAreaMapa'),
+                            controller: _controladorDesplazamiento,
+                            shrinkWrap: !esListaLarga,
+                            itemCount: profesionalesVisibles.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, indice) {
+                              final profesional = profesionalesVisibles[indice];
+                              final esSeleccionado =
+                                  profesional.id ==
+                                  widget.idProfesionalSeleccionado;
+                              final esFavorito = GestorFavoritos.instancia
+                                  .esFavoritoProfesional(profesional);
+                              final estaProcesandoFavorito = GestorFavoritos
+                                  .instancia
+                                  .estaProcesando(
+                                    profesional.id,
+                                    idAlterno:
+                                        profesional.idProfesionalEfectivo,
+                                  );
+                              return _TarjetaProfesionalEnArea(
+                                profesional: profesional,
+                                seleccionado: esSeleccionado,
+                                esFavorito: esFavorito,
+                                estaProcesandoFavorito: estaProcesandoFavorito,
+                                alAlternarFavorito: () => unawaited(
+                                  alternarFavoritoConAviso(
+                                    context,
+                                    profesional: profesional,
+                                  ),
+                                ),
+                                alTocar: alSeleccionar == null
+                                    ? null
+                                    : () => alSeleccionar(profesional),
+                                alVerPerfil: () =>
+                                    widget.alVerPerfil(profesional),
+                                alComoLlegar: () =>
+                                    widget.alComoLlegar(profesional),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -296,6 +538,9 @@ class _PanelProfesionalesAreaMapaState
 class _TarjetaProfesionalEnArea extends StatelessWidget {
   final Profesional profesional;
   final bool seleccionado;
+  final bool esFavorito;
+  final bool estaProcesandoFavorito;
+  final VoidCallback alAlternarFavorito;
   final VoidCallback? alTocar;
   final VoidCallback alVerPerfil;
   final VoidCallback alComoLlegar;
@@ -303,6 +548,9 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
   const _TarjetaProfesionalEnArea({
     required this.profesional,
     required this.seleccionado,
+    required this.esFavorito,
+    required this.estaProcesandoFavorito,
+    required this.alAlternarFavorito,
     required this.alTocar,
     required this.alVerPerfil,
     required this.alComoLlegar,
@@ -400,6 +648,15 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
                         ],
                       ],
                     ),
+                  ),
+                  BotonFavoritoProfesional(
+                    claveBoton: Key('botonFavoritoArea_${profesional.id}'),
+                    profesional: profesional,
+                    esFavorito: esFavorito,
+                    estaProcesando: estaProcesandoFavorito,
+                    alAlternar: alAlternarFavorito,
+                    tamanoIcono: 20,
+                    compacto: true,
                   ),
                 ],
               ),

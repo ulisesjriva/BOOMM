@@ -8,14 +8,60 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 
 class DireccionGeoapify {
+  final String nombre;
   final String direccion;
   final double latitud;
   final double longitud;
+
   const DireccionGeoapify({
+    this.nombre = '',
     required this.direccion,
     required this.latitud,
     required this.longitud,
   });
+
+  /// Nombre principal del lugar o primer tramo significativo de la direccion.
+  String get nombreVisible {
+    final limpio = nombre.trim();
+    if (limpio.isNotEmpty) {
+      return limpio;
+    }
+    final primeraParte = direccion.split(',').first.trim();
+    return primeraParte.isNotEmpty ? primeraParte : direccion.trim();
+  }
+
+  /// Linea secundaria de direccion para acompañar al nombre sin duplicarlo.
+  String? get direccionVisible {
+    final completa = direccion.trim();
+    final titulo = nombreVisible;
+    if (completa.isEmpty || completa == titulo) {
+      return null;
+    }
+    if (nombre.trim().isNotEmpty) {
+      final prefijo = '${titulo.toLowerCase()},';
+      if (completa.toLowerCase().startsWith(prefijo)) {
+        final resto = completa.substring(prefijo.length).trim();
+        return resto.isNotEmpty ? resto : null;
+      }
+    }
+    return completa;
+  }
+
+  /// Etiqueta legible para colocar en el campo de busqueda y referencia.
+  String get etiquetaCompleta {
+    final limpioNombre = nombre.trim();
+    final limpioDireccion = direccion.trim();
+    if (limpioNombre.isEmpty) {
+      return limpioDireccion;
+    }
+    if (limpioDireccion.isEmpty) {
+      return limpioNombre;
+    }
+    if (limpioDireccion.toLowerCase().startsWith(limpioNombre.toLowerCase())) {
+      return limpioDireccion;
+    }
+    return '$limpioNombre, $limpioDireccion';
+  }
 }
 
 class ErrorGeoapify implements Exception {
@@ -27,7 +73,13 @@ class ErrorGeoapify implements Exception {
 
 /// Ninguna clave de Geoapify se recibe ni se incorpora al cliente Flutter.
 class ServicioGeoapify {
-  const ServicioGeoapify();
+  static final RegExp _patronAlfanumerico = RegExp(
+    r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]',
+  );
+
+  final Future<dynamic> Function(Map<String, dynamic> cuerpo)? invocadorFuncion;
+
+  const ServicioGeoapify({this.invocadorFuncion});
 
   static SupabaseClient? get clienteActual {
     try {
@@ -40,6 +92,16 @@ class ServicioGeoapify {
   static String get plantillaTeselas =>
       '${ConfiguracionSupabase.url}/functions/v1/geoapify?z={z}&x={x}&y={y}';
 
+  /// Comprueba si el texto parcial tiene al menos 3 letras o digitos utiles
+  /// para disparar autocompletado sin gastar cuota en prefijos como "Av.".
+  static bool esConsultaAutocompletadoValida(String texto) {
+    final limpio = texto.trim();
+    if (limpio.length < 3 || limpio.length > 180) {
+      return false;
+    }
+    return _patronAlfanumerico.allMatches(limpio).length >= 3;
+  }
+
   Future<List<DireccionGeoapify>> buscarDireccion(String texto) async {
     final direccion = texto.trim();
     if (direccion.length < 4 || direccion.length > 180) {
@@ -47,15 +109,40 @@ class ServicioGeoapify {
         'Escribe una dirección de entre 4 y 180 caracteres.',
       );
     }
-    final cliente = clienteActual;
-    if (cliente?.auth.currentSession == null) {
-      throw const ErrorGeoapify('Inicia sesión para buscar una dirección.');
+    return _consultarEdgeFunction({'texto': direccion, 'modo': 'buscar'});
+  }
+
+  Future<List<DireccionGeoapify>> autocompletarDireccion(String texto) async {
+    final consulta = texto.trim();
+    if (!esConsultaAutocompletadoValida(consulta)) {
+      throw const ErrorGeoapify(
+        'Escribe al menos 3 letras o números (máximo 180 caracteres).',
+      );
+    }
+    return _consultarEdgeFunction({'texto': consulta, 'modo': 'autocompletar'});
+  }
+
+  Future<List<DireccionGeoapify>> _consultarEdgeFunction(
+    Map<String, dynamic> cuerpo,
+  ) async {
+    final invocador = invocadorFuncion;
+    if (invocador == null) {
+      final cliente = clienteActual;
+      if (cliente?.auth.currentSession == null) {
+        throw const ErrorGeoapify('Inicia sesión para buscar una dirección.');
+      }
     }
     try {
-      final respuesta = await cliente!.functions
-          .invoke('geoapify', body: {'texto': direccion})
-          .timeout(const Duration(seconds: 25));
-      return interpretarRespuesta(respuesta.data);
+      final dynamic datos;
+      if (invocador != null) {
+        datos = await invocador(cuerpo).timeout(const Duration(seconds: 25));
+      } else {
+        final respuesta = await clienteActual!.functions
+            .invoke('geoapify', body: cuerpo)
+            .timeout(const Duration(seconds: 25));
+        datos = respuesta.data;
+      }
+      return interpretarRespuesta(datos);
     } on FunctionException catch (error) {
       final detalles = error.details;
       final codigo = detalles is Map ? detalles['codigo'] : null;
@@ -74,17 +161,23 @@ class ServicioGeoapify {
       throw const ErrorGeoapify('No se pudo interpretar la dirección.');
     }
     final resultados = <DireccionGeoapify>[];
-    for (final elemento in (datos['resultados'] as List).take(5)) {
+    for (final elemento in (datos['resultados'] as List)) {
+      if (resultados.length >= 5) {
+        break;
+      }
       if (elemento is! Map) {
         continue;
       }
       final latitud = elemento['latitud'];
       final longitud = elemento['longitud'];
-      final direccion = elemento['direccion'];
+      final nombreCrudo = elemento['nombre'];
+      final direccionCruda = elemento['direccion'];
+      final nombre = nombreCrudo is String ? nombreCrudo.trim() : '';
+      final direccion = direccionCruda is String ? direccionCruda.trim() : '';
+      final direccionFinal = direccion.isNotEmpty ? direccion : nombre;
       if (latitud is! num ||
           longitud is! num ||
-          direccion is! String ||
-          direccion.trim().isEmpty ||
+          direccionFinal.isEmpty ||
           !latitud.isFinite ||
           !longitud.isFinite ||
           latitud < -1.90 ||
@@ -95,7 +188,8 @@ class ServicioGeoapify {
       }
       resultados.add(
         DireccionGeoapify(
-          direccion: direccion,
+          nombre: nombre,
+          direccion: direccionFinal,
           latitud: latitud.toDouble(),
           longitud: longitud.toDouble(),
         ),
@@ -105,6 +199,9 @@ class ServicioGeoapify {
   }
 
   static String mensajeError(int estado, [dynamic codigo]) {
+    if (estado == 400) {
+      return 'Escribe al menos 3 letras o números para buscar en Riobamba.';
+    }
     if (estado == 401) {
       return 'Inicia sesión nuevamente para cargar el mapa.';
     }
@@ -115,7 +212,7 @@ class ServicioGeoapify {
       return 'Se alcanzó el límite gratuito del mapa. Inténtalo más tarde.';
     }
     if (estado == 429) {
-      return 'Espera unos segundos antes de volver a consultar el mapa.';
+      return 'Espera un momento y vuelve a intentarlo.';
     }
     if (estado == 503) {
       return 'El mapa todavía no está disponible. Inténtalo más tarde.';

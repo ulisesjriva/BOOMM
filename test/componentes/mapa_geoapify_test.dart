@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/nucleo/componentes/mapa_geoapify.dart';
 
 class _TeselasPrueba extends TileProvider {
@@ -134,4 +135,155 @@ void main() {
     expect(probador.takeException(), isNull);
     await probador.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'Marcadores de ubicacion compartida muestran icono groups, burbuja con 2, 30 y 100 sin desbordar, responden al toque en icono y burbuja y se diferencian de grupos por cercania',
+    (probador) async {
+      final handleSemantica = probador.ensureSemantics();
+      final seleccionados = <String>[];
+      const marcadores = <MarcadorConsultorioMapa>[
+        MarcadorConsultorioMapa(
+          id: 'ubic_2',
+          titulo: 'Centro Norte',
+          subtitulo: '2 profesionales en esta ubicación',
+          latitud: -1.67098,
+          longitud: -78.64712,
+          cantidadProfesionales: 2,
+          cantidadUbicaciones: 1,
+          agrupaMultiplesUbicaciones: false,
+        ),
+        MarcadorConsultorioMapa(
+          id: 'ubic_30',
+          titulo: 'Torre Central',
+          subtitulo: '30 profesionales en esta ubicación',
+          latitud: -1.66800,
+          longitud: -78.64712,
+          cantidadProfesionales: 30,
+          cantidadUbicaciones: 1,
+          agrupaMultiplesUbicaciones: false,
+          seleccionado: true,
+        ),
+        MarcadorConsultorioMapa(
+          id: 'ubic_100',
+          titulo: 'Edificio Sur',
+          subtitulo: '100 profesionales en esta ubicación',
+          latitud: -1.67400,
+          longitud: -78.64712,
+          cantidadProfesionales: 100,
+          cantidadUbicaciones: 1,
+          agrupaMultiplesUbicaciones: false,
+        ),
+        MarcadorConsultorioMapa(
+          id: 'area_multi',
+          titulo: 'Área cercana · Parque Maldonado',
+          subtitulo: '8 profesionales en 3 ubicaciones',
+          latitud: -1.67098,
+          longitud: -78.65100,
+          cantidadProfesionales: 8,
+          cantidadUbicaciones: 3,
+          agrupaMultiplesUbicaciones: true,
+        ),
+        MarcadorConsultorioMapa(
+          id: 'ind_1',
+          titulo: 'Dra. Sara Altamirano',
+          subtitulo: 'Psicología Clínica',
+          latitud: -1.67098,
+          longitud: -78.64300,
+          cantidadProfesionales: 1,
+          cantidadUbicaciones: 1,
+          agrupaMultiplesUbicaciones: false,
+        ),
+      ];
+
+      await probador.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MapaConsultorioRuta(
+              altura: 420,
+              zoomInicial: 14.5,
+              marcadores: marcadores,
+              alSeleccionarMarcador: seleccionados.add,
+              proveedorTeselas: _TeselasPrueba(),
+            ),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Contadores 2, 30 y 100 visibles junto con Icons.groups_rounded en cada ubicacion compartida.
+      for (final caso in <(String, String)>[
+        ('ubic_2', '2'),
+        ('ubic_30', '30'),
+        ('ubic_100', '100'),
+      ]) {
+        final id = caso.$1;
+        final texto = caso.$2;
+        expect(find.byKey(Key('iconoUbicacionCompartida_$id')), findsOneWidget);
+        expect(find.byKey(Key('burbujaContadorUbicacion_$id')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(Key('burbujaContadorUbicacion_$id')),
+            matching: find.text(texto),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      // El grupo de multiples ubicaciones tambien usa el diseno con Icons.groups_rounded y burbuja con su cantidad.
+      expect(
+        find.byKey(const Key('marcadorConsultorio_area_multi')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('iconoUbicacionCompartida_area_multi')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('burbujaContadorUbicacion_area_multi')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('burbujaContadorUbicacion_area_multi')),
+          matching: find.text('8'),
+        ),
+        findsOneWidget,
+      );
+
+      // Descripciones accesibles diferenciadas.
+      expect(
+        find.bySemanticsLabel('30 profesionales en esta ubicación'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          '8 profesionales en 3 ubicaciones, Área cercana · Parque Maldonado',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Consultorio de Dra. Sara Altamirano'),
+        findsOneWidget,
+      );
+
+      // Pulsacion tanto sobre el icono como sobre la burbuja del marcador de 100 y 30.
+      await probador.tap(
+        find.byKey(const Key('iconoUbicacionCompartida_ubic_100')),
+      );
+      await probador.pumpAndSettle();
+      await probador.tap(
+        find.byKey(const Key('burbujaContadorUbicacion_ubic_100')),
+      );
+      await probador.pumpAndSettle();
+      await probador.tap(
+        find.byKey(const Key('burbujaContadorUbicacion_ubic_30')),
+      );
+      await probador.pumpAndSettle();
+
+      expect(seleccionados, <String>['ubic_100', 'ubic_100', 'ubic_30']);
+      expect(probador.takeException(), isNull);
+      await probador.pumpWidget(const SizedBox.shrink());
+      handleSemantica.dispose();
+    },
+  );
 }
