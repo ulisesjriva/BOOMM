@@ -1176,24 +1176,57 @@ class _PantallaBuscarProfesionalesState
       ),
       child: Column(
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
-              shape: BoxShape.circle,
+          if (!_soloFavoritos || tieneFiltrosActivos) ...[
+            ExcludeSemantics(
+              child: Image.asset(
+                'assets/imagenes/mascota_buscar_profesional.png',
+                key: const Key('ilustracionBuscarProfesionalesVacio'),
+                height: 132,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icono,
+                    color: TemaPsicobloom.colorPrincipal,
+                    size: 36,
+                  ),
+                ),
+              ),
             ),
-            child: Icon(icono, color: TemaPsicobloom.colorPrincipal, size: 36),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            titulo,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
-              height: 1.25,
+          ] else ...[
+            ExcludeSemantics(
+              child: Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icono,
+                  color: TemaPsicobloom.colorPrincipal,
+                  size: 36,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: TemaPsicobloom.colorTexto,
+                height: 1.25,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -1201,24 +1234,29 @@ class _PantallaBuscarProfesionalesState
             descripcion,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               color: TemaPsicobloom.colorTextoSecundario,
-              height: 1.35,
+              height: 1.38,
             ),
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
             key: claveBoton,
             onPressed: accionBoton,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
+            icon: Icon(
+              _soloFavoritos && !tieneFiltrosActivos
+                  ? Icons.explore_outlined
+                  : Icons.filter_alt_off_rounded,
+              size: 18,
+            ),
             label: Text(etiquetaBoton, textAlign: TextAlign.center),
             style: ElevatedButton.styleFrom(
               backgroundColor: TemaPsicobloom.colorPrincipal,
               foregroundColor: TemaPsicobloom.colorSobrePrincipal,
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),
