@@ -40,46 +40,51 @@ class BotonGestionCancelacion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final etiquetaFinal = etiquetaBoton ?? 'Cancelación e historial';
     return Padding(
       padding: EdgeInsets.only(top: rellenoSuperior),
-      child: TextButton.icon(
-        key: claveBoton ?? Key('gestionCancelacion_$idCita'),
-        style: TextButton.styleFrom(
-          foregroundColor:
-              colorContenido ?? TemaPsicobloom.colorPrincipalOscuro,
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      child: Semantics(
+        button: true,
+        label: etiquetaFinal,
+        child: TextButton.icon(
+          key: claveBoton ?? Key('gestionCancelacion_$idCita'),
+          style: TextButton.styleFrom(
+            foregroundColor:
+                colorContenido ?? TemaPsicobloom.colorPrincipalOscuro,
+            minimumSize: const Size(44, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-        ),
-        icon: Icon(iconoBoton ?? Icons.history_rounded, size: 18),
-        label: Text(
-          etiquetaBoton ?? 'Cancelación e historial',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        onPressed: () async {
-          await Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => PantallaGestionCancelacionCita(
-                idCita: idCita,
-                resumenCita: resumenCita,
-                modo: modo,
-                servicio: ServicioCancelacionesCitas(
-                  ejecutorRpc: servicioAdelantos.ejecutorRpc,
-                  lectorUsuarioActualId:
-                      servicioAdelantos.lectorUsuarioActualId,
+          icon: Icon(iconoBoton ?? Icons.history_rounded, size: 18),
+          label: Text(
+            etiquetaFinal,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          onPressed: () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => PantallaGestionCancelacionCita(
+                  idCita: idCita,
+                  resumenCita: resumenCita,
+                  modo: modo,
+                  servicio: ServicioCancelacionesCitas(
+                    ejecutorRpc: servicioAdelantos.ejecutorRpc,
+                    lectorUsuarioActualId:
+                        servicioAdelantos.lectorUsuarioActualId,
+                  ),
                 ),
               ),
-            ),
-          );
-          if (modo != ModoGestionReserva.historial) {
-            alActualizar();
-          }
-        },
+            );
+            if (modo != ModoGestionReserva.historial) {
+              alActualizar();
+            }
+          },
+        ),
       ),
     );
   }
@@ -118,7 +123,7 @@ class AccionesHistorialYCancelacion extends StatelessWidget {
       padding: EdgeInsets.only(top: rellenoSuperior),
       child: Wrap(
         spacing: 8,
-        runSpacing: 4,
+        runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Semantics(

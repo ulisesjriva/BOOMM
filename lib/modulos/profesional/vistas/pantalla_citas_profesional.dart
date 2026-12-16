@@ -672,18 +672,21 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           _construirChipFiltroRemovible(
             clave: const Key('chipFiltroActivo_modalidad'),
             etiqueta: filtro.modalidad,
+            iconoCategoria: Icons.medical_information_outlined,
             alQuitar: _controlador.quitarFiltroModalidad,
           ),
         if (filtro.tieneRangoFechaActivo)
           _construirChipFiltroRemovible(
             clave: const Key('chipFiltroActivo_fecha'),
             etiqueta: filtro.etiquetaChipFecha,
+            iconoCategoria: Icons.date_range_rounded,
             alQuitar: _controlador.quitarFiltroRangoFecha,
           ),
         if (filtro.tieneDuracionActiva)
           _construirChipFiltroRemovible(
             clave: const Key('chipFiltroActivo_duracion'),
             etiqueta: filtro.etiquetaChipDuracion,
+            iconoCategoria: Icons.schedule_rounded,
             alQuitar: _controlador.quitarFiltroDuracion,
           ),
       ],
@@ -693,35 +696,54 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   Widget _construirChipFiltroRemovible({
     required Key clave,
     required String etiqueta,
+    required IconData iconoCategoria,
     required VoidCallback alQuitar,
   }) {
-    return Material(
-      color: TemaPsicobloom.colorLavanda,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        key: clave,
+    return Semantics(
+      button: true,
+      label: 'Quitar filtro $etiqueta',
+      child: Material(
+        color: TemaPsicobloom.colorLavanda,
         borderRadius: BorderRadius.circular(999),
-        onTap: alQuitar,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 12, right: 9, top: 6, bottom: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                etiqueta,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
-                ),
+        child: InkWell(
+          key: clave,
+          borderRadius: BorderRadius.circular(999),
+          onTap: alQuitar,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: 12,
+                right: 10,
+                top: 8,
+                bottom: 8,
               ),
-              const SizedBox(width: 5),
-              const Icon(
-                Icons.close_rounded,
-                size: 15,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    iconoCategoria,
+                    size: 15,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    etiqueta,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: TemaPsicobloom.colorPrincipalOscuro,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: TemaPsicobloom.colorPrincipalOscuro,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -750,6 +772,21 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   Widget _construirPestanaEstado(FiltroEstadoCitaProfesional filtro) {
     final seleccionado = _controlador.filtroSeleccionado == filtro;
     final cantidad = _controlador.cantidadFiltradaPorEstado(filtro);
+    final IconData iconoFiltro;
+    switch (filtro) {
+      case FiltroEstadoCitaProfesional.pendientes:
+        iconoFiltro = Icons.hourglass_top_rounded;
+        break;
+      case FiltroEstadoCitaProfesional.confirmadas:
+        iconoFiltro = Icons.check_circle_outline_rounded;
+        break;
+      case FiltroEstadoCitaProfesional.rechazadas:
+        iconoFiltro = Icons.cancel_outlined;
+        break;
+      case FiltroEstadoCitaProfesional.canceladas:
+        iconoFiltro = Icons.event_busy_rounded;
+        break;
+    }
 
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -770,8 +807,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 : () => _controlador.cambiarFiltro(filtro),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              constraints: const BoxConstraints(minHeight: 42),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(12),
@@ -786,15 +823,30 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(
-                '${filtro.etiqueta} ($cantidad)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: seleccionado ? FontWeight.w700 : FontWeight.w600,
-                  color: seleccionado
-                      ? TemaPsicobloom.colorPrincipalOscuro
-                      : TemaPsicobloom.colorTextoSecundario,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    iconoFiltro,
+                    size: 15,
+                    color: seleccionado
+                        ? TemaPsicobloom.colorPrincipalOscuro
+                        : TemaPsicobloom.colorTextoSecundario,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${filtro.etiqueta} ($cantidad)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: seleccionado
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: seleccionado
+                          ? TemaPsicobloom.colorPrincipalOscuro
+                          : TemaPsicobloom.colorTextoSecundario,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1263,20 +1315,22 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               ),
             ),
             const SizedBox(height: 16),
-            ElevatedButton(
+            ElevatedButton.icon(
               key: const Key('botonBorrarFiltrosSolicitudes'),
               onPressed: _limpiarTodoBusquedaYFiltros,
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(156, 42),
+                minimumSize: const Size(168, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 22,
-                  vertical: 10,
+                  vertical: 12,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text('Borrar filtros'),
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+              label: const Text('Borrar filtros'),
             ),
           ],
         ),
@@ -1483,42 +1537,79 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    key: Key('chipEstadoCitaProfesional_${cita.idCita}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorFondoEstado,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(iconoEstado, size: 14, color: colorTextoEstado),
-                        const SizedBox(width: 4),
-                        Text(
-                          etiquetaVisibleEstado,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: colorTextoEstado,
+                  Semantics(
+                    label: 'Estado de la cita: $etiquetaVisibleEstado',
+                    child: Container(
+                      key: Key('chipEstadoCitaProfesional_${cita.idCita}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorFondoEstado,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(iconoEstado, size: 14, color: colorTextoEstado),
+                          const SizedBox(width: 4),
+                          Text(
+                            etiquetaVisibleEstado,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: colorTextoEstado,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   if (estaEnCurso || yaConcluyo) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      estaEnCurso ? 'En curso ahora' : 'Atendida',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(height: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
                         color: estaEnCurso
-                            ? TemaPsicobloom.colorSecundario
-                            : TemaPsicobloom.colorTextoSecundario,
+                            ? TemaPsicobloom.colorMenta
+                            : TemaPsicobloom.colorFondo,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: estaEnCurso
+                              ? TemaPsicobloom.colorSecundario.withValues(
+                                  alpha: 0.35,
+                                )
+                              : TemaPsicobloom.colorBorde,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            estaEnCurso
+                                ? Icons.fiber_manual_record_rounded
+                                : Icons.task_alt_rounded,
+                            size: estaEnCurso ? 9 : 12,
+                            color: estaEnCurso
+                                ? TemaPsicobloom.colorSecundario
+                                : TemaPsicobloom.colorTextoSecundario,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            estaEnCurso ? 'En curso ahora' : 'Atendida',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: estaEnCurso
+                                  ? TemaPsicobloom.colorSecundario
+                                  : TemaPsicobloom.colorTextoSecundario,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -1637,11 +1728,16 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                       ),
                     ),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     onPressed: _cargandoAdelantos
                         ? null
                         : () => unawaited(_recargarTodo()),
-                    child: const Text('Reintentar'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text('Reintentar'),
                   ),
                 ],
               ),
@@ -1683,7 +1779,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: TemaPsicobloom.colorError,
                       side: const BorderSide(color: TemaPsicobloom.colorError),
-                      minimumSize: const Size(0, 42),
+                      minimumSize: const Size(44, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.close_rounded, size: 18),
                     label: const Text('Rechazar'),
@@ -1700,7 +1797,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                           ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: TemaPsicobloom.colorSecundario,
-                      minimumSize: const Size(0, 42),
+                      minimumSize: const Size(44, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: estaEnProceso
                         ? const SizedBox(
@@ -1778,14 +1876,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   backgroundColor: TemaPsicobloom.colorFondoError.withValues(
                     alpha: 0.55,
                   ),
-                  minimumSize: const Size(0, 40),
+                  minimumSize: const Size(44, 44),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 7,
+                    vertical: 10,
                   ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  tapTargetSize: MaterialTapTargetSize.padded,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     side: BorderSide(
                       color: TemaPsicobloom.colorError.withValues(alpha: 0.28),
                     ),
@@ -1871,13 +1969,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 resumenCita: resumenCita,
               ),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 36),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                  horizontal: 14,
+                  vertical: 10,
                 ),
               ),
-              icon: const Icon(Icons.receipt_long_outlined, size: 17),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
               label: Text(
                 adelanto.requiereRevisionProfesional
                     ? 'Revisar comprobante y verificar ingreso'
@@ -2121,7 +2220,7 @@ class _HojaFiltrosSolicitudesProfesionalState
                     ),
                   ),
                 ),
-                TextButton(
+                TextButton.icon(
                   key: const Key('botonLimpiarTodoModalFiltros'),
                   onPressed: () {
                     setState(() {
@@ -2130,15 +2229,15 @@ class _HojaFiltrosSolicitudesProfesionalState
                   },
                   style: TextButton.styleFrom(
                     foregroundColor: TemaPsicobloom.colorPrincipal,
-                    minimumSize: const Size(0, 36),
+                    minimumSize: const Size(44, 44),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
-                  child: const Text(
+                  icon: const Icon(Icons.clear_all_rounded, size: 18),
+                  label: const Text(
                     'Limpiar todo',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -2343,8 +2442,8 @@ class _ChipSeleccionModal extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           onTap: alTocar,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 38),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: colorBorde, width: 1.1),

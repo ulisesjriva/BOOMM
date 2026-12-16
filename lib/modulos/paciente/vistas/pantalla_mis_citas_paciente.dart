@@ -544,18 +544,22 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 ),
               ),
               if (_fechaFiltroCalendario != null)
-                TextButton(
+                TextButton.icon(
                   key: const Key('botonLimpiarFechaMisCitasPaciente'),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   onPressed: () =>
                       setState(() => _fechaFiltroCalendario = null),
-                  child: const Text(
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                  label: const Text(
                     'Ver todas',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: 12.5),
                   ),
                 ),
               IconButton(
@@ -563,8 +567,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 tooltip: _mostrarCalendarioMensual
                     ? 'Ocultar calendario'
                     : 'Mostrar calendario',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => setState(
                   () => _mostrarCalendarioMensual = !_mostrarCalendarioMensual,
                 ),
@@ -757,6 +760,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
+              constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
               decoration: BoxDecoration(
                 color: seleccionada
@@ -779,6 +783,18 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Icon(
+                    seccion == SeccionMisCitas.proximas
+                        ? Icons.event_available_rounded
+                        : seccion == SeccionMisCitas.pendientes
+                        ? Icons.hourglass_top_rounded
+                        : Icons.history_rounded,
+                    size: 14,
+                    color: seleccionada
+                        ? TemaPsicobloom.colorSobrePrincipal
+                        : TemaPsicobloom.colorTextoSecundario,
+                  ),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       etiqueta,
@@ -983,7 +999,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 key: const Key('botonVerMasCitas'),
                 onPressed: _controlador.mostrarMasCitas,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 42),
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
                     vertical: 10,
@@ -1150,18 +1167,23 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
 
     final Color colorFondoEstado;
     final Color colorTextoEstado;
+    final IconData iconoEstado;
     if (esVencida) {
       colorFondoEstado = const Color(0xFFF1EEF7);
       colorTextoEstado = TemaPsicobloom.colorTextoSecundario;
+      iconoEstado = Icons.event_busy_rounded;
     } else if (cita.esPendiente) {
       colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
       colorTextoEstado = TemaPsicobloom.colorAdvertencia;
+      iconoEstado = Icons.hourglass_top_rounded;
     } else if (cita.esConfirmada) {
       colorFondoEstado = TemaPsicobloom.colorFondoExito;
       colorTextoEstado = TemaPsicobloom.colorExito;
+      iconoEstado = Icons.check_circle_outline_rounded;
     } else {
       colorFondoEstado = TemaPsicobloom.colorFondoError;
       colorTextoEstado = TemaPsicobloom.colorError;
+      iconoEstado = Icons.cancel_outlined;
     }
 
     final IconData iconoModalidad;
@@ -1235,22 +1257,32 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    key: Key('chipEstadoCita_${cita.idCita}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorFondoEstado,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      etiquetaEstado,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: colorTextoEstado,
+                  Semantics(
+                    label: 'Estado de la cita: $etiquetaEstado',
+                    child: Container(
+                      key: Key('chipEstadoCita_${cita.idCita}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorFondoEstado,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(iconoEstado, size: 14, color: colorTextoEstado),
+                          const SizedBox(width: 4),
+                          Text(
+                            etiquetaEstado,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: colorTextoEstado,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1375,11 +1407,16 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ),
                     ),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     onPressed: _cargandoAdelantos
                         ? null
                         : () => unawaited(_recargarTodo()),
-                    child: const Text('Reintentar'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text('Reintentar'),
                   ),
                 ],
               ),
@@ -1478,10 +1515,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               resumenCita: resumenCita,
             ),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: const Size(44, 44),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
-            icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+            icon: const Icon(Icons.qr_code_2_rounded, size: 18),
             label: Text(
               adelanto.requiereAccionPaciente
                   ? 'Ver QR y enviar comprobante'
