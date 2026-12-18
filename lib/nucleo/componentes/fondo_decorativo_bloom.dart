@@ -20,12 +20,14 @@ class FondoDecorativoBloom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
-      color: TemaPsicobloom.colorFondo,
+      color: paleta.colorFondo,
       child: CustomPaint(
         painter: _PintorLienzoBloom(
           mostrarHojas: mostrarHojas,
           mostrarCorazones: mostrarCorazones,
+          paleta: paleta,
         ),
         child: child,
       ),
@@ -36,10 +38,12 @@ class FondoDecorativoBloom extends StatelessWidget {
 class _PintorLienzoBloom extends CustomPainter {
   final bool mostrarHojas;
   final bool mostrarCorazones;
+  final PaletaPsicobloom paleta;
 
   _PintorLienzoBloom({
     required this.mostrarHojas,
     required this.mostrarCorazones,
+    required this.paleta,
   });
 
   @override
@@ -47,13 +51,17 @@ class _PintorLienzoBloom extends CustomPainter {
     final ancho = size.width;
     final alto = size.height;
 
-    // Pintura para las ondas lavanda de fondo
+    // Pintura para las ondas lavanda de fondo adaptadas al tema activo
     final pincelOndaSuave = Paint()
-      ..color = TemaPsicobloom.colorLavanda.withValues(alpha: 0.55)
+      ..color = paleta.colorLavanda.withValues(
+        alpha: paleta.esOscuro ? 0.42 : 0.55,
+      )
       ..style = PaintingStyle.fill;
 
     final pincelOndaMedia = Paint()
-      ..color = const Color(0xFFE5DCF7).withValues(alpha: 0.40)
+      ..color =
+          (paleta.esOscuro ? const Color(0xFF251E3C) : const Color(0xFFE5DCF7))
+              .withValues(alpha: paleta.esOscuro ? 0.36 : 0.40)
       ..style = PaintingStyle.fill;
 
     // --- 1. ONDAS SUPERIORES ---
@@ -358,5 +366,8 @@ class _PintorLienzoBloom extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _PintorLienzoBloom oldDelegate) =>
+      oldDelegate.paleta.esOscuro != paleta.esOscuro ||
+      oldDelegate.mostrarHojas != mostrarHojas ||
+      oldDelegate.mostrarCorazones != mostrarCorazones;
 }

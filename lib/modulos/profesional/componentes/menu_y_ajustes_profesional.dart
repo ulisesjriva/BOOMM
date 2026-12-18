@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/perfil_profesional.dart';
+import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
+import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 
 /// Secciones navegables dentro de la pantalla de Perfil del profesional.
 enum SeccionPerfilProfesional {
@@ -20,10 +29,10 @@ enum SeccionPerfilProfesional {
   cerrarSesion,
 }
 
-/// Menu lateral desplegable (hamburguesa) para el rol profesional.
-/// Reune accesos directos a todas las secciones del perfil y a las vistas
-/// operativas (Inicio, Solicitudes, Agenda y Notificaciones) con objetivos
-/// tactiles WCAG 2.2 (>= 48 px) y etiqueta + icono en cada accion.
+/// Menu lateral izquierdo (Drawer hamburguesa) para el rol profesional.
+/// Reune los accesos de configuracion profesional, historial de citas,
+/// notificaciones, apoyo en crisis, documentos legales, ajustes y cierre de sesion
+/// con objetivos tactiles WCAG 2.2 (>= 48 px) y soporte completo para Noche PsicoBloom.
 class PanelMenuDesplegableProfesional extends StatelessWidget {
   const PanelMenuDesplegableProfesional({
     super.key,
@@ -39,6 +48,9 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
     required this.alAbrirNotificaciones,
     required this.alPrevisualizarPerfil,
     required this.alSolicitarCierreSesion,
+    this.alAbrirHistorialCitas,
+    this.alAbrirApoyoCrisis,
+    this.alAbrirDocumentosLegales,
     this.estaCerrandoSesion = false,
   });
 
@@ -54,10 +66,14 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
   final VoidCallback alAbrirNotificaciones;
   final VoidCallback alPrevisualizarPerfil;
   final VoidCallback alSolicitarCierreSesion;
+  final VoidCallback? alAbrirHistorialCitas;
+  final VoidCallback? alAbrirApoyoCrisis;
+  final VoidCallback? alAbrirDocumentosLegales;
   final bool estaCerrandoSesion;
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     final anchoPantalla = MediaQuery.sizeOf(context).width;
     final anchoPanel = (anchoPantalla * 0.86).clamp(288.0, 360.0);
     final nombreMostrado =
@@ -72,9 +88,9 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
     return Drawer(
       key: const Key('panelMenuDesplegableProfesional'),
       width: anchoPanel,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(left: Radius.circular(24)),
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
       ),
       child: SafeArea(
         child: Column(
@@ -82,21 +98,22 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
           children: [
             _construirCabecera(
               context,
+              paleta: paleta,
               nombreMostrado: nombreMostrado,
               correoMostrado: correoMostrado,
               aprobacion: aprobacion,
             ),
-            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+            Divider(height: 1, color: paleta.colorBorde),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                 children: [
-                  _construirTituloGrupo('Mi perfil y configuración'),
+                  _construirTituloGrupo(paleta, 'Mi perfil y configuración'),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_datos'),
                     icono: Icons.badge_outlined,
-                    titulo: 'Datos personales y foto',
-                    subtitulo: 'Nombre, registro, experiencia y enfoque',
+                    titulo: 'Mi cuenta y datos personales',
+                    subtitulo: 'Nombre, foto, registro, experiencia y enfoque',
                     seleccionado: indicePestanaActual == 3,
                     alTocar: () {
                       Navigator.of(context).pop();
@@ -165,18 +182,6 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                     },
                   ),
                   _ElementoMenuProfesional(
-                    key: const Key('menuProf_preferenciasNotificaciones'),
-                    icono: Icons.notifications_active_outlined,
-                    titulo: 'Preferencias de notificaciones',
-                    subtitulo: 'Controla avisos push y recordatorios',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alIrASeccionPerfil(
-                        SeccionPerfilProfesional.notificaciones,
-                      );
-                    },
-                  ),
-                  _ElementoMenuProfesional(
                     key: const Key('menuProf_vistaPrevia'),
                     icono: Icons.visibility_outlined,
                     titulo: 'Vista previa pública',
@@ -187,18 +192,18 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo('Gestión de mi consulta'),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_inicio'),
-                    icono: Icons.home_outlined,
-                    titulo: 'Inicio y resumen mensual',
-                    subtitulo: 'Calendario y citas del día',
-                    seleccionado: indicePestanaActual == 0,
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alSeleccionarPestana(0);
-                    },
-                  ),
+                  _construirTituloGrupo(paleta, 'Actividad y consulta'),
+                  if (alAbrirHistorialCitas != null)
+                    _ElementoMenuProfesional(
+                      key: const Key('menuProf_historialCitas'),
+                      icono: Icons.history_rounded,
+                      titulo: 'Historial de citas',
+                      subtitulo: 'Sesiones realizadas, canceladas y adelantos',
+                      alTocar: () {
+                        Navigator.of(context).pop();
+                        alAbrirHistorialCitas!();
+                      },
+                    ),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_solicitudes'),
                     icono: Icons.assignment_turned_in_outlined,
@@ -240,28 +245,75 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                       alAbrirNotificaciones();
                     },
                   ),
+                  const SizedBox(height: 12),
+                  _construirTituloGrupo(paleta, 'Seguridad y respaldo'),
+                  _ElementoMenuProfesional(
+                    key: const Key('menuProf_apoyoCrisis'),
+                    icono: Icons.health_and_safety_outlined,
+                    titulo: 'Apoyo en crisis y seguridad',
+                    subtitulo: 'Líneas de emergencia y confidencialidad',
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      if (alAbrirApoyoCrisis != null) {
+                        alAbrirApoyoCrisis!();
+                      } else {
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PantallaApoyoCrisis(),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  _ElementoMenuProfesional(
+                    key: const Key('menuProf_documentosLegales'),
+                    icono: Icons.description_outlined,
+                    titulo: 'Documentos legales y Acerca de',
+                    subtitulo: 'Privacidad, aviso IA y versión 1.0.0',
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      if (alAbrirDocumentosLegales != null) {
+                        alAbrirDocumentosLegales!();
+                      } else {
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PantallaDocumentosLegales(),
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+            Divider(height: 1, color: paleta.colorBorde),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  OutlinedButton.icon(
-                    key: const Key('menuProf_ajustes'),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      alAbrirAjustes();
+                  ValueListenableBuilder<ThemeMode>(
+                    valueListenable: ControladorTemaPsicobloom.instancia,
+                    builder: (context, modoTema, _) {
+                      return OutlinedButton.icon(
+                        key: const Key('menuProf_ajustes'),
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          alAbrirAjustes();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        icon: const Icon(Icons.settings_outlined, size: 20),
+                        label: Text(
+                          'Ajustes (${ControladorTemaPsicobloom.etiquetaModo(modoTema)})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
                     },
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    icon: const Icon(Icons.settings_outlined, size: 20),
-                    label: const Text('Ajustes y preferencias'),
                   ),
                   const SizedBox(height: 8),
                   TextButton.icon(
@@ -273,7 +325,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                             alSolicitarCierreSesion();
                           },
                     style: TextButton.styleFrom(
-                      foregroundColor: TemaPsicobloom.colorError,
+                      foregroundColor: paleta.colorError,
                       minimumSize: const Size(double.infinity, 48),
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -300,6 +352,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
 
   Widget _construirCabecera(
     BuildContext context, {
+    required PaletaPsicobloom paleta,
     required String nombreMostrado,
     required String correoMostrado,
     required String aprobacion,
@@ -307,15 +360,15 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
     final bool esAprobado = aprobacion == 'aprobado';
     final bool esRechazado = aprobacion == 'rechazado';
     final Color colorFondoEstado = esAprobado
-        ? TemaPsicobloom.colorFondoExito
+        ? paleta.colorFondoExito
         : esRechazado
-        ? TemaPsicobloom.colorFondoError
-        : TemaPsicobloom.colorFondoAdvertencia;
+        ? paleta.colorFondoError
+        : paleta.colorFondoAdvertencia;
     final Color colorTextoEstado = esAprobado
-        ? TemaPsicobloom.colorExito
+        ? paleta.colorExito
         : esRechazado
-        ? TemaPsicobloom.colorError
-        : TemaPsicobloom.colorAdvertencia;
+        ? paleta.colorError
+        : paleta.colorAdvertencia;
     final IconData iconoEstado = esAprobado
         ? Icons.verified_rounded
         : esRechazado
@@ -327,133 +380,143 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
         ? 'Requiere ajustes'
         : 'En revisión';
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-      decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.42),
+    return Material(
+      color: paleta.colorLavanda.withValues(
+        alpha: paleta.esOscuro ? 0.55 : 0.42,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).pop();
+          alIrASeccionPerfil(SeccionPerfilProfesional.datosProfesionales);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AvatarPaciente(
-                nombreCompleto: nombreMostrado,
-                fotoUrl: perfilDetallado?.fotoUrl,
-                diametro: 52,
-                anchoBorde: 2,
-                colorBorde: TemaPsicobloom.colorPrincipal.withValues(
-                  alpha: 0.35,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      nombreMostrado,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
-                      ),
-                    ),
-                    if (correoMostrado.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        correoMostrado,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AvatarPaciente(
+                    nombreCompleto: nombreMostrado,
+                    fotoUrl: perfilDetallado?.fotoUrl,
+                    diametro: 52,
+                    anchoBorde: 2,
+                    colorBorde: paleta.colorPrincipal.withValues(alpha: 0.35),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nombreMostrado,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: paleta.colorTexto,
+                          ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorFondoEstado,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: colorTextoEstado.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(iconoEstado, size: 13, color: colorTextoEstado),
-                          const SizedBox(width: 4),
+                        if (correoMostrado.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           Text(
-                            etiquetaEstado,
+                            correoMostrado,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: colorTextoEstado,
+                              fontSize: 12.5,
+                              color: paleta.colorTextoSecundario,
                             ),
                           ),
                         ],
-                      ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorFondoEstado,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: colorTextoEstado.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                iconoEstado,
+                                size: 13,
+                                color: colorTextoEstado,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                etiquetaEstado,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colorTextoEstado,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  IconButton(
+                    key: const Key('botonCerrarMenuProfesional'),
+                    tooltip: 'Cerrar menú',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close_rounded, color: paleta.colorTexto),
+                  ),
+                ],
               ),
-              IconButton(
-                key: const Key('botonCerrarMenuProfesional'),
-                tooltip: 'Cerrar menú',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: TemaPsicobloom.colorTexto,
-                ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _MiniIndicadorMenu(
+                    icono: Icons.pending_actions_rounded,
+                    texto: totalSolicitudesPendientes == 1
+                        ? '1 pendiente'
+                        : '$totalSolicitudesPendientes pendientes',
+                  ),
+                  _MiniIndicadorMenu(
+                    icono: Icons.event_available_rounded,
+                    texto: totalHorariosActivos == 1
+                        ? '1 horario'
+                        : '$totalHorariosActivos horarios',
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _MiniIndicadorMenu(
-                icono: Icons.pending_actions_rounded,
-                texto: totalSolicitudesPendientes == 1
-                    ? '1 pendiente'
-                    : '$totalSolicitudesPendientes pendientes',
-              ),
-              _MiniIndicadorMenu(
-                icono: Icons.event_available_rounded,
-                texto: totalHorariosActivos == 1
-                    ? '1 horario'
-                    : '$totalHorariosActivos horarios',
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _construirTituloGrupo(String titulo) {
+  Widget _construirTituloGrupo(PaletaPsicobloom paleta, String titulo) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       child: Semantics(
         header: true,
         child: Text(
           titulo.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.6,
-            color: TemaPsicobloom.colorTextoSecundario,
+            color: paleta.colorTextoSecundario,
           ),
         ),
       ),
@@ -469,24 +532,25 @@ class _MiniIndicadorMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: paleta.colorBorde),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icono, size: 14, color: TemaPsicobloom.colorPrincipal),
+          Icon(icono, size: 14, color: paleta.colorPrincipal),
           const SizedBox(width: 5),
           Text(
             texto,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: TemaPsicobloom.colorTexto,
+              color: paleta.colorTexto,
             ),
           ),
         ],
@@ -515,6 +579,7 @@ class _ElementoMenuProfesional extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Semantics(
@@ -523,7 +588,7 @@ class _ElementoMenuProfesional extends StatelessWidget {
         label: insignia != null ? '$titulo ($insignia)' : titulo,
         child: Material(
           color: seleccionado
-              ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.72)
+              ? paleta.colorLavanda.withValues(alpha: 0.72)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
@@ -543,18 +608,16 @@ class _ElementoMenuProfesional extends StatelessWidget {
                       height: 38,
                       decoration: BoxDecoration(
                         color: seleccionado
-                            ? TemaPsicobloom.colorPrincipal
-                            : TemaPsicobloom.colorLavanda.withValues(
-                                alpha: 0.65,
-                              ),
+                            ? paleta.colorPrincipal
+                            : paleta.colorLavanda.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: Icon(
                         icono,
                         size: 20,
                         color: seleccionado
-                            ? Colors.white
-                            : TemaPsicobloom.colorPrincipalOscuro,
+                            ? paleta.colorSobrePrincipal
+                            : paleta.colorPrincipalOscuro,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -569,7 +632,7 @@ class _ElementoMenuProfesional extends StatelessWidget {
                               fontWeight: seleccionado
                                   ? FontWeight.w800
                                   : FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 1),
@@ -577,9 +640,9 @@ class _ElementoMenuProfesional extends StatelessWidget {
                             subtitulo,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: paleta.colorTextoSecundario,
                             ),
                           ),
                         ],
@@ -594,24 +657,24 @@ class _ElementoMenuProfesional extends StatelessWidget {
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorPrincipal,
+                          color: paleta.colorPrincipal,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         alignment: Alignment.center,
                         child: Text(
                           insignia!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color: paleta.colorSobrePrincipal,
                           ),
                         ),
                       ),
                     ] else
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         size: 20,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: paleta.colorTextoSecundario,
                       ),
                   ],
                 ),
@@ -626,13 +689,15 @@ class _ElementoMenuProfesional extends StatelessWidget {
 
 /// Panel responsivo de Ajustes y configuracion del rol profesional.
 /// En moviles se abre como hoja modal inferior; en tablet o web ancho como
-/// dialogo centrado. Todas las opciones se conectan con la logica real.
+/// dialogo centrado. Integra Apariencia (Noche PsicoBloom), Notificaciones,
+/// configuracion de consulta, Cambiar contraseña, Crisis, Legal y Eliminar cuenta.
 class HojaAjustesProfesional extends StatelessWidget {
   const HojaAjustesProfesional({
     super.key,
     required this.perfil,
     this.perfilDetallado,
     required this.servicioNotificaciones,
+    this.servicioSeguridad = const ServicioSeguridadCuenta(),
     required this.alIrASeccionPerfil,
     required this.alIrAAgenda,
     required this.alPrevisualizarPerfil,
@@ -643,6 +708,7 @@ class HojaAjustesProfesional extends StatelessWidget {
   final PerfilUsuario perfil;
   final PerfilProfesional? perfilDetallado;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioSeguridadCuenta servicioSeguridad;
   final ValueChanged<SeccionPerfilProfesional> alIrASeccionPerfil;
   final VoidCallback alIrAAgenda;
   final VoidCallback alPrevisualizarPerfil;
@@ -654,17 +720,20 @@ class HojaAjustesProfesional extends StatelessWidget {
     required PerfilUsuario perfil,
     PerfilProfesional? perfilDetallado,
     required ServicioNotificacionesSistema servicioNotificaciones,
+    ServicioSeguridadCuenta servicioSeguridad = const ServicioSeguridadCuenta(),
     required ValueChanged<SeccionPerfilProfesional> alIrASeccionPerfil,
     required VoidCallback alIrAAgenda,
     required VoidCallback alPrevisualizarPerfil,
     required VoidCallback alSolicitarCierreSesion,
     bool estaCerrandoSesion = false,
   }) {
+    final paleta = TemaPsicobloom.paleta(context);
     final esPantallaAncha = MediaQuery.sizeOf(context).width >= 720;
     final contenido = HojaAjustesProfesional(
       perfil: perfil,
       perfilDetallado: perfilDetallado,
       servicioNotificaciones: servicioNotificaciones,
+      servicioSeguridad: servicioSeguridad,
       alIrASeccionPerfil: alIrASeccionPerfil,
       alIrAAgenda: alIrAAgenda,
       alPrevisualizarPerfil: alPrevisualizarPerfil,
@@ -676,7 +745,7 @@ class HojaAjustesProfesional extends StatelessWidget {
       return showDialog<void>(
         context: context,
         builder: (_) => Dialog(
-          backgroundColor: TemaPsicobloom.colorFondo,
+          backgroundColor: paleta.colorFondo,
           insetPadding: const EdgeInsets.symmetric(
             horizontal: 24,
             vertical: 28,
@@ -707,9 +776,9 @@ class HojaAjustesProfesional extends StatelessWidget {
           maxHeight: MediaQuery.sizeOf(context).height * 0.90,
         ),
         child: Container(
-          decoration: const BoxDecoration(
-            color: TemaPsicobloom.colorFondo,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: paleta.colorFondo,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: contenido,
         ),
@@ -719,6 +788,7 @@ class HojaAjustesProfesional extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     final aprobacion = perfil.aprobacion.trim().toLowerCase();
     final esAprobado = aprobacion == 'aprobado';
     final modalidadActual = perfilDetallado?.modalidad.trim().isNotEmpty == true
@@ -740,7 +810,7 @@ class HojaAjustesProfesional extends StatelessWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorBorde,
+                      color: paleta.colorBorde,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -752,17 +822,17 @@ class HojaAjustesProfesional extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorLavanda,
+                        color: paleta.colorLavanda,
                         borderRadius: BorderRadius.circular(13),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.settings_outlined,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: paleta.colorPrincipalOscuro,
                         size: 22,
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -771,15 +841,15 @@ class HojaAjustesProfesional extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
-                              color: TemaPsicobloom.colorTexto,
+                              color: paleta.colorTexto,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Preferencias, alertas y configuración de tu consulta',
+                            'Apariencia, alertas y seguridad de tu consulta',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: paleta.colorTextoSecundario,
                             ),
                           ),
                         ],
@@ -793,24 +863,25 @@ class HojaAjustesProfesional extends StatelessWidget {
                         minHeight: 48,
                       ),
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: TemaPsicobloom.colorTexto,
-                      ),
+                      icon: Icon(Icons.close_rounded, color: paleta.colorTexto),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+          Divider(height: 1, color: paleta.colorBorde),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _construirResumenEntorno(esAprobado: esAprobado),
+                  _construirResumenEntorno(paleta, esAprobado: esAprobado),
+                  const SizedBox(height: 14),
+                  const TarjetaSelectorAparienciaBloom(
+                    key: Key('tarjetaAparienciaAjustesProfesional'),
+                  ),
                   const SizedBox(height: 14),
                   TarjetaPreferenciasNotificaciones(
                     key: const Key('tarjetaPreferenciasAjustesProfesional'),
@@ -820,10 +891,11 @@ class HojaAjustesProfesional extends StatelessWidget {
                   const SizedBox(height: 14),
                   _construirTarjetaAccesosConfiguracion(
                     context,
+                    paleta,
                     modalidadActual: modalidadActual,
                   ),
                   const SizedBox(height: 14),
-                  _construirTarjetaCuenta(context),
+                  _construirTarjetaCuentaYSeguridad(context, paleta),
                 ],
               ),
             ),
@@ -833,13 +905,16 @@ class HojaAjustesProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirResumenEntorno({required bool esAprobado}) {
+  Widget _construirResumenEntorno(
+    PaletaPsicobloom paleta, {
+    required bool esAprobado,
+  }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -851,9 +926,7 @@ class HojaAjustesProfesional extends StatelessWidget {
                     ? Icons.verified_user_outlined
                     : Icons.hourglass_top_rounded,
                 size: 18,
-                color: esAprobado
-                    ? TemaPsicobloom.colorExito
-                    : TemaPsicobloom.colorAdvertencia,
+                color: esAprobado ? paleta.colorExito : paleta.colorAdvertencia,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -861,10 +934,10 @@ class HojaAjustesProfesional extends StatelessWidget {
                   esAprobado
                       ? 'Cuenta profesional verificada y visible en el directorio'
                       : 'Cuenta profesional pendiente de aprobación administrativa',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: TemaPsicobloom.colorTexto,
+                    color: paleta.colorTexto,
                   ),
                 ),
               ),
@@ -874,28 +947,28 @@ class HojaAjustesProfesional extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+              color: paleta.colorLavanda.withValues(alpha: 0.45),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+                color: paleta.colorPrincipal.withValues(alpha: 0.25),
               ),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.public_rounded,
                   size: 15,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: paleta.colorPrincipalOscuro,
                 ),
-                SizedBox(width: 6),
+                const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     'Zona horaria oficial: Ecuador (América/Guayaquil)',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
+                      color: paleta.colorPrincipalOscuro,
                     ),
                   ),
                 ),
@@ -908,27 +981,28 @@ class HojaAjustesProfesional extends StatelessWidget {
   }
 
   Widget _construirTarjetaAccesosConfiguracion(
-    BuildContext context, {
+    BuildContext context,
+    PaletaPsicobloom paleta, {
     required String modalidadActual,
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 4, bottom: 8),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
               'Configuración de tu consulta',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: paleta.colorTexto,
               ),
             ),
           ),
@@ -997,36 +1071,72 @@ class HojaAjustesProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaCuenta(BuildContext context) {
+  Widget _construirTarjetaCuentaYSeguridad(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Cuenta y sesión',
+          Text(
+            'Cuenta, seguridad e información',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: paleta.colorTexto,
             ),
           ),
           if (perfil.correo.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               'Sesión iniciada como ${perfil.correo.trim()}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: paleta.colorTextoSecundario,
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          _ElementoMenuProfesional(
+            key: const Key('ajusteProf_cambiarClave'),
+            icono: Icons.lock_reset_rounded,
+            titulo: 'Cambiar contraseña',
+            subtitulo: 'Actualiza tu clave de acceso de forma segura',
+            alTocar: () => unawaited(
+              DialogoCambiarClave.mostrar(context, servicio: servicioSeguridad),
+            ),
+          ),
+          _ElementoMenuProfesional(
+            key: const Key('ajusteProf_apoyoCrisis'),
+            icono: Icons.health_and_safety_outlined,
+            titulo: 'Apoyo en crisis y seguridad',
+            subtitulo: 'Líneas de ayuda en Ecuador y confidencialidad',
+            alTocar: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaApoyoCrisis(),
+              ),
+            ),
+          ),
+          _ElementoMenuProfesional(
+            key: const Key('ajusteProf_documentosLegales'),
+            icono: Icons.description_outlined,
+            titulo: 'Documentos legales y Acerca de',
+            subtitulo:
+                'PsicoBloom ${PantallaDocumentosLegales.versionAplicacion} · Privacidad y aviso IA',
+            alTocar: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaDocumentosLegales(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const Key('ajusteProf_cerrarSesion'),
             onPressed: estaCerrandoSesion
@@ -1036,16 +1146,38 @@ class HojaAjustesProfesional extends StatelessWidget {
                     alSolicitarCierreSesion();
                   },
             style: OutlinedButton.styleFrom(
-              foregroundColor: TemaPsicobloom.colorError,
+              foregroundColor: paleta.colorPrincipalOscuro,
               minimumSize: const Size(double.infinity, 48),
-              side: const BorderSide(
-                color: TemaPsicobloom.colorError,
-                width: 1.2,
-              ),
+              side: BorderSide(color: paleta.colorBorde, width: 1.2),
             ),
             icon: const Icon(Icons.logout_rounded, size: 20),
             label: Text(
               estaCerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            key: const Key('ajusteProf_eliminarCuenta'),
+            onPressed: () => unawaited(
+              DialogoEliminarCuenta.mostrar(
+                context,
+                servicio: servicioSeguridad,
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: paleta.colorError,
+              minimumSize: const Size(double.infinity, 46),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: paleta.colorError.withValues(alpha: 0.35),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+            label: const Text(
+              'Eliminar mi cuenta',
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],

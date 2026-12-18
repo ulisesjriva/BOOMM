@@ -15,6 +15,7 @@ import 'modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'nucleo/modelos/notificacion_sistema.dart';
 import 'nucleo/servicios/servicio_notificaciones_push.dart';
+import 'nucleo/tema/controlador_tema_psicobloom.dart';
 import 'nucleo/tema/tema_psicobloom.dart';
 import 'modulos/autenticacion/vistas/pantalla_carga.dart';
 import 'modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
@@ -77,6 +78,7 @@ Future<void> main() async {
   } else {
     debugPrint('[PsicoBloom] Falta SUPABASE_URL o SUPABASE_ANON_KEY.');
   }
+  await ControladorTemaPsicobloom.instancia.inicializar();
   await ServicioNotificacionesPush.instancia.inicializarFirebaseSiCorresponde();
   runApp(const AplicacionPsicoBloom());
 }
@@ -327,21 +329,28 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'PsicoBloom',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('es', 'EC'),
-      supportedLocales: const [Locale('es', 'EC'), Locale('es')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      scrollBehavior: const ComportamientoDesplazamientoBloom(),
-      navigatorKey: _navegador,
-      scaffoldMessengerKey: _mensajero,
-      theme: TemaPsicobloom.obtenerTema(),
-      home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ControladorTemaPsicobloom.instancia,
+      builder: (context, modoTema, _) {
+        return MaterialApp(
+          title: 'PsicoBloom',
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('es', 'EC'),
+          supportedLocales: const [Locale('es', 'EC'), Locale('es')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          scrollBehavior: const ComportamientoDesplazamientoBloom(),
+          navigatorKey: _navegador,
+          scaffoldMessengerKey: _mensajero,
+          theme: TemaPsicobloom.obtenerTema(),
+          darkTheme: TemaPsicobloom.obtenerTemaOscuro(),
+          themeMode: modoTema,
+          home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
+        );
+      },
     );
   }
 }

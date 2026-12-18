@@ -345,13 +345,14 @@ void main() {
             findsNothing,
           );
 
-          // Abrir menu hamburguesa (3 rayas) y abrir Especialidades como pantalla dedicada exclusiva
+          // Abrir menu hamburguesa (3 rayas) en el lado izquierdo y verificar panel + Especialidades
           await tester.tap(find.byKey(const Key('botonMenuProfesional')));
           await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('panelMenuDesplegableProfesional')),
-            findsOneWidget,
+          final panelMenu = find.byKey(
+            const Key('panelMenuDesplegableProfesional'),
           );
+          expect(panelMenu, findsOneWidget);
+          expect(tester.getTopLeft(panelMenu).dx, equals(0.0));
           expect(find.byKey(const Key('menuProf_datos')), findsOneWidget);
           expect(
             find.byKey(const Key('menuProf_especialidades')),
@@ -405,12 +406,20 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byKey(const Key('menuProf_solicitudes')), findsOneWidget);
           expect(find.byKey(const Key('menuProf_agenda')), findsOneWidget);
+          expect(
+            find.byKey(const Key('menuProf_historialCitas')),
+            findsOneWidget,
+          );
 
           // Desde el menu, abrir Ajustes
           await tester.tap(find.byKey(const Key('menuProf_ajustes')));
           await tester.pumpAndSettle();
           expect(
             find.byKey(const Key('hojaAjustesProfesional')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('tarjetaAparienciaAjustesProfesional')),
             findsOneWidget,
           );
           expect(

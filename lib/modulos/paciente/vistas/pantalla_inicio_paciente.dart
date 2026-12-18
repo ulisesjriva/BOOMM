@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
@@ -11,12 +12,18 @@ import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
+import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/panel_menu_desplegable_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
@@ -72,7 +79,9 @@ class PantallaInicioPaciente extends StatefulWidget {
 }
 
 class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   final int _indicePestana = 0;
+  bool _estaCerrandoSesion = false;
   PerfilUsuario? _perfilActual;
   List<Profesional> _profesionalesReales = const <Profesional>[];
   bool _estaCargandoProfesionales = false;
@@ -506,10 +515,174 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
   }
 
+  void _abrirMenuPaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    _claveScaffold.currentState?.openDrawer();
+  }
+
+  void _abrirMiCuentaPaciente() {
+    _gestionarCambioPestana(4);
+  }
+
+  void _abrirFavoritosPaciente() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => PantallaBuscarProfesionales(
+          repositorio: widget.repositorio,
+          soloFavoritosInicial: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _abrirHistorialCitasPaciente() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    final controlador = _controladorCitas;
+    final referenciaUtc =
+        controlador?.obtenerAhoraUtc() ?? DateTime.now().toUtc();
+    Map<String, dynamic> adelantosMapa = const {};
+    if (ConfiguracionSupabase.estaConfigurado) {
+      try {
+        adelantosMapa = await const ServicioAdelantosCitas()
+            .listarResumenAdelantosVisibles();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+
+    List<ElementoHistorialCita> construirElementos() {
+      final citas = controlador?.citasPropias ?? const <CitaPaciente>[];
+      return citas
+          .map(
+            (cita) => ElementoHistorialCita.desdeCitaPaciente(
+              cita,
+              referenciaUtc: referenciaUtc,
+              adelanto: adelantosMapa[cita.idCita],
+            ),
+          )
+          .toList(growable: false);
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaHistorialCitas(
+          elementos: construirElementos(),
+          esProfesional: false,
+          alRecargar: () async {
+            if (controlador != null) {
+              await controlador.cargarCitasPropias();
+            }
+            return construirElementos();
+          },
+          alSeleccionarElemento: (item) {
+            Navigator.of(context).pop();
+            final seccion = switch (item.categoria) {
+              FiltroHistorialCitas.proximas => SeccionMisCitas.proximas,
+              FiltroHistorialCitas.pendientes => SeccionMisCitas.pendientes,
+              _ => SeccionMisCitas.historial,
+            };
+            unawaited(
+              _abrirMisCitas(
+                seccionInicial: seccion,
+                fechaSeleccionada: item.fecha,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _abrirAjustesPaciente() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaAjustesPsicobloom(
+          rol: 'paciente',
+          perfil: _perfilActual,
+          servicioNotificaciones: widget.servicioNotificaciones,
+          alAbrirMiCuenta: _abrirMiCuentaPaciente,
+          alSolicitarCierreSesion: () =>
+              unawaited(_confirmarYCerrarSesionPaciente()),
+          estaCerrandoSesion: _estaCerrandoSesion,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmarYCerrarSesionPaciente() async {
+    if (_estaCerrandoSesion) return;
+    final paleta = TemaPsicobloom.paleta(context);
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) => AlertDialog(
+        backgroundColor: paleta.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Cerrar sesión'),
+        content: const Text('¿Deseas cerrar tu sesión actual en PsicoBloom?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contextoDialogo, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            key: const Key('botonConfirmarCerrarSesionMenuPac'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: paleta.colorError,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(120, 42),
+            ),
+            onPressed: () => Navigator.pop(contextoDialogo, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+    setState(() => _estaCerrandoSesion = true);
+    try {
+      await widget.servicioSesion.cerrarSesion();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(builder: (_) => const PantallaOpcionesAcceso()),
+        (_) => false,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _estaCerrandoSesion = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      key: _claveScaffold,
+      backgroundColor: paleta.colorFondo,
+      drawer: PanelMenuDesplegablePaciente(
+        nombreCompleto: _nombreCompletoMostrado,
+        correo: _perfilActual?.correo ?? '',
+        fotoUrl: _fotoPacienteMostrada,
+        perfil: _perfilActual,
+        notificacionesNoLeidas: _notificacionesNoLeidas,
+        alAbrirMiCuenta: _abrirMiCuentaPaciente,
+        alAbrirHistorialCitas: () => unawaited(_abrirHistorialCitasPaciente()),
+        alAbrirFavoritos: _abrirFavoritosPaciente,
+        alAbrirNotificaciones: () =>
+            unawaited(_abrirCentroNotificacionesPaciente()),
+        alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const PantallaApoyoCrisis()),
+        ),
+        alAbrirAjustes: _abrirAjustesPaciente,
+        alAbrirDocumentosLegales: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const PantallaDocumentosLegales(),
+          ),
+        ),
+        alSolicitarCierreSesion: () =>
+            unawaited(_confirmarYCerrarSesionPaciente()),
+        estaCerrandoSesion: _estaCerrandoSesion,
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: _indicePestana,
         alCambiarPestana: _gestionarCambioPestana,
@@ -928,56 +1101,79 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     );
   }
 
-  /// Barra superior con el logo oficial de PsicoBloom y la campana de notificaciones.
+  /// Barra superior con menu hamburguesa izquierdo, logo oficial de PsicoBloom
+  /// y campana de notificaciones a la derecha.
   Widget _construirCabeceraSuperior() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: TemaPsicobloom.colorBorde,
-                  width: 1.0,
+        Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                button: true,
+                label: 'Abrir menú lateral',
+                child: IconButton(
+                  key: const Key('botonMenuPaciente'),
+                  tooltip: 'Menú',
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: _abrirMenuPaciente,
+                  icon: Icon(
+                    Icons.menu_rounded,
+                    color: paleta.colorPrincipalOscuro,
+                    size: 26,
+                  ),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: TemaPsicobloom.colorPrincipal.withValues(
-                      alpha: 0.08,
+              ),
+              const SizedBox(width: 4),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: paleta.colorSuperficie,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: paleta.colorBorde, width: 1.0),
+                  boxShadow: [
+                    BoxShadow(
+                      color: paleta.colorPrincipal.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/imagenes/icono_psicobloom.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.local_florist_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
-                    size: 22,
+                  ],
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/imagenes/icono_psicobloom.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Icon(
+                      Icons.local_florist_rounded,
+                      color: paleta.colorPrincipal,
+                      size: 22,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'PsicoBloom',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
-                letterSpacing: -0.3,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'PsicoBloom',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: paleta.colorPrincipalOscuro,
+                    letterSpacing: -0.3,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         _construirBotonNotificacionesPaciente(),
       ],
@@ -985,6 +1181,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   Widget _construirBotonNotificacionesPaciente() {
+    final paleta = TemaPsicobloom.paleta(context);
     final etiquetaAccesible = _notificacionesNoLeidas == 0
         ? 'Notificaciones, sin avisos nuevos'
         : _notificacionesNoLeidas == 1
@@ -1005,7 +1202,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               _notificacionesNoLeidas > 0
                   ? Icons.notifications_active_outlined
                   : Icons.notifications_none_rounded,
-              color: TemaPsicobloom.colorTexto,
+              color: paleta.colorTexto,
               size: 26,
             ),
             if (_notificacionesNoLeidas > 0)
@@ -1020,17 +1217,17 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: paleta.colorPrincipal,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1.4),
+                    border: Border.all(color: paleta.colorFondo, width: 1.4),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     _notificacionesNoLeidas > 9
                         ? '9+'
                         : '$_notificacionesNoLeidas',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: paleta.colorSobrePrincipal,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                       height: 1.0,
@@ -1046,18 +1243,19 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   /// Saludo al paciente acompañado de su foto circular o avatar con iniciales.
   Widget _construirSeccionBienvenida() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 12.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+          color: paleta.colorBorde.withValues(alpha: 0.7),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.06),
+            color: paleta.colorPrincipal.withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -1069,10 +1267,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           Expanded(
             child: Text(
               'Hola, $_nombreMostrado 👋',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: paleta.colorTexto,
                 letterSpacing: -0.4,
               ),
             ),
@@ -1097,6 +1295,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   /// Tarjetas destacadas de accion rapida: Buscar profesional y Orientarme.
   Widget _construirTarjetasAccionRapida() {
+    final paleta = TemaPsicobloom.paleta(context);
+    final esOscuro = paleta.esOscuro;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1106,9 +1306,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               clave: const Key('tarjetaAccionBuscarProfesional'),
               titulo: 'Buscar profesional',
               rutaImagen: 'assets/imagenes/mascota_buscar_profesional.png',
-              colorFondo: const Color(0xFFF5EFFC),
-              colorBorde: const Color(0xFFB69ACF),
-              colorBrillo: const Color(0xFFC8A2F0),
+              colorFondo: esOscuro
+                  ? paleta.colorLavanda
+                  : const Color(0xFFF5EFFC),
+              colorBorde: esOscuro
+                  ? paleta.colorPrincipal.withValues(alpha: 0.45)
+                  : const Color(0xFFB69ACF),
+              colorBrillo: esOscuro
+                  ? paleta.colorPrincipal
+                  : const Color(0xFFC8A2F0),
               alPresionar: _navegarABuscar,
             ),
           ),
@@ -1118,9 +1324,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               clave: const Key('tarjetaAccionOrientarme'),
               titulo: 'Orientarme',
               rutaImagen: 'assets/imagenes/mascota_orientarme.png',
-              colorFondo: const Color(0xFFF0FAF5),
-              colorBorde: const Color(0xFFA1D4BF),
-              colorBrillo: const Color(0xFF98DFC3),
+              colorFondo: esOscuro
+                  ? paleta.colorMenta
+                  : const Color(0xFFF0FAF5),
+              colorBorde: esOscuro
+                  ? paleta.colorSecundario.withValues(alpha: 0.45)
+                  : const Color(0xFFA1D4BF),
+              colorBrillo: esOscuro
+                  ? paleta.colorSecundario
+                  : const Color(0xFF98DFC3),
               alPresionar: () {
                 if (GestorResultadoOrientacion.instancia.tieneResultado) {
                   Navigator.push(
@@ -1219,10 +1431,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: TemaPsicobloom.paleta(context).colorTexto,
                   letterSpacing: -0.2,
                   height: 1.2,
                 ),
@@ -1236,16 +1448,17 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   /// Encabezado de la seccion con enlace "Ver todos".
   Widget _construirEncabezadoSeccionProfesionales() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Expanded(
+        Expanded(
           child: Text(
             'Profesionales cerca de ti',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: paleta.colorTexto,
               letterSpacing: -0.2,
             ),
           ),
@@ -1256,7 +1469,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             visualDensity: VisualDensity.compact,
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
@@ -1264,14 +1477,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: paleta.colorPrincipal,
                 ),
               ),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Icon(
                 Icons.arrow_forward_rounded,
                 size: 14,
-                color: TemaPsicobloom.colorPrincipal,
+                color: paleta.colorPrincipal,
               ),
             ],
           ),

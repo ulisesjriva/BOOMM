@@ -17,18 +17,19 @@ class BarraNavegacionPaciente extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         border: Border(
           top: BorderSide(
-            color: TemaPsicobloom.colorBorde.withValues(alpha: 0.6),
+            color: paleta.colorBorde.withValues(alpha: 0.6),
             width: 1.0,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            color: paleta.colorTexto.withValues(alpha: 0.04),
             blurRadius: 12,
             offset: const Offset(0, -3),
           ),
@@ -89,10 +90,11 @@ class BarraNavegacionPaciente extends StatelessWidget {
     required IconData iconoInactivo,
     required String etiqueta,
   }) {
+    final paleta = TemaPsicobloom.paleta(context);
     final bool esActiva = indice == indiceSeleccionado;
     final Color colorActual = esActiva
-        ? TemaPsicobloom.colorPrincipal
-        : TemaPsicobloom.colorTextoSecundario;
+        ? paleta.colorPrincipal
+        : paleta.colorTextoSecundario;
 
     return Expanded(
       child: InkWell(
@@ -129,9 +131,7 @@ class BarraNavegacionPaciente extends StatelessWidget {
                 height: 5,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: esActiva
-                      ? TemaPsicobloom.colorPrincipal
-                      : Colors.transparent,
+                  color: esActiva ? paleta.colorPrincipal : Colors.transparent,
                 ),
               ),
             ],

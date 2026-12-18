@@ -1,0 +1,505 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
+import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
+import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
+import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
+import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
+import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
+
+class _ServicioSesionStub extends ServicioSesion {
+  const _ServicioSesionStub();
+
+  @override
+  Future<void> cerrarSesion() async {}
+}
+
+class _ServicioSeguridadStub extends ServicioSeguridadCuenta {
+  _ServicioSeguridadStub({
+    this.soloExterno = false,
+    this.elegibilidad = const ElegibilidadEliminacionCuenta(
+      puedeEliminar: true,
+    ),
+    this.alCambiarClave,
+    this.alEliminarCuenta,
+  });
+
+  final bool soloExterno;
+  final ElegibilidadEliminacionCuenta elegibilidad;
+  final Future<void> Function(String actual, String nueva)? alCambiarClave;
+  final Future<ResultadoEliminacionCuenta> Function(
+    String? clave,
+    String? motivo,
+  )?
+  alEliminarCuenta;
+
+  @override
+  bool esCuentaSoloProveedorExterno() => soloExterno;
+
+  @override
+  Future<void> cambiarContrasena({
+    required String claveActual,
+    required String nuevaClave,
+  }) async {
+    if (alCambiarClave != null) {
+      await alCambiarClave!(claveActual, nuevaClave);
+    }
+  }
+
+  @override
+  Future<ElegibilidadEliminacionCuenta>
+  verificarElegibilidadEliminacion() async {
+    return elegibilidad;
+  }
+
+  @override
+  Future<ResultadoEliminacionCuenta> eliminarCuenta({
+    String? claveConfirmacion,
+    String? motivo,
+  }) async {
+    if (alEliminarCuenta != null) {
+      return alEliminarCuenta!(claveConfirmacion, motivo);
+    }
+    return const ResultadoEliminacionCuenta(
+      eliminada: true,
+      modoBaja: 'eliminacion_total',
+      mensaje: 'Tu cuenta fue eliminada definitivamente.',
+    );
+  }
+}
+
+void main() {
+  setUp(() {
+    ControladorTemaPsicobloom.instancia.restablecerParaPruebas();
+    GestorFavoritos.instancia.limpiar();
+  });
+
+  tearDown(() {
+    ControladorTemaPsicobloom.instancia.restablecerParaPruebas();
+    GestorFavoritos.instancia.limpiar();
+  });
+
+  group(
+    'Etapa 1 y 5 — Menu izquierdo del paciente, favoritos, crisis y legal',
+    () {
+      testWidgets(
+        'abre Drawer izquierdo del paciente con badge de favoritos, crisis, legal y ajustes',
+        (tester) async {
+          tester.view.physicalSize = const Size(412, 915);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          GestorFavoritos.instancia.alternarFavorito('prof-fav-1');
+          GestorFavoritos.instancia.alternarFavorito('prof-fav-2');
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              darkTheme: TemaPsicobloom.obtenerTemaOscuro(),
+              home: PantallaInicioPaciente(
+                nombrePaciente: 'Sara',
+                perfilInicial: const PerfilUsuario(
+                  id: 'pac-1',
+                  nombre: 'Sara',
+                  apellido: 'Altamirano',
+                  correo: 'sara@correo.ec',
+                  rol: 'paciente',
+                  aprobacion: 'no_aplica',
+                  cuentaActiva: true,
+                ),
+                servicioSesion: const _ServicioSesionStub(),
+                servicioCitas: ServicioCitasPaciente(
+                  lectorUsuarioActualId: () => 'pac-1',
+                  ejecutorRpc: (nombre, [parametros]) async => const [],
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Boton hamburguesa ubicado a la izquierda de la campana
+          final xMenu = tester
+              .getTopLeft(find.byKey(const Key('botonMenuPaciente')))
+              .dx;
+          final xCampana = tester
+              .getTopLeft(find.byKey(const Key('botonNotificacionesPaciente')))
+              .dx;
+          expect(xMenu, lessThan(xCampana));
+
+          await tester.tap(find.byKey(const Key('botonMenuPaciente')));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('panelMenuDesplegablePaciente')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('menuPac_miCuenta')), findsOneWidget);
+          expect(
+            find.byKey(const Key('menuPac_historialCitas')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('menuPac_favoritos')), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('menuPac_favoritos')),
+              matching: find.text('2'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('menuPac_notificaciones')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('menuPac_apoyoCrisis')), findsOneWidget);
+          expect(find.byKey(const Key('menuPac_ajustes')), findsOneWidget);
+          expect(
+            find.byKey(const Key('menuPac_documentosLegales')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('menuPac_cerrarSesion')), findsOneWidget);
+
+          // Navega a Apoyo en crisis desde el Drawer
+          await tester.tap(find.byKey(const Key('menuPac_apoyoCrisis')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('pantallaApoyoCrisis')), findsOneWidget);
+          expect(find.textContaining('ECU 911'), findsAtLeastNWidgets(1));
+          expect(find.textContaining('171'), findsAtLeastNWidgets(1));
+
+          // Regresa y navega a Documentos legales y Acerca de
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('botonMenuPaciente')));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const Key('menuPac_documentosLegales')),
+          );
+          await tester.tap(find.byKey(const Key('menuPac_documentosLegales')));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('pantallaDocumentosLegales')),
+            findsOneWidget,
+          );
+          expect(find.text('Versión 1.0.0'), findsOneWidget);
+          expect(
+            find.text(PantallaDocumentosLegales.lemaOficial),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('avisoOrientacionIaLegal')),
+            findsOneWidget,
+          );
+        },
+      );
+    },
+  );
+
+  group('Etapa 2 — Historial de citas unificado', () {
+    testWidgets('agrupa por fecha y filtra por estado y modalidad', (
+      tester,
+    ) async {
+      final referenciaUtc = DateTime.utc(2026, 12, 20, 18, 0);
+      final citas = <CitaPaciente>[
+        CitaPaciente(
+          idCita: 'c-1',
+          idPaciente: 'pac-1',
+          idProfesional: 'prof-1',
+          idDisponibilidad: 'd-1',
+          nombreProfesional: 'Dra. Elena Ruiz',
+          especialidadProfesional: 'Psicología Clínica',
+          modalidadProfesional: 'Virtual',
+          direccionConsultorio: '',
+          fecha: DateTime(2026, 12, 16),
+          horaInicio: '09:00',
+          horaFin: '10:00',
+          estado: 'confirmada',
+        ),
+        CitaPaciente(
+          idCita: 'c-2',
+          idPaciente: 'pac-1',
+          idProfesional: 'prof-2',
+          idDisponibilidad: 'd-2',
+          nombreProfesional: 'Dr. Marco León',
+          especialidadProfesional: 'Terapia Familiar',
+          modalidadProfesional: 'Presencial',
+          direccionConsultorio: 'Riobamba',
+          fecha: DateTime(2026, 12, 4),
+          horaInicio: '15:00',
+          horaFin: '16:00',
+          estado: 'cancelada',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaHistorialCitas(
+            elementos: citas
+                .map(
+                  (c) => ElementoHistorialCita.desdeCitaPaciente(
+                    c,
+                    referenciaUtc: referenciaUtc,
+                  ),
+                )
+                .toList(),
+            esProfesional: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('16 dic 2026'), findsOneWidget);
+      expect(find.text('4 dic 2026'), findsOneWidget);
+      expect(find.byKey(const Key('tarjetaHistorialCita_c-1')), findsOneWidget);
+      expect(find.byKey(const Key('tarjetaHistorialCita_c-2')), findsOneWidget);
+
+      // Filtra por Canceladas
+      await tester.ensureVisible(
+        find.byKey(const Key('chipFiltroHistorial_canceladas')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chipFiltroHistorial_canceladas')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tarjetaHistorialCita_c-1')), findsNothing);
+      expect(find.byKey(const Key('tarjetaHistorialCita_c-2')), findsOneWidget);
+
+      // Vuelve a Todas y filtra por Virtual
+      await tester.ensureVisible(
+        find.byKey(const Key('chipFiltroHistorial_todas')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chipFiltroHistorial_todas')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chipModalidadHistorial_Virtual')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tarjetaHistorialCita_c-1')), findsOneWidget);
+      expect(find.byKey(const Key('tarjetaHistorialCita_c-2')), findsNothing);
+    });
+  });
+
+  group('Etapa 3 — Seguridad de cuenta (Cambiar clave y Eliminar cuenta)', () {
+    testWidgets(
+      'DialogoCambiarClave valida requisitos y ejecuta cambio con exito',
+      (tester) async {
+        String? actualEnviada;
+        String? nuevaEnviada;
+        final servicio = _ServicioSeguridadStub(
+          alCambiarClave: (actual, nueva) async {
+            actualEnviada = actual;
+            nuevaEnviada = nueva;
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () =>
+                      DialogoCambiarClave.mostrar(context, servicio: servicio),
+                  child: const Text('Abrir clave'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir clave'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('campoClaveActualCambio')),
+          'ClaveAnterior1!',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoClaveNuevaCambio')),
+          'NuevaClaveSegura2026!',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoConfirmarClaveCambio')),
+          'NuevaClaveSegura2026!',
+        );
+        await tester.tap(find.byKey(const Key('botonConfirmarCambiarClave')));
+        await tester.pumpAndSettle();
+
+        expect(actualEnviada, 'ClaveAnterior1!');
+        expect(nuevaEnviada, 'NuevaClaveSegura2026!');
+        expect(find.byKey(const Key('dialogoCambiarClave')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'DialogoEliminarCuenta bloquea baja si hay citas activas o devoluciones pendientes',
+      (tester) async {
+        final servicioBloqueado = _ServicioSeguridadStub(
+          elegibilidad: const ElegibilidadEliminacionCuenta(
+            puedeEliminar: false,
+            citasActivas: 2,
+            devolucionesPendientes: 1,
+            motivoBloqueo: 'Tienes 2 cita(s) pendiente(s) o confirmada(s). Cancela o concluye tus citas activas antes de eliminar tu cuenta.',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => DialogoEliminarCuenta.mostrar(
+                    context,
+                    servicio: servicioBloqueado,
+                  ),
+                  child: const Text('Abrir baja'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir baja'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('bloqueoEliminacionCuenta')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonConfirmarEliminarCuenta')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('Citas activas o pendientes: 2'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'DialogoEliminarCuenta permite confirmar escribiendo ELIMINAR cuando es elegible',
+      (tester) async {
+        var eliminado = false;
+        final servicioLibre = _ServicioSeguridadStub(
+          soloExterno: true,
+          elegibilidad: const ElegibilidadEliminacionCuenta(
+            puedeEliminar: true,
+            tieneHistorialProtegido: true,
+          ),
+          alEliminarCuenta: (_, _) async {
+            eliminado = true;
+            return const ResultadoEliminacionCuenta(
+              eliminada: true,
+              modoBaja: 'anonimizacion_bloqueo',
+              mensaje: 'Cuenta eliminada de forma segura.',
+            );
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => DialogoEliminarCuenta.mostrar(
+                    context,
+                    servicio: servicioLibre,
+                    alCompletarEliminacion: () {},
+                  ),
+                  child: const Text('Abrir baja libre'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir baja libre'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('campoPalabraEliminarCuenta')),
+          'ELIMINAR',
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('botonConfirmarEliminarCuenta')));
+        await tester.pumpAndSettle();
+
+        expect(eliminado, isTrue);
+      },
+    );
+  });
+
+  group('Etapa 4 — Modo oscuro Noche PsicoBloom en Ajustes', () {
+    testWidgets(
+      'permite alternar en vivo entre Modo claro y Noche PsicoBloom',
+      (tester) async {
+        await tester.pumpWidget(
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: ControladorTemaPsicobloom.instancia,
+            builder: (context, modo, _) => MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              darkTheme: TemaPsicobloom.obtenerTemaOscuro(),
+              themeMode: modo,
+              home: PantallaAjustesPsicobloom(
+                rol: 'paciente',
+                alSolicitarCierreSesion: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(ControladorTemaPsicobloom.instancia.value, ThemeMode.light);
+
+        await tester.tap(find.byKey(const Key('opcionTema_oscuro')));
+        await tester.pumpAndSettle();
+
+        expect(ControladorTemaPsicobloom.instancia.value, ThemeMode.dark);
+        final scaffold = tester.widget<Scaffold>(
+          find.byKey(const Key('pantallaAjustesPsicobloom')),
+        );
+        expect(scaffold.backgroundColor, PaletaPsicobloom.oscura.colorFondo);
+      },
+    );
+  });
+
+  group('Etapa 5 — Llamada en Apoyo en crisis', () {
+    testWidgets('boton ECU 911 invoca URI tel:911', (tester) async {
+      Uri? uriInvocada;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaApoyoCrisis(
+            lanzadorLlamada: (uri) async {
+              uriInvocada = uri;
+              return true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('botonLlamarEcu911')));
+      await tester.pumpAndSettle();
+
+      expect(uriInvocada, Uri(scheme: 'tel', path: '911'));
+    });
+  });
+}

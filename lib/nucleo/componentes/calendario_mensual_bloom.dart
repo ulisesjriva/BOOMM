@@ -235,14 +235,16 @@ class CalendarioMensualBloom extends StatelessWidget {
           key: claveContenedor,
           padding: EdgeInsets.all(compacto ? 10 : 12),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorSuperficie,
+            color: TemaPsicobloom.paleta(context).colorSuperficie,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.9),
+              color: TemaPsicobloom.paleta(context).colorBorde
+                  .withValues(alpha: 0.9),
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.04),
+                color: TemaPsicobloom.paleta(context).colorPrincipal
+                    .withValues(alpha: 0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),

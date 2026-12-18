@@ -29,10 +29,14 @@ import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
+import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
 /// Contenedor principal del modulo Profesional con barra inferior persistente
@@ -476,7 +480,58 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
   void _abrirMenuDesplegableProfesional() {
     NotificacionFlotanteBloom.cerrarActual(context);
-    _claveScaffold.currentState?.openEndDrawer();
+    _claveScaffold.currentState?.openDrawer();
+  }
+
+  Future<void> _abrirHistorialCitasProfesional() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    final referenciaUtc = _controladorCitas.obtenerAhoraUtc();
+    Map<String, dynamic> adelantosMapa = const {};
+    if (ConfiguracionSupabase.estaConfigurado) {
+      try {
+        adelantosMapa = await const ServicioAdelantosCitas()
+            .listarResumenAdelantosVisibles();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+
+    List<ElementoHistorialCita> construirElementos() {
+      return _controladorCitas.citas
+          .map(
+            (cita) => ElementoHistorialCita.desdeCitaProfesional(
+              cita,
+              referenciaUtc: referenciaUtc,
+              adelanto: adelantosMapa[cita.idCita],
+            ),
+          )
+          .toList(growable: false);
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaHistorialCitas(
+          elementos: construirElementos(),
+          esProfesional: true,
+          alRecargar: () async {
+            if (_tieneServicioCitasDisponible) {
+              await _controladorCitas.cargarCitasPropias();
+            }
+            return construirElementos();
+          },
+          alSeleccionarElemento: (item) {
+            Navigator.of(context).pop();
+            final estado = item.estadoCrudo.trim().toLowerCase();
+            final filtro = switch (estado) {
+              'confirmada' => FiltroEstadoCitaProfesional.confirmadas,
+              'rechazada' => FiltroEstadoCitaProfesional.rechazadas,
+              'cancelada' => FiltroEstadoCitaProfesional.canceladas,
+              _ => FiltroEstadoCitaProfesional.pendientes,
+            };
+            _irASolicitudes(filtro: filtro);
+          },
+        ),
+      ),
+    );
   }
 
   void _irASeccionPerfil(SeccionPerfilProfesional seccion) {
@@ -635,27 +690,33 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     }
   }
 
+  /// Boton hamburguesa del lado izquierdo para abrir el Drawer del profesional.
+  Widget _construirBotonMenuIzquierdoProfesional({double tamanoIcono = 24}) {
+    final paleta = TemaPsicobloom.paleta(context);
+    return Semantics(
+      button: true,
+      label: 'Abrir menú lateral del profesional',
+      child: IconButton(
+        key: const Key('botonMenuProfesional'),
+        tooltip: 'Menú del profesional',
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        onPressed: _abrirMenuDesplegableProfesional,
+        icon: Icon(
+          Icons.menu_rounded,
+          color: paleta.colorPrincipalOscuro,
+          size: tamanoIcono,
+        ),
+      ),
+    );
+  }
+
   /// Acciones de la esquina superior derecha del profesional:
-  /// Menu desplegable (3 rayas) + Engranaje de ajustes + Campana de notificaciones.
+  /// Engranaje de ajustes + Campana de notificaciones (el menu vive a la izquierda).
   List<Widget> _construirAccionesCabeceraProfesional({
     double tamanoIcono = 24,
   }) {
+    final paleta = TemaPsicobloom.paleta(context);
     return [
-      Semantics(
-        button: true,
-        label: 'Abrir menú desplegable del profesional',
-        child: IconButton(
-          key: const Key('botonMenuProfesional'),
-          tooltip: 'Menú del profesional',
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          onPressed: _abrirMenuDesplegableProfesional,
-          icon: Icon(
-            Icons.menu_rounded,
-            color: TemaPsicobloom.colorPrincipalOscuro,
-            size: tamanoIcono,
-          ),
-        ),
-      ),
       Semantics(
         button: true,
         label: 'Abrir ajustes del profesional',
@@ -666,7 +727,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           onPressed: () => unawaited(_abrirAjustesProfesional()),
           icon: Icon(
             Icons.settings_outlined,
-            color: TemaPsicobloom.colorPrincipalOscuro,
+            color: paleta.colorPrincipalOscuro,
             size: tamanoIcono - 1,
           ),
         ),
@@ -952,8 +1013,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           },
           child: Scaffold(
             key: _claveScaffold,
-            backgroundColor: TemaPsicobloom.colorFondo,
-            endDrawer: PanelMenuDesplegableProfesional(
+            backgroundColor: TemaPsicobloom.paleta(context).colorFondo,
+            drawer: PanelMenuDesplegableProfesional(
               perfil: perfilValido,
               perfilDetallado: _perfilProfesionalDetallado,
               indicePestanaActual: _indicePestana,
@@ -962,10 +1023,22 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               notificacionesNoLeidas: _contarNotificacionesNoLeidas(),
               alSeleccionarPestana: _cambiarPestana,
               alIrASeccionPerfil: _irASeccionPerfil,
+              alAbrirHistorialCitas: () =>
+                  unawaited(_abrirHistorialCitasProfesional()),
               alAbrirAjustes: () => unawaited(_abrirAjustesProfesional()),
               alAbrirNotificaciones: () =>
                   unawaited(_abrirCentroNotificaciones()),
               alPrevisualizarPerfil: _abrirVistaPreviaPerfilPublico,
+              alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PantallaApoyoCrisis(),
+                ),
+              ),
+              alAbrirDocumentosLegales: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PantallaDocumentosLegales(),
+                ),
+              ),
               alSolicitarCierreSesion: () =>
                   unawaited(_confirmarYCerrarSesion()),
               estaCerrandoSesion: _estaCerrandoSesion,
@@ -974,16 +1047,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 ? null
                 : AppBar(
                     automaticallyImplyLeading: false,
-                    leading: IconButton(
-                      key: const Key('botonVolverInicioProfesional'),
-                      tooltip: 'Volver a Inicio',
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => _cambiarPestana(0),
-                    ),
+                    leading: _construirBotonMenuIzquierdoProfesional(),
                     title: Text(_tituloAppBarPorPestana()),
                     actions: _construirAccionesCabeceraProfesional(),
                   ),
@@ -1079,9 +1143,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     );
   }
 
-  /// 1. CABECERA: Icono original de PsicoBloom, nombre de la marca y campana
-  /// de notificaciones (sin boton de cerrar sesion).
+  /// 1. CABECERA: Menu izquierdo, icono oficial de PsicoBloom, nombre de la
+  /// marca, acceso rapido a ajustes y campana de notificaciones.
   Widget _construirCabeceraSuperiorMarca() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
       key: const Key('cabeceraMarcaInicioProfesional'),
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1090,21 +1155,18 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _construirBotonMenuIzquierdoProfesional(tamanoIcono: 25),
+              const SizedBox(width: 4),
               Container(
-                width: 40,
-                height: 40,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: paleta.colorSuperficie,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: TemaPsicobloom.colorBorde,
-                    width: 1.0,
-                  ),
+                  border: Border.all(color: paleta.colorBorde, width: 1.0),
                   boxShadow: [
                     BoxShadow(
-                      color: TemaPsicobloom.colorPrincipal.withValues(
-                        alpha: 0.08,
-                      ),
+                      color: paleta.colorPrincipal.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -1115,24 +1177,24 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                     'assets/imagenes/icono_psicobloom.png',
                     key: const Key('iconoMarcaCabeceraProfesional'),
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
+                    errorBuilder: (context, error, stackTrace) => Icon(
                       Icons.local_florist_rounded,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: paleta.colorPrincipal,
                       size: 22,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              const Flexible(
+              const SizedBox(width: 8),
+              Flexible(
                 child: Text(
                   'PsicoBloom',
-                  key: Key('textoMarcaCabeceraProfesional'),
+                  key: const Key('textoMarcaCabeceraProfesional'),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: paleta.colorPrincipalOscuro,
                     letterSpacing: -0.3,
                   ),
                 ),
