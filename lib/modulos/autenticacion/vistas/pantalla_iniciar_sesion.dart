@@ -90,7 +90,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          backgroundColor: context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -125,7 +125,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          backgroundColor: context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -158,7 +158,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                     padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       onPressed: _estaCargando
                           ? null
                           : () => Navigator.pop(context),
@@ -188,7 +188,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: TemaPsicobloom.colorPrincipal
+                                    color: context.paleta.colorPrincipal
                                         .withValues(alpha: 0.12),
                                     blurRadius: 18,
                                     offset: const Offset(0, 6),
@@ -199,10 +199,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                 'assets/imagenes/icono_psicobloom.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
+                                    Icon(
                                       Icons.local_florist_rounded,
                                       size: 64,
-                                      color: TemaPsicobloom.colorPrincipal,
+                                      color: context.paleta.colorPrincipal,
                                     ),
                               ),
                             ),
@@ -210,22 +210,22 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           const SizedBox(height: 12),
 
                           // Nombre de marca y subtitulo aprobados
-                          const Text(
+                          Text(
                             'PsicoBloom',
                             style: TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF38236B),
+                              color: context.paleta.colorPrincipalOscuro,
                               letterSpacing: -0.5,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Encuentra atención psicológica\ncerca de ti.',
                             style: TextStyle(
                               fontSize: 13.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                               height: 1.25,
                             ),
                             textAlign: TextAlign.center,
@@ -233,33 +233,33 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           const SizedBox(height: 16),
 
                           // Titulo Iniciar sesion y saludo
-                          const Text(
+                          Text(
                             'Iniciar sesión',
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Qué gusto verte de nuevo',
                             style: TextStyle(
                               fontSize: 14,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 20),
 
                           // Campo Correo electronico
-                          const Text(
+                          Text(
                             'Correo electrónico',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -277,12 +277,12 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           const SizedBox(height: 16),
 
                           // Campo Contrasena
-                          const Text(
+                          Text(
                             'Contraseña',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -378,25 +378,25 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           // Separador "o"
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Divider(
-                                  color: TemaPsicobloom.colorBorde,
+                                  color: context.paleta.colorBorde,
                                   thickness: 1,
                                 ),
                               ),
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 14),
                                 child: Text(
                                   'o',
                                   style: TextStyle(
-                                    color: TemaPsicobloom.colorTextoSecundario,
+                                    color: context.paleta.colorTextoSecundario,
                                     fontSize: 13,
                                   ),
                                 ),
                               ),
-                              const Expanded(
+                              Expanded(
                                 child: Divider(
-                                  color: TemaPsicobloom.colorBorde,
+                                  color: context.paleta.colorBorde,
                                   thickness: 1,
                                 ),
                               ),
@@ -410,9 +410,9 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                 ? null
                                 : _continuarConGoogle,
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: TemaPsicobloom.colorTexto,
-                              side: const BorderSide(
-                                color: TemaPsicobloom.colorBorde,
+                              foregroundColor: context.paleta.colorTexto,
+                              side: BorderSide(
+                                color: context.paleta.colorBorde,
                                 width: 1.2,
                               ),
                             ),
@@ -425,10 +425,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                   _estaCargando
                                       ? 'Conectando con Google…'
                                       : 'Continuar con Google',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: TemaPsicobloom.colorTexto,
+                                    color: context.paleta.colorTexto,
                                   ),
                                 ),
                               ],
@@ -440,10 +440,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text(
+                              Text(
                                 '¿No tienes una cuenta? ',
                                 style: TextStyle(
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                   fontSize: 13.5,
                                 ),
                               ),
@@ -459,10 +459,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                           ),
                                         );
                                       },
-                                child: const Text(
+                                child: Text(
                                   'Regístrate',
                                   style: TextStyle(
-                                    color: TemaPsicobloom.colorPrincipal,
+                                    color: context.paleta.colorPrincipal,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 13.5,
                                   ),

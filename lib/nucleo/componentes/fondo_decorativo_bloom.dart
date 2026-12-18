@@ -120,9 +120,18 @@ class _PintorLienzoBloom extends CustomPainter {
     canvas.drawPath(caminoOndaInferior2, pincelOndaMedia);
 
     if (mostrarHojas) {
-      // Pinceles para ramas y hojas en tonos lavanda y menta
-      final colorLavandaHojas = const Color(0xFFBFA9E5).withValues(alpha: 0.70);
-      final colorMentaHojas = const Color(0xFF90C8B6).withValues(alpha: 0.75);
+      // En tema Clasico conserva los tonos exactos originales; en otros temas se adapta.
+      final esClasico = paleta.apariencia.name == 'clasico';
+      final colorLavandaHojas =
+          (esClasico
+                  ? const Color(0xFFBFA9E5)
+                  : Color.lerp(paleta.colorPrincipal, Colors.white, 0.56)!)
+              .withValues(alpha: 0.70);
+      final colorMentaHojas =
+          (esClasico
+                  ? const Color(0xFF90C8B6)
+                  : Color.lerp(paleta.colorSecundario, Colors.white, 0.52)!)
+              .withValues(alpha: 0.75);
 
       final pincelHojasLavanda = Paint()
         ..color = colorLavandaHojas
@@ -286,9 +295,14 @@ class _PintorLienzoBloom extends CustomPainter {
     }
 
     if (mostrarCorazones) {
-      // 7. Sutiles corazones flotantes lavanda
+      // 7. Sutiles corazones flotantes adaptados a la paleta activa
+      final esClasico = paleta.apariencia.name == 'clasico';
       final pincelCorazon = Paint()
-        ..color = const Color(0xFFC7B6E9).withValues(alpha: 0.55)
+        ..color =
+            (esClasico
+                    ? const Color(0xFFC7B6E9)
+                    : Color.lerp(paleta.colorPrincipal, Colors.white, 0.60)!)
+                .withValues(alpha: 0.55)
         ..style = PaintingStyle.fill;
 
       _dibujarCorazon(

@@ -133,10 +133,10 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
     apariencia: TemaAparienciaPsicobloom.azulBlanco,
   );
 
-  /// 4. Blanco y naranja: calido, acogedor y accesible (terracota suave).
+  /// 4. Blanco y naranja: calido, acogedor y accesible (terracota WCAG AA 5.28:1).
   static const PaletaPsicobloom blancoNaranja = PaletaPsicobloom(
-    colorPrincipal: Color(0xFFC45514),
-    colorPrincipalOscuro: Color(0xFF913C0B),
+    colorPrincipal: Color(0xFFB54B0E),
+    colorPrincipalOscuro: Color(0xFF8A3709),
     colorLavanda: Color(0xFFFCECE0),
     colorFondo: Color(0xFFFFFBF7),
     colorSuperficie: Color(0xFFFFFFFF),
@@ -158,6 +158,9 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
     colorOndaSecundaria: Color(0xFFF8DFCB),
     apariencia: TemaAparienciaPsicobloom.blancoNaranja,
   );
+
+  /// Alias semantico de `colorLavanda` para superficies tintadas con el acento activo.
+  Color get colorContenedorAcento => colorLavanda;
 
   static PaletaPsicobloom porApariencia(TemaAparienciaPsicobloom apariencia) {
     switch (apariencia) {
@@ -460,6 +463,20 @@ class TemaPsicobloom {
         color: paleta.colorPrincipal,
         refreshBackgroundColor: paleta.colorSuperficie,
       ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: paleta.colorPrincipal,
+        unselectedLabelColor: paleta.colorTextoSecundario,
+        indicatorColor: paleta.colorPrincipal,
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: paleta.colorPrincipal,
+        foregroundColor: paleta.colorSobrePrincipal,
+      ),
     );
   }
+}
+
+/// Acceso conciso a la paleta reactiva desde cualquier contexto de widget.
+extension ContextoTemaPsicobloom on BuildContext {
+  PaletaPsicobloom get paleta => TemaPsicobloom.paleta(this);
 }

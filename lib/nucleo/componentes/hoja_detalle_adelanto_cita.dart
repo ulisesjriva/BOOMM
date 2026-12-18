@@ -548,7 +548,7 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(
         title: Text(
           widget.esProfesional
@@ -567,9 +567,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       ),
       body: SafeArea(
         child: _cargando
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               )
             : _detalle == null
@@ -579,8 +579,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                   child: Text(
                     _error ?? 'Esta cita no tiene un adelanto asociado.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: TemaPsicobloom.colorTextoSecundario,
+                    style: TextStyle(
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                 ),
@@ -673,13 +673,13 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: esError
-            ? TemaPsicobloom.colorFondoError
-            : TemaPsicobloom.colorMenta,
+            ? context.paleta.colorFondoError
+            : context.paleta.colorMenta,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: esError
-              ? TemaPsicobloom.colorError.withValues(alpha: 0.4)
-              : TemaPsicobloom.colorSecundario.withValues(alpha: 0.4),
+              ? context.paleta.colorError.withValues(alpha: 0.4)
+              : context.paleta.colorSecundario.withValues(alpha: 0.4),
         ),
       ),
       child: Text(
@@ -688,8 +688,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: esError
-              ? TemaPsicobloom.colorError
-              : TemaPsicobloom.colorSecundario,
+              ? context.paleta.colorError
+              : context.paleta.colorSecundario,
         ),
       ),
     );
@@ -700,22 +700,22 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       key: const Key('tarjetaResumenAdelantoDetalle'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Estado del adelanto',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -727,8 +727,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                 ),
                 decoration: BoxDecoration(
                   color: d.revisionDemorada
-                      ? TemaPsicobloom.colorFondoAdvertencia
-                      : TemaPsicobloom.colorLavanda,
+                      ? context.paleta.colorFondoAdvertencia
+                      : context.paleta.colorLavanda,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -737,8 +737,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: d.revisionDemorada
-                        ? TemaPsicobloom.colorAdvertencia
-                        : TemaPsicobloom.colorPrincipalOscuro,
+                        ? context.paleta.colorAdvertencia
+                        : context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -752,18 +752,18 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
           const SizedBox(height: 4),
           Text(
             'Adelanto: ${d.textoMontoAdelanto} USD',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorPrincipalOscuro,
+              color: context.paleta.colorPrincipalOscuro,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Saldo después del adelanto: ${d.textoSaldo} USD',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           if (d.limitePagoEn != null) ...[
@@ -771,10 +771,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
             Text(
               'Límite exacto para enviar comprobante: ${formatearFechaHoraEcuador(d.limitePagoEn!)}',
               key: const Key('textoLimitePagoExacto'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
           ],
@@ -785,17 +785,17 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
               key: const Key('avisoPlazoPagoVencido'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoError,
+                color: context.paleta.colorFondoError,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+                  color: context.paleta.colorError.withValues(alpha: 0.35),
                 ),
               ),
-              child: const Text(
+              child: Text(
                 'El plazo de pago venció según la hora del servidor. No realices una nueva transferencia para esta solicitud; si ya transferiste y tuviste un problema al adjuntar el comprobante, puedes reportar una incidencia abajo.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: TemaPsicobloom.colorError,
+                  color: context.paleta.colorError,
                   fontWeight: FontWeight.w600,
                   height: 1.3,
                 ),
@@ -804,12 +804,12 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
           ],
           if (d.revisionDemorada) ...[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Revisión demorada: han pasado más de 12 horas desde el envío del comprobante. Tu reserva se mantiene activa mientras el profesional completa la verificación.',
               key: Key('avisoRevisionDemorada'),
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorAdvertencia,
+                color: context.paleta.colorAdvertencia,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -818,9 +818,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
             const SizedBox(height: 8),
             Text(
               d.condicionesAceptadas,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
@@ -835,19 +835,19 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       key: const Key('seccionQrDatosBancariosPaciente'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Datos privados para transferir el adelanto',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 10),
@@ -858,10 +858,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                 _urlQrTemporal!,
                 height: 200,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
+                errorBuilder: (_, _, _) => Icon(
                   Icons.qr_code_2_rounded,
                   size: 64,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
             ),
@@ -884,9 +884,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -901,14 +901,14 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
               key: const Key('avisoComprobanteSubidoPendiente'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoAdvertencia,
+                color: context.paleta.colorFondoAdvertencia,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
+              child: Text(
                 'Ya existe un comprobante subido pendiente de confirmar en el servidor. Puedes reintentar su registro sin volver a subir el archivo.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: TemaPsicobloom.colorAdvertencia,
+                  color: context.paleta.colorAdvertencia,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -959,9 +959,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -971,11 +971,11 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Registra una incidencia para revisión. Si el horario ya venció y fue asignado a otra persona, no puede recuperarse automáticamente.',
             style: TextStyle(
               fontSize: 12,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 8),
@@ -1004,9 +1004,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       key: const Key('seccionAccionesRevisionProfesional'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1016,11 +1016,11 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Confirma únicamente después de verificar el ingreso real en tu cuenta bancaria. Un comprobante enviado no equivale a un ingreso verificado.',
             style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 10),
@@ -1059,9 +1059,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1074,11 +1074,11 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
           if (d.comprobantes.isEmpty &&
               d.observaciones.isEmpty &&
               d.incidencias.isEmpty)
-            const Text(
+            Text(
               'Aún no se han registrado comprobantes ni observaciones.',
               style: TextStyle(
                 fontSize: 13,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ...d.comprobantes.map((comp) {
@@ -1109,10 +1109,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                         url,
                         height: 160,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Icon(
+                        errorBuilder: (_, _, _) => Icon(
                           Icons.receipt_long_outlined,
                           size: 40,
-                          color: TemaPsicobloom.colorPrincipal,
+                          color: context.paleta.colorPrincipal,
                         ),
                       ),
                     ),
@@ -1139,15 +1139,15 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: inc.estaResuelta
-                    ? TemaPsicobloom.colorMenta.withValues(alpha: 0.45)
-                    : TemaPsicobloom.colorFondoAdvertencia.withValues(
+                    ? context.paleta.colorMenta.withValues(alpha: 0.45)
+                    : context.paleta.colorFondoAdvertencia.withValues(
                         alpha: 0.45,
                       ),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: inc.estaResuelta
-                      ? TemaPsicobloom.colorSecundario.withValues(alpha: 0.35)
-                      : TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.35),
+                      ? context.paleta.colorSecundario.withValues(alpha: 0.35)
+                      : context.paleta.colorAdvertencia.withValues(alpha: 0.35),
                 ),
               ),
               child: Column(
@@ -1155,13 +1155,13 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Incidencia de carga',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                       ),
@@ -1175,8 +1175,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                         ),
                         decoration: BoxDecoration(
                           color: inc.estaResuelta
-                              ? TemaPsicobloom.colorMenta
-                              : TemaPsicobloom.colorFondoAdvertencia,
+                              ? context.paleta.colorMenta
+                              : context.paleta.colorFondoAdvertencia,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1185,8 +1185,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
                             color: inc.estaResuelta
-                                ? TemaPsicobloom.colorSecundario
-                                : TemaPsicobloom.colorAdvertencia,
+                                ? context.paleta.colorSecundario
+                                : context.paleta.colorAdvertencia,
                           ),
                         ),
                       ),
@@ -1195,9 +1195,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                   const SizedBox(height: 6),
                   Text(
                     inc.detalle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   if (inc.horarioYaLiberado) ...[
@@ -1207,9 +1207,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                       key: Key(
                         'avisoIncidenciaHorarioLiberado_${inc.idIncidencia}',
                       ),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorError,
+                        color: context.paleta.colorError,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1222,10 +1222,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                         key: Key(
                           'motivoResolucionIncidencia_${inc.idIncidencia}',
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                     ],
@@ -1236,9 +1236,9 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                         key: Key(
                           'fechaResolucionIncidencia_${inc.idIncidencia}',
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     ],
@@ -1293,12 +1293,12 @@ class _DialogoResolverIncidenciaState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Resolver esta incidencia no verifica el pago ni confirma la cita.',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorAdvertencia,
+                color: context.paleta.colorAdvertencia,
               ),
             ),
             const SizedBox(height: 10),

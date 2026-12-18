@@ -53,7 +53,7 @@ class AvatarPaciente extends StatelessWidget {
 
     Widget construirRespaldo() {
       return Container(
-        color: TemaPsicobloom.colorLavanda,
+        color: context.paleta.colorLavanda,
         alignment: Alignment.center,
         child: iniciales.isNotEmpty
             ? Text(
@@ -61,12 +61,12 @@ class AvatarPaciente extends StatelessWidget {
                 style: TextStyle(
                   fontSize: diametro * 0.32,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               )
             : Icon(
                 Icons.person_rounded,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
                 size: diametro * 0.5,
               ),
       );
@@ -100,12 +100,12 @@ class AvatarPaciente extends StatelessWidget {
       width: diametro,
       height: diametro,
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda,
+        color: context.paleta.colorLavanda,
         shape: BoxShape.circle,
         border: Border.all(
           color:
               colorBorde ??
-              TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+              context.paleta.colorPrincipal.withValues(alpha: 0.25),
           width: anchoBorde,
         ),
       ),

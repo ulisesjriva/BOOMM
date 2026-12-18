@@ -91,8 +91,8 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: !_aceptaTerminos
-              ? TemaPsicobloom.colorAdvertencia
-              : TemaPsicobloom.colorPrincipalOscuro,
+              ? context.paleta.colorAdvertencia
+              : context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -135,7 +135,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                   padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                   child: IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                     onPressed: _estaRegistrando
                         ? null
                         : () => Navigator.pop(context),
@@ -165,15 +165,15 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: TemaPsicobloom.colorLavanda,
+                                color: context.paleta.colorLavanda,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Paso 2 de 2',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorPrincipalOscuro,
+                                  color: context.paleta.colorPrincipalOscuro,
                                 ),
                               ),
                             ),
@@ -181,11 +181,11 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                             Expanded(
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(4),
-                                child: const LinearProgressIndicator(
+                                child: LinearProgressIndicator(
                                   value: 1.0,
-                                  backgroundColor: TemaPsicobloom.colorBorde,
+                                  backgroundColor: context.paleta.colorBorde,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    TemaPsicobloom.colorPrincipal,
+                                    context.paleta.colorPrincipal,
                                   ),
                                   minHeight: 6,
                                 ),
@@ -195,31 +195,31 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                         ),
                         const SizedBox(height: 20),
 
-                        const Text(
+                        Text(
                           'Protege tu cuenta',
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Hola ${widget.nombre}, crea tu contraseña y elige tu rol.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         const SizedBox(height: 24),
 
                         // Campo Contrasena
-                        const Text(
+                        Text(
                           'Contraseña',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -250,25 +250,25 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                               TraductorErroresSupabase.validarClaveRegistro,
                         ),
                         const SizedBox(height: 4),
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(left: 4.0),
                           child: Text(
                             'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
                             style: TextStyle(
                               fontSize: 12,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                         ),
                         const SizedBox(height: 18),
 
                         // Campo Confirmar contrasena
-                        const Text(
+                        Text(
                           'Confirmar contraseña',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -305,12 +305,12 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                         const SizedBox(height: 24),
 
                         // Seleccion de tipo de usuario
-                        const Text(
+                        Text(
                           'Tipo de usuario',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -354,19 +354,19 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: TemaPsicobloom.colorFondoInformacion,
+                              color: context.paleta.colorFondoInformacion,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: TemaPsicobloom.colorInformacion
+                                color: context.paleta.colorInformacion
                                     .withValues(alpha: 0.3),
                               ),
                             ),
-                            child: const Row(
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Icon(
                                   Icons.verified_user_outlined,
-                                  color: TemaPsicobloom.colorInformacion,
+                                  color: context.paleta.colorInformacion,
                                   size: 20,
                                 ),
                                 SizedBox(width: 10),
@@ -375,7 +375,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                     'Por seguridad de los pacientes, el perfil profesional quedará en revisión. Un administrador aprobará tu cuenta antes de su publicación en el directorio.',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      color: TemaPsicobloom.colorTexto,
+                                      color: context.paleta.colorTexto,
                                       height: 1.35,
                                     ),
                                   ),
@@ -392,7 +392,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                           children: [
                             Checkbox(
                               value: _aceptaTerminos,
-                              activeColor: TemaPsicobloom.colorPrincipal,
+                              activeColor: context.paleta.colorPrincipal,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(4),
                               ),
@@ -404,12 +404,12 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                       });
                                     },
                             ),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Acepto los términos de servicio y la política de privacidad de PsicoBloom.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                             ),
@@ -460,13 +460,13 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
         decoration: BoxDecoration(
           color: esSeleccionado
-              ? TemaPsicobloom.colorLavanda
-              : TemaPsicobloom.colorSuperficie,
+              ? context.paleta.colorLavanda
+              : context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: esSeleccionado
-                ? TemaPsicobloom.colorPrincipal
-                : TemaPsicobloom.colorBorde,
+                ? context.paleta.colorPrincipal
+                : context.paleta.colorBorde,
             width: esSeleccionado ? 2 : 1,
           ),
         ),
@@ -476,8 +476,8 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
               icono,
               size: 32,
               color: esSeleccionado
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorTextoSecundario,
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorTextoSecundario,
             ),
             const SizedBox(height: 8),
             Text(
@@ -486,8 +486,8 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: esSeleccionado
-                    ? TemaPsicobloom.colorPrincipalOscuro
-                    : TemaPsicobloom.colorTexto,
+                    ? context.paleta.colorPrincipalOscuro
+                    : context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 2),
@@ -496,8 +496,8 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
               style: TextStyle(
                 fontSize: 12,
                 color: esSeleccionado
-                    ? TemaPsicobloom.colorPrincipalOscuro
-                    : TemaPsicobloom.colorTextoSecundario,
+                    ? context.paleta.colorPrincipalOscuro
+                    : context.paleta.colorTextoSecundario,
               ),
             ),
           ],

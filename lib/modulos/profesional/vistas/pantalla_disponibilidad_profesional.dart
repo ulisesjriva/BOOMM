@@ -7,6 +7,7 @@ import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -483,15 +484,15 @@ class _PantallaDisponibilidadProfesionalState
       builder: (contextoDialogo) {
         return AlertDialog(
           key: const Key('dialogoConfirmarLimpiarHorariosDia'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Row(
+          title: Row(
             children: <Widget>[
               Icon(
                 Icons.delete_sweep_outlined,
-                color: TemaPsicobloom.colorError,
+                color: context.paleta.colorError,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -500,7 +501,7 @@ class _PantallaDisponibilidadProfesionalState
                   style: TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -510,9 +511,9 @@ class _PantallaDisponibilidadProfesionalState
             'Se eliminarán ${eliminables.length} horario(s) sin citas vinculadas del '
             '${HorarioDisponibilidad.formatearFechaCompletaDia(fechaDia)}.\n\n'
             'Los intervalos reservados o con citas activas se conservarán intactos.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
               height: 1.35,
             ),
           ),
@@ -525,7 +526,7 @@ class _PantallaDisponibilidadProfesionalState
             ElevatedButton(
               key: const Key('botonConfirmarLimpiarHorariosDia'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: TemaPsicobloom.colorError,
+                backgroundColor: context.paleta.colorError,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(0, 40),
               ),
@@ -721,7 +722,7 @@ class _PantallaDisponibilidadProfesionalState
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -988,15 +989,15 @@ class _PantallaDisponibilidadProfesionalState
         builder: (contextoDialogo) {
           return AlertDialog(
             key: const Key('dialogoConfirmarEliminacionHorario'),
-            backgroundColor: TemaPsicobloom.colorSuperficie,
+            backgroundColor: context.paleta.colorSuperficie,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
-            title: const Row(
+            title: Row(
               children: <Widget>[
                 Icon(
                   Icons.delete_outline_rounded,
-                  color: TemaPsicobloom.colorError,
+                  color: context.paleta.colorError,
                 ),
                 SizedBox(width: 8),
                 Expanded(
@@ -1005,7 +1006,7 @@ class _PantallaDisponibilidadProfesionalState
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
@@ -1014,9 +1015,9 @@ class _PantallaDisponibilidadProfesionalState
             content: Text(
               '¿Deseas eliminar el intervalo ${horario.rangoHorarioCompacto} del ${horario.fechaCompletaDia}?\n\n'
               'Esta acción se guardará de inmediato.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
                 height: 1.35,
               ),
             ),
@@ -1033,7 +1034,7 @@ class _PantallaDisponibilidadProfesionalState
               ElevatedButton(
                 key: const Key('botonConfirmarEliminacionHorario'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: TemaPsicobloom.colorError,
+                  backgroundColor: context.paleta.colorError,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () {
@@ -1082,7 +1083,7 @@ class _PantallaDisponibilidadProfesionalState
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -1131,7 +1132,7 @@ class _PantallaDisponibilidadProfesionalState
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorBorde,
+                          color: context.paleta.colorBorde,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -1139,18 +1140,18 @@ class _PantallaDisponibilidadProfesionalState
                     const SizedBox(height: 14),
                     Row(
                       children: <Widget>[
-                        const Icon(
+                        Icon(
                           Icons.schedule_rounded,
-                          color: TemaPsicobloom.colorPrincipal,
+                          color: context.paleta.colorPrincipal,
                         ),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Detalle del intervalo',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                         ),
@@ -1167,19 +1168,19 @@ class _PantallaDisponibilidadProfesionalState
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorFondo,
+                        color: context.paleta.colorFondo,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: TemaPsicobloom.colorBorde),
+                        border: Border.all(color: context.paleta.colorBorde),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
                             horarioActual.fechaCompletaDia,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -1188,10 +1189,10 @@ class _PantallaDisponibilidadProfesionalState
                               Expanded(
                                 child: Text(
                                   '${horarioActual.rangoHorarioCompacto} (${horarioActual.duracionMinutos} min)',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: TemaPsicobloom.colorTexto,
+                                    color: context.paleta.colorTexto,
                                   ),
                                 ),
                               ),
@@ -1208,7 +1209,7 @@ class _PantallaDisponibilidadProfesionalState
                       const SizedBox(height: 12),
                       _construirNotaEstadoModal(
                         icono: Icons.event_busy_rounded,
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: context.paleta.colorAdvertencia,
                         texto: 'No atiendes este día. Primero vuelve a habilitarlo para cambiar sus horarios.',
                       ),
                     ],
@@ -1216,7 +1217,7 @@ class _PantallaDisponibilidadProfesionalState
                       const SizedBox(height: 12),
                       _construirNotaEstadoModal(
                         icono: Icons.lock_outline_rounded,
-                        color: TemaPsicobloom.colorInformacion,
+                        color: context.paleta.colorInformacion,
                         texto: 'Horario reservado por una cita activa. No se puede editar, bloquear ni eliminar.',
                       ),
                       if (widget.alIrASolicitudes != null) ...<Widget>[
@@ -1237,7 +1238,7 @@ class _PantallaDisponibilidadProfesionalState
                       const SizedBox(height: 12),
                       _construirNotaEstadoModal(
                         icono: Icons.lock_outline_rounded,
-                        color: TemaPsicobloom.colorInformacion,
+                        color: context.paleta.colorInformacion,
                         texto: horarioActual.esDisponible && puedeCambiarBloqueo
                             ? 'Tiene historial de citas vinculadas (rechazadas o canceladas) y se conserva por trazabilidad. Puedes bloquearlo para retirarlo de la vista de pacientes.'
                             : 'Tiene historial de citas vinculado y se conserva por trazabilidad.',
@@ -1246,7 +1247,7 @@ class _PantallaDisponibilidadProfesionalState
                       const SizedBox(height: 12),
                       _construirNotaEstadoModal(
                         icono: Icons.history_rounded,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         texto: horarioActual.puedeEliminar
                             ? 'Horario pasado sin citas vinculadas. Puedes eliminarlo para mantener limpia tu agenda.'
                             : 'Horario pasado (solo lectura).',
@@ -1304,7 +1305,7 @@ class _PantallaDisponibilidadProfesionalState
                           'botonEliminarDetalleHorario_${horarioActual.idDisponibilidad}',
                         ),
                         style: TextButton.styleFrom(
-                          foregroundColor: TemaPsicobloom.colorError,
+                          foregroundColor: context.paleta.colorError,
                         ),
                         onPressed: deshabilitado
                             ? null
@@ -1367,7 +1368,7 @@ class _PantallaDisponibilidadProfesionalState
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -1392,7 +1393,7 @@ class _PantallaDisponibilidadProfesionalState
                           width: 40,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorBorde,
+                            color: context.paleta.colorBorde,
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -1400,18 +1401,18 @@ class _PantallaDisponibilidadProfesionalState
                       const SizedBox(height: 14),
                       Row(
                         children: <Widget>[
-                          const Icon(
+                          Icon(
                             Icons.event_busy_rounded,
-                            color: TemaPsicobloom.colorPrincipal,
+                            color: context.paleta.colorPrincipal,
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Marcar día no laborable',
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                               ),
                             ),
                           ),
@@ -1429,10 +1430,10 @@ class _PantallaDisponibilidadProfesionalState
                         HorarioDisponibilidad.formatearFechaCompletaDia(
                           fechaDia,
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
+                          color: context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1440,28 +1441,28 @@ class _PantallaDisponibilidadProfesionalState
                         key: Key('resumenImpactoDiaNoLaborable_$fechaIso'),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondo,
+                          color: context.paleta.colorFondo,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: TemaPsicobloom.colorBorde),
+                          border: Border.all(color: context.paleta.colorBorde),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Row(
                               children: <Widget>[
-                                const Icon(
+                                Icon(
                                   Icons.block_outlined,
                                   size: 17,
-                                  color: TemaPsicobloom.colorAdvertencia,
+                                  color: context.paleta.colorAdvertencia,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'Horarios libres por bloquear: $libresPorBloquear',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
-                                      color: TemaPsicobloom.colorTexto,
+                                      color: context.paleta.colorTexto,
                                     ),
                                   ),
                                 ),
@@ -1470,31 +1471,31 @@ class _PantallaDisponibilidadProfesionalState
                             const SizedBox(height: 6),
                             Row(
                               children: <Widget>[
-                                const Icon(
+                                Icon(
                                   Icons.event_note_outlined,
                                   size: 17,
-                                  color: TemaPsicobloom.colorInformacion,
+                                  color: context.paleta.colorInformacion,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'Citas activas (pendientes o confirmadas): $reservadosAfectados',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
-                                      color: TemaPsicobloom.colorTexto,
+                                      color: context.paleta.colorTexto,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'Las citas activas se conservan para gestionarlas en Solicitudes. '
                               'No se permitirán nuevas reservas ni horarios.',
                               style: TextStyle(
                                 fontSize: 12.5,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                                 height: 1.3,
                               ),
                             ),
@@ -1502,12 +1503,12 @@ class _PantallaDisponibilidadProfesionalState
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
+                      Text(
                         'Motivo (opcional)',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -1582,15 +1583,15 @@ class _PantallaDisponibilidadProfesionalState
       builder: (contextoDialogo) {
         return AlertDialog(
           key: const Key('dialogoConfirmarRetiroDiaNoLaborable'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Row(
+          title: Row(
             children: <Widget>[
               Icon(
                 Icons.event_available_rounded,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -1599,7 +1600,7 @@ class _PantallaDisponibilidadProfesionalState
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1609,9 +1610,9 @@ class _PantallaDisponibilidadProfesionalState
             '¿Retirar día no laborable del '
             '${HorarioDisponibilidad.formatearFechaCompletaDia(fechaDia)}?\n\n'
             'Los horarios bloqueados seguirán bloqueados hasta que los habilites.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
               height: 1.35,
             ),
           ),
@@ -1668,7 +1669,7 @@ class _PantallaDisponibilidadProfesionalState
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -1707,7 +1708,7 @@ class _PantallaDisponibilidadProfesionalState
                               width: 40,
                               height: 4,
                               decoration: BoxDecoration(
-                                color: TemaPsicobloom.colorBorde,
+                                color: context.paleta.colorBorde,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
@@ -1715,18 +1716,18 @@ class _PantallaDisponibilidadProfesionalState
                           const SizedBox(height: 14),
                           Row(
                             children: <Widget>[
-                              const Icon(
+                              Icon(
                                 Icons.repeat_rounded,
-                                color: TemaPsicobloom.colorPrincipal,
+                                color: context.paleta.colorPrincipal,
                               ),
                               const SizedBox(width: 8),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   'Repetir esta semana',
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
-                                    color: TemaPsicobloom.colorTexto,
+                                    color: context.paleta.colorTexto,
                                   ),
                                 ),
                               ),
@@ -1743,27 +1744,27 @@ class _PantallaDisponibilidadProfesionalState
                           Text(
                             'Semana origen: ${HorarioDisponibilidad.formatearRangoSemana(_lunesSemanaVisible)}',
                             key: const Key('textoSemanaOrigenRepeticion'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorPrincipalOscuro,
+                              color: context.paleta.colorPrincipalOscuro,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Repite tus horarios en las próximas semanas. No se copiarán las citas ni los horarios bloqueados.',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const Text(
+                          Text(
                             '¿Por cuántas semanas quieres repetir estos horarios?',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1810,11 +1811,11 @@ class _PantallaDisponibilidadProfesionalState
                             const SizedBox(height: 10),
                           ],
                           if (cargandoVistaPrevia)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: 20),
                               child: Center(
                                 child: CircularProgressIndicator(
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                 ),
                               ),
                             )
@@ -1865,12 +1866,12 @@ class _PantallaDisponibilidadProfesionalState
                                     }
                                   },
                             icon: _controlador.estaProcesandoAccion
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: TemaPsicobloom.colorSobrePrincipal,
+                                      color: context.paleta.colorSobrePrincipal,
                                     ),
                                   )
                                 : const Icon(
@@ -1913,15 +1914,15 @@ class _PantallaDisponibilidadProfesionalState
         key: const Key('contenedorVistaPreviaRepeticionVacia'),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondo,
+          color: context.paleta.colorFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
-        child: const Text(
+        child: Text(
           'No hay horarios futuros disponibles para copiar en esta semana.',
           style: TextStyle(
             fontSize: 13,
-            color: TemaPsicobloom.colorTextoSecundario,
+            color: context.paleta.colorTextoSecundario,
           ),
         ),
       );
@@ -1932,9 +1933,9 @@ class _PantallaDisponibilidadProfesionalState
       constraints: const BoxConstraints(maxHeight: 260),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondo,
+        color: context.paleta.colorFondo,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -1942,19 +1943,19 @@ class _PantallaDisponibilidadProfesionalState
           children: <Widget>[
             Text(
               'Horarios que se agregarán (${vistaPrevia.totalCrear}):',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: TemaPsicobloom.colorExito,
+                color: context.paleta.colorExito,
               ),
             ),
             const SizedBox(height: 6),
             if (vistaPrevia.itemsACrear.isEmpty)
-              const Text(
+              Text(
                 'Estos horarios ya están registrados. No hay horarios nuevos para agregar.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                 ),
               )
             else
@@ -1969,15 +1970,15 @@ class _PantallaDisponibilidadProfesionalState
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondoExito,
+                          color: context.paleta.colorFondoExito,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           '${HorarioDisponibilidad.formatearDiaCortoConNumero(item.fechaDestino)}: ${item.rangoHorarioCompacto}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorExito,
+                            color: context.paleta.colorExito,
                           ),
                         ),
                       );
@@ -1988,10 +1989,10 @@ class _PantallaDisponibilidadProfesionalState
               const SizedBox(height: 12),
               Text(
                 'Horarios que no se agregarán (${vistaPrevia.totalOmitidos}):',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorAdvertencia,
+                  color: context.paleta.colorAdvertencia,
                 ),
               ),
               const SizedBox(height: 6),
@@ -2005,18 +2006,18 @@ class _PantallaDisponibilidadProfesionalState
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.info_outline_rounded,
                         size: 15,
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: context.paleta.colorAdvertencia,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           '${HorarioDisponibilidad.formatearDiaCortoConNumero(item.fechaDestino)} (${item.rangoHorarioCompacto}): $motivoLimpio',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ),
@@ -2140,7 +2141,7 @@ class _PantallaDisponibilidadProfesionalState
     }
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(title: const Text('Mis horarios')),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
@@ -2174,12 +2175,12 @@ class _PantallaDisponibilidadProfesionalState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.05),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -2223,7 +2224,7 @@ class _PantallaDisponibilidadProfesionalState
               final indicadores = <IndicadorDiaCalendario>[
                 if (libres > 0)
                   IndicadorDiaCalendario(
-                    color: TemaPsicobloom.colorExito,
+                    color: context.paleta.colorExito,
                     etiquetaSemantica: libres == 1
                         ? '1 horario disponible'
                         : '$libres horarios disponibles',
@@ -2231,7 +2232,7 @@ class _PantallaDisponibilidadProfesionalState
                   ),
                 if (reservados > 0)
                   IndicadorDiaCalendario(
-                    color: TemaPsicobloom.colorInformacion,
+                    color: context.paleta.colorInformacion,
                     etiquetaSemantica: reservados == 1
                         ? '1 horario reservado'
                         : '$reservados horarios reservados',
@@ -2239,7 +2240,7 @@ class _PantallaDisponibilidadProfesionalState
                   ),
                 if (bloqueados > 0 && !esNoLab)
                   IndicadorDiaCalendario(
-                    color: TemaPsicobloom.colorAdvertencia,
+                    color: context.paleta.colorAdvertencia,
                     etiquetaSemantica: bloqueados == 1
                         ? '1 horario bloqueado'
                         : '$bloqueados horarios bloqueados',
@@ -2253,17 +2254,17 @@ class _PantallaDisponibilidadProfesionalState
                 destacado: libres > 0 && !esNoLab,
               );
             },
-            itemsLeyenda: const <ItemLeyendaCalendario>[
+            itemsLeyenda: <ItemLeyendaCalendario>[
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorExito,
+                color: context.paleta.colorExito,
                 etiqueta: 'Disponible',
               ),
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorInformacion,
+                color: context.paleta.colorInformacion,
                 etiqueta: 'Reservado',
               ),
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorAdvertencia,
+                color: context.paleta.colorAdvertencia,
                 etiqueta: 'Descanso / Pausado',
               ),
             ],
@@ -2284,21 +2285,21 @@ class _PantallaDisponibilidadProfesionalState
       key: const Key('barraAccionesArchivosAgenda'),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondo,
+        color: context.paleta.colorFondo,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: context.paleta.colorBorde.withValues(alpha: 0.8),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Row(
+          Row(
             children: <Widget>[
               Icon(
                 Icons.upload_file_rounded,
                 size: 16,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 6),
               Expanded(
@@ -2307,7 +2308,7 @@ class _PantallaDisponibilidadProfesionalState
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -2392,22 +2393,18 @@ class _PantallaDisponibilidadProfesionalState
           height: 46,
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.55),
+            color: context.paleta.colorLavanda.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+              color: context.paleta.colorBorde.withValues(alpha: 0.8),
             ),
           ),
-          child: Image.asset(
-            'assets/imagenes/ilustracion_agenda_horarios.png',
-            key: const Key('ilustracionEncabezadoAgenda'),
-            fit: BoxFit.contain,
-            semanticLabel: 'Ilustración de agenda de horarios',
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.calendar_month_rounded,
-              color: TemaPsicobloom.colorPrincipal,
-              size: 24,
-            ),
+          child: const IlustracionAdaptativaBloom(
+            key: Key('ilustracionEncabezadoAgenda'),
+            tipo: TipoIlustracionAdaptativa.agendaHorarios,
+            alto: 36,
+            ancho: 36,
+            etiquetaSemantica: 'Ilustración de agenda de horarios',
           ),
         ),
         const SizedBox(width: 10),
@@ -2415,13 +2412,13 @@ class _PantallaDisponibilidadProfesionalState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Text(
+              Text(
                 'Mis horarios',
                 key: Key('tituloMisHorariosAgenda'),
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                   letterSpacing: -0.3,
                 ),
               ),
@@ -2429,20 +2426,20 @@ class _PantallaDisponibilidadProfesionalState
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.public_rounded,
                     size: 13.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       'Ecuador (UTC-05:00)',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ),
@@ -2488,10 +2485,10 @@ class _PantallaDisponibilidadProfesionalState
       key: const Key('resumenSemanalAgenda'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondo,
+        color: context.paleta.colorFondo,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.75),
+          color: context.paleta.colorBorde.withValues(alpha: 0.75),
         ),
       ),
       child: Row(
@@ -2500,26 +2497,26 @@ class _PantallaDisponibilidadProfesionalState
             child: _construirItemMetricaSemanal(
               valor: disponibles,
               etiqueta: disponibles == 1 ? 'Disponible' : 'Disponibles',
-              colorTexto: TemaPsicobloom.colorExito,
-              colorPunto: TemaPsicobloom.colorExito,
+              colorTexto: context.paleta.colorExito,
+              colorPunto: context.paleta.colorExito,
             ),
           ),
-          Container(width: 1, height: 22, color: TemaPsicobloom.colorBorde),
+          Container(width: 1, height: 22, color: context.paleta.colorBorde),
           Expanded(
             child: _construirItemMetricaSemanal(
               valor: reservados,
               etiqueta: reservados == 1 ? 'Reservado' : 'Reservados',
-              colorTexto: TemaPsicobloom.colorInformacion,
-              colorPunto: TemaPsicobloom.colorInformacion,
+              colorTexto: context.paleta.colorInformacion,
+              colorPunto: context.paleta.colorInformacion,
             ),
           ),
-          Container(width: 1, height: 22, color: TemaPsicobloom.colorBorde),
+          Container(width: 1, height: 22, color: context.paleta.colorBorde),
           Expanded(
             child: _construirItemMetricaSemanal(
               valor: bloqueadosONoLab,
               etiqueta: 'Pausados',
-              colorTexto: TemaPsicobloom.colorAdvertencia,
-              colorPunto: TemaPsicobloom.colorAdvertencia,
+              colorTexto: context.paleta.colorAdvertencia,
+              colorPunto: context.paleta.colorAdvertencia,
             ),
           ),
         ],
@@ -2570,10 +2567,10 @@ class _PantallaDisponibilidadProfesionalState
             child: Text(
               etiqueta,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ),
@@ -2587,18 +2584,18 @@ class _PantallaDisponibilidadProfesionalState
       key: const Key('avisoDisponibilidadProfesionalPendiente'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondoAdvertencia,
+        color: context.paleta.colorFondoAdvertencia,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.35),
+          color: context.paleta.colorAdvertencia.withValues(alpha: 0.35),
         ),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
             Icons.info_outline,
-            color: TemaPsicobloom.colorAdvertencia,
+            color: context.paleta.colorAdvertencia,
             size: 20,
           ),
           SizedBox(width: 10),
@@ -2607,7 +2604,7 @@ class _PantallaDisponibilidadProfesionalState
               'Tu perfil está pendiente de aprobación. Tus horarios serán visibles para pacientes cuando sea aprobado.',
               style: TextStyle(
                 fontSize: 13,
-                color: TemaPsicobloom.colorAdvertencia,
+                color: context.paleta.colorAdvertencia,
                 fontWeight: FontWeight.w500,
                 height: 1.3,
               ),
@@ -2691,7 +2688,7 @@ class _PantallaDisponibilidadProfesionalState
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorBorde,
+              color: context.paleta.colorBorde,
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -2703,7 +2700,7 @@ class _PantallaDisponibilidadProfesionalState
               estaEditando
                   ? Icons.edit_calendar_outlined
                   : Icons.add_alarm_outlined,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -2711,10 +2708,10 @@ class _PantallaDisponibilidadProfesionalState
                 estaEditando
                     ? 'Editar horario'
                     : 'Agregar horarios al $nombreDiaMinuscula',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ),
@@ -2742,12 +2739,12 @@ class _PantallaDisponibilidadProfesionalState
           ),
           const SizedBox(height: 12),
         ],
-        const Text(
+        Text(
           'Fecha (AAAA-MM-DD)',
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
         const SizedBox(height: 6),
@@ -2776,12 +2773,12 @@ class _PantallaDisponibilidadProfesionalState
         ),
         const SizedBox(height: 12),
         if (!estaEditando) ...<Widget>[
-          const Text(
+          Text(
             'Bloques rápidos sugeridos',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 6),
@@ -2824,12 +2821,12 @@ class _PantallaDisponibilidadProfesionalState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Text(
+                  Text(
                     'Desde:',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -2864,12 +2861,12 @@ class _PantallaDisponibilidadProfesionalState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Text(
+                  Text(
                     'Hasta:',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -2911,12 +2908,12 @@ class _PantallaDisponibilidadProfesionalState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Cada cita (min):',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -2974,12 +2971,12 @@ class _PantallaDisponibilidadProfesionalState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Descanso (min):',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -3039,19 +3036,19 @@ class _PantallaDisponibilidadProfesionalState
             key: const Key('switchIntervaloUnicoLibre'),
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text(
+            title: Text(
               'Intervalo único (duración libre)',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
-            subtitle: const Text(
+            subtitle: Text(
               'Un solo bloque con el rango Desde–Hasta.',
               style: TextStyle(
                 fontSize: 11.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
             value: _usarIntervaloUnicoLibre,
@@ -3066,12 +3063,12 @@ class _PantallaDisponibilidadProfesionalState
           ),
           if (!_usarIntervaloUnicoLibre) ...<Widget>[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Se crearán estos intervalos:',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 8),
@@ -3079,24 +3076,24 @@ class _PantallaDisponibilidadProfesionalState
               key: const Key('vistaPreviaIntervalosJornada'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
               child: intervalosPrevisualizados.isEmpty
-                  ? const Text(
+                  ? Text(
                       'Elige las horas y una duración mayor a 0 minutos para ver los horarios.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     )
                   : intervalosVisibles.isEmpty
-                  ? const Text(
+                  ? Text(
                       'Quitaste todos los intervalos de la vista previa. Ajusta las horas o la duración para generar nuevos horarios.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     )
                   : Wrap(
@@ -3108,13 +3105,13 @@ class _PantallaDisponibilidadProfesionalState
                               intervalo,
                             );
                             final colorFondo = intervalo.enConflicto
-                                ? TemaPsicobloom.colorFondoError
-                                : TemaPsicobloom.colorLavanda.withValues(
+                                ? context.paleta.colorFondoError
+                                : context.paleta.colorLavanda.withValues(
                                     alpha: 0.55,
                                   );
                             final colorTexto = intervalo.enConflicto
-                                ? TemaPsicobloom.colorError
-                                : TemaPsicobloom.colorPrincipalOscuro;
+                                ? context.paleta.colorError
+                                : context.paleta.colorPrincipalOscuro;
                             return Container(
                               key: Key(
                                 'chipIntervaloPrevio_${intervalo.horaInicio}_${intervalo.horaFin}',
@@ -3128,10 +3125,10 @@ class _PantallaDisponibilidadProfesionalState
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
                                   if (intervalo.enConflicto) ...<Widget>[
-                                    const Icon(
+                                    Icon(
                                       Icons.warning_amber_rounded,
                                       size: 14,
-                                      color: TemaPsicobloom.colorError,
+                                      color: context.paleta.colorError,
                                     ),
                                     const SizedBox(width: 4),
                                   ],
@@ -3186,7 +3183,7 @@ class _PantallaDisponibilidadProfesionalState
             !_quedanHorasDisponiblesHoy()) ...<Widget>[
           _construirNotaEstadoModal(
             icono: Icons.schedule_rounded,
-            color: TemaPsicobloom.colorAdvertencia,
+            color: context.paleta.colorAdvertencia,
             texto: _mensajeSinHorasHoy,
           ),
           const SizedBox(height: 12),
@@ -3205,12 +3202,12 @@ class _PantallaDisponibilidadProfesionalState
                   alActualizarModal: alActualizarModal,
                 ),
           icon: _controlador.estaProcesandoAccion
-              ? const SizedBox(
+              ? SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TemaPsicobloom.colorSobrePrincipal,
+                    color: context.paleta.colorSobrePrincipal,
                   ),
                 )
               : Icon(estaEditando ? Icons.save_outlined : Icons.add_outlined),
@@ -3242,12 +3239,12 @@ class _PantallaDisponibilidadProfesionalState
           ),
         ),
         if (!estaEditando)
-          const Text(
+          Text(
             'Puedes añadir varios horarios de una vez',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
       ],
@@ -3260,11 +3257,11 @@ class _PantallaDisponibilidadProfesionalState
     required bool esError,
   }) {
     final colorFondo = esError
-        ? TemaPsicobloom.colorFondoError
-        : TemaPsicobloom.colorFondoExito;
+        ? context.paleta.colorFondoError
+        : context.paleta.colorFondoExito;
     final colorTexto = esError
-        ? TemaPsicobloom.colorError
-        : TemaPsicobloom.colorExito;
+        ? context.paleta.colorError
+        : context.paleta.colorExito;
     final icono = esError ? Icons.error_outline : Icons.check_circle_outline;
 
     return Container(
@@ -3297,16 +3294,16 @@ class _PantallaDisponibilidadProfesionalState
 
   Widget _construirSeccionSemanalHorarios() {
     if (_controlador.estaCargando && !_controlador.tieneHorarios) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 36),
         child: Center(
           child: Column(
             children: <Widget>[
-              CircularProgressIndicator(color: TemaPsicobloom.colorPrincipal),
+              CircularProgressIndicator(color: context.paleta.colorPrincipal),
               SizedBox(height: 12),
               Text(
                 'Cargando tus horarios de disponibilidad...',
-                style: TextStyle(color: TemaPsicobloom.colorTextoSecundario),
+                style: TextStyle(color: context.paleta.colorTextoSecundario),
               ),
             ],
           ),
@@ -3319,25 +3316,22 @@ class _PantallaDisponibilidadProfesionalState
         key: const Key('estadoErrorCargaHorarios'),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
         child: Column(
           children: <Widget>[
-            const Icon(
+            Icon(
               Icons.cloud_off_outlined,
               size: 40,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
             ),
             const SizedBox(height: 10),
             Text(
               _controlador.mensajeError!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                color: TemaPsicobloom.colorTexto,
-              ),
+              style: TextStyle(fontSize: 14, color: context.paleta.colorTexto),
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
@@ -3416,23 +3410,17 @@ class _PantallaDisponibilidadProfesionalState
                   : const Key('bannerMesSinHorariosAgenda'),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
+                color: context.paleta.colorSuperficie,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
               child: Column(
                 children: <Widget>[
-                  Image.asset(
-                    'assets/imagenes/ilustracion_agenda_horarios.png',
-                    key: const Key('ilustracionEstadoAgendaHorarios'),
-                    height: 120,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Ilustración de planificación mensual',
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.edit_calendar_rounded,
-                      size: 48,
-                      color: TemaPsicobloom.colorPrincipal,
-                    ),
+                  const IlustracionAdaptativaBloom(
+                    key: Key('ilustracionEstadoAgendaHorarios'),
+                    tipo: TipoIlustracionAdaptativa.agendaHorarios,
+                    alto: 120,
+                    etiquetaSemantica: 'Ilustración de planificación mensual',
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -3440,19 +3428,19 @@ class _PantallaDisponibilidadProfesionalState
                         ? 'Organiza tus primeros horarios'
                         : 'Aún no tienes turnos en ${CalendarioMensualBloom.formatearTituloMesAnio(_mesVisible)}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w800,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
+                      color: context.paleta.colorPrincipalOscuro,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Toca cualquier fecha del calendario mensual, pulsa "+ Nuevo horario" o importa tus archivos CSV/Excel.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                       height: 1.35,
                     ),
                   ),
@@ -3467,10 +3455,10 @@ class _PantallaDisponibilidadProfesionalState
                 _mostrarTodosLosDiasDelMes
                     ? 'Todos los días hábiles del mes'
                     : 'Otros días configurados en ${CalendarioMensualBloom.formatearTituloMesAnio(_mesVisible)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ),
@@ -3532,12 +3520,12 @@ class _PantallaDisponibilidadProfesionalState
       key: clave,
       visualDensity: VisualDensity.compact,
       backgroundColor: activo
-          ? TemaPsicobloom.colorLavanda
-          : TemaPsicobloom.colorFondo,
+          ? context.paleta.colorLavanda
+          : context.paleta.colorFondo,
       side: BorderSide(
         color: activo
-            ? TemaPsicobloom.colorPrincipal
-            : TemaPsicobloom.colorBorde,
+            ? context.paleta.colorPrincipal
+            : context.paleta.colorBorde,
       ),
       label: Text(
         etiqueta,
@@ -3545,8 +3533,8 @@ class _PantallaDisponibilidadProfesionalState
           fontSize: 12,
           fontWeight: activo ? FontWeight.w700 : FontWeight.w600,
           color: activo
-              ? TemaPsicobloom.colorPrincipalOscuro
-              : TemaPsicobloom.colorTexto,
+              ? context.paleta.colorPrincipalOscuro
+              : context.paleta.colorTexto,
         ),
       ),
       onPressed: deshabilitado
@@ -3624,24 +3612,24 @@ class _PantallaDisponibilidadProfesionalState
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: esNoLaborable
-            ? TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.42)
-            : TemaPsicobloom.colorSuperficie,
+            ? context.paleta.colorFondoAdvertencia.withValues(alpha: 0.42)
+            : context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: esHoy
-              ? TemaPsicobloom.colorPrincipal
+              ? context.paleta.colorPrincipal
               : (esNoLaborable
-                    ? TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.5)
+                    ? context.paleta.colorAdvertencia.withValues(alpha: 0.5)
                     : (estaEnfocado
-                          ? TemaPsicobloom.colorPrincipal.withValues(
+                          ? context.paleta.colorPrincipal.withValues(
                               alpha: 0.55,
                             )
-                          : TemaPsicobloom.colorBorde)),
+                          : context.paleta.colorBorde)),
           width: esHoy ? 1.5 : (estaEnfocado ? 1.3 : 1.0),
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.025),
+            color: context.paleta.colorTexto.withValues(alpha: 0.025),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -3672,10 +3660,10 @@ class _PantallaDisponibilidadProfesionalState
                               child: Text(
                                 tituloDiaCorto,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorPrincipalOscuro,
+                                  color: context.paleta.colorPrincipalOscuro,
                                 ),
                               ),
                             ),
@@ -3687,15 +3675,15 @@ class _PantallaDisponibilidadProfesionalState
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'Hoy',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
-                                    color: TemaPsicobloom.colorSobrePrincipal,
+                                    color: context.paleta.colorSobrePrincipal,
                                   ),
                                 ),
                               ),
@@ -3708,10 +3696,10 @@ class _PantallaDisponibilidadProfesionalState
                             esNoLaborable: esNoLaborable,
                             horariosDelDia: horariosDelDia,
                           ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -3738,15 +3726,15 @@ class _PantallaDisponibilidadProfesionalState
                       ),
                       decoration: BoxDecoration(
                         color: esNoLaborable
-                            ? TemaPsicobloom.colorFondoAdvertencia
-                            : TemaPsicobloom.colorFondo,
+                            ? context.paleta.colorFondoAdvertencia
+                            : context.paleta.colorFondo,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: esNoLaborable
-                              ? TemaPsicobloom.colorAdvertencia.withValues(
+                              ? context.paleta.colorAdvertencia.withValues(
                                   alpha: 0.45,
                                 )
-                              : TemaPsicobloom.colorBorde,
+                              : context.paleta.colorBorde,
                         ),
                       ),
                       child: Row(
@@ -3758,8 +3746,8 @@ class _PantallaDisponibilidadProfesionalState
                                 : Icons.free_breakfast_outlined,
                             size: 15,
                             color: esNoLaborable
-                                ? TemaPsicobloom.colorAdvertencia
-                                : TemaPsicobloom.colorTextoSecundario,
+                                ? context.paleta.colorAdvertencia
+                                : context.paleta.colorTextoSecundario,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -3768,8 +3756,8 @@ class _PantallaDisponibilidadProfesionalState
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: esNoLaborable
-                                  ? TemaPsicobloom.colorAdvertencia
-                                  : TemaPsicobloom.colorTextoSecundario,
+                                  ? context.paleta.colorAdvertencia
+                                  : context.paleta.colorTextoSecundario,
                             ),
                           ),
                         ],
@@ -3789,12 +3777,12 @@ class _PantallaDisponibilidadProfesionalState
                   minimumSize: const Size(38, 38),
                   padding: EdgeInsets.zero,
                   backgroundColor: bloquearBotonAgregar
-                      ? TemaPsicobloom.colorFondo
-                      : TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
+                      ? context.paleta.colorFondo
+                      : context.paleta.colorLavanda.withValues(alpha: 0.65),
                   side: BorderSide(
                     color: (esNoLaborable || sinHorasDisponiblesHoy)
-                        ? TemaPsicobloom.colorBorde
-                        : TemaPsicobloom.colorPrincipal,
+                        ? context.paleta.colorBorde
+                        : context.paleta.colorPrincipal,
                     width: 1.2,
                   ),
                   shape: const CircleBorder(),
@@ -3808,19 +3796,19 @@ class _PantallaDisponibilidadProfesionalState
                   Icons.add_rounded,
                   size: 20,
                   color: (esNoLaborable || sinHorasDisponiblesHoy)
-                      ? TemaPsicobloom.colorTextoSecundario
-                      : TemaPsicobloom.colorPrincipalOscuro,
+                      ? context.paleta.colorTextoSecundario
+                      : context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ],
           ),
           if (sinHorasDisponiblesHoy && !esNoLaborable) ...<Widget>[
             const SizedBox(height: 6),
-            const Text(
+            Text(
               _mensajeSinHorasHoy,
               style: TextStyle(
                 fontSize: 12,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -3834,10 +3822,10 @@ class _PantallaDisponibilidadProfesionalState
               ),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoAdvertencia,
+                color: context.paleta.colorFondoAdvertencia,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.4),
+                  color: context.paleta.colorAdvertencia.withValues(alpha: 0.4),
                 ),
               ),
               child: Wrap(
@@ -3849,10 +3837,10 @@ class _PantallaDisponibilidadProfesionalState
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      const Icon(
+                      Icon(
                         Icons.event_busy_rounded,
                         size: 15,
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: context.paleta.colorAdvertencia,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -3862,10 +3850,10 @@ class _PantallaDisponibilidadProfesionalState
                               : (diaNoLaborable.motivo.isNotEmpty
                                     ? 'Día no laborable · ${diaNoLaborable.motivo}'
                                     : 'Día no laborable'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: TemaPsicobloom.colorAdvertencia,
+                            color: context.paleta.colorAdvertencia,
                           ),
                         ),
                       ),
@@ -3921,18 +3909,18 @@ class _PantallaDisponibilidadProfesionalState
           const SizedBox(height: 10),
           if (horariosDelDia.isEmpty)
             bloquearBotonAgregar
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.symmetric(vertical: 2),
                     child: Text(
                       'Sin horarios',
                       style: TextStyle(
                         fontSize: 13,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   )
                 : Material(
-                    color: TemaPsicobloom.colorFondo,
+                    color: context.paleta.colorFondo,
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       key: Key('areaVaciaAgregarDia_$fechaIso'),
@@ -3948,17 +3936,17 @@ class _PantallaDisponibilidadProfesionalState
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: TemaPsicobloom.colorBorde.withValues(
+                            color: context.paleta.colorBorde.withValues(
                               alpha: 0.85,
                             ),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: <Widget>[
                             Icon(
                               Icons.more_time_rounded,
                               size: 16,
-                              color: TemaPsicobloom.colorPrincipal,
+                              color: context.paleta.colorPrincipal,
                             ),
                             SizedBox(width: 8),
                             Expanded(
@@ -3966,7 +3954,7 @@ class _PantallaDisponibilidadProfesionalState
                                 'Sin horarios',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                 ),
                               ),
                             ),
@@ -3975,7 +3963,7 @@ class _PantallaDisponibilidadProfesionalState
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                color: TemaPsicobloom.colorPrincipal,
+                                color: context.paleta.colorPrincipal,
                               ),
                             ),
                           ],
@@ -3998,7 +3986,7 @@ class _PantallaDisponibilidadProfesionalState
                 child: TextButton.icon(
                   key: Key('botonLimpiarHorariosDia_$fechaIso'),
                   style: TextButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorError,
+                    foregroundColor: context.paleta.colorError,
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -4033,19 +4021,19 @@ class _PantallaDisponibilidadProfesionalState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Row(
+          Row(
             children: <Widget>[
               Icon(
                 Icons.repeat_rounded,
                 size: 19,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -4054,18 +4042,18 @@ class _PantallaDisponibilidadProfesionalState
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Duplica los horarios disponibles de esta semana hacia las próximas semanas (elige entre 1 y 4 semanas al continuar).',
             style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.3,
             ),
           ),
@@ -4074,8 +4062,8 @@ class _PantallaDisponibilidadProfesionalState
             key: const Key('botonRepetirEstaSemana'),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              side: const BorderSide(
-                color: TemaPsicobloom.colorPrincipal,
+              side: BorderSide(
+                color: context.paleta.colorPrincipal,
                 width: 1.4,
               ),
               shape: RoundedRectangleBorder(
@@ -4098,22 +4086,22 @@ class _PantallaDisponibilidadProfesionalState
     HorarioDisponibilidad horario,
   ) {
     if (horario.esReservada) {
-      return const _EstiloVisualEstadoHorario(
-        colorFondo: TemaPsicobloom.colorFondoInformacion,
-        colorTexto: TemaPsicobloom.colorInformacion,
+      return _EstiloVisualEstadoHorario(
+        colorFondo: context.paleta.colorFondoInformacion,
+        colorTexto: context.paleta.colorInformacion,
         icono: Icons.lock_clock_outlined,
       );
     }
     if (horario.esBloqueada) {
-      return const _EstiloVisualEstadoHorario(
-        colorFondo: TemaPsicobloom.colorFondoAdvertencia,
-        colorTexto: TemaPsicobloom.colorAdvertencia,
+      return _EstiloVisualEstadoHorario(
+        colorFondo: context.paleta.colorFondoAdvertencia,
+        colorTexto: context.paleta.colorAdvertencia,
         icono: Icons.block_outlined,
       );
     }
-    return const _EstiloVisualEstadoHorario(
-      colorFondo: TemaPsicobloom.colorFondoExito,
-      colorTexto: TemaPsicobloom.colorExito,
+    return _EstiloVisualEstadoHorario(
+      colorFondo: context.paleta.colorFondoExito,
+      colorTexto: context.paleta.colorExito,
       icono: Icons.check_circle_outline_rounded,
     );
   }
@@ -4154,10 +4142,10 @@ class _PantallaDisponibilidadProfesionalState
     final deshabilitado = _controlador.estaProcesandoAccion;
     final estiloEstado = _obtenerEstiloEstado(horario);
     final Color colorFondoChip = horario.esReservada
-        ? TemaPsicobloom.colorFondoInformacion.withValues(alpha: 0.55)
+        ? context.paleta.colorFondoInformacion.withValues(alpha: 0.55)
         : (horario.esBloqueada
-              ? TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.45)
-              : TemaPsicobloom.colorFondo);
+              ? context.paleta.colorFondoAdvertencia.withValues(alpha: 0.45)
+              : context.paleta.colorFondo);
 
     return Container(
       decoration: BoxDecoration(
@@ -4192,10 +4180,10 @@ class _PantallaDisponibilidadProfesionalState
                         key: Key(
                           'textoRangoCompacto_${horario.idDisponibilidad}',
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -4211,7 +4199,7 @@ class _PantallaDisponibilidadProfesionalState
               ),
             ),
           ),
-          Container(width: 1, height: 22, color: TemaPsicobloom.colorBorde),
+          Container(width: 1, height: 22, color: context.paleta.colorBorde),
           if (horario.puedeEliminar)
             Semantics(
               button: true,
@@ -4229,13 +4217,13 @@ class _PantallaDisponibilidadProfesionalState
                   onTap: (deshabilitado || _eliminacionEnCurso)
                       ? null
                       : () => _confirmarYEliminarHorario(horario),
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 36,
                     height: 36,
                     child: Icon(
                       Icons.close_rounded,
                       size: 17,
-                      color: TemaPsicobloom.colorError,
+                      color: context.paleta.colorError,
                     ),
                   ),
                 ),
@@ -4251,7 +4239,7 @@ class _PantallaDisponibilidadProfesionalState
                   Icons.lock_outline_rounded,
                   key: Key('iconoCandadoHorario_${horario.idDisponibilidad}'),
                   size: 16,
-                  color: TemaPsicobloom.colorInformacion,
+                  color: context.paleta.colorInformacion,
                 ),
               ),
             ),

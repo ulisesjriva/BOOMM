@@ -26,19 +26,19 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
       key: const Key('tarjetaInfoEconomicaProfesional'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.payments_outlined,
                 size: 19,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Text(
@@ -46,13 +46,13 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _construirContenido(),
+          _construirContenido(context),
           if (mostrarAvisoResumenSolicitud &&
               controlador.info != null &&
               controlador.info!.exigeAdelanto) ...[
@@ -61,15 +61,15 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
               key: const Key('avisoCondicionesAdelantoSolicitud'),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
-              child: const Text(
+              child: Text(
                 'Al enviar esta solicitud con adelanto, si el profesional acepta podrás ver su QR privado y tendrás hasta exactamente 24 horas antes de la cita para transferir y adjuntar el comprobante. El profesional dispone de 12 horas para verificar el ingreso.',
                 style: TextStyle(
                   fontSize: 12,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                   height: 1.3,
                 ),
               ),
@@ -80,9 +80,9 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirContenido() {
+  Widget _construirContenido(BuildContext context) {
     if (controlador.estaCargando) {
-      return const Row(
+      return Row(
         key: Key('estadoCargandoInfoEconomica'),
         children: [
           SizedBox(
@@ -90,7 +90,7 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
             height: 16,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
           ),
           SizedBox(width: 10),
@@ -99,7 +99,7 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
               'Consultando información económica...',
               style: TextStyle(
                 fontSize: 13,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ),
@@ -114,9 +114,9 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
         children: [
           Text(
             controlador.mensajeError!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
               fontWeight: FontWeight.w500,
               height: 1.3,
             ),
@@ -138,24 +138,24 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
 
     final info = controlador.info;
     if (info == null || !info.profesionalVisible) {
-      return const Text(
+      return Text(
         'Información económica no disponible para este profesional.',
         key: Key('estadoNoDisponibleInfoEconomica'),
         style: TextStyle(
           fontSize: 13,
-          color: TemaPsicobloom.colorTextoSecundario,
+          color: context.paleta.colorTextoSecundario,
         ),
       );
     }
 
     if (!info.tienePrecioConfigurado) {
-      return const Text(
+      return Text(
         'Precio por confirmar con el profesional',
         key: Key('estadoSinPrecioInfoEconomica'),
         style: TextStyle(
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
-          color: TemaPsicobloom.colorTextoSecundario,
+          color: context.paleta.colorTextoSecundario,
         ),
       );
     }
@@ -166,16 +166,17 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _construirLineaImporte(
+            context,
             'Valor de consulta: ${info.textoPrecioConsulta}',
             destacado: true,
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Este profesional no requiere adelanto',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorSecundario,
+              color: context.paleta.colorSecundario,
             ),
           ),
         ],
@@ -187,24 +188,28 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _construirLineaImporte(
+          context,
           'Valor de consulta: ${info.textoPrecioConsulta}',
           destacado: true,
         ),
         const SizedBox(height: 4),
         _construirLineaImporte(
+          context,
           'Adelanto: ${info.textoMontoAdelanto}',
-          color: TemaPsicobloom.colorPrincipalOscuro,
+          color: context.paleta.colorPrincipalOscuro,
         ),
         const SizedBox(height: 4),
         _construirLineaImporte(
+          context,
           'Saldo después del adelanto: ${info.textoSaldoDespuesAdelanto}',
-          color: TemaPsicobloom.colorTextoSecundario,
+          color: context.paleta.colorTextoSecundario,
         ),
       ],
     );
   }
 
   Widget _construirLineaImporte(
+    BuildContext context,
     String texto, {
     bool destacado = false,
     Color? color,
@@ -214,7 +219,7 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
       style: TextStyle(
         fontSize: destacado ? 14 : 13.5,
         fontWeight: destacado ? FontWeight.bold : FontWeight.w600,
-        color: color ?? TemaPsicobloom.colorTexto,
+        color: color ?? context.paleta.colorTexto,
       ),
     );
   }

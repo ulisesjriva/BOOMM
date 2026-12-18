@@ -539,28 +539,28 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_month_rounded,
                 size: 18,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Calendario mensual',
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -596,7 +596,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   _mostrarCalendarioMensual
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ],
@@ -675,7 +675,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   indicadores: <IndicadorDiaCalendario>[
                     if (proximas > 0)
                       IndicadorDiaCalendario(
-                        color: TemaPsicobloom.colorExito,
+                        color: context.paleta.colorExito,
                         etiquetaSemantica: proximas == 1
                             ? '1 cita próxima'
                             : '$proximas citas próximas',
@@ -683,7 +683,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ),
                     if (pendientes > 0)
                       IndicadorDiaCalendario(
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: context.paleta.colorAdvertencia,
                         etiquetaSemantica: pendientes == 1
                             ? '1 solicitud pendiente'
                             : '$pendientes solicitudes pendientes',
@@ -691,7 +691,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ),
                     if (historial > 0)
                       IndicadorDiaCalendario(
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         etiquetaSemantica: historial == 1
                             ? '1 registro en historial'
                             : '$historial registros en historial',
@@ -700,17 +700,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   ],
                 );
               },
-              itemsLeyenda: const <ItemLeyendaCalendario>[
+              itemsLeyenda: <ItemLeyendaCalendario>[
                 ItemLeyendaCalendario(
-                  color: TemaPsicobloom.colorExito,
+                  color: context.paleta.colorExito,
                   etiqueta: 'Próximas',
                 ),
                 ItemLeyendaCalendario(
-                  color: TemaPsicobloom.colorAdvertencia,
+                  color: context.paleta.colorAdvertencia,
                   etiqueta: 'Pendientes',
                 ),
                 ItemLeyendaCalendario(
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                   etiqueta: 'Historial',
                 ),
               ],
@@ -730,9 +730,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       key: const Key('selectorSeccionesMisCitas'),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.72),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Row(
         children: [
@@ -785,13 +785,13 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
               decoration: BoxDecoration(
                 color: seleccionada
-                    ? TemaPsicobloom.colorPrincipal
+                    ? context.paleta.colorPrincipal
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: seleccionada
                     ? [
                         BoxShadow(
-                          color: TemaPsicobloom.colorPrincipal.withValues(
+                          color: context.paleta.colorPrincipal.withValues(
                             alpha: 0.2,
                           ),
                           blurRadius: 8,
@@ -812,8 +812,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                         : Icons.history_rounded,
                     size: 14,
                     color: seleccionada
-                        ? TemaPsicobloom.colorSobrePrincipal
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? context.paleta.colorSobrePrincipal
+                        : context.paleta.colorTextoSecundario,
                   ),
                   const SizedBox(width: 4),
                   Flexible(
@@ -827,8 +827,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             ? FontWeight.w700
                             : FontWeight.w600,
                         color: seleccionada
-                            ? TemaPsicobloom.colorSobrePrincipal
-                            : TemaPsicobloom.colorTextoSecundario,
+                            ? context.paleta.colorSobrePrincipal
+                            : context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ),
@@ -842,7 +842,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       decoration: BoxDecoration(
                         color: seleccionada
                             ? Colors.white.withValues(alpha: 0.22)
-                            : TemaPsicobloom.colorSuperficie,
+                            : context.paleta.colorSuperficie,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -851,8 +851,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: seleccionada
-                              ? TemaPsicobloom.colorSobrePrincipal
-                              : TemaPsicobloom.colorPrincipalOscuro,
+                              ? context.paleta.colorSobrePrincipal
+                              : context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                     ),
@@ -868,11 +868,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
 
   Widget _construirContenidoPrincipal() {
     if (_controlador.estaCargandoCitasPropias) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 42),
         child: Center(
           child: CircularProgressIndicator(
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
         ),
       );
@@ -883,25 +883,25 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         key: const Key('estadoErrorMisCitasPaciente'),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondoError,
+          color: context.paleta.colorFondoError,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+            color: context.paleta.colorError.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
               size: 28,
             ),
             const SizedBox(height: 10),
             Text(
               _controlador.mensajeErrorCitasPropias!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
+              style: TextStyle(
+                color: context.paleta.colorError,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -933,9 +933,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           key: const Key('estadoSinCitasFechaSeleccionadaPaciente'),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorSuperficie,
+            color: context.paleta.colorSuperficie,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: TemaPsicobloom.colorBorde),
+            border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Column(
             children: [
@@ -944,10 +944,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   'assets/imagenes/ilustracion_paciente_proximas_vacio.png',
                   height: 118,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.event_available_outlined,
                     size: 40,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                 ),
               ),
@@ -955,19 +955,19 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               Text(
                 'No tienes citas el ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Elige otra fecha en el calendario o revisa todas tus reservas.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                 ),
               ),
               const SizedBox(height: 12),
@@ -998,10 +998,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 'Mostrando citas del ${HorarioDisponibilidad.formatearFechaCompletaDia(_fechaFiltroCalendario!)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ),
@@ -1026,8 +1026,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                     horizontal: 18,
                     vertical: 10,
                   ),
-                  side: const BorderSide(
-                    color: TemaPsicobloom.colorBorde,
+                  side: BorderSide(
+                    color: context.paleta.colorBorde,
                     width: 1.2,
                   ),
                   shape: RoundedRectangleBorder(
@@ -1092,9 +1092,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       key: claveEstado,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         children: [
@@ -1107,14 +1107,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               errorBuilder: (_, _, _) => Container(
                 width: 60,
                 height: 60,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
+                decoration: BoxDecoration(
+                  color: context.paleta.colorLavanda,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.spa_outlined,
                   size: 30,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
             ),
@@ -1125,10 +1125,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             child: Text(
               mensaje,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17.5,
                 fontWeight: FontWeight.w800,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
           ),
@@ -1136,9 +1136,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           Text(
             descripcion,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.38,
             ),
           ),
@@ -1156,8 +1156,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               );
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorPrincipal,
-              foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+              backgroundColor: context.paleta.colorPrincipal,
+              foregroundColor: context.paleta.colorSobrePrincipal,
               minimumSize: const Size(200, 48),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -1190,20 +1190,20 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     final Color colorTextoEstado;
     final IconData iconoEstado;
     if (esVencida) {
-      colorFondoEstado = const Color(0xFFF1EEF7);
-      colorTextoEstado = TemaPsicobloom.colorTextoSecundario;
+      colorFondoEstado = context.paleta.colorSuperficieElevada;
+      colorTextoEstado = context.paleta.colorTextoSecundario;
       iconoEstado = Icons.event_busy_rounded;
     } else if (cita.esPendiente) {
-      colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
-      colorTextoEstado = TemaPsicobloom.colorAdvertencia;
+      colorFondoEstado = context.paleta.colorFondoAdvertencia;
+      colorTextoEstado = context.paleta.colorAdvertencia;
       iconoEstado = Icons.hourglass_top_rounded;
     } else if (cita.esConfirmada) {
-      colorFondoEstado = TemaPsicobloom.colorFondoExito;
-      colorTextoEstado = TemaPsicobloom.colorExito;
+      colorFondoEstado = context.paleta.colorFondoExito;
+      colorTextoEstado = context.paleta.colorExito;
       iconoEstado = Icons.check_circle_outline_rounded;
     } else {
-      colorFondoEstado = TemaPsicobloom.colorFondoError;
-      colorTextoEstado = TemaPsicobloom.colorError;
+      colorFondoEstado = context.paleta.colorFondoError;
+      colorTextoEstado = context.paleta.colorError;
       iconoEstado = Icons.cancel_outlined;
     }
 
@@ -1220,17 +1220,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       key: Key('tarjetaCitaPaciente_${cita.idCita}'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: estaEnCurso
-              ? TemaPsicobloom.colorSecundario.withValues(alpha: 0.45)
-              : TemaPsicobloom.colorBorde,
+              ? context.paleta.colorSecundario.withValues(alpha: 0.45)
+              : context.paleta.colorBorde,
           width: estaEnCurso ? 1.3 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.04),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -1256,19 +1256,19 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   children: [
                     Text(
                       cita.nombreProfesional,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       cita.especialidadProfesional,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   ],
@@ -1316,16 +1316,16 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorMenta,
+                        color: context.paleta.colorMenta,
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.circle,
                             size: 7,
-                            color: TemaPsicobloom.colorSecundario,
+                            color: context.paleta.colorSecundario,
                           ),
                           SizedBox(width: 4),
                           Text(
@@ -1333,7 +1333,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: TemaPsicobloom.colorSecundario,
+                              color: context.paleta.colorSecundario,
                             ),
                           ),
                         ],
@@ -1349,10 +1349,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondo,
+              color: context.paleta.colorFondo,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                color: context.paleta.colorBorde.withValues(alpha: 0.7),
               ),
             ),
             child: Wrap(
@@ -1383,12 +1383,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 1),
                   child: Icon(
                     Icons.location_on_outlined,
                     size: 16,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -1397,9 +1397,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                     cita.esModalidadHibrida
                         ? 'Consultorio (si es presencial): ${cita.direccionConsultorio}'
                         : cita.direccionConsultorio,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                       height: 1.3,
                     ),
                   ),
@@ -1413,17 +1413,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               key: Key('avisoErrorAdelantoPaciente_${cita.idCita}'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoAdvertencia,
+                color: context.paleta.colorFondoAdvertencia,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'No se pudo comprobar el estado de adelanto de esta cita.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: context.paleta.colorAdvertencia,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1465,11 +1465,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
           if (esVencida) ...[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'El horario venció sin confirmación.',
               style: TextStyle(
                 fontSize: 12,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -1487,10 +1487,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       key: Key('resumenAdelantoPaciente_${adelanto.idCita}'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35),
+          color: context.paleta.colorPrincipal.withValues(alpha: 0.35),
         ),
       ),
       child: Column(
@@ -1498,19 +1498,19 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.payments_outlined,
                 size: 16,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Adelanto: ${adelanto.textoMontoAdelanto} • ${adelanto.etiquetaEstado}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1521,9 +1521,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             const SizedBox(height: 4),
             Text(
               'Límite de pago: ${adelanto.textoLimitePagoEcuador}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -1564,8 +1564,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           icono,
           size: 16,
           color: resaltado
-              ? TemaPsicobloom.colorPrincipal
-              : TemaPsicobloom.colorTextoSecundario,
+              ? context.paleta.colorPrincipal
+              : context.paleta.colorTextoSecundario,
         ),
         const SizedBox(width: 5),
         Flexible(
@@ -1575,8 +1575,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               fontSize: 13,
               fontWeight: resaltado ? FontWeight.w600 : FontWeight.w500,
               color: resaltado
-                  ? TemaPsicobloom.colorTexto
-                  : TemaPsicobloom.colorTextoSecundario,
+                  ? context.paleta.colorTexto
+                  : context.paleta.colorTextoSecundario,
             ),
           ),
         ),

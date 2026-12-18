@@ -75,7 +75,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+        backgroundColor: context.paleta.colorPrincipalOscuro,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         content: Text(
@@ -111,7 +111,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
     await showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           perfil == null
@@ -141,7 +141,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          backgroundColor: context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -193,34 +193,34 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                     width: 90,
                     height: 90,
                     padding: const EdgeInsets.all(16),
-                    decoration: const BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.mark_email_unread_outlined,
                       size: 46,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                   ),
                 ),
                 const SizedBox(height: 28),
 
-                const Text(
+                Text(
                   'Revisa tu correo',
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Revisa el mensaje de confirmación enviado al correo indicado. Si la dirección ya tenía una cuenta, es posible que no recibas un mensaje nuevo:',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     height: 1.35,
                   ),
                   textAlign: TextAlign.center,
@@ -228,10 +228,10 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                 const SizedBox(height: 6),
                 Text(
                   widget.correo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -241,18 +241,18 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
                   child: Column(
                     children: [
-                      const Row(
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
                             Icons.touch_app_outlined,
-                            color: TemaPsicobloom.colorPrincipal,
+                            color: context.paleta.colorPrincipal,
                             size: 20,
                           ),
                           SizedBox(width: 10),
@@ -261,7 +261,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                               'Haz clic en el enlace del mensaje para activar tu cuenta antes de iniciar sesión.',
                               style: TextStyle(
                                 fontSize: 13.5,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                                 height: 1.35,
                               ),
                             ),
@@ -269,16 +269,13 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                         ],
                       ),
                       if (widget.esProfesional) ...[
-                        const Divider(
-                          height: 20,
-                          color: TemaPsicobloom.colorBorde,
-                        ),
-                        const Row(
+                        Divider(height: 20, color: context.paleta.colorBorde),
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.admin_panel_settings_outlined,
-                              color: TemaPsicobloom.colorAdvertencia,
+                              color: context.paleta.colorAdvertencia,
                               size: 20,
                             ),
                             SizedBox(width: 10),
@@ -287,7 +284,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                                 'Aviso: Tu cuenta profesional requerirá validación de credenciales por el administrador antes de recibir citas.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                   height: 1.35,
                                 ),
                               ),
@@ -362,7 +359,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: TemaPsicobloom.colorFondo,
+        backgroundColor: context.paleta.colorFondo,
         body: FondoDecorativoBloom(
           mostrarHojas: true,
           child: SafeArea(
@@ -377,7 +374,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                           ? Icons.mark_email_read_outlined
                           : Icons.mark_email_unread_outlined,
                       size: 70,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                     const SizedBox(height: 24),
                     Text(

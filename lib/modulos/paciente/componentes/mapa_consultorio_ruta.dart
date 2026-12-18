@@ -201,15 +201,15 @@ class MapaConsultorioRuta extends StatelessWidget {
                   key: const Key('marcadorPuntoBusquedaMapa'),
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: TemaPsicobloom.colorSecundario,
+                      color: context.paleta.colorSecundario,
                       width: 2.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: TemaPsicobloom.colorSecundario.withValues(
+                        color: context.paleta.colorSecundario.withValues(
                           alpha: 0.28,
                         ),
                         blurRadius: 6,
@@ -217,9 +217,9 @@ class MapaConsultorioRuta extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.push_pin_rounded,
-                    color: TemaPsicobloom.colorSecundario,
+                    color: context.paleta.colorSecundario,
                     size: 22,
                   ),
                 ),
@@ -236,7 +236,7 @@ class AvatarFotoProfesional extends StatelessWidget {
   final String nombre;
   final String? fotoUrl;
   final double diametro;
-  final Color colorBorde;
+  final Color? colorBorde;
   final double anchoBorde;
 
   const AvatarFotoProfesional({
@@ -244,7 +244,7 @@ class AvatarFotoProfesional extends StatelessWidget {
     required this.nombre,
     this.fotoUrl,
     this.diametro = 44,
-    this.colorBorde = TemaPsicobloom.colorBorde,
+    this.colorBorde,
     this.anchoBorde = 1.5,
   });
 
@@ -266,7 +266,7 @@ class AvatarFotoProfesional extends StatelessWidget {
     final iniciales = _obtenerIniciales(nombre);
 
     Widget respaldo() => Container(
-      color: TemaPsicobloom.colorLavanda,
+      color: context.paleta.colorLavanda,
       alignment: Alignment.center,
       child: iniciales.isNotEmpty
           ? Text(
@@ -274,13 +274,13 @@ class AvatarFotoProfesional extends StatelessWidget {
               style: TextStyle(
                 fontSize: diametro * 0.34,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+                color: context.paleta.colorPrincipalOscuro,
               ),
             )
           : Icon(
               Icons.person_rounded,
               size: diametro * 0.54,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
     );
 
@@ -289,8 +289,11 @@ class AvatarFotoProfesional extends StatelessWidget {
       height: diametro,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: TemaPsicobloom.colorLavanda,
-        border: Border.all(color: colorBorde, width: anchoBorde),
+        color: context.paleta.colorLavanda,
+        border: Border.all(
+          color: colorBorde ?? context.paleta.colorBorde,
+          width: anchoBorde,
+        ),
       ),
       child: ClipOval(
         child: tieneFoto
@@ -323,7 +326,7 @@ class _MarcadorUbicacionPaciente extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.white, width: 1.2),
               boxShadow: [
@@ -358,7 +361,7 @@ class _MarcadorUbicacionPaciente extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
                 border: Border.all(color: Colors.white, width: 2.2),
               ),
               child: const Icon(
@@ -389,8 +392,8 @@ class _MarcadorFotoProfesional extends StatelessWidget {
   Widget build(BuildContext context) {
     final diametro = seleccionado ? 46.0 : 36.0;
     final colorBorde = seleccionado
-        ? TemaPsicobloom.colorPrincipal
-        : TemaPsicobloom.colorPrincipalOscuro;
+        ? context.paleta.colorPrincipal
+        : context.paleta.colorPrincipalOscuro;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -400,11 +403,11 @@ class _MarcadorFotoProfesional extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: seleccionado
-                ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.9)
+                ? context.paleta.colorLavanda.withValues(alpha: 0.9)
                 : Colors.transparent,
             boxShadow: [
               BoxShadow(
-                color: TemaPsicobloom.colorPrincipal.withValues(
+                color: context.paleta.colorPrincipal.withValues(
                   alpha: seleccionado ? 0.35 : 0.18,
                 ),
                 blurRadius: seleccionado ? 8 : 4,
@@ -449,15 +452,43 @@ class _MarcadorUbicacionCompartidaMapa extends StatelessWidget {
     final altoCaja = seleccionado ? 58.0 : 52.0;
     final radioEsquina = seleccionado ? 15.0 : 13.0;
     final colorBase = agrupaMultiplesUbicaciones
-        ? TemaPsicobloom.colorPrincipalOscuro
-        : TemaPsicobloom.colorPrincipal;
+        ? context.paleta.colorPrincipalOscuro
+        : context.paleta.colorPrincipal;
     final coloresGradiente = agrupaMultiplesUbicaciones
         ? (seleccionado
-              ? const [Color(0xFF9F6AD9), TemaPsicobloom.colorPrincipalOscuro]
-              : const [Color(0xFF8C56C9), TemaPsicobloom.colorPrincipalOscuro])
+              ? <Color>[
+                  Color.lerp(
+                    context.paleta.colorPrincipal,
+                    Colors.white,
+                    0.22,
+                  )!,
+                  context.paleta.colorPrincipalOscuro,
+                ]
+              : <Color>[
+                  Color.lerp(
+                    context.paleta.colorPrincipal,
+                    Colors.white,
+                    0.12,
+                  )!,
+                  context.paleta.colorPrincipalOscuro,
+                ])
         : (seleccionado
-              ? const [Color(0xFFC393F5), TemaPsicobloom.colorPrincipal]
-              : const [Color(0xFFB37EEB), TemaPsicobloom.colorPrincipal]);
+              ? <Color>[
+                  Color.lerp(
+                    context.paleta.colorPrincipal,
+                    Colors.white,
+                    0.34,
+                  )!,
+                  context.paleta.colorPrincipal,
+                ]
+              : <Color>[
+                  Color.lerp(
+                    context.paleta.colorPrincipal,
+                    Colors.white,
+                    0.24,
+                  )!,
+                  context.paleta.colorPrincipal,
+                ]);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -487,7 +518,7 @@ class _MarcadorUbicacionCompartidaMapa extends StatelessWidget {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: TemaPsicobloom.colorPrincipalOscuro.withValues(
+                        color: context.paleta.colorPrincipalOscuro.withValues(
                           alpha: seleccionado ? 0.34 : 0.22,
                         ),
                         blurRadius: seleccionado ? 10 : 6,
@@ -519,7 +550,7 @@ class _MarcadorUbicacionCompartidaMapa extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(color: Colors.white, width: 1.8),
                     boxShadow: [
@@ -649,12 +680,12 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
                 claveBotonCalcular ?? const Key('botonCalcularRutaConsultorio'),
             onPressed: controlador.estaCalculando ? null : alSolicitarRuta,
             icon: controlador.estaCalculando
-                ? const SizedBox(
+                ? SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                   )
                 : Icon(
@@ -682,15 +713,15 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
             for (final medio in MedioTransporte.values)
               ChoiceChip(
                 key: Key('transporte_${medio.valorApi}'),
-                selectedColor: TemaPsicobloom.colorPrincipal,
+                selectedColor: context.paleta.colorPrincipal,
                 backgroundColor: medio == MedioTransporte.auto
-                    ? TemaPsicobloom.colorMenta.withValues(alpha: 0.6)
-                    : TemaPsicobloom.colorLavanda.withValues(alpha: 0.6),
+                    ? context.paleta.colorMenta.withValues(alpha: 0.6)
+                    : context.paleta.colorLavanda.withValues(alpha: 0.6),
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: controlador.medioTransporte == medio
                       ? Colors.white
-                      : TemaPsicobloom.colorTexto,
+                      : context.paleta.colorTexto,
                 ),
                 avatar: Icon(
                   medio == MedioTransporte.auto
@@ -699,7 +730,7 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
                   size: 18,
                   color: controlador.medioTransporte == medio
                       ? Colors.white
-                      : TemaPsicobloom.colorTexto,
+                      : context.paleta.colorTexto,
                 ),
                 label: Text(medio.etiqueta),
                 selected: controlador.medioTransporte == medio,
@@ -720,10 +751,10 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
             key: const Key('tarjetaResumenRutaConsultorio'),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.55),
+              color: context.paleta.colorLavanda.withValues(alpha: 0.55),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+                color: context.paleta.colorPrincipal.withValues(alpha: 0.25),
               ),
             ),
             child: Row(
@@ -733,14 +764,14 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     ruta.medioTransporte == MedioTransporte.auto
                         ? Icons.directions_car_rounded
                         : Icons.directions_walk_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                     size: 22,
                   ),
                 ),
@@ -751,27 +782,27 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
                     children: [
                       Text(
                         '${ruta.medioTransporte.etiqueta} · ${ruta.tiempoEstimadoTexto}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Recorrido: ${ruta.distanciaTexto}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         ruta.avisoNaturalezaTiempo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     ],
@@ -789,27 +820,27 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
             key: const Key('avisoErrorRutaConsultorio'),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondoAdvertencia,
+              color: context.paleta.colorFondoAdvertencia,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.4),
+                color: context.paleta.colorAdvertencia.withValues(alpha: 0.4),
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 18,
-                  color: TemaPsicobloom.colorAdvertencia,
+                  color: context.paleta.colorAdvertencia,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     mensaje,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       height: 1.35,
                     ),
                   ),

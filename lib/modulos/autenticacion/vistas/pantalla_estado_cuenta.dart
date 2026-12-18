@@ -55,7 +55,7 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: TemaPsicobloom.colorFondo,
+        backgroundColor: context.paleta.colorFondo,
         body: FondoDecorativoBloom(
           mostrarHojas: true,
           child: SafeArea(
@@ -65,9 +65,9 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                 child: Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -78,8 +78,8 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         height: 72,
                         decoration: BoxDecoration(
                           color: esErrorRed
-                              ? TemaPsicobloom.colorFondoAdvertencia
-                              : TemaPsicobloom.colorFondoError,
+                              ? context.paleta.colorFondoAdvertencia
+                              : context.paleta.colorFondoError,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -88,27 +88,27 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                               : Icons.lock_person_outlined,
                           size: 36,
                           color: esErrorRed
-                              ? TemaPsicobloom.colorAdvertencia
-                              : TemaPsicobloom.colorError,
+                              ? context.paleta.colorAdvertencia
+                              : context.paleta.colorError,
                         ),
                       ),
                       const SizedBox(height: 20),
                       Text(
                         widget.titulo,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Text(
                         widget.mensaje,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                           height: 1.4,
                         ),
                       ),
@@ -117,28 +117,28 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorFondo,
+                            color: context.paleta.colorFondo,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                             ),
                           ),
                           child: Column(
                             children: [
                               Text(
                                 widget.perfil!.nombreCompleto,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                               if (widget.perfil!.correo.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   widget.perfil!.correo,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
-                                    color: TemaPsicobloom.colorTextoSecundario,
+                                    color: context.paleta.colorTextoSecundario,
                                   ),
                                 ),
                               ],

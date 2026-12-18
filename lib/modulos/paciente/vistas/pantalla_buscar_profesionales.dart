@@ -321,15 +321,15 @@ class _PantallaBuscarProfesionalesState
     return Container(
       key: const Key('bannerBuscarProfesional'),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F1FC),
+        color: context.paleta.colorSuperficieElevada,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: context.paleta.colorBorde.withValues(alpha: 0.8),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.06),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -353,7 +353,7 @@ class _PantallaBuscarProfesionalesState
                 ),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 9.0),
               child: Text(
                 'Encuentra el apoyo que necesitas',
@@ -361,7 +361,7 @@ class _PantallaBuscarProfesionalesState
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w600,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                   letterSpacing: -0.1,
                 ),
               ),
@@ -376,12 +376,12 @@ class _PantallaBuscarProfesionalesState
   Widget _construirCampoBusqueda() {
     return Container(
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.2),
+        border: Border.all(color: context.paleta.colorBorde, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+            color: context.paleta.colorTexto.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -392,20 +392,20 @@ class _PantallaBuscarProfesionalesState
         onChanged: _actualizarTextoBusqueda,
         decoration: InputDecoration(
           hintText: 'Nombre, especialidad o palabra clave',
-          hintStyle: const TextStyle(
-            color: TemaPsicobloom.colorTextoSecundario,
+          hintStyle: TextStyle(
+            color: context.paleta.colorTextoSecundario,
             fontSize: 14,
           ),
-          prefixIcon: const Icon(
+          prefixIcon: Icon(
             Icons.search_rounded,
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
             size: 22,
           ),
           suffixIcon: _controladorBusqueda.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close_rounded,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     size: 20,
                   ),
                   tooltip: 'Borrar búsqueda',
@@ -431,7 +431,7 @@ class _PantallaBuscarProfesionalesState
       etiqueta: 'Especialidad',
       valorActual: _controlador.filtro.especialidad,
       icono: Icons.health_and_safety_outlined,
-      colorIcono: TemaPsicobloom.colorPrincipal,
+      colorIcono: context.paleta.colorPrincipal,
       opciones: _controlador.especialidades,
       alSeleccionar: _cambiarEspecialidad,
     );
@@ -439,7 +439,7 @@ class _PantallaBuscarProfesionalesState
       etiqueta: 'Disponibilidad',
       valorActual: _controlador.filtro.disponibilidad,
       icono: Icons.calendar_today_outlined,
-      colorIcono: TemaPsicobloom.colorSecundario,
+      colorIcono: context.paleta.colorSecundario,
       opciones: _controlador.disponibilidades,
       alSeleccionar: _cambiarDisponibilidad,
     );
@@ -447,7 +447,7 @@ class _PantallaBuscarProfesionalesState
       etiqueta: 'Modalidad',
       valorActual: _controlador.filtro.modalidad,
       icono: Icons.people_outline_rounded,
-      colorIcono: TemaPsicobloom.colorInformacion,
+      colorIcono: context.paleta.colorInformacion,
       opciones: _controlador.modalidades,
       alSeleccionar: _cambiarModalidad,
     );
@@ -455,7 +455,7 @@ class _PantallaBuscarProfesionalesState
       etiqueta: 'Cercanía',
       valorActual: _controlador.filtro.cercania,
       icono: Icons.near_me_outlined,
-      colorIcono: TemaPsicobloom.colorPrincipalOscuro,
+      colorIcono: context.paleta.colorPrincipalOscuro,
       opciones: _controlador.opcionesCercania,
       alSeleccionar: _cambiarCercania,
     );
@@ -504,30 +504,30 @@ class _PantallaBuscarProfesionalesState
       key: const Key('avisoCercaniaBusqueda'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondoInformacion,
+        color: context.paleta.colorFondoInformacion,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: TemaPsicobloom.colorInformacion.withValues(alpha: 0.3),
+          color: context.paleta.colorInformacion.withValues(alpha: 0.3),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 1),
             child: Icon(
               Icons.location_off_outlined,
               size: 18,
-              color: TemaPsicobloom.colorInformacion,
+              color: context.paleta.colorInformacion,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
                 height: 1.35,
               ),
             ),
@@ -551,8 +551,8 @@ class _PantallaBuscarProfesionalesState
 
     return Material(
       color: estaActivo
-          ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.5)
-          : TemaPsicobloom.colorSuperficie,
+          ? context.paleta.colorLavanda.withValues(alpha: 0.5)
+          : context.paleta.colorSuperficie,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: () => _mostrarDialogoSeleccionFiltro(
@@ -568,8 +568,8 @@ class _PantallaBuscarProfesionalesState
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: estaActivo
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorBorde.withValues(alpha: 0.8),
               width: estaActivo ? 1.5 : 1.0,
             ),
           ),
@@ -585,17 +585,17 @@ class _PantallaBuscarProfesionalesState
                     Icons.keyboard_arrow_down_rounded,
                     size: 18,
                     color: estaActivo
-                        ? TemaPsicobloom.colorPrincipal
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? context.paleta.colorPrincipal
+                        : context.paleta.colorTextoSecundario,
                   ),
                 ],
               ),
               const SizedBox(height: 6),
               Text(
                 etiqueta,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -606,8 +606,8 @@ class _PantallaBuscarProfesionalesState
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
                   color: estaActivo
-                      ? TemaPsicobloom.colorPrincipalOscuro
-                      : TemaPsicobloom.colorTexto,
+                      ? context.paleta.colorPrincipalOscuro
+                      : context.paleta.colorTexto,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -627,7 +627,7 @@ class _PantallaBuscarProfesionalesState
   }) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -647,7 +647,7 @@ class _PantallaBuscarProfesionalesState
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorBorde,
+                      color: context.paleta.colorBorde,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -655,10 +655,10 @@ class _PantallaBuscarProfesionalesState
                 const SizedBox(height: 14),
                 Text(
                   'Filtrar por $titulo',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -682,14 +682,14 @@ class _PantallaBuscarProfesionalesState
                                 ? FontWeight.bold
                                 : FontWeight.w500,
                             color: seleccionada
-                                ? TemaPsicobloom.colorPrincipal
-                                : TemaPsicobloom.colorTexto,
+                                ? context.paleta.colorPrincipal
+                                : context.paleta.colorTexto,
                           ),
                         ),
                         trailing: seleccionada
-                            ? const Icon(
+                            ? Icon(
                                 Icons.check_circle_rounded,
-                                color: TemaPsicobloom.colorPrincipal,
+                                color: context.paleta.colorPrincipal,
                                 size: 20,
                               )
                             : null,
@@ -714,10 +714,10 @@ class _PantallaBuscarProfesionalesState
       key: const Key('selectorTodosFavoritos'),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: context.paleta.colorBorde.withValues(alpha: 0.8),
         ),
       ),
       child: Row(
@@ -769,7 +769,7 @@ class _PantallaBuscarProfesionalesState
       label: 'Mostrar $etiqueta',
       child: Material(
         color: seleccionado
-            ? TemaPsicobloom.colorPrincipal
+            ? context.paleta.colorPrincipal
             : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
@@ -785,8 +785,8 @@ class _PantallaBuscarProfesionalesState
                   icono,
                   size: 16,
                   color: seleccionado
-                      ? TemaPsicobloom.colorSobrePrincipal
-                      : TemaPsicobloom.colorPrincipalOscuro,
+                      ? context.paleta.colorSobrePrincipal
+                      : context.paleta.colorPrincipalOscuro,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -795,8 +795,8 @@ class _PantallaBuscarProfesionalesState
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: seleccionado
-                        ? TemaPsicobloom.colorSobrePrincipal
-                        : TemaPsicobloom.colorPrincipalOscuro,
+                        ? context.paleta.colorSobrePrincipal
+                        : context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ],
@@ -868,10 +868,10 @@ class _PantallaBuscarProfesionalesState
                 tituloResultados,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                   height: 1.2,
                 ),
               ),
@@ -880,10 +880,10 @@ class _PantallaBuscarProfesionalesState
                 const SizedBox(height: 2),
                 Text(
                   subtituloResultados,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
               ],
@@ -904,7 +904,7 @@ class _PantallaBuscarProfesionalesState
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   style: TextButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorPrincipal,
+                    foregroundColor: context.paleta.colorPrincipal,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
                       vertical: 4,
@@ -922,10 +922,10 @@ class _PantallaBuscarProfesionalesState
                     : CriterioOrdenamiento.nombreAscendente,
                 tooltip: 'Ordenar resultados',
                 onSelected: _cambiarOrdenamiento,
-                color: TemaPsicobloom.colorSuperficie,
+                color: context.paleta.colorSuperficie,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: TemaPsicobloom.colorBorde),
+                  side: BorderSide(color: context.paleta.colorBorde),
                 ),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -933,11 +933,11 @@ class _PantallaBuscarProfesionalesState
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
@@ -945,14 +945,14 @@ class _PantallaBuscarProfesionalesState
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       SizedBox(width: 2),
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 16,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ],
                   ),
@@ -973,8 +973,8 @@ class _PantallaBuscarProfesionalesState
                               ? FontWeight.bold
                               : FontWeight.w500,
                           color: criterio == filtro.ordenamiento
-                              ? TemaPsicobloom.colorPrincipal
-                              : TemaPsicobloom.colorTexto,
+                              ? context.paleta.colorPrincipal
+                              : context.paleta.colorTexto,
                         ),
                       ),
                     );
@@ -991,11 +991,11 @@ class _PantallaBuscarProfesionalesState
   /// Listado de resultados o estado vacio cuando no hay coincidencias.
   Widget _construirCuerpoResultados(List<Profesional> profesionalesMostrados) {
     if (_controlador.estaCargando) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 40.0),
         child: Center(
           child: CircularProgressIndicator(
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
         ),
       );
@@ -1128,10 +1128,10 @@ class _PantallaBuscarProfesionalesState
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36.0, horizontal: 20.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: context.paleta.colorBorde.withValues(alpha: 0.8),
           width: 1.0,
         ),
       ),
@@ -1148,12 +1148,12 @@ class _PantallaBuscarProfesionalesState
                   width: 68,
                   height: 68,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
+                    color: context.paleta.colorLavanda.withValues(alpha: 0.5),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     icono,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                     size: 36,
                   ),
                 ),
@@ -1165,12 +1165,12 @@ class _PantallaBuscarProfesionalesState
                 width: 68,
                 height: 68,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
+                  color: context.paleta.colorLavanda.withValues(alpha: 0.5),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icono,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                   size: 36,
                 ),
               ),
@@ -1182,10 +1182,10 @@ class _PantallaBuscarProfesionalesState
             child: Text(
               titulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
                 height: 1.25,
               ),
             ),
@@ -1194,9 +1194,9 @@ class _PantallaBuscarProfesionalesState
           Text(
             descripcion,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.38,
             ),
           ),
@@ -1212,8 +1212,8 @@ class _PantallaBuscarProfesionalesState
             ),
             label: Text(etiquetaBoton, textAlign: TextAlign.center),
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorPrincipal,
-              foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+              backgroundColor: context.paleta.colorPrincipal,
+              foregroundColor: context.paleta.colorSobrePrincipal,
               minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(

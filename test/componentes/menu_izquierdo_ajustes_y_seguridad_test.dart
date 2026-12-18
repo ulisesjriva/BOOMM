@@ -11,8 +11,10 @@ import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart'
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
+import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
+import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
@@ -645,6 +647,117 @@ void main() {
         expect(find.text('Preferencias de notificaciones'), findsNothing);
         expect(find.text('Cambiar contraseña'), findsNothing);
         expect(find.text('Eliminar mi cuenta'), findsNothing);
+      },
+    );
+  });
+
+  group('Coherencia multi-tema WCAG AA e ilustraciones vectoriales', () {
+    double calcularContrasteWcag(Color a, Color b) {
+      final l1 = a.computeLuminance();
+      final l2 = b.computeLuminance();
+      final mayor = l1 > l2 ? l1 : l2;
+      final menor = l1 > l2 ? l2 : l1;
+      return (mayor + 0.05) / (menor + 0.05);
+    }
+
+    test('tema Clasico conserva sus tonos exactos y las 4 paletas cumplen contraste WCAG AA >= 4.5:1', () {
+      expect(PaletaPsicobloom.clasica.colorPrincipal, const Color(0xFF6D4BC3));
+      expect(
+        PaletaPsicobloom.clasica.colorPrincipalOscuro,
+        const Color(0xFF4C328F),
+      );
+      expect(PaletaPsicobloom.clasica.colorLavanda, const Color(0xFFEDE6FA));
+      expect(PaletaPsicobloom.clasica.colorFondo, const Color(0xFFFAF8FD));
+
+      for (final apariencia in TemaAparienciaPsicobloom.values) {
+        final paleta = PaletaPsicobloom.porApariencia(apariencia);
+        expect(
+          calcularContrasteWcag(
+            paleta.colorPrincipal,
+            paleta.colorSobrePrincipal,
+          ),
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'Contraste primario/texto en ${apariencia.name} debe cumplir WCAG AA',
+        );
+        expect(
+          calcularContrasteWcag(paleta.colorTexto, paleta.colorSuperficie),
+          greaterThanOrEqualTo(7.0),
+          reason:
+              'Texto principal en ${apariencia.name} debe tener alto contraste',
+        );
+        expect(
+          calcularContrasteWcag(
+            paleta.colorPrincipalOscuro,
+            paleta.colorContenedorAcento,
+          ),
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'Texto oscuro sobre contenedor de acento en ${apariencia.name} debe cumplir WCAG AA',
+        );
+      }
+    });
+
+    testWidgets(
+      'CalendarioMensualBloom e IlustracionAdaptativaBloom adoptan la paleta Blanco y naranja sin vestigios morados',
+      (tester) async {
+        final fechaSeleccionada = DateTime(2026, 12, 18);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTemaPorApariencia(
+              TemaAparienciaPsicobloom.blancoNaranja,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    CalendarioMensualBloom(
+                      mesVisible: DateTime(2026, 12, 1),
+                      fechaSeleccionada: fechaSeleccionada,
+                      fechaHoy: fechaSeleccionada,
+                      alCambiarMes: (_) {},
+                      alSeleccionarFecha: (_) {},
+                    ),
+                    const IlustracionAdaptativaBloom(
+                      key: Key('ilustracionAdaptativaTest'),
+                      tipo: TipoIlustracionAdaptativa.confirmadasVacio,
+                      alto: 140,
+                    ),
+                    const IlustracionAdaptativaBloom(
+                      key: Key('ilustracionAgendaTest'),
+                      tipo: TipoIlustracionAdaptativa.agendaHorarios,
+                      alto: 120,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final diaSeleccionadoMaterial = tester.widget<Material>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('celdaCalendarioMensual_2026-12-18')),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(
+          diaSeleccionadoMaterial.color,
+          PaletaPsicobloom.blancoNaranja.colorPrincipal,
+        );
+        expect(
+          diaSeleccionadoMaterial.color,
+          isNot(TemaPsicobloom.colorPrincipal),
+        );
+
+        expect(
+          find.byKey(const Key('ilustracionAdaptativaTest')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('ilustracionAgendaTest')), findsOneWidget);
       },
     );
   });

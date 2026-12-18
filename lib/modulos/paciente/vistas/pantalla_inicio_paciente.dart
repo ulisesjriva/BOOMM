@@ -740,7 +740,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (controlador == null) {
       return Material(
         key: const Key('seccionCalendarioCitasInicioPaciente'),
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           key: const Key('botonIrAMisCitasDesdeInicioPaciente'),
@@ -750,13 +750,13 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.calendar_month_rounded,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                   size: 22,
                 ),
                 SizedBox(width: 10),
@@ -769,7 +769,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       SizedBox(height: 2),
@@ -777,7 +777,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                         'Revisa tus próximas citas, solicitudes y descárgalas en Excel, CSV o PDF.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     ],
@@ -785,7 +785,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ],
             ),
@@ -815,28 +815,28 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       key: const Key('seccionCalendarioCitasInicioPaciente'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_month_rounded,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Mi calendario y citas',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -848,10 +848,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 onPressed: _estaExportandoCitas
                     ? null
                     : _exportarCitasDesdeInicioPaciente,
-                icon: const Icon(
+                icon: Icon(
                   Icons.download_rounded,
                   size: 20,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
               TextButton(
@@ -927,7 +927,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 indicadores: <IndicadorDiaCalendario>[
                   if (proximas > 0)
                     IndicadorDiaCalendario(
-                      color: TemaPsicobloom.colorExito,
+                      color: context.paleta.colorExito,
                       etiquetaSemantica: proximas == 1
                           ? '1 cita confirmada'
                           : '$proximas citas confirmadas',
@@ -935,7 +935,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                     ),
                   if (pendientes > 0)
                     IndicadorDiaCalendario(
-                      color: TemaPsicobloom.colorAdvertencia,
+                      color: context.paleta.colorAdvertencia,
                       etiquetaSemantica: pendientes == 1
                           ? '1 solicitud pendiente'
                           : '$pendientes solicitudes pendientes',
@@ -944,20 +944,20 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 ],
               );
             },
-            itemsLeyenda: const <ItemLeyendaCalendario>[
+            itemsLeyenda: <ItemLeyendaCalendario>[
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorExito,
+                color: context.paleta.colorExito,
                 etiqueta: 'Confirmadas',
               ),
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorAdvertencia,
+                color: context.paleta.colorAdvertencia,
                 etiqueta: 'Pendientes',
               ),
             ],
           ),
           const SizedBox(height: 10),
           if (controlador.estaCargandoCitasPropias && citasTodas.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Center(
                 child: SizedBox(
@@ -965,7 +965,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                 ),
               ),
@@ -992,18 +992,18 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'No tienes citas programadas para esta fecha.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ),
@@ -1038,7 +1038,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     );
 
     return Material(
-      color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+      color: context.paleta.colorLavanda.withValues(alpha: 0.35),
       borderRadius: BorderRadius.circular(13),
       child: InkWell(
         key: Key('tarjetaResumenCitaInicioPaciente_${cita.idCita}'),
@@ -1054,7 +1054,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35),
+              color: context.paleta.colorPrincipal.withValues(alpha: 0.35),
             ),
           ),
           child: Row(
@@ -1066,36 +1066,36 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                     if (etiquetaEncabezado != null) ...[
                       Text(
                         etiquetaEncabezado,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
+                          color: context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                       const SizedBox(height: 2),
                     ],
                     Text(
                       '${cita.nombreProfesional} · ${cita.rangoHorarioTexto}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${cita.fechaLegible} · $estadoVisible',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+                color: context.paleta.colorPrincipalOscuro,
               ),
             ],
           ),
@@ -1499,16 +1499,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.4),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: TemaPsicobloom.colorBorde, width: 0.8),
+        border: Border.all(color: context.paleta.colorBorde, width: 0.8),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(
             Icons.info_outline_rounded,
             size: 16,
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
           SizedBox(width: 8),
           Expanded(
@@ -1516,7 +1516,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               'Demostración con datos referenciales para Riobamba.',
               style: TextStyle(
                 fontSize: 11.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -1529,11 +1529,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   /// Lista vertical de tarjetas de profesionales conectada a datos reales o demostracion.
   Widget _construirListaProfesionales() {
     if (_usaDatosReales && _estaCargandoProfesionales) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: CircularProgressIndicator(
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
         ),
       );
@@ -1543,7 +1543,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondoError,
+          color: context.paleta.colorFondoError,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -1551,10 +1551,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             Text(
               _mensajeErrorProfesionales!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: context.paleta.colorError, fontSize: 13),
             ),
             const SizedBox(height: 8),
             TextButton.icon(
@@ -1575,16 +1572,16 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
-        child: const Text(
+        child: Text(
           'Aún no hay profesionales aprobados publicados en el directorio.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13.5,
-            color: TemaPsicobloom.colorTextoSecundario,
+            color: context.paleta.colorTextoSecundario,
           ),
         ),
       );

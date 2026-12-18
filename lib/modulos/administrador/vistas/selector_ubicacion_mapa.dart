@@ -166,7 +166,7 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
 
     return Material(
       key: const Key('selectorUbicacionMapaAdmin'),
-      color: TemaPsicobloom.colorSuperficie,
+      color: context.paleta.colorSuperficie,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
@@ -178,7 +178,7 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorBorde,
+                color: context.paleta.colorBorde,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -186,12 +186,12 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
               padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.location_on_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -200,14 +200,14 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                           style: TextStyle(
                             fontSize: 16.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         Text(
                           'Busca con Geoapify o toca el mapa para fijar el punto exacto',
                           style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -266,9 +266,9 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     _errorBusqueda!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorError,
+                      color: context.paleta.colorError,
                     ),
                   ),
                 ),
@@ -286,9 +286,9 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                     return ListTile(
                       key: Key('sugerenciaDireccionAdmin_$indice'),
                       dense: true,
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.place_outlined,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                       title: Text(
                         sugerencia.direccion,
@@ -314,9 +314,9 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                         point: _ubicacionActual,
                         width: 44,
                         height: 44,
-                        child: const Icon(
+                        child: Icon(
                           Icons.location_pin,
-                          color: TemaPsicobloom.colorPrincipal,
+                          color: context.paleta.colorPrincipal,
                           size: 40,
                         ),
                       ),
@@ -336,9 +336,9 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                       vertical: 9,
                     ),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondo,
+                      color: context.paleta.colorFondo,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                      border: Border.all(color: context.paleta.colorBorde),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,19 +346,19 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                         Text(
                           _direccionActual ??
                               'Punto seleccionado manualmente en el mapa',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Lat: ${_ubicacionActual.latitude.toStringAsFixed(6)}, '
                           'Lon: ${_ubicacionActual.longitude.toStringAsFixed(6)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],

@@ -148,7 +148,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -166,20 +166,20 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorBorde,
+                      color: context.paleta.colorBorde,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
                     'Cambiar foto',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
@@ -192,22 +192,22 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   leading: Container(
                     width: 38,
                     height: 38,
-                    decoration: const BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.photo_library_outlined,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                       size: 20,
                     ),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Elegir de la galería',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   onTap: () {
@@ -223,22 +223,22 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   leading: Container(
                     width: 38,
                     height: 38,
-                    decoration: const BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.photo_camera_outlined,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                       size: 20,
                     ),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Tomar foto',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   onTap: () {
@@ -247,7 +247,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   },
                 ),
                 if (mostrarEliminar) ...[
-                  const Divider(height: 12, color: TemaPsicobloom.colorBorde),
+                  Divider(height: 12, color: context.paleta.colorBorde),
                   ListTile(
                     key: const Key('opcionFotoEliminar'),
                     shape: RoundedRectangleBorder(
@@ -256,22 +256,22 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                     leading: Container(
                       width: 38,
                       height: 38,
-                      decoration: const BoxDecoration(
-                        color: TemaPsicobloom.colorFondoError,
+                      decoration: BoxDecoration(
+                        color: context.paleta.colorFondoError,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.delete_outline_rounded,
-                        color: TemaPsicobloom.colorError,
+                        color: context.paleta.colorError,
                         size: 20,
                       ),
                     ),
-                    title: const Text(
+                    title: Text(
                       'Eliminar foto',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorError,
+                        color: context.paleta.colorError,
                       ),
                     ),
                     onTap: () {
@@ -325,7 +325,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('¿Eliminar tu foto de perfil?'),
         content: const Text(
@@ -340,7 +340,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           ElevatedButton(
             key: const Key('botonConfirmarEliminarFoto'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorError,
+              backgroundColor: context.paleta.colorError,
               minimumSize: const Size(110, 42),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
@@ -374,7 +374,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Cerrar sesión'),
         content: const Text('¿Deseas cerrar tu sesión actual en PsicoBloom?'),
@@ -385,7 +385,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorError,
+              backgroundColor: context.paleta.colorError,
               minimumSize: const Size(120, 42),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
@@ -955,23 +955,23 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondoError,
+                  color: context.paleta.colorFondoError,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
-                      color: TemaPsicobloom.colorError,
+                      color: context.paleta.colorError,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _controlador.mensajeError!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: TemaPsicobloom.colorError,
+                          color: context.paleta.colorError,
                         ),
                       ),
                     ),
