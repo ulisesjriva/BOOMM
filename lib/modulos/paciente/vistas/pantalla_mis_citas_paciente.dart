@@ -432,25 +432,61 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
           ),
         ],
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Mis citas',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
-                  letterSpacing: -0.3,
+              Semantics(
+                header: true,
+                child: const Text(
+                  'Mis citas',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: TemaPsicobloom.colorTexto,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
-              SizedBox(height: 3),
-              Text(
+              const SizedBox(height: 3),
+              const Text(
                 'Consulta y organiza tus solicitudes.',
                 style: TextStyle(
                   fontSize: 13.5,
                   color: TemaPsicobloom.colorTextoSecundario,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _BanderaEcuadorPaciente(),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Horario de Ecuador (América/Guayaquil)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: TemaPsicobloom.colorPrincipalOscuro,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -459,22 +495,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         IconButton(
           key: const Key('botonDescargarCitasPaciente'),
           tooltip: 'Descargar mis citas (Excel, CSV o PDF)',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: (_estaExportando || _controlador.estaCargandoCitasPropias)
               ? null
               : _exportarMisCitasPaciente,
           icon: const Icon(
             Icons.download_rounded,
-            color: TemaPsicobloom.colorPrincipal,
-          ),
-        ),
-        IconButton(
-          key: const Key('botonActualizarMisCitas'),
-          tooltip: 'Actualizar solicitudes',
-          onPressed: _controlador.estaCargandoCitasPropias || _cargandoAdelantos
-              ? null
-              : () => unawaited(_recargarTodo()),
-          icon: const Icon(
-            Icons.refresh_rounded,
             color: TemaPsicobloom.colorPrincipal,
           ),
         ),
@@ -518,18 +544,22 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 ),
               ),
               if (_fechaFiltroCalendario != null)
-                TextButton(
+                TextButton.icon(
                   key: const Key('botonLimpiarFechaMisCitasPaciente'),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   onPressed: () =>
                       setState(() => _fechaFiltroCalendario = null),
-                  child: const Text(
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                  label: const Text(
                     'Ver todas',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: 12.5),
                   ),
                 ),
               IconButton(
@@ -537,8 +567,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 tooltip: _mostrarCalendarioMensual
                     ? 'Ocultar calendario'
                     : 'Mostrar calendario',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => setState(
                   () => _mostrarCalendarioMensual = !_mostrarCalendarioMensual,
                 ),
@@ -731,6 +760,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
+              constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
               decoration: BoxDecoration(
                 color: seleccionada
@@ -753,6 +783,18 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Icon(
+                    seccion == SeccionMisCitas.proximas
+                        ? Icons.event_available_rounded
+                        : seccion == SeccionMisCitas.pendientes
+                        ? Icons.hourglass_top_rounded
+                        : Icons.history_rounded,
+                    size: 14,
+                    color: seleccionada
+                        ? TemaPsicobloom.colorSobrePrincipal
+                        : TemaPsicobloom.colorTextoSecundario,
+                  ),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       etiqueta,
@@ -871,30 +913,48 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           decoration: BoxDecoration(
             color: TemaPsicobloom.colorSuperficie,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: TemaPsicobloom.colorBorde),
           ),
           child: Column(
             children: [
-              const Icon(
-                Icons.event_available_outlined,
-                size: 32,
-                color: TemaPsicobloom.colorPrincipal,
+              ExcludeSemantics(
+                child: Image.asset(
+                  'assets/imagenes/ilustracion_paciente_proximas_vacio.png',
+                  height: 118,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.event_available_outlined,
+                    size: 40,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 'No tienes citas el ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                   color: TemaPsicobloom.colorTexto,
                 ),
               ),
-              const SizedBox(height: 8),
-              TextButton(
+              const SizedBox(height: 4),
+              const Text(
+                'Elige otra fecha en el calendario o revisa todas tus reservas.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: TemaPsicobloom.colorTextoSecundario,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
                 onPressed: () => setState(() => _fechaFiltroCalendario = null),
-                child: const Text('Mostrar todas mis citas'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                icon: const Icon(Icons.calendar_view_month_rounded, size: 18),
+                label: const Text('Mostrar todas mis citas'),
               ),
             ],
           ),
@@ -939,7 +999,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 key: const Key('botonVerMasCitas'),
                 onPressed: _controlador.mostrarMasCitas,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 42),
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
                     vertical: 10,
@@ -969,55 +1030,122 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   }
 
   Widget _construirEstadoVacio(SeccionMisCitas seccion) {
-    final IconData icono;
+    final String rutaIlustracion;
+    final Key claveIlustracion;
     final String mensaje;
+    final String descripcion;
+    final String textoBoton;
     final Key claveEstado;
 
     switch (seccion) {
       case SeccionMisCitas.proximas:
-        icono = Icons.event_available_outlined;
+        rutaIlustracion =
+            'assets/imagenes/ilustracion_paciente_proximas_vacio.png';
+        claveIlustracion = const Key('ilustracionPacienteProximasVacio');
         mensaje = 'No tienes citas próximas';
+        descripcion = 'Tu agenda está libre. Encuentra un profesional ideal para ti y agenda tu próxima sesión.';
+        textoBoton = 'Buscar profesional';
         claveEstado = const Key('estadoVacioCitas_proximas');
         break;
       case SeccionMisCitas.pendientes:
-        icono = Icons.hourglass_empty_rounded;
+        rutaIlustracion =
+            'assets/imagenes/ilustracion_paciente_pendientes_vacio.png';
+        claveIlustracion = const Key('ilustracionPacientePendientesVacio');
         mensaje = 'No tienes solicitudes pendientes';
+        descripcion = 'Estás al día. Cuando envíes una nueva solicitud de cita podrás seguir su confirmación aquí.';
+        textoBoton = 'Explorar profesionales';
         claveEstado = const Key('estadoVacioCitas_pendientes');
         break;
       case SeccionMisCitas.historial:
-        icono = Icons.history_rounded;
+        rutaIlustracion =
+            'assets/imagenes/ilustracion_paciente_historial_vacio.png';
+        claveIlustracion = const Key('ilustracionPacienteHistorialVacio');
         mensaje = 'Todavía no tienes historial de citas';
+        descripcion = 'Aquí guardaremos el resumen de tus sesiones pasadas, canceladas o rechazadas.';
+        textoBoton = 'Comenzar ahora';
         claveEstado = const Key('estadoVacioCitas_historial');
         break;
     }
 
     return Container(
       key: claveEstado,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: TemaPsicobloom.colorBorde),
       ),
       child: Column(
         children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: const BoxDecoration(
-              color: TemaPsicobloom.colorLavanda,
-              shape: BoxShape.circle,
+          ExcludeSemantics(
+            child: Image.asset(
+              rutaIlustracion,
+              key: claveIlustracion,
+              height: 156,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: TemaPsicobloom.colorLavanda,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.spa_outlined,
+                  size: 30,
+                  color: TemaPsicobloom.colorPrincipal,
+                ),
+              ),
             ),
-            child: Icon(icono, size: 26, color: TemaPsicobloom.colorPrincipal),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(
+              mensaje,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17.5,
+                fontWeight: FontWeight.w800,
+                color: TemaPsicobloom.colorTexto,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
           Text(
-            mensaje,
+            descripcion,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorTexto,
+              fontSize: 13.5,
+              color: TemaPsicobloom.colorTextoSecundario,
+              height: 1.38,
+            ),
+          ),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            key: Key('botonAccionEstadoVacio_${seccion.name}'),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => PantallaBuscarProfesionales(
+                    repositorio: widget.repositorio,
+                  ),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TemaPsicobloom.colorPrincipal,
+              foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+              minimumSize: const Size(200, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.search_rounded, size: 18),
+            label: Text(
+              textoBoton,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -1039,18 +1167,23 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
 
     final Color colorFondoEstado;
     final Color colorTextoEstado;
+    final IconData iconoEstado;
     if (esVencida) {
       colorFondoEstado = const Color(0xFFF1EEF7);
       colorTextoEstado = TemaPsicobloom.colorTextoSecundario;
+      iconoEstado = Icons.event_busy_rounded;
     } else if (cita.esPendiente) {
       colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
       colorTextoEstado = TemaPsicobloom.colorAdvertencia;
+      iconoEstado = Icons.hourglass_top_rounded;
     } else if (cita.esConfirmada) {
       colorFondoEstado = TemaPsicobloom.colorFondoExito;
       colorTextoEstado = TemaPsicobloom.colorExito;
+      iconoEstado = Icons.check_circle_outline_rounded;
     } else {
       colorFondoEstado = TemaPsicobloom.colorFondoError;
       colorTextoEstado = TemaPsicobloom.colorError;
+      iconoEstado = Icons.cancel_outlined;
     }
 
     final IconData iconoModalidad;
@@ -1124,22 +1257,32 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    key: Key('chipEstadoCita_${cita.idCita}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorFondoEstado,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      etiquetaEstado,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: colorTextoEstado,
+                  Semantics(
+                    label: 'Estado de la cita: $etiquetaEstado',
+                    child: Container(
+                      key: Key('chipEstadoCita_${cita.idCita}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorFondoEstado,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(iconoEstado, size: 14, color: colorTextoEstado),
+                          const SizedBox(width: 4),
+                          Text(
+                            etiquetaEstado,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: colorTextoEstado,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1264,11 +1407,16 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ),
                     ),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     onPressed: _cargandoAdelantos
                         ? null
                         : () => unawaited(_recargarTodo()),
-                    child: const Text('Reintentar'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text('Reintentar'),
                   ),
                 ],
               ),
@@ -1367,10 +1515,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               resumenCita: resumenCita,
             ),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: const Size(44, 44),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
-            icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+            icon: const Icon(Icons.qr_code_2_rounded, size: 18),
             label: Text(
               adelanto.requiereAccionPaciente
                   ? 'Ver QR y enviar comprobante'
@@ -1411,6 +1560,40 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Representacion vectorial nitida de la bandera de Ecuador para la insignia de horario.
+class _BanderaEcuadorPaciente extends StatelessWidget {
+  const _BanderaEcuadorPaciente();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2.5),
+        child: SizedBox(
+          width: 18,
+          height: 12,
+          child: Column(
+            children: [
+              Expanded(
+                flex: 2,
+                child: Container(color: const Color(0xFFFFDD00)),
+              ),
+              Expanded(
+                flex: 1,
+                child: Container(color: const Color(0xFF034EA2)),
+              ),
+              Expanded(
+                flex: 1,
+                child: Container(color: const Color(0xFFED1C24)),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
 import 'package:boom/modulos/profesional/componentes/barra_navegacion_profesional.dart';
 import 'package:boom/modulos/profesional/componentes/hoja_notificaciones_profesional.dart';
+import 'package:boom/modulos/profesional/componentes/menu_y_ajustes_profesional.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_citas_profesional.dart';
 import 'package:boom/modulos/profesional/controladores/controlador_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
@@ -28,6 +31,7 @@ import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
@@ -46,6 +50,7 @@ class PantallaInicioProfesional extends StatefulWidget {
   final DateTime? fechaInicialAgenda;
   final SelectorArchivosHorarios selectorArchivos;
   final GuardadorArchivoExportacion guardadorArchivo;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaInicioProfesional({
     super.key,
@@ -63,6 +68,7 @@ class PantallaInicioProfesional extends StatefulWidget {
         ServicioImportacionHorarios.seleccionarArchivosCsvOExcel,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   @override
@@ -72,10 +78,12 @@ class PantallaInicioProfesional extends StatefulWidget {
 
 class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     with WidgetsBindingObserver {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late PerfilUsuario _perfil;
   PerfilProfesional? _perfilProfesionalDetallado;
   late int _indicePestana;
   bool _estaCerrandoSesion = false;
+  int _versionPerfilSincronizado = 0;
 
   late final ControladorCitasProfesional _controladorCitas;
   late final ControladorDisponibilidadProfesional _controladorDisponibilidad;
@@ -421,6 +429,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       child: IconButton(
         key: const Key('botonNotificacionesProfesional'),
         tooltip: 'Notificaciones',
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         onPressed: _abrirCentroNotificaciones,
         icon: Stack(
           clipBehavior: Clip.none,
@@ -463,6 +472,207 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         ),
       ),
     );
+  }
+
+  void _abrirMenuDesplegableProfesional() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    _claveScaffold.currentState?.openEndDrawer();
+  }
+
+  void _irASeccionPerfil(SeccionPerfilProfesional seccion) {
+    if (seccion == SeccionPerfilProfesional.datosProfesionales ||
+        seccion == SeccionPerfilProfesional.fotografia) {
+      setState(() {
+        _indicePestana = 3;
+      });
+      if (_tieneServicioDisponibilidadDisponible &&
+          !_controladorDisponibilidad.estaCargando &&
+          !_controladorDisponibilidad.cargaInicialRealizada) {
+        unawaited(_controladorDisponibilidad.cargarHorarios());
+      }
+      return;
+    }
+
+    unawaited(_abrirVentanaDedicadaSeccionPerfil(seccion));
+  }
+
+  Future<void> _abrirVentanaDedicadaSeccionPerfil(
+    SeccionPerfilProfesional seccion,
+  ) async {
+    final actualizado = await Navigator.of(context).push<PerfilProfesional?>(
+      MaterialPageRoute<PerfilProfesional?>(
+        builder: (contextoVentana) => PantallaPerfilProfesional(
+          perfilInicial: _perfilProfesionalDetallado,
+          aprobacionInicial: _perfil.aprobacion,
+          servicio:
+              widget.servicioPerfilProfesional ??
+              const ServicioPerfilProfesional(),
+          repositorioEspecialidades:
+              widget.repositorioEspecialidades ??
+              const RepositorioEspecialidadesSupabase(),
+          servicioUbicacion:
+              widget.servicioUbicacion ?? const ServicioUbicacionConsultorio(),
+          controladorDisponibilidad: _controladorDisponibilidad,
+          controladorCitas: _controladorCitas,
+          selectorArchivos: widget.selectorArchivos,
+          guardadorArchivo: widget.guardadorArchivo,
+          alIrAAgendaConFecha: (fecha) {
+            Navigator.of(contextoVentana).pop();
+            _irAAgenda(fecha: fecha);
+          },
+          esVistaIntegrada: false,
+          seccionUnica: seccion,
+          alActualizarPerfil: (perfilNuevo) {
+            _sincronizarPerfilActualizado(perfilNuevo);
+            if (mounted) {
+              setState(() => _versionPerfilSincronizado++);
+            }
+          },
+          servicioNotificaciones: widget.servicioNotificaciones,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (actualizado != null) {
+      _sincronizarPerfilActualizado(actualizado);
+      setState(() => _versionPerfilSincronizado++);
+    }
+  }
+
+  void _abrirVistaPreviaPerfilPublico() {
+    final detalle = _perfilProfesionalDetallado;
+    final especialidades = detalle?.especialidadesNombres ?? const <String>[];
+    final vistaPrevia = Profesional(
+      id: detalle?.id ?? _perfil.id,
+      nombre: detalle?.nombreCompleto.trim().isNotEmpty == true
+          ? detalle!.nombreCompleto.trim()
+          : _perfil.nombreCompleto,
+      especialidad: especialidades.isNotEmpty
+          ? especialidades.join(', ')
+          : ((detalle?.especialidadTexto?.trim().isNotEmpty ?? false)
+                ? detalle!.especialidadTexto!.trim()
+                : 'Psicología General'),
+      especialidades: especialidades,
+      modalidad: detalle?.modalidad ?? 'Presencial',
+      descripcion: detalle?.descripcion ?? '',
+      servicios: detalle?.servicios ?? '',
+      aniosExperiencia: detalle?.aniosExperiencia,
+      fotoUrl: detalle?.fotoUrl,
+      disponibilidadTexto: 'Vista previa de tu perfil',
+      distanciaTexto: detalle?.direccionConsultorio?.trim().isNotEmpty == true
+          ? detalle!.direccionConsultorio!.trim()
+          : 'Ubicación por confirmar',
+      direccionConsultorio: detalle?.direccionConsultorio ?? '',
+      latitud: detalle?.latitud ?? 0.0,
+      longitud: detalle?.longitud ?? 0.0,
+      tieneUbicacion: detalle?.latitud != null && detalle?.longitud != null,
+    );
+
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PantallaPerfilPublicoProfesional(profesional: vistaPrevia),
+      ),
+    );
+  }
+
+  Future<void> _abrirAjustesProfesional() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    await HojaAjustesProfesional.mostrar(
+      context: context,
+      perfil: _perfil,
+      perfilDetallado: _perfilProfesionalDetallado,
+      servicioNotificaciones: widget.servicioNotificaciones,
+      alIrASeccionPerfil: _irASeccionPerfil,
+      alIrAAgenda: () => _irAAgenda(),
+      alPrevisualizarPerfil: _abrirVistaPreviaPerfilPublico,
+      alSolicitarCierreSesion: () => unawaited(_confirmarYCerrarSesion()),
+      estaCerrandoSesion: _estaCerrandoSesion,
+    );
+  }
+
+  Future<void> _confirmarYCerrarSesion() async {
+    if (_estaCerrandoSesion) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.logout_rounded, color: TemaPsicobloom.colorError),
+              SizedBox(width: 8),
+              Expanded(child: Text('¿Cerrar sesión?')),
+            ],
+          ),
+          content: const Text(
+            'Podrás volver a ingresar a tu cuenta profesional cuando lo necesites.',
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+              onPressed: () => Navigator.of(contextoDialogo).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton.icon(
+              key: const Key('botonConfirmarCerrarSesionMenuProf'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: TemaPsicobloom.colorError,
+                minimumSize: const Size(44, 44),
+              ),
+              onPressed: () => Navigator.of(contextoDialogo).pop(true),
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: const Text('Cerrar sesión'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmar == true && mounted) {
+      await _cerrarSesion();
+    }
+  }
+
+  /// Acciones de la esquina superior derecha del profesional:
+  /// Menu desplegable (3 rayas) + Engranaje de ajustes + Campana de notificaciones.
+  List<Widget> _construirAccionesCabeceraProfesional({
+    double tamanoIcono = 24,
+  }) {
+    return [
+      Semantics(
+        button: true,
+        label: 'Abrir menú desplegable del profesional',
+        child: IconButton(
+          key: const Key('botonMenuProfesional'),
+          tooltip: 'Menú del profesional',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          onPressed: _abrirMenuDesplegableProfesional,
+          icon: Icon(
+            Icons.menu_rounded,
+            color: TemaPsicobloom.colorPrincipalOscuro,
+            size: tamanoIcono,
+          ),
+        ),
+      ),
+      Semantics(
+        button: true,
+        label: 'Abrir ajustes del profesional',
+        child: IconButton(
+          key: const Key('botonAjustesProfesional'),
+          tooltip: 'Ajustes',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          onPressed: () => unawaited(_abrirAjustesProfesional()),
+          icon: Icon(
+            Icons.settings_outlined,
+            color: TemaPsicobloom.colorPrincipalOscuro,
+            size: tamanoIcono - 1,
+          ),
+        ),
+      ),
+      _construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono),
+    ];
   }
 
   bool _esMismoDia(DateTime a, DateTime b) {
@@ -741,7 +951,25 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             }
           },
           child: Scaffold(
+            key: _claveScaffold,
             backgroundColor: TemaPsicobloom.colorFondo,
+            endDrawer: PanelMenuDesplegableProfesional(
+              perfil: perfilValido,
+              perfilDetallado: _perfilProfesionalDetallado,
+              indicePestanaActual: _indicePestana,
+              totalSolicitudesPendientes: _controladorCitas.totalPendientes,
+              totalHorariosActivos: _controladorDisponibilidad.horarios.length,
+              notificacionesNoLeidas: _contarNotificacionesNoLeidas(),
+              alSeleccionarPestana: _cambiarPestana,
+              alIrASeccionPerfil: _irASeccionPerfil,
+              alAbrirAjustes: () => unawaited(_abrirAjustesProfesional()),
+              alAbrirNotificaciones: () =>
+                  unawaited(_abrirCentroNotificaciones()),
+              alPrevisualizarPerfil: _abrirVistaPreviaPerfilPublico,
+              alSolicitarCierreSesion: () =>
+                  unawaited(_confirmarYCerrarSesion()),
+              estaCerrandoSesion: _estaCerrandoSesion,
+            ),
             appBar: _indicePestana == 0
                 ? null
                 : AppBar(
@@ -749,11 +977,15 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                     leading: IconButton(
                       key: const Key('botonVolverInicioProfesional'),
                       tooltip: 'Volver a Inicio',
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                       icon: const Icon(Icons.arrow_back_rounded),
                       onPressed: () => _cambiarPestana(0),
                     ),
                     title: Text(_tituloAppBarPorPestana()),
-                    actions: [_construirBotonNotificacionesProfesional()],
+                    actions: _construirAccionesCabeceraProfesional(),
                   ),
             body: FondoDecorativoBloom(
               mostrarHojas: false,
@@ -811,9 +1043,12 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           guardadorArchivo: widget.guardadorArchivo,
           alIrAAgendaConFecha: (fecha) => _irAAgenda(fecha: fecha),
           esVistaIntegrada: true,
+          seccionUnica: SeccionPerfilProfesional.datosProfesionales,
+          versionSincronizacion: _versionPerfilSincronizado,
           alActualizarPerfil: _sincronizarPerfilActualizado,
           alCerrarSesion: _cerrarSesion,
           estaCerrandoSesion: _estaCerrandoSesion,
+          servicioNotificaciones: widget.servicioNotificaciones,
         );
       default:
         return _construirVistaResumenInicio(perfilValido);
@@ -905,7 +1140,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             ],
           ),
         ),
-        _construirBotonNotificacionesProfesional(tamanoIcono: 26),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: _construirAccionesCabeceraProfesional(tamanoIcono: 24),
+        ),
       ],
     );
   }

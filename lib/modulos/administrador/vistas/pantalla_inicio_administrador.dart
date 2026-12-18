@@ -2249,7 +2249,7 @@ class _PantallaInicioAdministradorState
 }
 
 /// Tarjeta mejorada para mostrar un profesional en la administración
-/// con mejor organización visual y botón de edición completa.
+/// con mejor organización visual, indicador de completitud y edición completa.
 class _TarjetaProfesionalAdmin extends StatelessWidget {
   final ProfesionalAdministracion profesional;
   final List<Especialidad> especialidadesDisponibles;
@@ -2290,23 +2290,30 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: TemaPsicobloom.colorBorde),
+        boxShadow: [
+          BoxShadow(
+            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // --- CABECERA: Avatar + Nombre + Estado ---
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AvatarInicialesOFotoAdmin(
                   nombre: profesional.nombreCompleto,
                   fotoUrl: profesional.fotoUrl,
                   diametro: 48,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2315,61 +2322,54 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                         profesional.nombreCompleto,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: 15.5,
                           color: TemaPsicobloom.colorTexto,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Row(
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: TemaPsicobloom.colorLavanda,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                profesional.especialidad,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorPrincipalOscuro,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: TemaPsicobloom.colorLavanda,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              profesional.especialidad,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: TemaPsicobloom.colorPrincipalOscuro,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
                           EtiquetaEstadoAdministracion.desdeCuenta(
                             activa: profesional.cuentaActiva,
                             rol: 'profesional',
                             aprobacion: profesional.aprobacion,
                           ),
+                          _IndicadorCompletitud(completo: tieneDatosCompletos),
                         ],
                       ),
                     ],
                   ),
                 ),
-                // Indicador de completitud del perfil
-                _IndicadorCompletitud(completo: tieneDatosCompletos),
               ],
             ),
           ),
-
-          // --- DIVISOR ---
-          Divider(height: 1, color: TemaPsicobloom.colorBorde),
-
-          // --- INFORMACIÓN DE CONTACTO Y UBICACIÓN ---
+          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Fila 1: Correo y Registro
                 Row(
                   children: [
                     Expanded(
@@ -2391,8 +2391,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-
-                // Fila 2: Modalidad y Teléfono
                 Row(
                   children: [
                     Expanded(
@@ -2413,8 +2411,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                       ),
                   ],
                 ),
-
-                // Dirección (ancho completo)
                 if (profesional.direccionConsultorio != null &&
                     profesional.direccionConsultorio!.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -2425,8 +2421,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     anchoCompleto: true,
                   ),
                 ],
-
-                // Años de experiencia
                 if (profesional.aniosExperiencia != null &&
                     profesional.aniosExperiencia! > 0) ...[
                   const SizedBox(height: 12),
@@ -2437,8 +2431,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     anchoCompleto: true,
                   ),
                 ],
-
-                // Descripción (si existe)
                 if (profesional.descripcion != null &&
                     profesional.descripcion!.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -2484,7 +2476,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     ),
                   ),
                 ],
-
                 if (profesional.motivoEstadoCuenta != null &&
                     profesional.motivoEstadoCuenta!.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -2511,8 +2502,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     ),
                   ),
                 ],
-
-                // Motivo de rechazo (si existe)
                 if (profesional.motivoRechazo != null &&
                     profesional.motivoRechazo!.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -2561,11 +2550,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
               ],
             ),
           ),
-
-          // --- DIVISOR ---
-          Divider(height: 1, color: TemaPsicobloom.colorBorde),
-
-          // --- ACCIONES ---
+          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Wrap(
@@ -2573,7 +2558,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
               runSpacing: 8,
               alignment: WrapAlignment.end,
               children: [
-                // Botón EDITAR (siempre visible para admin)
                 OutlinedButton.icon(
                   key: Key(
                     'botonEditarProfesionalAdmin_${profesional.idUsuario}',
@@ -2583,12 +2567,12 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   label: const Text('Editar datos'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: TemaPsicobloom.colorPrincipal,
-                    side: BorderSide(color: TemaPsicobloom.colorPrincipal),
+                    side: const BorderSide(
+                      color: TemaPsicobloom.colorPrincipal,
+                    ),
                     minimumSize: const Size(120, 40),
                   ),
                 ),
-
-                // Botones de aprobación (solo si cuenta activa y no aprobado)
                 if (profesional.cuentaActiva &&
                     profesional.aprobacion != 'aprobado')
                   ElevatedButton.icon(
@@ -2601,8 +2585,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                       minimumSize: const Size(110, 40),
                     ),
                   ),
-
-                // Botón rechazar (solo pendientes)
                 if (profesional.cuentaActiva &&
                     profesional.aprobacion == 'pendiente')
                   OutlinedButton.icon(
@@ -2612,12 +2594,10 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     label: const Text('Rechazar'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: TemaPsicobloom.colorError,
-                      side: BorderSide(color: TemaPsicobloom.colorError),
+                      side: const BorderSide(color: TemaPsicobloom.colorError),
                       minimumSize: const Size(110, 40),
                     ),
                   ),
-
-                // Botón activar/desactivar cuenta
                 OutlinedButton.icon(
                   key: Key('botonEstadoCuentaProf_${profesional.idUsuario}'),
                   onPressed: controlador.ocupado ? null : onCambiarEstadoCuenta,
@@ -2642,7 +2622,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     minimumSize: const Size(120, 40),
                   ),
                 ),
-
                 TextButton.icon(
                   key: Key('botonHistorialCuentaProf_${profesional.idUsuario}'),
                   onPressed: controlador.ocupado
@@ -2651,8 +2630,6 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   icon: const Icon(Icons.manage_history_rounded, size: 18),
                   label: const Text('Historial de cuenta'),
                 ),
-
-                // Botón historial de auditoría
                 OutlinedButton.icon(
                   key: Key(
                     'botonAuditoriaProfesionalAdmin_${profesional.idUsuario}',
@@ -2668,12 +2645,12 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   label: const Text('Historial de cambios'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: TemaPsicobloom.colorPrincipal,
-                    side: BorderSide(color: TemaPsicobloom.colorPrincipal),
+                    side: const BorderSide(
+                      color: TemaPsicobloom.colorPrincipal,
+                    ),
                     minimumSize: const Size(110, 40),
                   ),
                 ),
-
-                // Botón vista previa (ver como paciente)
                 OutlinedButton.icon(
                   key: Key(
                     'botonVistaPreviaProfesionalAdmin_${profesional.idUsuario}',
@@ -2690,7 +2667,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   label: const Text('Ver como paciente'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: TemaPsicobloom.colorSecundario,
-                    side: BorderSide(color: TemaPsicobloom.colorSecundario),
+                    side: const BorderSide(
+                      color: TemaPsicobloom.colorSecundario,
+                    ),
                     minimumSize: const Size(140, 40),
                   ),
                 ),
@@ -2703,7 +2682,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
   }
 }
 
-/// Indicador visual de completitud del perfil profesional
+/// Indicador visual de completitud del perfil profesional en el panel Admin.
 class _IndicadorCompletitud extends StatelessWidget {
   final bool completo;
 
@@ -2712,7 +2691,7 @@ class _IndicadorCompletitud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: completo ? 'Perfil completo' : 'Perfil incompleto: faltan datos (registro, descripción, teléfono, dirección)',
+      message: completo ? 'Perfil completo' : 'Perfil incompleto: faltan datos (registro, descripción, teléfono o dirección)',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
@@ -2751,7 +2730,7 @@ class _IndicadorCompletitud extends StatelessWidget {
   }
 }
 
-/// Item de información reutilizable (icono + etiqueta + valor)
+/// Dato estructurado reutilizable (icono + etiqueta + valor) dentro de tarjetas Admin.
 class _InfoItem extends StatelessWidget {
   final IconData icono;
   final String etiqueta;
@@ -2777,7 +2756,7 @@ class _InfoItem extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               etiqueta,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: TemaPsicobloom.colorTextoSecundario,
@@ -2788,11 +2767,12 @@ class _InfoItem extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           valor,
+          maxLines: anchoCompleto ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 12.5,
             color: TemaPsicobloom.colorTexto,
           ),
-          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
