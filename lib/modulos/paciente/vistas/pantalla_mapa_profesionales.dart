@@ -21,6 +21,7 @@ import 'package:boom/modulos/paciente/modelos/ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/banners_vectoriales_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
@@ -1235,13 +1236,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           children: [
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 150),
-              child: AspectRatio(
+              child: const AspectRatio(
                 aspectRatio: 890 / 330,
-                child: Image.asset(
-                  'assets/imagenes/banner_mapa_profesionales.jpg',
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  filterQuality: FilterQuality.medium,
+                child: BannerVectorialBloom(
+                  key: Key('ilustracionBannerMapaProfesionales'),
+                  tipo: TipoBannerVectorial.mapaProfesionales,
+                  etiquetaSemantica: 'Mascota de PsicoBloom explorando atención cercana en el mapa',
                 ),
               ),
             ),

@@ -19,6 +19,7 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -939,17 +940,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ),
           child: Column(
             children: [
-              ExcludeSemantics(
-                child: Image.asset(
-                  'assets/imagenes/ilustracion_paciente_proximas_vacio.png',
-                  height: 118,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => Icon(
-                    Icons.event_available_outlined,
-                    size: 40,
-                    color: context.paleta.colorPrincipal,
-                  ),
-                ),
+              const IlustracionAdaptativaBloom(
+                tipo: TipoIlustracionAdaptativa.pacienteProximasVacio,
+                alto: 124,
               ),
               const SizedBox(height: 10),
               Text(
@@ -1051,7 +1044,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   }
 
   Widget _construirEstadoVacio(SeccionMisCitas seccion) {
-    final String rutaIlustracion;
+    final String? rutaIlustracion;
+    final TipoIlustracionAdaptativa? tipoVectorial;
     final Key claveIlustracion;
     final String mensaje;
     final String descripcion;
@@ -1060,8 +1054,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
 
     switch (seccion) {
       case SeccionMisCitas.proximas:
-        rutaIlustracion =
-            'assets/imagenes/ilustracion_paciente_proximas_vacio.png';
+        rutaIlustracion = null;
+        tipoVectorial = TipoIlustracionAdaptativa.pacienteProximasVacio;
         claveIlustracion = const Key('ilustracionPacienteProximasVacio');
         mensaje = 'No tienes citas próximas';
         descripcion = 'Tu agenda está libre. Encuentra un profesional ideal para ti y agenda tu próxima sesión.';
@@ -1069,8 +1063,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         claveEstado = const Key('estadoVacioCitas_proximas');
         break;
       case SeccionMisCitas.pendientes:
-        rutaIlustracion =
-            'assets/imagenes/ilustracion_paciente_pendientes_vacio.png';
+        rutaIlustracion = null;
+        tipoVectorial = TipoIlustracionAdaptativa.pacientePendientesVacio;
         claveIlustracion = const Key('ilustracionPacientePendientesVacio');
         mensaje = 'No tienes solicitudes pendientes';
         descripcion = 'Estás al día. Cuando envíes una nueva solicitud de cita podrás seguir su confirmación aquí.';
@@ -1080,6 +1074,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       case SeccionMisCitas.historial:
         rutaIlustracion =
             'assets/imagenes/ilustracion_paciente_historial_vacio.png';
+        tipoVectorial = null;
         claveIlustracion = const Key('ilustracionPacienteHistorialVacio');
         mensaje = 'Todavía no tienes historial de citas';
         descripcion = 'Aquí guardaremos el resumen de tus sesiones pasadas, canceladas o rechazadas.';
@@ -1098,27 +1093,34 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       ),
       child: Column(
         children: [
-          ExcludeSemantics(
-            child: Image.asset(
-              rutaIlustracion,
+          if (tipoVectorial != null)
+            IlustracionAdaptativaBloom(
               key: claveIlustracion,
-              height: 156,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: context.paleta.colorLavanda,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.spa_outlined,
-                  size: 30,
-                  color: context.paleta.colorPrincipal,
+              tipo: tipoVectorial,
+              alto: 158,
+            )
+          else
+            ExcludeSemantics(
+              child: Image.asset(
+                rutaIlustracion!,
+                key: claveIlustracion,
+                height: 156,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: context.paleta.colorLavanda,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.spa_outlined,
+                    size: 30,
+                    color: context.paleta.colorPrincipal,
+                  ),
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 14),
           Semantics(
             header: true,

@@ -11,6 +11,7 @@ import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart'
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
+import 'package:boom/nucleo/componentes/banners_vectoriales_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
@@ -758,6 +759,61 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('ilustracionAgendaTest')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'todas las ilustraciones vectoriales con mascota y banners Buscar/Mapa renderizan limpiamente en los 4 temas',
+      (tester) async {
+        for (final apariencia in TemaAparienciaPsicobloom.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      const SizedBox(
+                        width: 360,
+                        height: 145,
+                        child: BannerVectorialBloom(
+                          key: Key('bannerBuscarVectorTest'),
+                          tipo: TipoBannerVectorial.buscarProfesional,
+                          etiquetaSemantica: 'Banner buscar',
+                        ),
+                      ),
+                      const SizedBox(
+                        width: 360,
+                        height: 135,
+                        child: BannerVectorialBloom(
+                          key: Key('bannerMapaVectorTest'),
+                          tipo: TipoBannerVectorial.mapaProfesionales,
+                          etiquetaSemantica: 'Banner mapa',
+                        ),
+                      ),
+                      for (final tipo in TipoIlustracionAdaptativa.values)
+                        IlustracionAdaptativaBloom(
+                          key: Key('ilus_${tipo.name}'),
+                          tipo: tipo,
+                          alto: 140,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('bannerBuscarVectorTest')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('bannerMapaVectorTest')), findsOneWidget);
+          for (final tipo in TipoIlustracionAdaptativa.values) {
+            expect(find.byKey(Key('ilus_${tipo.name}')), findsOneWidget);
+          }
+        }
       },
     );
   });

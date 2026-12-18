@@ -1349,39 +1349,32 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       );
     }
 
-    final String? rutaIlustracionMascota;
-    final TipoIlustracionAdaptativa? tipoIlustracionAdaptativa;
+    final TipoIlustracionAdaptativa tipoIlustracionAdaptativa;
     final Key claveIlustracion;
     final String tituloEstado;
     final String descripcionEstado;
 
     switch (_controlador.filtroSeleccionado) {
       case FiltroEstadoCitaProfesional.pendientes:
-        rutaIlustracionMascota = null;
         tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.pendientesVacio;
         claveIlustracion = const Key('ilustracionSolicitudesAlDia');
         tituloEstado = 'Todo al día por aquí';
         descripcionEstado = 'No tienes solicitudes pendientes por responder. Te avisaremos cuando llegue una nueva reserva.';
         break;
       case FiltroEstadoCitaProfesional.confirmadas:
-        rutaIlustracionMascota = null;
         tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.confirmadasVacio;
         claveIlustracion = const Key('ilustracionConfirmadasVacio');
         tituloEstado = 'Sin sesiones confirmadas aún';
         descripcionEstado = 'Cuando aceptes una solicitud de tus pacientes, tus próximas sesiones aparecerán organizadas aquí.';
         break;
       case FiltroEstadoCitaProfesional.rechazadas:
-        rutaIlustracionMascota =
-            'assets/imagenes/ilustracion_rechazadas_vacio.png';
-        tipoIlustracionAdaptativa = null;
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.rechazadasVacio;
         claveIlustracion = const Key('ilustracionRechazadasVacio');
         tituloEstado = 'Sin solicitudes rechazadas';
         descripcionEstado = 'Tu registro está despejado. Aquí se archivarán las solicitudes que decidas no aceptar.';
         break;
       case FiltroEstadoCitaProfesional.canceladas:
-        rutaIlustracionMascota =
-            'assets/imagenes/ilustracion_canceladas_vacio.png';
-        tipoIlustracionAdaptativa = null;
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.canceladasVacio;
         claveIlustracion = const Key('ilustracionCanceladasVacio');
         tituloEstado = 'Sin citas canceladas';
         descripcionEstado =
@@ -1399,26 +1392,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       ),
       child: Column(
         children: [
-          if (tipoIlustracionAdaptativa != null)
-            IlustracionAdaptativaBloom(
-              key: claveIlustracion,
-              tipo: tipoIlustracionAdaptativa,
-              alto: 164,
-            )
-          else
-            ExcludeSemantics(
-              child: Image.asset(
-                rutaIlustracionMascota!,
-                key: claveIlustracion,
-                height: 172,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => Icon(
-                  Icons.spa_outlined,
-                  size: 64,
-                  color: context.paleta.colorPrincipal,
-                ),
-              ),
-            ),
+          IlustracionAdaptativaBloom(
+            key: claveIlustracion,
+            tipo: tipoIlustracionAdaptativa,
+            alto: 164,
+          ),
           const SizedBox(height: 14),
           Semantics(
             header: true,

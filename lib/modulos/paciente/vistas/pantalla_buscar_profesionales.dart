@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/banners_vectoriales_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -343,13 +344,12 @@ class _PantallaBuscarProfesionalesState
           children: [
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 165),
-              child: AspectRatio(
+              child: const AspectRatio(
                 aspectRatio: 1024 / 411,
-                child: Image.asset(
-                  'assets/imagenes/banner_buscar_profesional.jpg',
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  filterQuality: FilterQuality.medium,
+                child: BannerVectorialBloom(
+                  key: Key('ilustracionBannerBuscarProfesional'),
+                  tipo: TipoBannerVectorial.buscarProfesional,
+                  etiquetaSemantica: 'Mascota de PsicoBloom con lentes en un consultorio sereno',
                 ),
               ),
             ),

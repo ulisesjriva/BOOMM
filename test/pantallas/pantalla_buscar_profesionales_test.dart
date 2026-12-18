@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:boom/nucleo/componentes/banners_vectoriales_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
@@ -96,16 +97,13 @@ void main() {
       expect(find.byKey(const Key('iconoEncabezadoBuscar')), findsNothing);
       expect(find.byKey(const Key('bannerBuscarProfesional')), findsOneWidget);
       expect(find.text('Encuentra el apoyo que necesitas'), findsOneWidget);
-      final imgBanner = probador.widget<Image>(
+      final bannerVectorial = probador.widget<BannerVectorialBloom>(
         find.descendant(
           of: find.byKey(const Key('bannerBuscarProfesional')),
-          matching: find.byType(Image),
+          matching: find.byType(BannerVectorialBloom),
         ),
       );
-      expect(
-        (imgBanner.image as AssetImage).assetName,
-        'assets/imagenes/banner_buscar_profesional.jpg',
-      );
+      expect(bannerVectorial.tipo, TipoBannerVectorial.buscarProfesional);
 
       // Campo de busqueda
       expect(find.byType(TextField), findsOneWidget);
