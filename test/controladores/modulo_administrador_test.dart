@@ -67,10 +67,6 @@ void main() {
         ctrl.mensajeError,
         equals('Ya existe un registro con ese nombre.'),
       );
-
-      await ctrl.cargarCitas();
-      expect(ctrl.mensajeError, isNot(contains('42P01')));
-      expect(ctrl.mensajeError, isNot(contains('postgres')));
     });
 
     test('ControladorAdministracion gestiona paginacion, especialidades sin duplicados, activacion separada y CSV', () async {
@@ -160,19 +156,6 @@ void main() {
                 if (item['id'] == id) item['activa'] = parametros?['p_activa'];
               }
               return null;
-            case 'listar_citas_administracion':
-              return [
-                {
-                  'id_cita': 'cita-1',
-                  'paciente_nombre': 'Ana "Anita" Pérez',
-                  'profesional_nombre': 'Luis Mena',
-                  'fecha': '2026-11-20',
-                  'hora_inicio': '10:00',
-                  'hora_fin': '11:00',
-                  'estado': 'confirmada',
-                  'total_registros': 1,
-                },
-              ];
             default:
               return null;
           }
@@ -218,19 +201,10 @@ void main() {
         activa: false,
       );
       expect(ctrl.especialidades.first.activa, isFalse);
-
-      // 4. Supervision y exportacion CSV de citas
-      await ctrl.cargarCitas(estado: 'confirmada');
-      final csv = ctrl.generarCsvCitas();
-      expect(
-        csv,
-        contains('Paciente,Profesional,Fecha,Hora inicio,Hora fin,Estado'),
-      );
-      expect(csv, contains('"Ana ""Anita"" Pérez","Luis Mena","2026-11-20"'));
     });
 
     testWidgets(
-      'Navegacion de 5 pestanas, Panel general, Usuarios, Profesionales, Especialidades, Citas y Mantenimiento',
+      'Navegacion de 4 pestanas, Panel general, Usuarios, Profesionales, Especialidades y Mantenimiento',
       (WidgetTester probador) async {
         probador.view.physicalSize = const Size(1080, 2400);
         probador.view.devicePixelRatio = 2.0;
@@ -297,19 +271,6 @@ void main() {
                     'activa': true,
                   },
                 ];
-              case 'listar_citas_administracion':
-                return [
-                  {
-                    'id_cita': 'c-1',
-                    'paciente_nombre': 'Juan Pérez',
-                    'profesional_nombre': 'Camila Ruiz',
-                    'fecha': '2026-11-20',
-                    'hora_inicio': '10:00',
-                    'hora_fin': '11:00',
-                    'estado': 'confirmada',
-                    'total_registros': 1,
-                  },
-                ];
               default:
                 return null;
             }
@@ -356,22 +317,13 @@ void main() {
         // Tab Profesionales
         await probador.tap(find.byKey(const Key('navAdmin_profesionales')));
         await probador.pumpAndSettle();
-        expect(find.text('Desactivar cuenta'), findsOneWidget);
+        // Botón de estado de cuenta (ahora dice "Desactivar" o "Reactivar" según estado)
+        expect(find.text('Desactivar'), findsOneWidget);
 
         // Tab Especialidades
         await probador.tap(find.byKey(const Key('navAdmin_especialidades')));
         await probador.pumpAndSettle();
         expect(find.text('Psicología Clínica'), findsOneWidget);
-
-        // Tab Citas + Exportar CSV
-        await probador.tap(find.byKey(const Key('navAdmin_citas')));
-        await probador.pumpAndSettle();
-        expect(find.text('Juan Pérez → Camila Ruiz'), findsOneWidget);
-        await probador.tap(find.byKey(const Key('botonExportarCitasCsv')));
-        await probador.pumpAndSettle();
-        expect(find.text('Exportación CSV lista'), findsOneWidget);
-        await probador.tap(find.text('Cerrar'));
-        await probador.pumpAndSettle();
 
         // Pantalla Mantenimiento + Registros de prueba honesto
         await probador.tap(find.byKey(const Key('botonMantenimientoAdmin')));

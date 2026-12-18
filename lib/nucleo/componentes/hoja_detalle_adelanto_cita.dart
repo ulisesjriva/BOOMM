@@ -1,10 +1,12 @@
-import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/adelanto_cita.dart';
+import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 class _ComprobanteSubidoPendiente {
@@ -32,6 +34,9 @@ class HojaDetalleAdelantoCita extends StatefulWidget {
   final String idCita;
   final bool esProfesional;
   final ServicioAdelantosCitas servicio;
+  final ServicioCancelacionesCitas? servicioCancelaciones;
+  final ResumenCitaParaHistorial? resumenCita;
+  final bool? permiteCancelarReserva;
   final VoidCallback? alActualizar;
   final LectorTiempoMonotonico? lectorTiempoMonotonico;
 
@@ -46,6 +51,9 @@ class HojaDetalleAdelantoCita extends StatefulWidget {
     required this.idCita,
     required this.esProfesional,
     this.servicio = const ServicioAdelantosCitas(),
+    this.servicioCancelaciones,
+    this.resumenCita,
+    this.permiteCancelarReserva,
     this.alActualizar,
     this.lectorTiempoMonotonico,
   });
@@ -63,6 +71,7 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
   final Stopwatch _cronometroMonotonico = Stopwatch();
 
   DetalleAdelantoCita? _detalle;
+  GestionCancelacionCita? _gestionReserva;
   String? _urlQrTemporal;
   final Map<String, String> _urlsComprobantes = {};
   bool _cargando = true;
@@ -214,6 +223,20 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     super.dispose();
   }
 
+  Future<GestionCancelacionCita?> _consultarGestionReservaSegura() async {
+    final servicio =
+        widget.servicioCancelaciones ??
+        ServicioCancelacionesCitas(
+          ejecutorRpc: widget.servicio.ejecutorRpc,
+          lectorUsuarioActualId: widget.servicio.lectorUsuarioActualId,
+        );
+    try {
+      return await servicio.obtener(widget.idCita);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _cargarDetalle({bool silencioso = false}) async {
     final mostrarPantallaCarga = !silencioso || _detalle == null;
     setState(() {
@@ -228,7 +251,12 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
         widget.idCita,
       );
       if (!mounted) return;
+      final gestionReserva = detalle != null
+          ? await _consultarGestionReservaSegura()
+          : null;
+      if (!mounted) return;
       _detalle = detalle;
+      _gestionReserva = gestionReserva;
       _registrarReferenciaTemporalYProgramarVencimiento(detalle);
       // Si el comprobante pendiente ya quedo registrado en servidor, limpiarlo
       final pendiente = _pendienteComprobante;
@@ -590,17 +618,53 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     _construirAccionesProfesional(),
                     const SizedBox(height: 14),
                   ],
-                  BotonGestionCancelacion(idCita: widget.idCita,
-                    servicioAdelantos: widget.servicio, alActualizar: () {
-                      if (!mounted) return;
-                      unawaited(_cargarDetalle(silencioso: true));
-                      widget.alActualizar?.call();
-                    }),
+                  _construirAccionesReserva(_detalle!),
                   _construirHistorial(_detalle!),
                   const SizedBox(height: 24),
                 ],
               ),
       ),
+    );
+  }
+
+  Widget _construirAccionesReserva(DetalleAdelantoCita detalle) {
+    final gestion = _gestionReserva;
+    // Sin datos autorizados de la reserva, no se habilita provisionalmente
+    // Cancelar cita ni se deduce cancelabilidad solo por estadoAdelanto.
+    final bool permiteCancelar =
+        gestion != null &&
+        gestion.puedeCancelar &&
+        !gestion.estaCancelada &&
+        (widget.permiteCancelarReserva ?? true) &&
+        detalle.estadoAdelanto != 'cancelado' &&
+        detalle.estadoAdelanto != 'vencido_sin_pago';
+
+    final bool profesionalConGestionPostCancelacion =
+        widget.esProfesional &&
+        (detalle.estadoAdelanto == 'cancelado' ||
+            (gestion?.estaCancelada ?? false) ||
+            (gestion?.puedeRevisarPago ?? false) ||
+            (gestion?.puedeRegistrarDevolucion ?? false));
+
+    return AccionesHistorialYCancelacion(
+      idCita: widget.idCita,
+      servicioAdelantos: widget.servicio,
+      resumenCita: widget.resumenCita,
+      claveVerHistorial: Key('botonVerHistorialAdelanto_${widget.idCita}'),
+      claveCancelarCita: Key('botonCancelarCitaAdelanto_${widget.idCita}'),
+      etiquetaHistorial: profesionalConGestionPostCancelacion
+          ? 'Historial y devolución'
+          : 'Ver historial',
+      modoHistorial: profesionalConGestionPostCancelacion
+          ? ModoGestionReserva.completo
+          : ModoGestionReserva.historial,
+      permiteCancelar: permiteCancelar,
+      rellenoSuperior: 4,
+      alActualizar: () {
+        if (!mounted) return;
+        unawaited(_cargarDetalle(silencioso: true));
+        widget.alActualizar?.call();
+      },
     );
   }
 

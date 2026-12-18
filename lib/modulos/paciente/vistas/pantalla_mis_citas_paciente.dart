@@ -172,7 +172,35 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     }
   }
 
-  void _abrirDetalleAdelanto(String idCita) {
+  bool _puedeCancelarCita(CitaPaciente cita, DateTime referenciaUtc) {
+    final esVencida = cita.esSolicitudPendienteVencida(
+      referenciaUtc: referenciaUtc,
+    );
+    final estaEnCurso = cita.estaEnCursoEnEcuador(referenciaUtc: referenciaUtc);
+    return (cita.esPendiente || cita.esConfirmada) &&
+        !esVencida &&
+        !estaEnCurso &&
+        !cita.haFinalizadoEnEcuador(referenciaUtc: referenciaUtc);
+  }
+
+  ResumenCitaParaHistorial _construirResumenCita(CitaPaciente cita) {
+    return ResumenCitaParaHistorial(
+      nombrePersona: cita.nombreProfesional,
+      rolPersona: 'Profesional',
+      fechaLegible: cita.fechaLegible,
+      rangoHorario: cita.duracionMinutos > 0
+          ? '${cita.rangoHorarioTexto} (${cita.duracionMinutos} min)'
+          : cita.rangoHorarioTexto,
+      modalidad: cita.modalidadProfesional,
+      fechaSolicitudUtc: cita.fechaSolicitud,
+    );
+  }
+
+  void _abrirDetalleAdelanto(
+    String idCita, {
+    bool? permiteCancelarReserva,
+    ResumenCitaParaHistorial? resumenCita,
+  }) {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -180,6 +208,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           idCita: idCita,
           esProfesional: false,
           servicio: widget.servicioAdelantos,
+          permiteCancelarReserva: permiteCancelarReserva,
+          resumenCita: resumenCita,
           alActualizar: () => unawaited(_recargarTodo()),
         ),
       ),
@@ -1245,38 +1275,21 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
           ] else if (_adelantosPorCita[cita.idCita] != null) ...[
             const SizedBox(height: 10),
-            _construirResumenAdelantoPaciente(_adelantosPorCita[cita.idCita]!),
+            _construirResumenAdelantoPaciente(
+              _adelantosPorCita[cita.idCita]!,
+              permiteCancelarReserva: _puedeCancelarCita(cita, referenciaUtc),
+              resumenCita: _construirResumenCita(cita),
+            ),
           ],
-          if (cita.esPendiente || cita.esConfirmada || cita.esCancelada)
-            BotonGestionCancelacion(
+          if (cita.esPendiente ||
+              cita.esConfirmada ||
+              cita.esCancelada ||
+              cita.esRechazada)
+            AccionesHistorialYCancelacion(
               idCita: cita.idCita,
               servicioAdelantos: widget.servicioAdelantos,
-              etiquetaBoton: cita.esCancelada
-                  ? 'Historial y devolución'
-                  : (esVencida ||
-                            estaEnCurso ||
-                            cita.haFinalizadoEnEcuador(
-                              referenciaUtc: referenciaUtc,
-                            )
-                        ? 'Ver historial de la reserva'
-                        : 'Cancelar o ver historial'),
-              iconoBoton:
-                  (cita.esCancelada ||
-                      esVencida ||
-                      estaEnCurso ||
-                      cita.haFinalizadoEnEcuador(referenciaUtc: referenciaUtc))
-                  ? Icons.history_rounded
-                  : Icons.event_busy_outlined,
-              resumenCita: ResumenCitaParaHistorial(
-                nombrePersona: cita.nombreProfesional,
-                rolPersona: 'Profesional',
-                fechaLegible: cita.fechaLegible,
-                rangoHorario: cita.duracionMinutos > 0
-                    ? '${cita.rangoHorarioTexto} (${cita.duracionMinutos} min)'
-                    : cita.rangoHorarioTexto,
-                modalidad: cita.modalidadProfesional,
-                fechaSolicitudUtc: cita.fechaSolicitud,
-              ),
+              permiteCancelar: _puedeCancelarCita(cita, referenciaUtc),
+              resumenCita: _construirResumenCita(cita),
               alActualizar: () {
                 if (mounted) unawaited(_recargarTodo());
               },
@@ -1296,7 +1309,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
   }
 
-  Widget _construirResumenAdelantoPaciente(ResumenAdelantoCita adelanto) {
+  Widget _construirResumenAdelantoPaciente(
+    ResumenAdelantoCita adelanto, {
+    required bool permiteCancelarReserva,
+    required ResumenCitaParaHistorial resumenCita,
+  }) {
     return Container(
       key: Key('resumenAdelantoPaciente_${adelanto.idCita}'),
       padding: const EdgeInsets.all(12),
@@ -1344,7 +1361,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           const SizedBox(height: 8),
           OutlinedButton.icon(
             key: Key('botonVerAdelantoPaciente_${adelanto.idCita}'),
-            onPressed: () => _abrirDetalleAdelanto(adelanto.idCita),
+            onPressed: () => _abrirDetalleAdelanto(
+              adelanto.idCita,
+              permiteCancelarReserva: permiteCancelarReserva,
+              resumenCita: resumenCita,
+            ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 36),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

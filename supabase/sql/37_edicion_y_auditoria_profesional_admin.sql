@@ -350,8 +350,9 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 4. RPC: obtener_historial_auditoria_profesional
---    Filtra estrictamente por id_objetivo = p_usuario_id para no mezclar
---    registros de otros profesionales.
+--    Filtra estrictamente por id_objetivo = p_usuario_id y solo incluye
+--    cambios del perfil profesional o correcciones de datos, excluyendo
+--    deshabilitaciones y reactivaciones (consultables en historial de cuenta).
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.obtener_historial_auditoria_profesional(
     p_usuario_id UUID,
@@ -398,6 +399,10 @@ BEGIN
     FROM psicobloom_interno.auditoria_administracion a
     LEFT JOIN psicobloom_interno.perfiles_compat p_adm ON p_adm.id = a.id_administrador
     WHERE a.id_objetivo = p_usuario_id
+      AND (
+          a.entidad = 'Profesionales'
+          OR (a.entidad = 'Usuarios' AND a.accion = 'Corrección de datos')
+      )
     ORDER BY a.creado_en DESC, a.id_auditoria DESC
     LIMIT GREATEST(1, LEAST(COALESCE(p_limite, 50), 100))
     OFFSET GREATEST(0, COALESCE(p_offset, 0));

@@ -5,7 +5,7 @@ import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
 
 /// Coordina todas las secciones del modulo Administrador:
-/// Panel general, Usuarios, Profesionales, Especialidades, Citas y Mantenimiento.
+/// Panel general, Usuarios, Profesionales, Especialidades y Mantenimiento.
 class ControladorAdministracion extends ChangeNotifier {
   ControladorAdministracion({this.servicio = const ServicioAdministracion()});
 
@@ -105,7 +105,7 @@ class ControladorAdministracion extends ChangeNotifier {
     if (_cerrado || _estaCargando) return;
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final lista = await servicio.listarProfesionalesPendientes();
@@ -118,7 +118,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -127,7 +127,7 @@ class ControladorAdministracion extends ChangeNotifier {
     if (_cerrado || _estaCargando) return;
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final resultado = await servicio.obtenerResumenGeneral();
@@ -140,7 +140,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -161,7 +161,7 @@ class ControladorAdministracion extends ChangeNotifier {
 
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final pagina = await servicio.listarUsuarios(
@@ -187,7 +187,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -198,7 +198,7 @@ class ControladorAdministracion extends ChangeNotifier {
 
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final lista = await servicio.listarProfesionales(
@@ -213,7 +213,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -222,7 +222,7 @@ class ControladorAdministracion extends ChangeNotifier {
     if (_cerrado || _estaCargando) return;
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final lista = await servicio.listarEspecialidades();
@@ -235,7 +235,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -247,7 +247,7 @@ class ControladorAdministracion extends ChangeNotifier {
     bool limpiarFechas = false,
     bool reiniciar = true,
   }) async {
-    if (_cerrado || _estaCargando) return;
+    if (_cerrado) return;
     if (estado != null) _filtroEstadoCita = estado;
     if (limpiarFechas) {
       _fechaDesdeCita = null;
@@ -265,7 +265,7 @@ class ControladorAdministracion extends ChangeNotifier {
 
     _estaCargando = true;
     _mensajeError = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       final pagina = await servicio.listarCitas(
@@ -290,7 +290,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaCargando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -304,7 +304,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.revisarProfesional(
@@ -360,7 +360,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -374,7 +374,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.cambiarEstadoCuenta(
@@ -439,7 +439,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -469,7 +469,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.guardarEspecialidad(
@@ -493,7 +493,7 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
@@ -506,7 +506,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.cambiarEstadoEspecialidad(
@@ -527,6 +527,7 @@ class ControladorAdministracion extends ChangeNotifier {
         ),
       );
       _mensajeExito = activa ? 'Especialidad activada.' : 'Especialidad desactivada (se conservan sus relaciones históricas).';
+      _notifySafe();
       return true;
     } catch (error) {
       if (!_cerrado) {
@@ -536,7 +537,10 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        // Solo notificar si no lo hicimos ya en el try (evita doble notificación)
+        if (!_notificando) {
+          _notifySafe();
+        }
       }
     }
   }
@@ -551,7 +555,7 @@ class ControladorAdministracion extends ChangeNotifier {
     _estaProcesando = true;
     _mensajeError = null;
     _mensajeExito = null;
-    notifyListeners();
+    _notifySafe();
 
     try {
       await servicio.corregirDatosUsuario(
@@ -571,12 +575,12 @@ class ControladorAdministracion extends ChangeNotifier {
     } finally {
       if (!_cerrado) {
         _estaProcesando = false;
-        notifyListeners();
+        _notifySafe();
       }
     }
   }
 
-  /// Edita los campos de un profesional desde administracion conservando su historial.
+  /// Edita los campos de un profesional desde administración conservando su historial.
   Future<bool> editarProfesionalCompleto({
     required String usuarioId,
     String? nombre,
@@ -760,6 +764,11 @@ class ControladorAdministracion extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
-    super.dispose();
+    // Evitar que dispose() lance excepciones si hay listeners colgados
+    try {
+      super.dispose();
+    } catch (_) {
+      // Ignorar errores en dispose (p.ej. _dependents.isEmpty)
+    }
   }
 }
