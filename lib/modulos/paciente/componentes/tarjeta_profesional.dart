@@ -1,7 +1,36 @@
 import 'package:flutter/material.dart';
 
-import '../../../nucleo/tema/tema_psicobloom.dart';
-import '../../../modelos/profesional.dart';
+import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+
+/// Alterna el favorito de [profesional], persiste si hay backend y muestra aviso temporal.
+Future<void> alternarFavoritoConAviso(
+  BuildContext context, {
+  required Profesional profesional,
+  ServicioFavoritosPaciente? servicio,
+}) async {
+  final resultado = await GestorFavoritos.instancia.alternarFavoritoPersistente(
+    idProfesional: profesional.id,
+    idAlterno: profesional.idProfesionalEfectivo,
+    servicio: servicio,
+  );
+  if (!context.mounted || resultado.ignoradoPorProceso) {
+    return;
+  }
+  if (resultado.fueExitoso) {
+    AvisoTemporalBloom.mostrarInformacion(
+      context,
+      mensaje: resultado.esFavorito == true
+          ? 'Guardado en tus profesionales favoritos'
+          : 'Eliminado de tus profesionales favoritos',
+    );
+  } else if (resultado.mensajeError != null) {
+    AvisoTemporalBloom.mostrarError(context, mensaje: resultado.mensajeError!);
+  }
+}
 
 /// Recuadro redondeado con la fotografia del profesional o sus iniciales
 /// sobre fondo lavanda suave, compartido entre Inicio, Buscar, Mapa y Mis citas.
@@ -103,6 +132,7 @@ class AvatarProfesional extends StatelessWidget {
 class TarjetaProfesional extends StatelessWidget {
   final Profesional profesional;
   final bool esFavorito;
+  final bool estaProcesandoFavorito;
   final VoidCallback alAlternarFavorito;
   final VoidCallback alVerPerfil;
   final bool mostrarDireccionConsultorio;
@@ -114,6 +144,7 @@ class TarjetaProfesional extends StatelessWidget {
     super.key,
     required this.profesional,
     required this.esFavorito,
+    this.estaProcesandoFavorito = false,
     required this.alAlternarFavorito,
     required this.alVerPerfil,
     this.mostrarDireccionConsultorio = false,
@@ -121,6 +152,49 @@ class TarjetaProfesional extends StatelessWidget {
     this.mostrarEtiquetaDisponibilidad = true,
     this.disenoCompactoInicio = false,
   });
+
+  Widget _construirBotonFavorito({
+    required double tamanoIcono,
+    bool compacto = false,
+  }) {
+    final etiqueta = esFavorito
+        ? 'Quitar a ${profesional.nombre} de favoritos'
+        : 'Agregar a ${profesional.nombre} a favoritos';
+    return Semantics(
+      button: true,
+      toggled: esFavorito,
+      enabled: !estaProcesandoFavorito,
+      label: etiqueta,
+      child: IconButton(
+        key: Key('botonFavorito_${profesional.id}'),
+        padding: compacto ? EdgeInsets.zero : const EdgeInsets.all(8),
+        constraints: compacto
+            ? const BoxConstraints(minWidth: 34, minHeight: 34)
+            : null,
+        visualDensity: compacto ? VisualDensity.compact : null,
+        icon: estaProcesandoFavorito
+            ? SizedBox(
+                width: tamanoIcono - 4,
+                height: tamanoIcono - 4,
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: TemaPsicobloom.colorPrincipal,
+                ),
+              )
+            : Icon(
+                esFavorito
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_outline_rounded,
+                color: esFavorito
+                    ? TemaPsicobloom.colorPrincipal
+                    : TemaPsicobloom.colorTextoSecundario,
+                size: tamanoIcono,
+              ),
+        tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
+        onPressed: estaProcesandoFavorito ? null : alAlternarFavorito,
+      ),
+    );
+  }
 
   String get _textoEspecialidades {
     if (mostrarDireccionConsultorio && profesional.especialidades.isNotEmpty) {
@@ -204,27 +278,7 @@ class TarjetaProfesional extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 34,
-                        minHeight: 34,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        esFavorito
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_outline_rounded,
-                        color: esFavorito
-                            ? TemaPsicobloom.colorPrincipal
-                            : TemaPsicobloom.colorTextoSecundario,
-                        size: 21,
-                      ),
-                      tooltip: esFavorito
-                          ? 'Quitar de favoritos'
-                          : 'Agregar a favoritos',
-                      onPressed: alAlternarFavorito,
-                    ),
+                    _construirBotonFavorito(tamanoIcono: 21, compacto: true),
                   ],
                 ),
                 // Segunda fila: especialidades
@@ -495,21 +549,7 @@ class TarjetaProfesional extends StatelessWidget {
                 ),
               ),
               // Boton de favorito
-              IconButton(
-                icon: Icon(
-                  esFavorito
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_outline_rounded,
-                  color: esFavorito
-                      ? TemaPsicobloom.colorPrincipal
-                      : TemaPsicobloom.colorTextoSecundario,
-                  size: 22,
-                ),
-                tooltip: esFavorito
-                    ? 'Quitar de favoritos'
-                    : 'Agregar a favoritos',
-                onPressed: alAlternarFavorito,
-              ),
+              _construirBotonFavorito(tamanoIcono: 22),
             ],
           ),
           if (mostrarEtiquetaDisponibilidad) ...[
