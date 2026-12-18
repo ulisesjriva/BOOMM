@@ -3,11 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../tema/tema_psicobloom.dart';
-import 'mascota_vectorial_bloom.dart';
 
-/// Tipos de ilustraciones vectoriales adaptativas de PsicoBloom.
-/// El escenario minimalista cambia sutilmente segun `PaletaPsicobloom`,
-/// mientras la mascota conserva siempre sus colores de marca originales.
+/// Tipos de ilustraciones adaptativas de PsicoBloom.
+/// El escenario vectorial minimalista cambia sutilmente segun `PaletaPsicobloom`,
+/// mientras la mascota oficial se muestra con su arte real fiel a la marca.
 enum TipoIlustracionAdaptativa {
   pendientesVacio,
   confirmadasVacio,
@@ -19,8 +18,8 @@ enum TipoIlustracionAdaptativa {
   pacientePendientesVacio,
 }
 
-/// Ilustracion vectorial limpia y minimalista cuyos colores de escenario
-/// responden en tiempo real a `PaletaPsicobloom` y mantienen fiel la mascota.
+/// Ilustracion hibrida minimalista: escenario vectorial adaptable al tema
+/// combinado con la mascota real de PsicoBloom (PNG transparente fiel a la marca).
 class IlustracionAdaptativaBloom extends StatelessWidget {
   final TipoIlustracionAdaptativa tipo;
   final double alto;
@@ -35,78 +34,167 @@ class IlustracionAdaptativaBloom extends StatelessWidget {
     this.etiquetaSemantica,
   });
 
+  static const double _baseW = 230.0;
+  static const double _baseH = 165.0;
+
+  ({String ruta, double left, double top, double width, double height})?
+  _configMascotaReal() {
+    switch (tipo) {
+      case TipoIlustracionAdaptativa.pendientesVacio:
+        return (
+          ruta: 'assets/imagenes/mascota_sentada_relajada.png',
+          left: 120,
+          top: 63,
+          width: 78,
+          height: 86,
+        );
+      case TipoIlustracionAdaptativa.confirmadasVacio:
+        return (
+          ruta: 'assets/imagenes/mascota_tomando_cafe.png',
+          left: 99,
+          top: 43,
+          width: 72,
+          height: 82,
+        );
+      case TipoIlustracionAdaptativa.rechazadasVacio:
+        return (
+          ruta: 'assets/imagenes/mascota_con_cuaderno.png',
+          left: 126,
+          top: 59,
+          width: 76,
+          height: 88,
+        );
+      case TipoIlustracionAdaptativa.canceladasVacio:
+        return (
+          ruta: 'assets/imagenes/mascota_comiendo_feliz.png',
+          left: 118,
+          top: 63,
+          width: 78,
+          height: 86,
+        );
+      case TipoIlustracionAdaptativa.pacienteProximasVacio:
+        return (
+          ruta: 'assets/imagenes/mascota_saludando_citas.png',
+          left: 42,
+          top: 48,
+          width: 82,
+          height: 100,
+        );
+      case TipoIlustracionAdaptativa.pacientePendientesVacio:
+        return (
+          ruta: 'assets/imagenes/mascota_con_sobre.png',
+          left: 48,
+          top: 54,
+          width: 92,
+          height: 94,
+        );
+      case TipoIlustracionAdaptativa.sinResultadosFiltros:
+      case TipoIlustracionAdaptativa.agendaHorarios:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final paleta = context.paleta;
     final anchoEfectivo = ancho ?? (alto * 1.38);
+    final mascota = _configMascotaReal();
+    final esCompacto = alto < 64;
 
-    final lienzo = SizedBox(
+    final escena = SizedBox(
       width: anchoEfectivo,
       height: alto,
-      child: CustomPaint(
-        painter: _PintorIlustracionAdaptativa(tipo: tipo, paleta: paleta),
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: _baseW,
+          height: _baseH,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _PintorEscenarioAdaptativo(
+                    tipo: tipo,
+                    paleta: paleta,
+                    compacto: esCompacto,
+                  ),
+                ),
+              ),
+              if (mascota != null)
+                Positioned(
+                  left: mascota.left,
+                  top: mascota.top,
+                  width: mascota.width,
+                  height: mascota.height,
+                  child: Image.asset(
+                    mascota.ruta,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              if (tipo == TipoIlustracionAdaptativa.confirmadasVacio)
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _PintorReposabrazosSofa(paleta: paleta),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
 
     if (etiquetaSemantica == null || etiquetaSemantica!.trim().isEmpty) {
-      return ExcludeSemantics(child: lienzo);
+      return ExcludeSemantics(child: escena);
     }
 
     return Semantics(
       image: true,
       label: etiquetaSemantica,
       excludeSemantics: true,
-      child: lienzo,
+      child: escena,
     );
   }
 }
 
-class _PintorIlustracionAdaptativa extends CustomPainter {
+/// Dibuja el escenario vectorial minimalista que se adapta a `PaletaPsicobloom`
+/// detras de la mascota real de PsicoBloom.
+class _PintorEscenarioAdaptativo extends CustomPainter {
   final TipoIlustracionAdaptativa tipo;
   final PaletaPsicobloom paleta;
+  final bool compacto;
 
-  const _PintorIlustracionAdaptativa({
+  const _PintorEscenarioAdaptativo({
     required this.tipo,
     required this.paleta,
+    required this.compacto,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const baseW = 230.0;
-    const baseH = 165.0;
-    final escala = math.min(size.width / baseW, size.height / baseH);
-    final dx = (size.width - baseW * escala) / 2;
-    final dy = (size.height - baseH * escala) / 2;
-
-    canvas.save();
-    canvas.translate(dx, dy);
-    canvas.scale(escala, escala);
+    final w = size.width;
+    final h = size.height;
 
     switch (tipo) {
       case TipoIlustracionAdaptativa.pendientesVacio:
-        _dibujarPendientesVacio(canvas, baseW, baseH);
+        _dibujarPendientesVacio(canvas, w, h);
       case TipoIlustracionAdaptativa.confirmadasVacio:
-        _dibujarConfirmadasVacio(canvas, baseW, baseH);
+        _dibujarConfirmadasVacio(canvas, w, h);
       case TipoIlustracionAdaptativa.rechazadasVacio:
-        _dibujarRechazadasVacio(canvas, baseW, baseH);
+        _dibujarRechazadasVacio(canvas, w, h);
       case TipoIlustracionAdaptativa.canceladasVacio:
-        _dibujarCanceladasVacio(canvas, baseW, baseH);
+        _dibujarCanceladasVacio(canvas, w, h);
       case TipoIlustracionAdaptativa.sinResultadosFiltros:
-        _dibujarSinResultadosFiltros(canvas, baseW, baseH);
+        _dibujarSinResultadosFiltros(canvas, w, h);
       case TipoIlustracionAdaptativa.agendaHorarios:
-        _dibujarAgendaHorarios(
-          canvas,
-          baseW,
-          baseH,
-          compacto: size.height < 64,
-        );
+        _dibujarAgendaHorarios(canvas, w, h, compacto: compacto);
       case TipoIlustracionAdaptativa.pacienteProximasVacio:
-        _dibujarPacienteProximasVacio(canvas, baseW, baseH);
+        _dibujarPacienteProximasVacio(canvas, w, h);
       case TipoIlustracionAdaptativa.pacientePendientesVacio:
-        _dibujarPacientePendientesVacio(canvas, baseW, baseH);
+        _dibujarPacientePendientesVacio(canvas, w, h);
     }
-
-    canvas.restore();
   }
 
   Color get _acentoSuave =>
@@ -218,13 +306,13 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
   }
 
-  /// 1. Pendientes vacio (Profesional): portapapeles con vistos + mascota sentada y relajada.
+  /// 1. Pendientes vacio (Profesional): portapapeles con vistos + cojin para la mascota relajada.
   void _dibujarPendientesVacio(Canvas canvas, double w, double h) {
     _dibujarHaloYBase(canvas, w, h);
 
     _dibujarHojaSimple(
       canvas,
-      Offset(42, h - 18),
+      Offset(40, h - 18),
       -0.36,
       30,
       9,
@@ -232,16 +320,15 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     _dibujarHojaSimple(
       canvas,
-      Offset(188, h - 18),
+      Offset(192, h - 18),
       0.28,
       28,
       8.5,
       _acentoSuave.withValues(alpha: 0.65),
     );
 
-    // Portapapeles minimalista a la izquierda
     final rectTablero = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(52, 28, 82, 114),
+      const Rect.fromLTWH(50, 28, 82, 114),
       const Radius.circular(14),
     );
     canvas.drawRRect(
@@ -259,7 +346,7 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(76, 20, 34, 14),
+        const Rect.fromLTWH(74, 20, 34, 14),
         const Radius.circular(7),
       ),
       Paint()..color = paleta.colorPrincipal,
@@ -269,12 +356,12 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       final y = 51.0 + i * 26.0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(62, y, 62, 18),
+          Rect.fromLTWH(60, y, 62, 18),
           const Radius.circular(6),
         ),
         Paint()..color = paleta.colorSuperficieElevada,
       );
-      final centroCheck = Offset(72, y + 9);
+      final centroCheck = Offset(70, y + 9);
       canvas.drawCircle(centroCheck, 5.0, Paint()..color = paleta.colorMenta);
       final check = Path()
         ..moveTo(centroCheck.dx - 2.3, centroCheck.dy)
@@ -291,15 +378,14 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(82, y + 7, i == 1 ? 28 : 34, 4.2),
+          Rect.fromLTWH(80, y + 7, i == 1 ? 28 : 34, 4.2),
           const Radius.circular(3),
         ),
         Paint()..color = paleta.colorBorde,
       );
     }
 
-    // Insignia check
-    const centroBadge = Offset(130, 35);
+    const centroBadge = Offset(128, 35);
     canvas.drawCircle(centroBadge, 14, Paint()..color = paleta.colorSuperficie);
     canvas.drawCircle(centroBadge, 11.4, Paint()..color = paleta.colorExito);
     final paloma = Path()
@@ -316,31 +402,23 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
         ..strokeJoin = StrokeJoin.round,
     );
 
-    // Cojin suave bajo la mascota
+    // Sombra/cojin suave bajo la mascota sentada
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(154, h - 22), width: 46, height: 10),
+      Rect.fromCenter(center: Offset(159, h - 20), width: 52, height: 9),
       Paint()..color = paleta.colorLavanda,
     );
 
-    // Mascota PsicoBloom sentada y relajada (colores fieles originales)
-    MascotaVectorialBloom.dibujar(
-      canvas,
-      centro: Offset(154, h - 46),
-      escala: 0.72,
-      pose: PoseMascotaBloom.sentadaRelajada,
-    );
-
-    _dibujarDestello(canvas, const Offset(44, 54), 4.5, _acentoSuave);
-    _dibujarDestello(canvas, const Offset(178, 56), 4, _secundarioSuave);
+    _dibujarDestello(canvas, const Offset(42, 54), 4.5, _acentoSuave);
+    _dibujarDestello(canvas, const Offset(182, 52), 4.2, _secundarioSuave);
   }
 
-  /// 2. Confirmadas vacio (Profesional): calendario + sillon + mascota sentada tomando cafe.
+  /// 2. Confirmadas vacio (Profesional): calendario + plantita + sofa terapeutico
+  /// donde se sienta la mascota real tomando cafe.
   void _dibujarConfirmadasVacio(Canvas canvas, double w, double h) {
     _dibujarHaloYBase(canvas, w, h);
 
-    // Calendario en segundo plano
     final rectCal = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(54, 24, 86, 74),
+      const Rect.fromLTWH(52, 22, 86, 74),
       const Radius.circular(13),
     );
     canvas.drawRRect(rectCal, Paint()..color = paleta.colorSuperficie);
@@ -353,16 +431,16 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndCorners(
-        const Rect.fromLTWH(54, 24, 86, 21),
+        const Rect.fromLTWH(52, 22, 86, 21),
         topLeft: const Radius.circular(13),
         topRight: const Radius.circular(13),
       ),
       Paint()..color = paleta.colorPrincipal,
     );
-    for (final x in const <double>[74, 120]) {
+    for (final x in const <double>[72, 118]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(x - 3, 18, 6, 13),
+          Rect.fromLTWH(x - 3, 16, 6, 13),
           const Radius.circular(3),
         ),
         Paint()..color = paleta.colorPrincipalOscuro,
@@ -373,7 +451,7 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
         final destacado = fila == 1 && col == 2;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(66.0 + col * 16.5, 53.0 + fila * 12.5, 11, 8.2),
+            Rect.fromLTWH(64.0 + col * 16.5, 51.0 + fila * 12.5, 11, 8.2),
             const Radius.circular(3),
           ),
           Paint()
@@ -384,85 +462,57 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       }
     }
 
-    // Plantita minimalista a la izquierda
-    _dibujarMacetaMinimalista(canvas, Offset(60, h - 18));
+    _dibujarMacetaMinimalista(canvas, Offset(58, h - 18));
 
-    // Sillon terapeutico (patas + respaldo detras de la mascota)
+    // Patas y respaldo del sofa (detras de la mascota)
     final patas = Paint()
       ..color = paleta.colorPrincipalOscuro.withValues(alpha: 0.78)
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(102, h - 29), Offset(98, h - 18), patas);
-    canvas.drawLine(Offset(166, h - 29), Offset(170, h - 18), patas);
+    canvas.drawLine(Offset(168, h - 29), Offset(172, h - 18), patas);
 
-    // Respaldo amplio del sofa
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(96, h - 84, 76, 48),
+        Rect.fromLTWH(96, h - 86, 78, 50),
         const Radius.circular(16),
       ),
       Paint()..color = paleta.colorPrincipal,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(106, h - 75, 56, 26),
+        Rect.fromLTWH(106, h - 77, 58, 28),
         const Radius.circular(10),
       ),
       Paint()..color = paleta.colorLavanda.withValues(alpha: 0.65),
     );
-    // Asiento base del sofa
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(92, h - 46, 84, 20),
+        Rect.fromLTWH(92, h - 46, 86, 20),
         const Radius.circular(10),
       ),
       Paint()..color = _acentoSuave,
     );
 
-    // Mascota PsicoBloom sentada en el sofa disfrutando su cafe
-    MascotaVectorialBloom.dibujar(
-      canvas,
-      centro: Offset(134, h - 63),
-      escala: 0.66,
-      pose: PoseMascotaBloom.sentadaCafe,
-      mostrarHojasTraseras: false,
-    );
-
-    // Reposabrazos frontales para integrar a la mascota dentro del sofa
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(88, h - 57, 14, 29),
-        const Radius.circular(7),
-      ),
-      Paint()..color = paleta.colorPrincipalOscuro,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(166, h - 57, 14, 29),
-        const Radius.circular(7),
-      ),
-      Paint()..color = paleta.colorPrincipalOscuro,
-    );
-
     _dibujarHojaSimple(
       canvas,
-      Offset(188, h - 18),
+      Offset(192, h - 18),
       0.24,
       26,
       7.5,
       _acentoSuave.withValues(alpha: 0.65),
     );
-    _dibujarDestello(canvas, const Offset(164, 36), 5, _secundarioSuave);
-    _dibujarDestello(canvas, const Offset(42, 60), 4, _acentoSuave);
+    _dibujarDestello(canvas, const Offset(168, 34), 5, _secundarioSuave);
+    _dibujarDestello(canvas, const Offset(40, 58), 4, _acentoSuave);
   }
 
-  /// 3. Rechazadas vacio (Profesional): carpeta de archivo limpia + mascota sosteniendo un cuaderno.
+  /// 3. Rechazadas vacio (Profesional): carpeta de archivo limpia + base para mascota con cuaderno.
   void _dibujarRechazadasVacio(Canvas canvas, double w, double h) {
     _dibujarHaloYBase(canvas, w, h);
 
     _dibujarHojaSimple(
       canvas,
-      Offset(42, h - 18),
+      Offset(40, h - 18),
       -0.34,
       30,
       8.5,
@@ -470,64 +520,60 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     _dibujarHojaSimple(
       canvas,
-      Offset(190, h - 18),
+      Offset(194, h - 18),
       0.26,
       28,
       8.0,
       _acentoSuave.withValues(alpha: 0.68),
     );
 
-    // Carpeta de archivo trasera (adaptada al tema)
     final carpetaAtras = Path()
-      ..moveTo(52, 54)
-      ..quadraticBezierTo(52, 46, 60, 46)
-      ..lineTo(84, 46)
-      ..lineTo(92, 55)
-      ..lineTo(126, 55)
-      ..quadraticBezierTo(134, 55, 134, 63)
-      ..lineTo(134, h - 19)
-      ..lineTo(52, h - 19)
+      ..moveTo(50, 54)
+      ..quadraticBezierTo(50, 46, 58, 46)
+      ..lineTo(82, 46)
+      ..lineTo(90, 55)
+      ..lineTo(124, 55)
+      ..quadraticBezierTo(132, 55, 132, 63)
+      ..lineTo(132, h - 19)
+      ..lineTo(50, h - 19)
       ..close();
     canvas.drawPath(carpetaAtras, Paint()..color = paleta.colorPrincipal);
 
-    // Hoja asomando dentro de la carpeta
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(61, 61, 64, 52),
+        const Rect.fromLTWH(59, 61, 64, 52),
         const Radius.circular(6),
       ),
       Paint()..color = paleta.colorSuperficie,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(70, 71, 34, 4.5),
+        const Rect.fromLTWH(68, 71, 34, 4.5),
         const Radius.circular(2.5),
       ),
       Paint()..color = paleta.colorBorde,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(70, 81, 46, 4.5),
+        const Rect.fromLTWH(68, 81, 46, 4.5),
         const Radius.circular(2.5),
       ),
       Paint()..color = paleta.colorSuperficieElevada,
     );
 
-    // Solapa frontal ligeramente inclinada
     final carpetaFrente = Path()
-      ..moveTo(52, h - 19)
-      ..lineTo(62, 86)
-      ..quadraticBezierTo(64, 80, 70, 80)
-      ..lineTo(100, 80)
-      ..lineTo(107, 73)
-      ..lineTo(135, 73)
-      ..quadraticBezierTo(141, 73, 139, 79)
-      ..lineTo(129, h - 19)
+      ..moveTo(50, h - 19)
+      ..lineTo(60, 86)
+      ..quadraticBezierTo(62, 80, 68, 80)
+      ..lineTo(98, 80)
+      ..lineTo(105, 73)
+      ..lineTo(133, 73)
+      ..quadraticBezierTo(139, 73, 137, 79)
+      ..lineTo(127, h - 19)
       ..close();
     canvas.drawPath(carpetaFrente, Paint()..color = _acentoSuave);
 
-    // Insignia check verde
-    const centroCheck = Offset(124, 129);
+    const centroCheck = Offset(122, 129);
     canvas.drawCircle(
       centroCheck,
       13.5,
@@ -547,45 +593,35 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
         ..strokeJoin = StrokeJoin.round,
     );
 
-    // Mascota PsicoBloom sosteniendo un cuaderno (colores originales fieles)
-    MascotaVectorialBloom.dibujar(
-      canvas,
-      centro: Offset(160, h - 49),
-      escala: 0.74,
-      pose: PoseMascotaBloom.sosteniendoCuaderno,
-    );
-
-    _dibujarDestello(canvas, const Offset(62, 34), 4.5, _acentoSuave);
+    _dibujarDestello(canvas, const Offset(60, 34), 4.5, _acentoSuave);
     _dibujarDestello(canvas, const Offset(154, 34), 5.0, _secundarioSuave);
   }
 
-  /// 4. Canceladas vacio (Profesional): calendario + reloj + mascota comiendo feliz.
+  /// 4. Canceladas vacio (Profesional): calendario + reloj + plantita + espacio para mascota comiendo feliz.
   void _dibujarCanceladasVacio(Canvas canvas, double w, double h) {
     _dibujarHaloYBase(canvas, w, h);
 
-    // Reloj minimalista superior derecho
-    const centroReloj = Offset(146, 46);
-    canvas.drawCircle(centroReloj, 22, Paint()..color = _acentoSuave);
-    canvas.drawCircle(centroReloj, 17, Paint()..color = paleta.colorSuperficie);
+    const centroReloj = Offset(146, 44);
+    canvas.drawCircle(centroReloj, 21, Paint()..color = _acentoSuave);
+    canvas.drawCircle(centroReloj, 16, Paint()..color = paleta.colorSuperficie);
     final manecillas = Paint()
       ..color = paleta.colorPrincipalOscuro
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
       centroReloj,
-      Offset(centroReloj.dx, centroReloj.dy - 9),
+      Offset(centroReloj.dx, centroReloj.dy - 8.5),
       manecillas,
     );
     canvas.drawLine(
       centroReloj,
-      Offset(centroReloj.dx + 8, centroReloj.dy - 3),
+      Offset(centroReloj.dx + 7.5, centroReloj.dy - 3),
       manecillas,
     );
     canvas.drawCircle(centroReloj, 2.2, Paint()..color = paleta.colorPrincipal);
 
-    // Calendario limpio detras
     final rectCal = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(64, 52, 86, 94),
+      const Rect.fromLTWH(62, 50, 86, 96),
       const Radius.circular(13),
     );
     canvas.drawRRect(rectCal, Paint()..color = paleta.colorSuperficie);
@@ -598,16 +634,16 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndCorners(
-        const Rect.fromLTWH(64, 52, 86, 20),
+        const Rect.fromLTWH(62, 50, 86, 20),
         topLeft: const Radius.circular(13),
         topRight: const Radius.circular(13),
       ),
       Paint()..color = paleta.colorPrincipal,
     );
-    for (final x in const <double>[82, 132]) {
+    for (final x in const <double>[80, 130]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(x - 3, 46, 6, 13),
+          Rect.fromLTWH(x - 3, 44, 6, 13),
           const Radius.circular(3),
         ),
         Paint()..color = paleta.colorPrincipalOscuro,
@@ -618,7 +654,7 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
         final destacado = fila == 1 && col == 2;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(75.0 + col * 16.5, 82.0 + fila * 14.0, 11, 9.5),
+            Rect.fromLTWH(73.0 + col * 16.5, 80.0 + fila * 14.0, 11, 9.5),
             const Radius.circular(3),
           ),
           Paint()
@@ -629,29 +665,19 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       }
     }
 
-    // Plantita minimalista a la izquierda
-    _dibujarMacetaMinimalista(canvas, Offset(56, h - 18));
+    _dibujarMacetaMinimalista(canvas, Offset(54, h - 18));
 
-    // Hojitas derechas
     _dibujarHojaSimple(
       canvas,
-      Offset(190, h - 18),
+      Offset(194, h - 18),
       0.26,
       26,
       8.0,
       _acentoSuave.withValues(alpha: 0.65),
     );
 
-    // Mascota PsicoBloom comiendo feliz su galleta/bocadillo (creativa y tierna)
-    MascotaVectorialBloom.dibujar(
-      canvas,
-      centro: Offset(154, h - 46),
-      escala: 0.73,
-      pose: PoseMascotaBloom.comiendoFeliz,
-    );
-
-    _dibujarDestello(canvas, const Offset(56, 40), 4.5, _secundarioSuave);
-    _dibujarDestello(canvas, const Offset(180, 68), 4.5, _acentoSuave);
+    _dibujarDestello(canvas, const Offset(54, 38), 4.5, _secundarioSuave);
+    _dibujarDestello(canvas, const Offset(182, 64), 4.5, _acentoSuave);
   }
 
   /// 5. Sin resultados para filtros: tarjetas limpias + lupa minimalista.
@@ -923,13 +949,13 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
   }
 
   /// 7. Proximas vacio (Paciente): escenario minimalista con calendario adaptativo
-  /// + mascota PsicoBloom fiel saludando junto al calendario.
+  /// para acompanar a la mascota real saludando.
   void _dibujarPacienteProximasVacio(Canvas canvas, double w, double h) {
     _dibujarHaloYBase(canvas, w, h);
 
     _dibujarHojaSimple(
       canvas,
-      Offset(44, h - 18),
+      Offset(40, h - 18),
       -0.35,
       26,
       7.5,
@@ -937,16 +963,15 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     _dibujarHojaSimple(
       canvas,
-      Offset(188, h - 18),
+      Offset(192, h - 18),
       0.28,
       26,
       7.5,
       _acentoSuave.withValues(alpha: 0.65),
     );
 
-    // Calendario minimalista adaptativo a la derecha
     final rectCal = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(112, 54, 68, 72),
+      const Rect.fromLTWH(116, 54, 68, 74),
       const Radius.circular(11),
     );
     canvas.drawRRect(
@@ -963,13 +988,13 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndCorners(
-        const Rect.fromLTWH(112, 54, 68, 17),
+        const Rect.fromLTWH(116, 54, 68, 17),
         topLeft: const Radius.circular(11),
         topRight: const Radius.circular(11),
       ),
       Paint()..color = paleta.colorPrincipal,
     );
-    for (final x in const <double>[125, 146, 167]) {
+    for (final x in const <double>[129, 150, 171]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x - 2.2, 48, 4.4, 11),
@@ -983,7 +1008,7 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
         final destacado = fila == 1 && col == 2;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(121.0 + col * 13.0, 79.0 + fila * 13.0, 9.2, 8.2),
+            Rect.fromLTWH(125.0 + col * 13.0, 80.0 + fila * 13.0, 9.2, 8.2),
             const Radius.circular(2.5),
           ),
           Paint()
@@ -994,26 +1019,18 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       }
     }
 
-    // Mascota PsicoBloom fiel saludando junto al calendario
-    MascotaVectorialBloom.dibujar(
-      canvas,
-      centro: Offset(86, h - 55),
-      escala: 0.86,
-      pose: PoseMascotaBloom.saludandoCalendario,
-    );
-
-    _dibujarDestello(canvas, const Offset(56, 40), 4.5, _acentoSuave);
-    _dibujarDestello(canvas, const Offset(174, 38), 5.0, _secundarioSuave);
+    _dibujarDestello(canvas, const Offset(50, 38), 4.5, _acentoSuave);
+    _dibujarDestello(canvas, const Offset(176, 36), 5.0, _secundarioSuave);
   }
 
   /// 8. Pendientes vacio (Paciente): escenario minimalista con reloj de arena adaptativo
-  /// + mascota PsicoBloom fiel sentada sosteniendo su sobre con corazon verde.
+  /// junto a la mascota real sosteniendo su sobre sellado.
   void _dibujarPacientePendientesVacio(Canvas canvas, double w, double h) {
     _dibujarHaloYBase(canvas, w, h);
 
     _dibujarHojaSimple(
       canvas,
-      Offset(44, h - 18),
+      Offset(42, h - 18),
       -0.34,
       28,
       8.0,
@@ -1021,25 +1038,23 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
     );
     _dibujarHojaSimple(
       canvas,
-      Offset(186, h - 18),
+      Offset(190, h - 18),
       0.30,
       26,
       7.5,
       _secundarioSuave,
     );
 
-    // Reloj de arena minimalista a la derecha (tapa adaptada al tema)
-    const relojX = 160.0;
-    const relojTop = 84.0;
+    const relojX = 162.0;
+    const relojTop = 82.0;
     const relojBot = 144.0;
-    // Vidrio superior e inferior
     final vidrio = Path()
       ..moveTo(relojX - 13, relojTop + 5)
       ..lineTo(relojX + 13, relojTop + 5)
-      ..quadraticBezierTo(relojX + 12, relojTop + 26, relojX + 2, relojTop + 30)
-      ..quadraticBezierTo(relojX + 12, relojTop + 34, relojX + 13, relojBot - 5)
+      ..quadraticBezierTo(relojX + 12, relojTop + 26, relojX + 2, relojTop + 31)
+      ..quadraticBezierTo(relojX + 12, relojTop + 36, relojX + 13, relojBot - 5)
       ..lineTo(relojX - 13, relojBot - 5)
-      ..quadraticBezierTo(relojX - 12, relojTop + 34, relojX - 2, relojTop + 30)
+      ..quadraticBezierTo(relojX - 12, relojTop + 36, relojX - 2, relojTop + 31)
       ..quadraticBezierTo(relojX - 12, relojTop + 26, relojX - 13, relojTop + 5)
       ..close();
     canvas.drawPath(vidrio, Paint()..color = paleta.colorSuperficie);
@@ -1050,7 +1065,6 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
-    // Arena menta suave
     final arenaInf = Path()
       ..moveTo(relojX - 10, relojBot - 6)
       ..quadraticBezierTo(relojX, relojBot - 22, relojX + 10, relojBot - 6)
@@ -1060,13 +1074,12 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       Paint()..color = paleta.colorSecundario.withValues(alpha: 0.68),
     );
     canvas.drawLine(
-      const Offset(relojX, relojTop + 29),
+      const Offset(relojX, relojTop + 30),
       const Offset(relojX, relojBot - 14),
       Paint()
         ..color = paleta.colorSecundario.withValues(alpha: 0.55)
         ..strokeWidth = 1.3,
     );
-    // Tapas superior e inferior adaptadas al tema
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         const Rect.fromLTWH(relojX - 16, relojTop, 32, 6.5),
@@ -1082,20 +1095,46 @@ class _PintorIlustracionAdaptativa extends CustomPainter {
       Paint()..color = paleta.colorPrincipal,
     );
 
-    // Mascota PsicoBloom fiel sosteniendo el sobre con corazon verde
-    MascotaVectorialBloom.dibujar(
-      canvas,
-      centro: Offset(98, h - 55),
-      escala: 0.88,
-      pose: PoseMascotaBloom.sosteniendoSobre,
-    );
-
-    _dibujarDestello(canvas, const Offset(56, 44), 4.5, _secundarioSuave);
-    _dibujarDestello(canvas, const Offset(166, 46), 5.0, _acentoSuave);
+    _dibujarDestello(canvas, const Offset(50, 42), 4.5, _secundarioSuave);
+    _dibujarDestello(canvas, const Offset(166, 44), 5.0, _acentoSuave);
   }
 
   @override
-  bool shouldRepaint(covariant _PintorIlustracionAdaptativa oldDelegate) {
-    return oldDelegate.tipo != tipo || oldDelegate.paleta != paleta;
+  bool shouldRepaint(covariant _PintorEscenarioAdaptativo oldDelegate) {
+    return oldDelegate.tipo != tipo ||
+        oldDelegate.paleta != paleta ||
+        oldDelegate.compacto != compacto;
   }
+}
+
+/// Dibuja los reposabrazos frontales del sofa sobre los bordes inferiores
+/// para que la mascota real luzca comodamente sentada dentro del sillon.
+class _PintorReposabrazosSofa extends CustomPainter {
+  final PaletaPsicobloom paleta;
+
+  const _PintorReposabrazosSofa({required this.paleta});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height;
+    final pintura = Paint()..color = paleta.colorPrincipalOscuro;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(88, h - 57, 14, 29),
+        const Radius.circular(7),
+      ),
+      pintura,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(168, h - 57, 14, 29),
+        const Radius.circular(7),
+      ),
+      pintura,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorReposabrazosSofa oldDelegate) =>
+      oldDelegate.paleta != paleta;
 }

@@ -78,7 +78,12 @@ Future<void> main() async {
   } else {
     debugPrint('[PsicoBloom] Falta SUPABASE_URL o SUPABASE_ANON_KEY.');
   }
-  await ControladorTemaPsicobloom.instancia.inicializar();
+  final usuarioInicialId = ConfiguracionSupabase.estaConfigurado
+      ? Supabase.instance.client.auth.currentUser?.id
+      : null;
+  await ControladorTemaPsicobloom.instancia.inicializar(
+    usuarioId: usuarioInicialId,
+  );
   await ServicioNotificacionesPush.instancia.inicializarFirebaseSiCorresponde();
   runApp(const AplicacionPsicoBloom());
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,11 +12,13 @@ enum TemaAparienciaPsicobloom {
 }
 
 /// Controlador global de apariencia de PsicoBloom.
-/// Permite alternar entre los cuatro temas luminosos y persistir la eleccion
-/// localmente en el dispositivo.
+/// Aisla la apariencia por usuario autenticado y restablece siempre al tema
+/// Clasico al cerrar sesion o cuando no existe una cuenta activa.
 class ControladorTemaPsicobloom
     extends ValueNotifier<TemaAparienciaPsicobloom> {
-  static const String _clavePreferenciaTema = 'psicobloom_apariencia_v2';
+  static const String _claveLegadaGlobal = 'psicobloom_apariencia_v2';
+  static const String _prefijoClavePorUsuario =
+      'psicobloom_apariencia_usuario_';
 
   static final ControladorTemaPsicobloom instancia =
       ControladorTemaPsicobloom._interno();
@@ -22,35 +26,59 @@ class ControladorTemaPsicobloom
   ControladorTemaPsicobloom._interno()
     : super(TemaAparienciaPsicobloom.clasico);
 
-  bool _inicializado = false;
+  String? _usuarioActivoId;
 
-  /// Carga la apariencia guardada en el dispositivo si existe.
-  Future<void> inicializar() async {
-    if (_inicializado) return;
-    _inicializado = true;
+  String? get usuarioActivoId => _usuarioActivoId;
+
+  static String _claveUsuario(String usuarioId) =>
+      '$_prefijoClavePorUsuario${usuarioId.trim()}';
+
+  /// Inicializa la apariencia segun si existe un usuario autenticado.
+  /// Sin sesion activa, siempre muestra el tema Clasico oficial de PsicoBloom.
+  Future<void> inicializar({String? usuarioId}) async {
+    final idLimpio = usuarioId?.trim() ?? '';
+    if (idLimpio.isEmpty) {
+      restablecerAClasicoAlCerrarSesion();
+      return;
+    }
+    await cargarParaUsuario(idLimpio);
+  }
+
+  /// Carga la preferencia visual del usuario autenticado (o Clasico por defecto).
+  Future<void> cargarParaUsuario(String usuarioId) async {
+    final idLimpio = usuarioId.trim();
+    if (idLimpio.isEmpty) {
+      restablecerAClasicoAlCerrarSesion();
+      return;
+    }
+    _usuarioActivoId = idLimpio;
     try {
       final preferencias = await SharedPreferences.getInstance();
-      final valorGuardado = preferencias.getString(_clavePreferenciaTema);
+      final valorGuardado = preferencias.getString(_claveUsuario(idLimpio));
       final apariencia = parsearApariencia(valorGuardado);
       if (apariencia != value) {
         value = apariencia;
       }
     } catch (_) {
-      // En entornos de prueba o sin plugin nativo conserva el valor en memoria.
+      // En entornos de prueba sin almacenamiento nativo conserva el valor en memoria.
     }
   }
 
-  /// Actualiza la apariencia activa y persiste la seleccion en disco.
+  /// Actualiza la apariencia activa y la guarda asociada al usuario en sesion.
   Future<void> cambiarApariencia(
     TemaAparienciaPsicobloom nuevaApariencia,
   ) async {
     if (value != nuevaApariencia) {
       value = nuevaApariencia;
     }
+    final idActivo = _usuarioActivoId;
+    if (idActivo == null || idActivo.isEmpty) {
+      return;
+    }
     try {
       final preferencias = await SharedPreferences.getInstance();
       await preferencias.setString(
-        _clavePreferenciaTema,
+        _claveUsuario(idActivo),
         serializarApariencia(nuevaApariencia),
       );
     } catch (_) {
@@ -58,11 +86,30 @@ class ControladorTemaPsicobloom
     }
   }
 
-  /// Restablece el tema clasico en memoria (util en pruebas automatizadas).
+  /// Restablece de inmediato el tema Clasico al cerrar sesion o salir de la cuenta.
+  void restablecerAClasicoAlCerrarSesion() {
+    _usuarioActivoId = null;
+    if (value != TemaAparienciaPsicobloom.clasico) {
+      value = TemaAparienciaPsicobloom.clasico;
+    }
+    unawaited(_limpiarClaveLegadaGlobal());
+  }
+
+  Future<void> _limpiarClaveLegadaGlobal() async {
+    try {
+      final preferencias = await SharedPreferences.getInstance();
+      await preferencias.remove(_claveLegadaGlobal);
+    } catch (_) {
+      // Mantiene el restablecimiento en memoria aunque no exista plugin nativo.
+    }
+  }
+
+  /// Restablece el tema en memoria (util en pruebas automatizadas).
   void restablecerParaPruebas({
     TemaAparienciaPsicobloom apariencia = TemaAparienciaPsicobloom.clasico,
+    String? usuarioId,
   }) {
-    _inicializado = false;
+    _usuarioActivoId = usuarioId;
     value = apariencia;
   }
 

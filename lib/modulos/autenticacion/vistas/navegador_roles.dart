@@ -12,6 +12,7 @@ import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 
 /// Resuelve la pantalla de inicio correspondiente al rol y estado de la cuenta,
 /// y provee proteccion de rutas por rol.
@@ -24,6 +25,7 @@ class NavegadorRoles {
     DestinoNotificacionPush? destinoNotificacionInicial,
   }) {
     if (!perfil.cuentaActiva) {
+      ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
       final motivo = destinoNotificacionInicial?.motivo?.trim();
       return PantallaEstadoCuenta(
         perfil: perfil,
@@ -33,6 +35,8 @@ class NavegadorRoles {
         servicioSesion: servicioSesion,
       );
     }
+
+    unawaited(ControladorTemaPsicobloom.instancia.cargarParaUsuario(perfil.id));
 
     if (ConfiguracionSupabase.estaConfigurado) {
       unawaited(
