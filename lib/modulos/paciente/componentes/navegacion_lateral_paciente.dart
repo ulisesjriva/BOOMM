@@ -11,6 +11,8 @@ import 'package:boom/modulos/paciente/componentes/panel_menu_desplegable_pacient
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
@@ -415,13 +417,103 @@ class NavegacionLateralPaciente {
     );
   }
 
+  /// Navegacion centralizada entre las 5 pestanas del rol paciente.
+  /// Mantiene Inicio (indice 0) como raiz unica y reemplaza entre pestanas
+  /// secundarias (Buscar, Mapa, Citas, Perfil) para evitar pilas duplicadas,
+  /// congelamientos y fugas de memoria del mapa.
+  static void navegarAPestana(
+    BuildContext context, {
+    required int indiceActual,
+    required int nuevoIndice,
+    PerfilUsuario? perfil,
+    ServicioSesion servicioSesion = const ServicioSesion(),
+    ServicioNotificacionesSistema servicioNotificaciones =
+        const ServicioNotificacionesSistema(),
+    RepositorioProfesionales? repositorio,
+  }) {
+    if (nuevoIndice == indiceActual || !context.mounted) return;
+    NotificacionFlotanteBloom.cerrarActual(context);
+
+    final navegador = Navigator.of(context);
+    final perfilEfectivo =
+        perfil ?? ServicioSesion.perfilPacienteSincronizado.value;
+
+    if (nuevoIndice == 0) {
+      if (navegador.canPop()) {
+        navegador.popUntil((ruta) => ruta.isFirst);
+      } else {
+        navegador.pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => PantallaInicioPaciente(
+              nombrePaciente:
+                  (perfilEfectivo?.nombre.trim().isNotEmpty ?? false)
+                  ? perfilEfectivo!.nombre.trim()
+                  : 'Paciente',
+              perfilInicial: perfilEfectivo,
+              servicioSesion: servicioSesion,
+              repositorio: repositorio,
+              servicioNotificaciones: servicioNotificaciones,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final Widget destino;
+    switch (nuevoIndice) {
+      case 1:
+        destino = PantallaBuscarProfesionales(
+          repositorio: repositorio,
+          servicioNotificaciones: servicioNotificaciones,
+        );
+        break;
+      case 2:
+        destino = PantallaMapaProfesionales(
+          repositorio: repositorio,
+          perfilInicial: perfilEfectivo,
+          servicioSesion: servicioSesion,
+          servicioNotificaciones: servicioNotificaciones,
+        );
+        break;
+      case 3:
+        destino = PantallaMisCitasPaciente(
+          repositorio: repositorio,
+          perfilInicial: perfilEfectivo,
+          servicioSesion: servicioSesion,
+          servicioNotificaciones: servicioNotificaciones,
+        );
+        break;
+      case 4:
+        destino = PantallaPerfilPaciente(
+          perfilInicial: perfilEfectivo,
+          servicioSesion: servicioSesion,
+          repositorio: repositorio,
+          servicioNotificaciones: servicioNotificaciones,
+        );
+        break;
+      default:
+        return;
+    }
+
+    final ruta = MaterialPageRoute<void>(builder: (_) => destino);
+    if (indiceActual == 0) {
+      navegador.push<void>(ruta);
+    } else {
+      navegador.pushReplacement<void, void>(ruta);
+    }
+  }
+
   static Future<void> confirmarYCerrarSesion(
     BuildContext context, {
     ServicioSesion servicioSesion = const ServicioSesion(),
   }) async {
+    if (!context.mounted) return;
     final paleta = TemaPsicobloom.paleta(context);
+    final navegadorRaiz = Navigator.of(context, rootNavigator: true);
     final confirmar = await showDialog<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -437,7 +529,7 @@ class NavegacionLateralPaciente {
             style: ElevatedButton.styleFrom(
               backgroundColor: paleta.colorError,
               foregroundColor: Colors.white,
-              minimumSize: const Size(120, 42),
+              minimumSize: const Size(120, 44),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
             child: const Text('Cerrar sesión'),
@@ -445,10 +537,10 @@ class NavegacionLateralPaciente {
         ],
       ),
     );
-    if (confirmar != true || !context.mounted) return;
+    if (confirmar != true) return;
     await servicioSesion.cerrarSesion();
-    if (!context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil<void>(
+    if (!navegadorRaiz.mounted) return;
+    navegadorRaiz.pushAndRemoveUntil<void>(
       MaterialPageRoute<void>(builder: (_) => const PantallaOpcionesAcceso()),
       (_) => false,
     );
@@ -456,8 +548,10 @@ class NavegacionLateralPaciente {
 
   /// Construye el Drawer izquierdo estandar del paciente para pantallas
   /// secundarias (Buscar, Mapa, Citas, Perfil) con datos sincronizados.
+  /// Usa [contextoPagina] (nunca el contexto interno efimero del Drawer) para
+  /// que dialogos, navegacion y cierre de sesion sigan activos tras cerrar el menu.
   static Widget construirDrawerEstandar(
-    BuildContext context, {
+    BuildContext contextoPagina, {
     PerfilUsuario? perfil,
     ServicioSesion servicioSesion = const ServicioSesion(),
     ServicioNotificacionesSistema servicioNotificaciones =
@@ -483,7 +577,7 @@ class NavegacionLateralPaciente {
 
     return ValueListenableBuilder<int>(
       valueListenable: contadorNoLeidas,
-      builder: (context, noLeidas, _) {
+      builder: (_, noLeidas, _) {
         return PanelMenuDesplegablePaciente(
           nombreCompleto: nombreMostrar,
           correo: perfilEfectivo?.correo ?? '',
@@ -493,8 +587,8 @@ class NavegacionLateralPaciente {
           alAbrirMiCuenta:
               alAbrirMiCuenta ??
               () {
-                if (yaEstaEnPerfil) return;
-                Navigator.of(context).pushReplacement(
+                if (yaEstaEnPerfil || !contextoPagina.mounted) return;
+                Navigator.of(contextoPagina).pushReplacement(
                   MaterialPageRoute<void>(
                     builder: (_) => PantallaPerfilPaciente(
                       perfilInicial: perfilEfectivo,
@@ -507,7 +601,7 @@ class NavegacionLateralPaciente {
               },
           alAbrirHistorialCitas: () => unawaited(
             abrirHistorialCitasDesdeMenu(
-              context,
+              contextoPagina,
               citasIniciales: citasIniciales,
               servicioCitas: servicioCitas,
               perfilActual: perfilEfectivo,
@@ -518,10 +612,12 @@ class NavegacionLateralPaciente {
           alAbrirFavoritos:
               alAbrirFavoritos ??
               () {
-                Navigator.of(context).push(
+                if (!contextoPagina.mounted) return;
+                Navigator.of(contextoPagina).pushReplacement(
                   MaterialPageRoute<void>(
                     builder: (_) => PantallaBuscarProfesionales(
                       repositorio: repositorio,
+                      servicioNotificaciones: servicioNotificaciones,
                       soloFavoritosInicial: true,
                     ),
                   ),
@@ -531,7 +627,7 @@ class NavegacionLateralPaciente {
               alAbrirNotificaciones ??
               () => unawaited(
                 abrirCentroNotificaciones(
-                  context,
+                  contextoPagina,
                   servicioNotificaciones: servicioNotificaciones,
                   perfilActual: perfilEfectivo,
                   servicioSesion: servicioSesion,
@@ -539,53 +635,66 @@ class NavegacionLateralPaciente {
                   servicioCitas: servicioCitas,
                 ),
               ),
-          alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => const PantallaApoyoCrisis(),
-            ),
-          ),
-          alAbrirAjustes: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => PantallaAjustesPsicobloom(
-                rol: 'paciente',
-                perfil: perfilEfectivo,
-                servicioNotificaciones: servicioNotificaciones,
-                alAbrirMiCuenta: yaEstaEnPerfil
-                    ? null
-                    : (alAbrirMiCuenta ??
-                          () {
-                            Navigator.of(context).pushReplacement(
-                              MaterialPageRoute<void>(
-                                builder: (_) => PantallaPerfilPaciente(
-                                  perfilInicial: perfilEfectivo,
-                                  servicioSesion: servicioSesion,
-                                  repositorio: repositorio,
-                                  servicioNotificaciones:
-                                      servicioNotificaciones,
-                                ),
-                              ),
-                            );
-                          }),
-                alSolicitarCierreSesion:
-                    alSolicitarCierreSesion ??
-                    () => unawaited(
-                      confirmarYCerrarSesion(
-                        context,
-                        servicioSesion: servicioSesion,
-                      ),
-                    ),
+          alAbrirApoyoCrisis: () {
+            if (!contextoPagina.mounted) return;
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaApoyoCrisis(),
               ),
-            ),
-          ),
-          alAbrirDocumentosLegales: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => const PantallaDocumentosLegales(),
-            ),
-          ),
+            );
+          },
+          alAbrirAjustes: () {
+            if (!contextoPagina.mounted) return;
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => PantallaAjustesPsicobloom(
+                  rol: 'paciente',
+                  perfil: perfilEfectivo,
+                  servicioNotificaciones: servicioNotificaciones,
+                  alAbrirMiCuenta: yaEstaEnPerfil
+                      ? null
+                      : (alAbrirMiCuenta ??
+                            () {
+                              if (!contextoPagina.mounted) return;
+                              Navigator.of(contextoPagina).pushReplacement(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PantallaPerfilPaciente(
+                                    perfilInicial: perfilEfectivo,
+                                    servicioSesion: servicioSesion,
+                                    repositorio: repositorio,
+                                    servicioNotificaciones:
+                                        servicioNotificaciones,
+                                  ),
+                                ),
+                              );
+                            }),
+                  alSolicitarCierreSesion:
+                      alSolicitarCierreSesion ??
+                      () => unawaited(
+                        confirmarYCerrarSesion(
+                          contextoPagina,
+                          servicioSesion: servicioSesion,
+                        ),
+                      ),
+                ),
+              ),
+            );
+          },
+          alAbrirDocumentosLegales: () {
+            if (!contextoPagina.mounted) return;
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaDocumentosLegales(),
+              ),
+            );
+          },
           alSolicitarCierreSesion:
               alSolicitarCierreSesion ??
               () => unawaited(
-                confirmarYCerrarSesion(context, servicioSesion: servicioSesion),
+                confirmarYCerrarSesion(
+                  contextoPagina,
+                  servicioSesion: servicioSesion,
+                ),
               ),
         );
       },

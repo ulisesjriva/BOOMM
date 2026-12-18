@@ -29,10 +29,6 @@ import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
-import 'pantalla_buscar_profesionales.dart';
-import 'pantalla_inicio_paciente.dart';
-import 'pantalla_mis_citas_paciente.dart';
-import 'pantalla_perfil_paciente.dart';
 import 'pantalla_perfil_publico_profesional.dart';
 
 /// Pantalla 7 (preliminar): Mapa de profesionales para el rol paciente.
@@ -1087,56 +1083,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
-    if (nuevoIndice == 2) return; // Ya estamos en Mapa
-
-    switch (nuevoIndice) {
-      case 0:
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (context) => PantallaInicioPaciente(
-                perfilInicial: widget.perfilInicial,
-                servicioSesion: widget.servicioSesion,
-                repositorio: widget.repositorio,
-              ),
-            ),
-          );
-        }
-        break;
-      case 1:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (context) =>
-                PantallaBuscarProfesionales(repositorio: widget.repositorio),
-          ),
-        );
-        break;
-      case 3:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => PantallaMisCitasPaciente(
-              repositorio: widget.repositorio,
-              perfilInicial: widget.perfilInicial,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
-      case 4:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => PantallaPerfilPaciente(
-              perfilInicial: widget.perfilInicial,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
-    }
+    NavegacionLateralPaciente.navegarAPestana(
+      context,
+      indiceActual: 2,
+      nuevoIndice: nuevoIndice,
+      perfil: widget.perfilInicial,
+      servicioSesion: widget.servicioSesion,
+      servicioNotificaciones: widget.servicioNotificaciones,
+      repositorio: widget.repositorio,
+    );
   }
 
   @override

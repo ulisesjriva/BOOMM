@@ -21,10 +21,6 @@ import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_simulado.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
-import 'pantalla_inicio_paciente.dart';
-import 'pantalla_mapa_profesionales.dart';
-import 'pantalla_mis_citas_paciente.dart';
-import 'pantalla_perfil_paciente.dart';
 import 'pantalla_perfil_publico_profesional.dart';
 import '../controladores/controlador_buscar_profesionales.dart';
 
@@ -159,48 +155,13 @@ class _PantallaBuscarProfesionalesState
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
-    if (nuevoIndice == 1) return; // Ya estamos en Buscar
-
-    switch (nuevoIndice) {
-      case 0:
-        // Regresa a la pantalla de Inicio del paciente
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (context) => const PantallaInicioPaciente(),
-            ),
-          );
-        }
-        break;
-      case 2:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) =>
-                PantallaMapaProfesionales(repositorio: widget.repositorio),
-          ),
-        );
-        break;
-      case 3:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) =>
-                PantallaMisCitasPaciente(repositorio: widget.repositorio),
-          ),
-        );
-        break;
-      case 4:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => const PantallaPerfilPaciente(),
-          ),
-        );
-        break;
-    }
+    NavegacionLateralPaciente.navegarAPestana(
+      context,
+      indiceActual: 1,
+      nuevoIndice: nuevoIndice,
+      repositorio: widget.repositorio,
+      servicioNotificaciones: widget.servicioNotificaciones,
+    );
   }
 
   @override

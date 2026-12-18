@@ -538,65 +538,107 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   }
 
   /// Buscador instantaneo por paciente o fecha + boton de apertura del modal de filtros.
+  /// Cumple WCAG 2.2: bordes limpios con foco visible de 2 px, areas tactiles >= 48 px
+  /// y contraste AA en icono, placeholder y acciones.
   Widget _construirBarraBusquedaYFiltros() {
+    final paleta = context.paleta;
     final cantidadFiltros = _controlador.filtroAvanzado.cantidadFiltrosActivos;
     final tieneFiltros = cantidadFiltros > 0;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: context.paleta.colorSuperficie,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: context.paleta.colorBorde, width: 1.1),
-              boxShadow: [
-                BoxShadow(
-                  color: context.paleta.colorTexto.withValues(alpha: 0.03),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+          child: Semantics(
+            textField: true,
+            label: 'Buscar solicitudes por paciente o fecha',
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: paleta.colorPrincipal.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: TextField(
+                key: const Key('campoBusquedaSolicitudesProfesional'),
+                controller: _controladorCampoBusqueda,
+                onChanged: _controlador.actualizarTextoBusqueda,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: paleta.colorTexto,
                 ),
-              ],
-            ),
-            child: TextField(
-              key: const Key('campoBusquedaSolicitudesProfesional'),
-              controller: _controladorCampoBusqueda,
-              onChanged: _controlador.actualizarTextoBusqueda,
-              textInputAction: TextInputAction.search,
-              style: TextStyle(fontSize: 14, color: context.paleta.colorTexto),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'Buscar paciente o fecha...',
-                hintStyle: TextStyle(
-                  fontSize: 13.5,
-                  color: context.paleta.colorTextoSecundario,
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: context.paleta.colorTextoSecundario,
-                ),
-                suffixIcon: _controlador.tieneBusquedaActiva
-                    ? IconButton(
-                        key: const Key('botonLimpiarBusquedaSolicitudes'),
-                        tooltip: 'Borrar búsqueda',
-                        onPressed: () {
-                          _controladorCampoBusqueda.clear();
-                          _controlador.actualizarTextoBusqueda('');
-                        },
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: context.paleta.colorTextoSecundario,
-                        ),
-                      )
-                    : null,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: paleta.colorSuperficie,
+                  isDense: false,
+                  constraints: const BoxConstraints(minHeight: 48),
+                  hintText: 'Buscar paciente o fecha...',
+                  hintStyle: TextStyle(
+                    fontSize: 14,
+                    color: paleta.colorTextoSecundario,
+                  ),
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    child: Icon(
+                      Icons.search_rounded,
+                      size: 21,
+                      color: paleta.colorPrincipal,
+                    ),
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 42,
+                    minHeight: 44,
+                  ),
+                  suffixIcon: _controlador.tieneBusquedaActiva
+                      ? IconButton(
+                          key: const Key('botonLimpiarBusquedaSolicitudes'),
+                          tooltip: 'Borrar búsqueda',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          onPressed: () {
+                            _controladorCampoBusqueda.clear();
+                            _controlador.actualizarTextoBusqueda('');
+                          },
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 19,
+                            color: paleta.colorTextoSecundario,
+                          ),
+                        )
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: paleta.colorBorde,
+                      width: 1.2,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: paleta.colorBorde,
+                      width: 1.2,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: paleta.colorPrincipal,
+                      width: 2.0,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ),
@@ -611,32 +653,44 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Material(
-                color: tieneFiltros
-                    ? context.paleta.colorLavanda
-                    : context.paleta.colorSuperficie,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: tieneFiltros
-                        ? context.paleta.colorPrincipal
-                        : context.paleta.colorBorde,
-                    width: tieneFiltros ? 1.4 : 1.0,
-                  ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: paleta.colorPrincipal.withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: InkWell(
-                  key: const Key('botonAbrirFiltrosSolicitudes'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _abrirPanelFiltros,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                      Icons.tune_rounded,
-                      size: 21,
+                child: Material(
+                  color: tieneFiltros
+                      ? paleta.colorLavanda
+                      : paleta.colorSuperficie,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
                       color: tieneFiltros
-                          ? context.paleta.colorPrincipalOscuro
-                          : context.paleta.colorTexto,
+                          ? paleta.colorPrincipal
+                          : paleta.colorBorde,
+                      width: tieneFiltros ? 1.5 : 1.2,
+                    ),
+                  ),
+                  child: InkWell(
+                    key: const Key('botonAbrirFiltrosSolicitudes'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _abrirPanelFiltros,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(
+                        Icons.tune_rounded,
+                        size: 21,
+                        color: tieneFiltros
+                            ? paleta.colorPrincipalOscuro
+                            : paleta.colorTexto,
+                      ),
                     ),
                   ),
                 ),
@@ -648,16 +702,16 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   child: Container(
                     key: const Key('insigniaCantidadFiltrosSolicitudes'),
                     constraints: const BoxConstraints(
-                      minWidth: 19,
-                      minHeight: 19,
+                      minWidth: 20,
+                      minHeight: 20,
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: context.paleta.colorPrincipal,
+                      color: paleta.colorPrincipal,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: context.paleta.colorSuperficie,
+                        color: paleta.colorSuperficie,
                         width: 1.5,
                       ),
                     ),

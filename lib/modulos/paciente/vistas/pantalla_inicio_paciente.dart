@@ -615,8 +615,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   Future<void> _confirmarYCerrarSesionPaciente() async {
     if (_estaCerrandoSesion) return;
     final paleta = TemaPsicobloom.paleta(context);
+    final navegadorRaiz = Navigator.of(context, rootNavigator: true);
     final confirmar = await showDialog<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -632,7 +634,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             style: ElevatedButton.styleFrom(
               backgroundColor: paleta.colorError,
               foregroundColor: Colors.white,
-              minimumSize: const Size(120, 42),
+              minimumSize: const Size(120, 44),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
             child: const Text('Cerrar sesión'),
@@ -640,12 +642,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         ],
       ),
     );
-    if (confirmar != true || !mounted) return;
-    setState(() => _estaCerrandoSesion = true);
+    if (confirmar != true) return;
+    if (mounted) {
+      setState(() => _estaCerrandoSesion = true);
+    }
     try {
       await widget.servicioSesion.cerrarSesion();
-      if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil<void>(
+      if (!navegadorRaiz.mounted) return;
+      navegadorRaiz.pushAndRemoveUntil<void>(
         MaterialPageRoute<void>(builder: (_) => const PantallaOpcionesAcceso()),
         (_) => false,
       );

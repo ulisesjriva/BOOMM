@@ -859,5 +859,75 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'cerrar sesion desde el menu hamburguesa en Buscar (fuera de Inicio) muestra dialogo y navega a PantallaOpcionesAcceso',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: const PantallaBuscarProfesionales(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Abre el menu lateral izquierdo desde Buscar (usa construirDrawerEstandar)
+        await tester.tap(find.byKey(const Key('botonMenuPaciente')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('menuPac_cerrarSesion')), findsOneWidget);
+
+        // Pulsa Cerrar sesion: el Drawer se cierra y el dialogo debe abrirse sin error
+        await tester.tap(find.byKey(const Key('menuPac_cerrarSesion')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('botonConfirmarCerrarSesionMenuPac')),
+          findsOneWidget,
+        );
+
+        // Confirma el cierre y verifica navegacion a PantallaOpcionesAcceso
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarCerrarSesionMenuPac')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(PantallaOpcionesAcceso), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'navegar entre pestanas del paciente (Inicio -> Buscar -> Citas -> Perfil -> Inicio) responde limpiamente y vuelve a Inicio',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: const PantallaInicioPaciente(nombrePaciente: 'María'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Hola, María 👋'), findsOneWidget);
+
+        // Inicio -> Buscar
+        await tester.tap(find.text('Buscar'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('bannerBuscarProfesional')),
+          findsOneWidget,
+        );
+
+        // Buscar -> Citas
+        await tester.tap(find.text('Citas'));
+        await tester.pumpAndSettle();
+        expect(find.text('Mis citas'), findsOneWidget);
+
+        // Citas -> Perfil
+        await tester.tap(find.text('Perfil'));
+        await tester.pumpAndSettle();
+        expect(find.text('Mi perfil'), findsOneWidget);
+
+        // Perfil -> Inicio (debe volver directo a Inicio, no a una pestana intermedia)
+        await tester.tap(find.text('Inicio'));
+        await tester.pumpAndSettle();
+        expect(find.text('Hola, María 👋'), findsOneWidget);
+      },
+    );
   });
 }

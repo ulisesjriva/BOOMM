@@ -30,9 +30,6 @@ import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 import 'pantalla_buscar_profesionales.dart';
-import 'pantalla_inicio_paciente.dart';
-import 'pantalla_mapa_profesionales.dart';
-import 'pantalla_perfil_paciente.dart';
 
 class PantallaMisCitasPaciente extends StatefulWidget {
   const PantallaMisCitasPaciente({
@@ -280,54 +277,15 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
-    if (nuevoIndice == 3) return;
-
-    switch (nuevoIndice) {
-      case 0:
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) => PantallaInicioPaciente(
-                perfilInicial: widget.perfilInicial,
-                servicioSesion: widget.servicioSesion,
-                repositorio: widget.repositorio,
-              ),
-            ),
-          );
-        }
-        break;
-      case 1:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                PantallaBuscarProfesionales(repositorio: widget.repositorio),
-          ),
-        );
-        break;
-      case 2:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => PantallaMapaProfesionales(
-              repositorio: widget.repositorio,
-              perfilInicial: widget.perfilInicial,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
-      case 4:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => PantallaPerfilPaciente(
-              perfilInicial: widget.perfilInicial,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
-    }
+    NavegacionLateralPaciente.navegarAPestana(
+      context,
+      indiceActual: 3,
+      nuevoIndice: nuevoIndice,
+      perfil: widget.perfilInicial,
+      servicioSesion: widget.servicioSesion,
+      servicioNotificaciones: widget.servicioNotificaciones,
+      repositorio: widget.repositorio,
+    );
   }
 
   Future<void> _exportarMisCitasPaciente() async {

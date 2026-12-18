@@ -12,10 +12,6 @@ import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart
 import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
-import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
-import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
-import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
-import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
@@ -371,8 +367,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
 
   Future<void> _confirmarCierreSesion() async {
     if (_controlador.ocupado) return;
+    final navegadorRaiz = Navigator.of(context, rootNavigator: true);
     final confirmar = await showDialog<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -386,7 +384,8 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: context.paleta.colorError,
-              minimumSize: const Size(120, 42),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(120, 44),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
             child: const Text('Cerrar sesión'),
@@ -395,10 +394,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       ),
     );
 
-    if (confirmar != true || !mounted) return;
+    if (confirmar != true) return;
     await _controlador.cerrarSesion();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil<void>(
+    if (!navegadorRaiz.mounted) return;
+    navegadorRaiz.pushAndRemoveUntil<void>(
       MaterialPageRoute<void>(builder: (_) => const PantallaOpcionesAcceso()),
       (_) => false,
     );
@@ -414,54 +413,22 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
   }
 
   void _gestionarCambioPestana(int nuevoIndice) {
-    if (nuevoIndice == 4 || _controlador.ocupado) return;
-    final perfil = _controlador.perfil ?? widget.perfilInicial;
-
-    switch (nuevoIndice) {
-      case 0:
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) => PantallaInicioPaciente(
-                nombrePaciente: perfil?.nombre ?? 'Paciente',
-                perfilInicial: perfil,
-                servicioSesion: widget.servicioSesion,
-              ),
-            ),
-          );
-        }
-        break;
-      case 1:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => const PantallaBuscarProfesionales(),
-          ),
-        );
-        break;
-      case 2:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => PantallaMapaProfesionales(
-              perfilInicial: perfil,
-              servicioSesion: widget.servicioSesion,
-              repositorio: widget.repositorio,
-            ),
-          ),
-        );
-        break;
-      case 3:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (_) => PantallaMisCitasPaciente(
-              perfilInicial: perfil,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
+    if (nuevoIndice == 4 ||
+        _controlador.estaGuardando ||
+        _controlador.estaProcesandoFoto ||
+        _controlador.estaCerrandoSesion) {
+      return;
     }
+    final perfil = _controlador.perfil ?? widget.perfilInicial;
+    NavegacionLateralPaciente.navegarAPestana(
+      context,
+      indiceActual: 4,
+      nuevoIndice: nuevoIndice,
+      perfil: perfil,
+      servicioSesion: widget.servicioSesion,
+      servicioNotificaciones: widget.servicioNotificaciones,
+      repositorio: widget.repositorio,
+    );
   }
 
   @override
