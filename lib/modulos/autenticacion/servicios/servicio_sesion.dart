@@ -213,6 +213,8 @@ class ServicioSesion {
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {
       // Incluso si falla la red, intentamos limpiar la sesion local.
+    } finally {
+      ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
     }
   }
 

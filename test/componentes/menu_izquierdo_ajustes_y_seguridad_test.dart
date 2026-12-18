@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
@@ -793,20 +796,68 @@ void main() {
       },
     );
 
-    test('al cerrar sesion el tema vuelve automaticamente a Clasico y no se filtra a otro usuario', () async {
-      final controlador = ControladorTemaPsicobloom.instancia;
-      controlador.restablecerParaPruebas(
-        apariencia: TemaAparienciaPsicobloom.clasico,
-        usuarioId: 'usuario-paciente-1',
-      );
-      await controlador.cambiarApariencia(
-        TemaAparienciaPsicobloom.blancoNaranja,
-      );
-      expect(controlador.value, TemaAparienciaPsicobloom.blancoNaranja);
+    testWidgets(
+      'al cerrar sesion desde ruta construida por NavegadorRoles el tema vuelve a Clasico en PantallaOpcionesAcceso sin recargar el tema del usuario anterior',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'psicobloom_apariencia_usuario_usuario-paciente-1': 'blanco_naranja',
+        });
+        final controlador = ControladorTemaPsicobloom.instancia;
+        controlador.restablecerParaPruebas(
+          apariencia: TemaAparienciaPsicobloom.clasico,
+        );
+        await controlador.cargarParaUsuario('usuario-paciente-1');
+        expect(controlador.value, TemaAparienciaPsicobloom.blancoNaranja);
 
-      await const ServicioSesion().cerrarSesion();
-      expect(controlador.value, TemaAparienciaPsicobloom.clasico);
-      expect(controlador.usuarioActivoId, isNull);
-    });
+        const perfil = PerfilUsuario(
+          id: 'usuario-paciente-1',
+          nombre: 'John',
+          apellido: 'Perez',
+          correo: 'john@psicobloom.test',
+          rol: 'paciente',
+          aprobacion: 'no_aplica',
+          cuentaActiva: true,
+        );
+        final claveNav = GlobalKey<NavigatorState>();
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<TemaAparienciaPsicobloom>(
+            valueListenable: controlador,
+            builder: (_, apariencia, _) => MaterialApp(
+              navigatorKey: claveNav,
+              theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+              home: Builder(
+                builder: (_) => NavegadorRoles.construirDestinoPorPerfil(
+                  perfil,
+                  servicioSesion: const ServicioSesion(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Cierre de sesion real: el tema cambia a Clasico mientras la ruta anterior sigue montada
+        await const ServicioSesion().cerrarSesion();
+        await tester.pump();
+        claveNav.currentState!.pushAndRemoveUntil<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const PantallaOpcionesAcceso(),
+          ),
+          (_) => false,
+        );
+        await tester.pumpAndSettle();
+
+        expect(controlador.value, TemaAparienciaPsicobloom.clasico);
+        expect(controlador.usuarioActivoId, isNull);
+        final scaffoldAcceso = tester.widget<Scaffold>(
+          find.byType(Scaffold).first,
+        );
+        expect(
+          scaffoldAcceso.backgroundColor,
+          PaletaPsicobloom.clasica.colorFondo,
+        );
+      },
+    );
   });
 }

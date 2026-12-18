@@ -27,6 +27,7 @@ class ControladorTemaPsicobloom
     : super(TemaAparienciaPsicobloom.clasico);
 
   String? _usuarioActivoId;
+  int _epocaSesion = 0;
 
   String? get usuarioActivoId => _usuarioActivoId;
 
@@ -51,9 +52,14 @@ class ControladorTemaPsicobloom
       restablecerAClasicoAlCerrarSesion();
       return;
     }
+    final epocaLocal = ++_epocaSesion;
     _usuarioActivoId = idLimpio;
     try {
       final preferencias = await SharedPreferences.getInstance();
+      if (_epocaSesion != epocaLocal) {
+        // Se cerro sesion o cambio de usuario mientras se leia el disco.
+        return;
+      }
       final valorGuardado = preferencias.getString(_claveUsuario(idLimpio));
       final apariencia = parsearApariencia(valorGuardado);
       if (apariencia != value) {
@@ -75,8 +81,10 @@ class ControladorTemaPsicobloom
     if (idActivo == null || idActivo.isEmpty) {
       return;
     }
+    final epocaLocal = _epocaSesion;
     try {
       final preferencias = await SharedPreferences.getInstance();
+      if (_epocaSesion != epocaLocal) return;
       await preferencias.setString(
         _claveUsuario(idActivo),
         serializarApariencia(nuevaApariencia),
@@ -88,6 +96,7 @@ class ControladorTemaPsicobloom
 
   /// Restablece de inmediato el tema Clasico al cerrar sesion o salir de la cuenta.
   void restablecerAClasicoAlCerrarSesion() {
+    _epocaSesion++;
     _usuarioActivoId = null;
     if (value != TemaAparienciaPsicobloom.clasico) {
       value = TemaAparienciaPsicobloom.clasico;
@@ -109,6 +118,7 @@ class ControladorTemaPsicobloom
     TemaAparienciaPsicobloom apariencia = TemaAparienciaPsicobloom.clasico,
     String? usuarioId,
   }) {
+    _epocaSesion++;
     _usuarioActivoId = usuarioId;
     value = apariencia;
   }

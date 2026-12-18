@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:boom/modulos/autenticacion/controladores/controlador_inicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/icono_google.dart';
@@ -24,6 +25,12 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
   void initState() {
     super.initState();
     _controlador = ControladorInicioSesion()..addListener(_actualizarVista);
+    if (ControladorTemaPsicobloom.instancia.value !=
+        TemaAparienciaPsicobloom.clasico) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
+      });
+    }
   }
 
   void _actualizarVista() {

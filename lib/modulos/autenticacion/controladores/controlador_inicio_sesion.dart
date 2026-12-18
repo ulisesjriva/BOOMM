@@ -7,6 +7,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_inicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 
 /// Coordina el acceso sin almacenar credenciales ni depender de la navegacion.
 class ControladorInicioSesion extends ChangeNotifier {
@@ -38,6 +39,13 @@ class ControladorInicioSesion extends ChangeNotifier {
         clave: clave,
       );
       if (_cerrado) return null;
+      if (perfil.cuentaActiva) {
+        unawaited(
+          ControladorTemaPsicobloom.instancia.cargarParaUsuario(perfil.id),
+        );
+      } else {
+        ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
+      }
       return perfil;
     } catch (error) {
       debugPrint('[PsicoBloom] Error en iniciarSesion: $error');

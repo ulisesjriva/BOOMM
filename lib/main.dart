@@ -110,6 +110,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
   final _navegador = GlobalKey<NavigatorState>();
   final _mensajero = GlobalKey<ScaffoldMessengerState>();
   final _controladorEnlaces = ControladorEnlacesAutenticacion();
+  StreamSubscription<AuthState>? _suscripcionEstadoAuth;
   Future<ResultadoResolucionSesion>? _resolucionSesion;
   bool _resolviendoArranque = false;
 
@@ -117,6 +118,17 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
   void initState() {
     super.initState();
     _controladorEnlaces.addListener(_atenderCambiosDeEnlaces);
+    if (ConfiguracionSupabase.estaConfigurado) {
+      try {
+        _suscripcionEstadoAuth = Supabase.instance.client.auth.onAuthStateChange
+            .listen((estado) {
+              if (estado.event == AuthChangeEvent.signedOut) {
+                ControladorTemaPsicobloom.instancia
+                    .restablecerAClasicoAlCerrarSesion();
+              }
+            });
+      } catch (_) {}
+    }
     _resolucionSesion = widget.servicioSesion.resolverSesionActual();
     if (widget.flujoEnlaces != null ||
         widget.obtenerEnlaceInicial != null ||
@@ -327,6 +339,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
 
   @override
   void dispose() {
+    unawaited(_suscripcionEstadoAuth?.cancel());
     _controladorEnlaces.removeListener(_atenderCambiosDeEnlaces);
     _controladorEnlaces.dispose();
     super.dispose();
