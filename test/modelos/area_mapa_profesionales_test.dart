@@ -13,6 +13,7 @@ Profesional _crearProfesional({
   String direccion = 'Av. Daniel León Borja y Lavalle, Riobamba',
   String especialidad = 'Psicología Clínica',
   bool tieneUbicacion = true,
+  bool estaDisponible = true,
 }) {
   return Profesional(
     id: id,
@@ -27,6 +28,7 @@ Profesional _crearProfesional({
     latitud: latitud,
     longitud: longitud,
     tieneUbicacion: tieneUbicacion,
+    estaDisponible: estaDisponible,
   );
 }
 
@@ -441,6 +443,413 @@ void main() {
         ),
         'Área cercana en Riobamba',
       );
+    });
+
+    test(
+      'LimitesZonaMapa filtra coordenadas dentro de la zona y amplia limites',
+      () {
+        const zona = LimitesZonaMapa(
+          latitudSur: -1.6750,
+          latitudNorte: -1.6650,
+          longitudOeste: -78.6550,
+          longitudEste: -78.6450,
+        );
+
+        expect(zona.esValida, isTrue);
+        expect(zona.contiene(-1.6700, -78.6500), isTrue);
+        expect(zona.contiene(-1.6600, -78.6500), isFalse);
+
+        final ampliada = zona.ampliar();
+        expect(ampliada.latitudSur, lessThan(zona.latitudSur));
+        expect(ampliada.latitudNorte, greaterThan(zona.latitudNorte));
+        expect(ampliada.longitudOeste, lessThan(zona.longitudOeste));
+        expect(ampliada.longitudEste, greaterThan(zona.longitudEste));
+        expect(ampliada.contiene(-1.6600, -78.6500), isTrue);
+      },
+    );
+
+    test(
+      'LimitesZonaMapa filtra coordenadas dentro de la zona y amplia limites',
+      () {
+        const zona = LimitesZonaMapa(
+          latitudSur: -1.6750,
+          latitudNorte: -1.6650,
+          longitudOeste: -78.6550,
+          longitudEste: -78.6450,
+        );
+
+        expect(zona.esValida, isTrue);
+        expect(zona.contiene(-1.6700, -78.6500), isTrue);
+        expect(zona.contiene(-1.6600, -78.6500), isFalse);
+
+        final ampliada = zona.ampliar();
+        expect(ampliada.latitudSur, lessThan(zona.latitudSur));
+        expect(ampliada.latitudNorte, greaterThan(zona.latitudNorte));
+        expect(ampliada.longitudOeste, lessThan(zona.longitudOeste));
+        expect(ampliada.longitudEste, greaterThan(zona.longitudEste));
+        expect(ampliada.contiene(-1.6600, -78.6500), isTrue);
+      },
+    );
+
+    test('buscarMasCercanos ordena por distancia ascendente, desempata por nombre, limita a 5, excluye no elegibles y formatea distancia', () {
+      const referencia = CoordenadaMapa(latitud: -1.67000, longitud: -78.64700);
+      final profesionales = <Profesional>[
+        // Excluidos: no disponible, coordenadas invalidas y fuera de Riobamba.
+        _crearProfesional(
+          id: 'inactivo',
+          nombre: 'Dr. Aarón Inactivo',
+          latitud: -1.67005,
+          longitud: -78.64705,
+          estaDisponible: false,
+        ),
+        _crearProfesional(
+          id: 'cero',
+          nombre: 'Dra. Cero Coords',
+          latitud: 0.0,
+          longitud: 0.0,
+        ),
+        _crearProfesional(
+          id: 'sin-ubicacion',
+          nombre: 'Dr. Sin Ubicación',
+          latitud: -1.67005,
+          longitud: -78.64705,
+          tieneUbicacion: false,
+        ),
+        _crearProfesional(
+          id: 'quito',
+          nombre: 'Dra. Quito Excluida',
+          latitud: -0.18065,
+          longitud: -78.46784,
+        ),
+        // Empate exacto de distancia con distinta orden alfabetica (sin prefijos ni tildes).
+        _crearProfesional(
+          id: 'cercano-empate-b',
+          nombre: 'Dr. Carlos Zapata',
+          latitud: -1.67200,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'cercano-empate-a',
+          nombre: 'Dra. Beatriz Álava',
+          latitud: -1.67200,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'cercano-1',
+          nombre: 'Dra. Primero Uno',
+          latitud: -1.67100,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'cercano-4',
+          nombre: 'Dr. Cuarto Cuatro',
+          latitud: -1.67500,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'cercano-5',
+          nombre: 'Dra. Quinto Cinco',
+          latitud: -1.68000,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'lejano-6',
+          nombre: 'Dr. Sexto Excedente',
+          latitud: -1.69000,
+          longitud: -78.64700,
+        ),
+      ];
+
+      final cercanos = AgrupadorMapaProfesionales.buscarMasCercanos(
+        profesionales: profesionales,
+        puntoReferencia: referencia,
+        limite: 5,
+      );
+
+      expect(cercanos, hasLength(5));
+      expect(cercanos.map((c) => c.profesional.id).toList(), <String>[
+        'cercano-1',
+        'cercano-empate-a',
+        'cercano-empate-b',
+        'cercano-4',
+        'cercano-5',
+      ]);
+      for (var i = 1; i < cercanos.length; i++) {
+        expect(
+          cercanos[i].distanciaMetros,
+          greaterThanOrEqualTo(cercanos[i - 1].distanciaMetros),
+        );
+      }
+      expect(
+        cercanos.first.textoDistanciaLugarBuscado,
+        matches(RegExp(r'^A unos \d+\.\d km del lugar elegido\.$')),
+      );
+    });
+
+    test('buscarMasCercanos devuelve exactamente los disponibles si son menos de 5 o vacio si no hay elegibles', () {
+      const referencia = CoordenadaMapa(latitud: -1.67000, longitud: -78.64700);
+      final tresDisponibles = <Profesional>[
+        _crearProfesional(
+          id: 'disp-1',
+          nombre: 'Dra. Uno',
+          latitud: -1.68000,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'disp-2',
+          nombre: 'Dr. Dos',
+          latitud: -1.67500,
+          longitud: -78.64700,
+        ),
+        _crearProfesional(
+          id: 'disp-3',
+          nombre: 'Dra. Tres',
+          latitud: -1.69000,
+          longitud: -78.64700,
+        ),
+      ];
+
+      final resultadoTres = AgrupadorMapaProfesionales.buscarMasCercanos(
+        profesionales: tresDisponibles,
+        puntoReferencia: referencia,
+        limite: 5,
+      );
+      expect(resultadoTres, hasLength(3));
+      expect(resultadoTres.map((c) => c.profesional.id).toList(), <String>[
+        'disp-2',
+        'disp-1',
+        'disp-3',
+      ]);
+
+      final sinElegibles = AgrupadorMapaProfesionales.buscarMasCercanos(
+        profesionales: <Profesional>[
+          _crearProfesional(
+            id: 'no-disp',
+            nombre: 'Dr. No Disponible',
+            latitud: -1.67500,
+            longitud: -78.64700,
+            estaDisponible: false,
+          ),
+          _crearProfesional(
+            id: 'quito',
+            nombre: 'Dra. Quito',
+            latitud: -0.18065,
+            longitud: -78.46784,
+          ),
+        ],
+        puntoReferencia: referencia,
+        limite: 5,
+      );
+      expect(sinElegibles, isEmpty);
+    });
+
+    test('buscarPorRadioProgresivo encuentra resultados en 1 km sin ampliar y conserva los 30 profesionales de una ubicacion compartida', () {
+      const referencia = CoordenadaMapa(latitud: -1.67000, longitud: -78.64700);
+      final dentroDeUnKm = List<Profesional>.generate(
+        30,
+        (i) => _crearProfesional(
+          id: 'ed-${i + 1}',
+          nombre: 'Dra. Sofía ${i + 1}',
+          latitud: -1.67400, // ~445 m
+          longitud: -78.64700,
+        ),
+      );
+      final fueraDeUnKm = _crearProfesional(
+        id: 'fuera-1km',
+        nombre: 'Dr. Dos Kilometros',
+        latitud: -1.68800, // ~2.0 km
+        longitud: -78.64700,
+      );
+
+      final resultado = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[...dentroDeUnKm, fueraDeUnKm],
+        puntoReferencia: referencia,
+      );
+
+      expect(resultado.radioEfectivoKm, 1);
+      expect(resultado.fueAmpliada, isFalse);
+      expect(resultado.esAlternativaExterior, isFalse);
+      expect(resultado.resultados, hasLength(30));
+      expect(
+        resultado.resultados.any((r) => r.profesional.id == 'fuera-1km'),
+        isFalse,
+      );
+    });
+
+    test('buscarPorRadioProgresivo amplia sucesivamente a 3, 5 y 10 km, se detiene en el primer radio con resultados y respeta el limite exacto', () {
+      const referencia = CoordenadaMapa(latitud: -1.67000, longitud: -78.64700);
+      // 1 grado lat ~ 111.195 km.
+      // Justo fuera de 1 km (~1002 m) y justo dentro de 3 km / 5 km / 10 km.
+      final prof1500m = _crearProfesional(
+        id: 'p-1500m',
+        nombre: 'Dra. Uno Punto Cinco',
+        latitud: -1.68350, // ~1.50 km
+        longitud: -78.64700,
+      );
+      final prof4000m = _crearProfesional(
+        id: 'p-4000m',
+        nombre: 'Dr. Cuatro Km',
+        latitud: -1.70600, // ~4.00 km
+        longitud: -78.64700,
+      );
+      final prof8000m = _crearProfesional(
+        id: 'p-8000m',
+        nombre: 'Dra. Ocho Km',
+        latitud: -1.74200, // ~8.00 km
+        longitud: -78.64700,
+      );
+      final prof12000m = _crearProfesional(
+        id: 'p-12000m',
+        nombre: 'Dr. Doce Km',
+        latitud: -1.77800, // ~12.0 km
+        longitud: -78.64700,
+      );
+
+      // Detiene en 3 km sin incluir 4 km.
+      final en3Km = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[prof1500m, prof4000m, prof8000m],
+        puntoReferencia: referencia,
+      );
+      expect(en3Km.radioEfectivoKm, 3);
+      expect(en3Km.fueAmpliada, isTrue);
+      expect(en3Km.esAlternativaExterior, isFalse);
+      expect(en3Km.profesionales.map((p) => p.id).toList(), <String>[
+        'p-1500m',
+      ]);
+
+      // Detiene en 5 km sin incluir 8 km.
+      final en5Km = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[prof4000m, prof8000m],
+        puntoReferencia: referencia,
+      );
+      expect(en5Km.radioEfectivoKm, 5);
+      expect(en5Km.fueAmpliada, isTrue);
+      expect(en5Km.profesionales.map((p) => p.id).toList(), <String>[
+        'p-4000m',
+      ]);
+
+      // Detiene en 10 km sin incluir 12 km.
+      final en10Km = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[prof8000m, prof12000m],
+        puntoReferencia: referencia,
+      );
+      expect(en10Km.radioEfectivoKm, 10);
+      expect(en10Km.fueAmpliada, isTrue);
+      expect(en10Km.profesionales.map((p) => p.id).toList(), <String>[
+        'p-8000m',
+      ]);
+
+      // Alternativa exterior cuando todos estan fuera de 10 km.
+      final exterior = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[prof12000m],
+        puntoReferencia: referencia,
+      );
+      expect(exterior.radioEfectivoKm, isNull);
+      expect(exterior.fueAmpliada, isFalse);
+      expect(exterior.esAlternativaExterior, isTrue);
+      expect(exterior.profesionales.map((p) => p.id).toList(), <String>[
+        'p-12000m',
+      ]);
+
+      // Punto en el limite exacto (<= 1000 m) frente a otro ligeramente fuera (> 1000 m).
+      const deltaLat999m = -1.67000 - (999.0 / 111194.9);
+      const deltaLat1005m = -1.67000 - (1005.0 / 111194.9);
+      final enBorde = _crearProfesional(
+        id: 'borde-999',
+        nombre: 'Dra. Borde',
+        latitud: deltaLat999m,
+        longitud: -78.64700,
+        direccion: 'Sector Borde 999, Riobamba',
+      );
+      final fueraBorde = _crearProfesional(
+        id: 'fuera-1005',
+        nombre: 'Dr. Fuera Borde',
+        latitud: deltaLat1005m,
+        longitud: -78.64700,
+        direccion: 'Sector Fuera 1005, Riobamba',
+      );
+      final limiteExacto = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[enBorde, fueraBorde],
+        puntoReferencia: referencia,
+      );
+      expect(limiteExacto.radioEfectivoKm, 1);
+      expect(limiteExacto.profesionales.map((p) => p.id).toList(), <String>[
+        'borde-999',
+      ]);
+
+      // Directorio sin elegibles devuelve vacio sin alternativa exterior.
+      final vacio = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: const <Profesional>[],
+        puntoReferencia: referencia,
+      );
+      expect(vacio.tieneResultados, isFalse);
+      expect(vacio.radioEfectivoKm, isNull);
+      expect(vacio.esAlternativaExterior, isFalse);
+    });
+
+    test('buscarPorRadioProgresivo en alternativa exterior conserva todos los 30 profesionales de una ubicacion compartida sin recortar a 5', () {
+      // Referencia en zona norte de Riobamba (-1.54000, -78.64700);
+      // todos los consultorios estan a mas de 10 km hacia el sur.
+      const referencia = CoordenadaMapa(latitud: -1.54000, longitud: -78.64700);
+      final individualCercano = _crearProfesional(
+        id: 'ext-ind-1',
+        nombre: 'Dr. Exterior Individual',
+        latitud: -1.65500, // ~12.8 km
+        longitud: -78.64700,
+        direccion: 'Sector Individual Norte, Riobamba',
+      );
+      final edificioTreinta = List<Profesional>.generate(
+        30,
+        (i) => _crearProfesional(
+          id: 'ext-30-${i + 1}',
+          nombre: 'Dra. Exterior ${(i + 1).toString().padLeft(2, '0')}',
+          latitud: -1.66850, // ~14.3 km
+          longitud: -78.65120,
+          direccion:
+              'Edificio Médico Exterior, Av. Principal, Consultorio ${i + 1}',
+        ),
+      );
+      final lejanoExcluido = _crearProfesional(
+        id: 'ext-lejano',
+        nombre: 'Dr. Muy Lejano',
+        latitud: -1.72000, // ~20.0 km
+        longitud: -78.64700,
+        direccion: 'Sector Muy Lejano, Riobamba',
+      );
+
+      final resultado = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
+        profesionales: <Profesional>[
+          individualCercano,
+          ...edificioTreinta,
+          lejanoExcluido,
+        ],
+        puntoReferencia: referencia,
+      );
+
+      expect(resultado.radioEfectivoKm, isNull);
+      expect(resultado.esAlternativaExterior, isTrue);
+      expect(resultado.ubicaciones, hasLength(2));
+      expect(
+        resultado.ubicaciones.first.ubicacion.profesionales.single.id,
+        'ext-ind-1',
+      );
+      expect(resultado.ubicaciones.last.cantidadProfesionales, 30);
+      expect(resultado.resultados, hasLength(31));
+      expect(
+        resultado.resultados.any((r) => r.profesional.id == 'ext-lejano'),
+        isFalse,
+      );
+
+      final areasAlZoomAlto = AgrupadorMapaProfesionales.agrupar(
+        profesionales: resultado.profesionales,
+        zoomActual: 17.5,
+      );
+      expect(areasAlZoomAlto, hasLength(2));
+      final areaTreinta = areasAlZoomAlto.firstWhere(
+        (a) => a.cantidadProfesionales == 30,
+      );
+      expect(areaTreinta.cantidadUbicaciones, 1);
+      expect(areaTreinta.profesionales, hasLength(30));
     });
   });
 }

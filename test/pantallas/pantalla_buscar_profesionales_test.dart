@@ -305,7 +305,10 @@ void main() {
 
       expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
-      expect(find.text('Profesionales disponibles'), findsOneWidget);
+      expect(
+        find.text('Selecciona una ubicación para ver sus profesionales'),
+        findsOneWidget,
+      );
     },
   );
 
