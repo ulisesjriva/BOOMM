@@ -765,7 +765,25 @@ void main() {
           find.text('Correo electrónico (gestionado por Supabase Auth)'),
           findsNothing,
         );
-        expect(find.text('Seguridad y sesión'), findsOneWidget);
+        expect(find.text('Sesión de la cuenta'), findsOneWidget);
+        expect(find.text('Preferencias de notificaciones'), findsNothing);
+        expect(
+          find.byKey(const Key('indicadorCompletitudPerfilPaciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonGuardarRapidoPerfilPaciente')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('botonMenuPaciente')), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonNotificacionesPaciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonAjustesDesdePerfilPaciente')),
+          findsNothing,
+        );
 
         // Edicion y guardado de datos personales conserva su funcionamiento
         await probador.enterText(

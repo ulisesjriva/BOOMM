@@ -7,7 +7,10 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
 import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
@@ -534,5 +537,115 @@ void main() {
 
       expect(uriInvocada, Uri(scheme: 'tel', path: '911'));
     });
+  });
+
+  group('UX/W3C en todas las pestanas del rol paciente', () {
+    testWidgets(
+      'Buscar, Citas y Perfil tienen menu hamburguesa izquierdo, campana real y Perfil muestra completitud sin notificaciones ni engranaje',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // 1. Buscar: [Menu] [Logo] [PsicoBloom] ... [Campana]
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: const PantallaBuscarProfesionales(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('botonMenuPaciente')), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonNotificacionesPaciente')),
+          findsOneWidget,
+        );
+        expect(find.text('PsicoBloom'), findsOneWidget);
+
+        // 2. Mis citas: [Menu] Mis citas ... [Descargar] [Campana] (sin flecha volver)
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaMisCitasPaciente(
+              servicioCitas: ServicioCitasPaciente(
+                lectorUsuarioActualId: () => 'pac-1',
+                ejecutorRpc: (nombre, [parametros]) async => const [],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+        expect(find.byKey(const Key('botonMenuPaciente')), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonDescargarCitasPaciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonNotificacionesPaciente')),
+          findsOneWidget,
+        );
+        final xDescarga = tester
+            .getTopLeft(find.byKey(const Key('botonDescargarCitasPaciente')))
+            .dx;
+        final xCampanaCitas = tester
+            .getTopLeft(find.byKey(const Key('botonNotificacionesPaciente')))
+            .dx;
+        expect(xDescarga, lessThan(xCampanaCitas));
+
+        // 3. Perfil paciente: [Menu] Mi perfil ... [Guardar] [Campana], completitud %, Sesion de la cuenta sin engranaje ni notificaciones
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: const PantallaPerfilPaciente(
+              perfilInicial: PerfilUsuario(
+                id: 'pac-1',
+                nombre: 'John',
+                apellido: 'Chimbolema',
+                correo: 'john@correo.ec',
+                rol: 'paciente',
+                aprobacion: 'no_aplica',
+                cuentaActiva: true,
+              ),
+              servicioSesion: _ServicioSesionStub(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('botonMenuPaciente')), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonGuardarRapidoPerfilPaciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonNotificacionesPaciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonAjustesDesdePerfilPaciente')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('indicadorCompletitudPerfilPaciente')),
+          findsOneWidget,
+        );
+        expect(find.text('75%'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Sesión de la cuenta'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sesión de la cuenta'), findsOneWidget);
+        expect(find.text('Cerrar sesión'), findsOneWidget);
+        expect(find.text('Preferencias de notificaciones'), findsNothing);
+        expect(find.text('Cambiar contraseña'), findsNothing);
+        expect(find.text('Eliminar mi cuenta'), findsNothing);
+      },
+    );
   });
 }

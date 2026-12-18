@@ -10,6 +10,7 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
@@ -23,6 +24,7 @@ import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -42,6 +44,7 @@ class PantallaMapaProfesionales extends StatefulWidget {
   final PerfilUsuario? perfilInicial;
   final ServicioSesion servicioSesion;
   final ServicioUbicacionConsultorio servicioUbicacion;
+  final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioRutasConsultorio servicioRutas;
   final ServicioGeoapify servicioGeoapify;
   final TileProvider? proveedorTeselas;
@@ -52,6 +55,7 @@ class PantallaMapaProfesionales extends StatefulWidget {
     this.perfilInicial,
     this.servicioSesion = const ServicioSesion(),
     this.servicioUbicacion = const ServicioUbicacionConsultorio(),
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.servicioRutas = const ServicioRutasConsultorio(),
     this.servicioGeoapify = const ServicioGeoapify(),
     this.proveedorTeselas,
@@ -65,6 +69,7 @@ class PantallaMapaProfesionales extends StatefulWidget {
 enum _OpcionAccionMapa { cercaDeMi, seleccionarEnMapa, verTodos }
 
 class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   static const double _zoomInicialPorDefecto = 15.0;
   static const CoordenadaMapa _centroRiobamba = CoordenadaMapa(
     latitud: ServicioUbicacionConsultorio.latitudReferenciaRiobamba,
@@ -244,6 +249,11 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     unawaited(_cargarProfesionalesDisponibles());
     unawaited(_obtenerUbicacionPacienteOpcional());
     unawaited(GestorFavoritos.instancia.cargarFavoritos());
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
+      ),
+    );
   }
 
   void _actualizarVistaRuta() {
@@ -1076,11 +1086,6 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     unawaited(alternarFavoritoConAviso(context, profesional: profesional));
   }
 
-  void _mostrarMensajeInformativo(String mensaje) {
-    if (!mounted) return;
-    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
-  }
-
   void _gestionarCambioPestana(int nuevoIndice) {
     if (nuevoIndice == 2) return; // Ya estamos en Mapa
 
@@ -1136,8 +1141,17 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      key: _claveScaffold,
+      backgroundColor: paleta.colorFondo,
+      drawer: NavegacionLateralPaciente.construirDrawerEstandar(
+        context,
+        perfil: widget.perfilInicial,
+        servicioSesion: widget.servicioSesion,
+        servicioNotificaciones: widget.servicioNotificaciones,
+        repositorio: widget.repositorio,
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: 2,
         alCambiarPestana: _gestionarCambioPestana,
@@ -1174,83 +1188,23 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   /// Barra superior institucional con logo de PsicoBloom y campana de notificaciones.
   Widget _construirCabeceraSuperior() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: TemaPsicobloom.colorBorde,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: TemaPsicobloom.colorPrincipal.withValues(
-                      alpha: 0.08,
-                    ),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/imagenes/icono_psicobloom.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.local_florist_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
-                    size: 20,
-                  ),
-                ),
-              ),
+    return ValueListenableBuilder<int>(
+      valueListenable: NavegacionLateralPaciente.contadorNoLeidas,
+      builder: (context, noLeidas, _) {
+        return CabeceraMarcaPaciente(
+          alAbrirMenu: () => _claveScaffold.currentState?.openDrawer(),
+          alAbrirNotificaciones: () => unawaited(
+            NavegacionLateralPaciente.abrirCentroNotificaciones(
+              context,
+              servicioNotificaciones: widget.servicioNotificaciones,
+              perfilActual: widget.perfilInicial,
+              servicioSesion: widget.servicioSesion,
+              repositorio: widget.repositorio,
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'PsicoBloom',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: TemaPsicobloom.colorTexto,
-                size: 24,
-              ),
-              tooltip: 'Notificaciones',
-              onPressed: () {
-                _mostrarMensajeInformativo('No tienes nuevas notificaciones.');
-              },
-            ),
-            Positioned(
-              top: 10,
-              right: 12,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorPrincipal,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+          notificacionesNoLeidas: noLeidas,
+        );
+      },
     );
   }
 

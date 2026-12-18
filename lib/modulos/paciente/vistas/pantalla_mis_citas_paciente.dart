@@ -8,6 +8,7 @@ import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
@@ -22,6 +23,7 @@ import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -43,6 +45,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
     this.fechaInicialSeleccionada,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
   final ServicioCitasPaciente? servicioCitas;
@@ -53,6 +56,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
   final SeccionMisCitas? seccionInicial;
   final DateTime? fechaInicialSeleccionada;
   final GuardadorArchivoExportacion guardadorArchivo;
+  final ServicioNotificacionesSistema servicioNotificaciones;
 
   @override
   State<PantallaMisCitasPaciente> createState() =>
@@ -61,6 +65,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
 
 class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     with WidgetsBindingObserver {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late final ControladorCitasPaciente _controlador;
   Timer? _temporizadorCambioEstado;
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
@@ -104,6 +109,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       _fechaFiltroCalendario ?? hoyEcuador,
     );
     unawaited(_recargarTodo());
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
+      ),
+    );
   }
 
   Future<void> _recargarTodo() async {
@@ -371,10 +381,20 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
 
   @override
   Widget build(BuildContext context) {
-    final puedeVolver = Navigator.of(context).canPop();
+    final paleta = TemaPsicobloom.paleta(context);
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      key: _claveScaffold,
+      backgroundColor: paleta.colorFondo,
+      drawer: NavegacionLateralPaciente.construirDrawerEstandar(
+        context,
+        perfil: widget.perfilInicial,
+        servicioSesion: widget.servicioSesion,
+        servicioNotificaciones: widget.servicioNotificaciones,
+        repositorio: widget.repositorio,
+        servicioCitas: widget.servicioCitas,
+        citasIniciales: _controlador.citasPropias,
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: 3,
         alCambiarPestana: _gestionarCambioPestana,
@@ -396,7 +416,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                     vertical: 16,
                   ),
                   children: [
-                    _construirEncabezado(puedeVolver: puedeVolver),
+                    _construirEncabezado(),
                     const SizedBox(height: 14),
                     _construirSelectorSecciones(),
                     const SizedBox(height: 12),
@@ -414,94 +434,95 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
   }
 
-  Widget _construirEncabezado({required bool puedeVolver}) {
-    return Row(
+  Widget _construirEncabezado() {
+    final paleta = TemaPsicobloom.paleta(context);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (puedeVolver) ...[
-          Padding(
-            padding: const EdgeInsets.only(right: 6, top: 2),
-            child: IconButton(
-              tooltip: 'Volver',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(
-                Icons.arrow_back_rounded,
-                color: TemaPsicobloom.colorTexto,
-              ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            BotonMenuIzquierdoPaciente(
+              alPresionar: () => _claveScaffold.currentState?.openDrawer(),
             ),
-          ),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
+            const SizedBox(width: 4),
+            Expanded(
+              child: Semantics(
                 header: true,
-                child: const Text(
+                child: Text(
                   'Mis citas',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
+                    color: paleta.colorTexto,
                     letterSpacing: -0.3,
                   ),
                 ),
               ),
-              const SizedBox(height: 3),
-              const Text(
-                'Consulta y organiza tus solicitudes.',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
-                  ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _BanderaEcuadorPaciente(),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Horario de Ecuador (América/Guayaquil)',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
-                        ),
-                      ),
+            ),
+            IconButton(
+              key: const Key('botonDescargarCitasPaciente'),
+              tooltip: 'Descargar mis citas (Excel, CSV o PDF)',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed:
+                  (_estaExportando || _controlador.estaCargandoCitasPropias)
+                  ? null
+                  : _exportarMisCitasPaciente,
+              icon: Icon(Icons.download_rounded, color: paleta.colorPrincipal),
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: NavegacionLateralPaciente.contadorNoLeidas,
+              builder: (context, noLeidas, _) {
+                return BotonNotificacionesPaciente(
+                  noLeidas: noLeidas,
+                  alPresionar: () => unawaited(
+                    NavegacionLateralPaciente.abrirCentroNotificaciones(
+                      context,
+                      servicioNotificaciones: widget.servicioNotificaciones,
+                      perfilActual: widget.perfilInicial,
+                      servicioSesion: widget.servicioSesion,
+                      repositorio: widget.repositorio,
+                      servicioCitas: widget.servicioCitas,
                     ),
-                  ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Consulta y organiza tus solicitudes.',
+          style: TextStyle(fontSize: 13.5, color: paleta.colorTextoSecundario),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: paleta.colorLavanda.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: paleta.colorBorde.withValues(alpha: 0.8)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const _BanderaEcuadorPaciente(),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Horario de Ecuador (América/Guayaquil)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: paleta.colorPrincipalOscuro,
+                  ),
                 ),
               ),
             ],
-          ),
-        ),
-        IconButton(
-          key: const Key('botonDescargarCitasPaciente'),
-          tooltip: 'Descargar mis citas (Excel, CSV o PDF)',
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: (_estaExportando || _controlador.estaCargandoCitasPropias)
-              ? null
-              : _exportarMisCitasPaciente,
-          icon: const Icon(
-            Icons.download_rounded,
-            color: TemaPsicobloom.colorPrincipal,
           ),
         ),
       ],

@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/filtro_profesional.dart';
 import 'package:boom/modelos/profesional.dart';
@@ -34,6 +36,7 @@ class PantallaBuscarProfesionales extends StatefulWidget {
   final ServicioUbicacionConsultorio servicioUbicacion;
   final ServicioRutasConsultorio servicioRutas;
   final ServicioFavoritosPaciente? servicioFavoritos;
+  final ServicioNotificacionesSistema servicioNotificaciones;
   final bool soloFavoritosInicial;
 
   const PantallaBuscarProfesionales({
@@ -42,6 +45,7 @@ class PantallaBuscarProfesionales extends StatefulWidget {
     this.servicioUbicacion = const ServicioUbicacionConsultorio(),
     this.servicioRutas = const ServicioRutasConsultorio(),
     this.servicioFavoritos,
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.soloFavoritosInicial = false,
   });
 
@@ -52,6 +56,7 @@ class PantallaBuscarProfesionales extends StatefulWidget {
 
 class _PantallaBuscarProfesionalesState
     extends State<PantallaBuscarProfesionales> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late final ControladorBuscarProfesionales _controlador;
   final TextEditingController _controladorBusqueda = TextEditingController();
   late bool _soloFavoritos = widget.soloFavoritosInicial;
@@ -73,6 +78,11 @@ class _PantallaBuscarProfesionalesState
     unawaited(
       GestorFavoritos.instancia.cargarFavoritos(
         servicio: widget.servicioFavoritos,
+      ),
+    );
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
       ),
     );
   }
@@ -195,8 +205,20 @@ class _PantallaBuscarProfesionalesState
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      key: _claveScaffold,
+      backgroundColor: paleta.colorFondo,
+      drawer: NavegacionLateralPaciente.construirDrawerEstandar(
+        context,
+        repositorio: widget.repositorio,
+        servicioNotificaciones: widget.servicioNotificaciones,
+        alAbrirFavoritos: () {
+          if (mounted) {
+            setState(() => _soloFavoritos = true);
+          }
+        },
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: 1,
         alCambiarPestana: _gestionarCambioPestana,
@@ -273,85 +295,24 @@ class _PantallaBuscarProfesionalesState
     );
   }
 
-  /// Barra superior con el logo institucional y campana de notificaciones.
+  /// Barra superior con menu hamburguesa izquierdo, logo institucional,
+  /// PsicoBloom y campana de notificaciones real a la derecha.
   Widget _construirCabeceraSuperior() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: TemaPsicobloom.colorBorde,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: TemaPsicobloom.colorPrincipal.withValues(
-                      alpha: 0.08,
-                    ),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/imagenes/icono_psicobloom.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.local_florist_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
-                    size: 20,
-                  ),
-                ),
-              ),
+    return ValueListenableBuilder<int>(
+      valueListenable: NavegacionLateralPaciente.contadorNoLeidas,
+      builder: (context, noLeidas, _) {
+        return CabeceraMarcaPaciente(
+          alAbrirMenu: () => _claveScaffold.currentState?.openDrawer(),
+          alAbrirNotificaciones: () => unawaited(
+            NavegacionLateralPaciente.abrirCentroNotificaciones(
+              context,
+              servicioNotificaciones: widget.servicioNotificaciones,
+              repositorio: widget.repositorio,
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'PsicoBloom',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: TemaPsicobloom.colorTexto,
-                size: 24,
-              ),
-              tooltip: 'Notificaciones',
-              onPressed: () {
-                _mostrarMensajeInformativo('No tienes nuevas notificaciones.');
-              },
-            ),
-            Positioned(
-              top: 10,
-              right: 12,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorPrincipal,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+          notificacionesNoLeidas: noLeidas,
+        );
+      },
     );
   }
 

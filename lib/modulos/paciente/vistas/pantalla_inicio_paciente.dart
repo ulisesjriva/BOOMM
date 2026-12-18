@@ -23,6 +23,7 @@ import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/panel_menu_desplegable_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
@@ -328,6 +329,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       final lista = await widget.servicioNotificaciones.listarNotificaciones();
       if (!mounted) return;
       final noLeidas = lista.where((n) => !n.leida).length;
+      NavegacionLateralPaciente.contadorNoLeidas.value = noLeidas;
       if (noLeidas != _notificacionesNoLeidas) {
         setState(() => _notificacionesNoLeidas = noLeidas);
       }
@@ -349,6 +351,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             ? null
             : const <NotificacionSistema>[],
         alCambiarNoLeidas: (total) {
+          NavegacionLateralPaciente.contadorNoLeidas.value = total;
           if (mounted) {
             setState(() => _notificacionesNoLeidas = total);
           }
@@ -1104,179 +1107,190 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   /// Barra superior con menu hamburguesa izquierdo, logo oficial de PsicoBloom
   /// y campana de notificaciones a la derecha.
   Widget _construirCabeceraSuperior() {
+    return CabeceraMarcaPaciente(
+      alAbrirMenu: _abrirMenuPaciente,
+      alAbrirNotificaciones: () =>
+          unawaited(_abrirCentroNotificacionesPaciente()),
+      notificacionesNoLeidas: _notificacionesNoLeidas,
+    );
+  }
+
+  String _obtenerSubtituloBienvenidaPaciente() {
+    final controlador = _controladorCitas;
+    if (controlador != null) {
+      if (controlador.citasProximas.isNotEmpty) {
+        final proxima = controlador.citasProximas.first;
+        return 'Próxima cita: ${proxima.fechaLegible} · ${proxima.horaInicioNormalizada}';
+      }
+      if (controlador.citasPendientes.isNotEmpty) {
+        final total = controlador.citasPendientes.length;
+        return total == 1
+            ? 'Tienes 1 solicitud pendiente de confirmación'
+            : 'Tienes $total solicitudes pendientes de confirmación';
+      }
+    }
+    return 'Tu espacio de bienestar y acompañamiento profesional';
+  }
+
+  String _obtenerEtiquetaFechaHoyEcuador() {
+    final hoy = HorarioDisponibilidad.obtenerAhoraEnEcuador(
+      referenciaUtc: _controladorCitas?.obtenerAhoraUtc(),
+    );
+    const dias = <String>[
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo',
+    ];
+    const meses = <String>[
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
+    ];
+    return '${dias[hoy.weekday - 1]}, ${hoy.day} ${meses[hoy.month - 1]}';
+  }
+
+  /// Saludo empatico y compacto inspirado en apps lideres de salud mental:
+  /// alinea el saludo personalizado con el avatar tocable y agrega una franja
+  /// contextual con el estado real de citas/bienestar y la fecha actual.
+  Widget _construirSeccionBienvenida() {
     final paleta = TemaPsicobloom.paleta(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final subtitulo = _obtenerSubtituloBienvenidaPaciente();
+    final tieneCitasActivas =
+        (_controladorCitas?.citasProximas.isNotEmpty ?? false) ||
+        (_controladorCitas?.citasPendientes.isNotEmpty ?? false);
+
+    return Container(
+      key: const Key('tarjetaBienvenidaPaciente'),
+      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 14.0, 12.0),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: paleta.colorBorde.withValues(alpha: 0.8),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: paleta.colorPrincipal.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Hola, $_nombreMostrado 👋',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: paleta.colorTexto,
+                      letterSpacing: -0.35,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
               Semantics(
                 button: true,
-                label: 'Abrir menú lateral',
-                child: IconButton(
-                  key: const Key('botonMenuPaciente'),
-                  tooltip: 'Menú',
-                  constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
-                  ),
-                  padding: EdgeInsets.zero,
-                  onPressed: _abrirMenuPaciente,
-                  icon: Icon(
-                    Icons.menu_rounded,
-                    color: paleta.colorPrincipalOscuro,
-                    size: 26,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: paleta.colorSuperficie,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: paleta.colorBorde, width: 1.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: paleta.colorPrincipal.withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+                label: 'Abrir mi perfil',
+                child: Tooltip(
+                  message: 'Mi perfil',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: _abrirMiCuentaPaciente,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: _construirAvatarPaciente(),
                     ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/imagenes/icono_psicobloom.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Icon(
-                      Icons.local_florist_rounded,
-                      color: paleta.colorPrincipal,
-                      size: 22,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'PsicoBloom',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: paleta.colorPrincipalOscuro,
-                    letterSpacing: -0.3,
                   ),
                 ),
               ),
             ],
           ),
-        ),
-        _construirBotonNotificacionesPaciente(),
-      ],
-    );
-  }
-
-  Widget _construirBotonNotificacionesPaciente() {
-    final paleta = TemaPsicobloom.paleta(context);
-    final etiquetaAccesible = _notificacionesNoLeidas == 0
-        ? 'Notificaciones, sin avisos nuevos'
-        : _notificacionesNoLeidas == 1
-        ? 'Notificaciones, 1 aviso sin leer'
-        : 'Notificaciones, $_notificacionesNoLeidas avisos sin leer';
-
-    return Semantics(
-      button: true,
-      label: etiquetaAccesible,
-      child: IconButton(
-        key: const Key('botonNotificacionesPaciente'),
-        tooltip: 'Notificaciones',
-        onPressed: _abrirCentroNotificacionesPaciente,
-        icon: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              _notificacionesNoLeidas > 0
-                  ? Icons.notifications_active_outlined
-                  : Icons.notifications_none_rounded,
-              color: paleta.colorTexto,
-              size: 26,
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: paleta.colorLavanda.withValues(alpha: 0.52),
+              borderRadius: BorderRadius.circular(12),
             ),
-            if (_notificacionesNoLeidas > 0)
-              Positioned(
-                right: -5,
-                top: -4,
-                child: Container(
-                  key: const Key('badgeNotificacionesPaciente'),
-                  constraints: const BoxConstraints(
-                    minWidth: 17,
-                    minHeight: 17,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: paleta.colorPrincipal,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: paleta.colorFondo, width: 1.4),
-                  ),
-                  alignment: Alignment.center,
+            child: Row(
+              children: [
+                Icon(
+                  tieneCitasActivas
+                      ? Icons.event_available_rounded
+                      : Icons.wb_sunny_outlined,
+                  size: 16,
+                  color: paleta.colorPrincipalOscuro,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
                   child: Text(
-                    _notificacionesNoLeidas > 9
-                        ? '9+'
-                        : '$_notificacionesNoLeidas',
+                    subtitulo,
+                    key: const Key('subtituloBienvenidaPaciente'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: paleta.colorSobrePrincipal,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      height: 1.0,
+                      fontSize: 12.5,
+                      height: 1.25,
+                      fontWeight: tieneCitasActivas
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: tieneCitasActivas
+                          ? paleta.colorPrincipalOscuro
+                          : paleta.colorTextoSecundario,
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Saludo al paciente acompañado de su foto circular o avatar con iniciales.
-  Widget _construirSeccionBienvenida() {
-    final paleta = TemaPsicobloom.paleta(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 12.0),
-      decoration: BoxDecoration(
-        color: paleta.colorSuperficie,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: paleta.colorBorde.withValues(alpha: 0.7),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: paleta.colorPrincipal.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Text(
-              'Hola, $_nombreMostrado 👋',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: paleta.colorTexto,
-                letterSpacing: -0.4,
-              ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: paleta.colorSuperficie,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: paleta.colorBorde.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  child: Text(
+                    _obtenerEtiquetaFechaHoyEcuador(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: paleta.colorPrincipalOscuro,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 12),
-          _construirAvatarPaciente(),
         ],
       ),
     );
@@ -1289,7 +1303,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       key: const Key('avatarPacienteInicio'),
       nombreCompleto: _nombreCompletoMostrado,
       fotoUrl: _fotoPacienteMostrada,
-      diametro: 56,
+      diametro: 48,
     );
   }
 

@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
-import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
@@ -19,13 +19,9 @@ import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
-import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
-import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
-import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
-import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 /// Pantalla de consulta y edicion del perfil basico y fotografia del paciente autenticado.
@@ -55,6 +51,7 @@ class PantallaPerfilPaciente extends StatefulWidget {
 }
 
 class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   final _claveFormulario = GlobalKey<FormState>();
   late final TextEditingController _controladorNombre;
   late final TextEditingController _controladorApellido;
@@ -86,6 +83,11 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     // Consulta siempre `obtener_perfil_paciente_propio()` al abrir el perfil para
     // recuperar la fotografia y datos persistidos actualizados desde Supabase.
     unawaited(_cargarDesdeServidor());
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
+      ),
+    );
   }
 
   Future<void> _cargarDesdeServidor() async {
@@ -471,7 +473,17 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
         : 'Sincronizado con tu cuenta de acceso';
 
     return Scaffold(
+      key: _claveScaffold,
       backgroundColor: paleta.colorFondo,
+      drawer: NavegacionLateralPaciente.construirDrawerEstandar(
+        context,
+        perfil: perfil,
+        servicioSesion: widget.servicioSesion,
+        servicioNotificaciones: widget.servicioNotificaciones,
+        repositorio: widget.repositorio,
+        yaEstaEnPerfil: true,
+        alSolicitarCierreSesion: () => unawaited(_confirmarCierreSesion()),
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: 4,
         alCambiarPestana: _gestionarCambioPestana,
@@ -490,51 +502,71 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               ),
               children: [
                 Row(
+                  key: const Key('cabeceraIntegradaPerfilPaciente'),
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Mi perfil',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: paleta.colorTexto,
-                        ),
-                      ),
+                    BotonMenuIzquierdoPaciente(
+                      alPresionar: () =>
+                          _claveScaffold.currentState?.openDrawer(),
                     ),
-                    IconButton(
-                      key: const Key('botonAjustesDesdePerfilPaciente'),
-                      tooltip: 'Ajustes',
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      onPressed: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => PantallaAjustesPsicobloom(
-                            rol: 'paciente',
-                            perfil: perfil,
-                            servicioNotificaciones:
-                                widget.servicioNotificaciones,
-                            alSolicitarCierreSesion: () =>
-                                unawaited(_confirmarCierreSesion()),
-                            estaCerrandoSesion: _controlador.estaCerrandoSesion,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Mi perfil',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: paleta.colorTexto,
+                            letterSpacing: -0.3,
                           ),
                         ),
                       ),
-                      icon: Icon(
-                        Icons.settings_outlined,
-                        color: paleta.colorPrincipalOscuro,
+                    ),
+                    TextButton.icon(
+                      key: const Key('botonGuardarRapidoPerfilPaciente'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                       ),
+                      onPressed: _controlador.ocupado ? null : _guardarCambios,
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: const Text('Guardar'),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable:
+                          NavegacionLateralPaciente.contadorNoLeidas,
+                      builder: (context, noLeidas, _) {
+                        return BotonNotificacionesPaciente(
+                          noLeidas: noLeidas,
+                          alPresionar: () => unawaited(
+                            NavegacionLateralPaciente.abrirCentroNotificaciones(
+                              context,
+                              servicioNotificaciones:
+                                  widget.servicioNotificaciones,
+                              perfilActual: perfil,
+                              servicioSesion: widget.servicioSesion,
+                              repositorio: widget.repositorio,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 if (_controlador.estaCargando && _controlador.perfil == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Center(
                       child: CircularProgressIndicator(
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: paleta.colorPrincipal,
                       ),
                     ),
                   )
@@ -544,12 +576,6 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   _construirFormularioDatos(correoMostrado),
                   const SizedBox(height: 20),
                   _construirSeccionSesion(),
-                  const SizedBox(height: 20),
-                  TarjetaPreferenciasNotificaciones(
-                    key: const Key('tarjetaPreferenciasNotificacionesPaciente'),
-                    rol: 'paciente',
-                    servicio: widget.servicioNotificaciones,
-                  ),
                 ],
               ],
             ),
@@ -572,6 +598,42 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     return null;
   }
 
+  /// Calcula el porcentaje real de completitud del perfil del paciente
+  /// basado en 4 criterios reales: nombre, apellido, correo y fotografia.
+  ({int porcentaje, String? siguientePaso}) _calcularCompletitudPerfil(
+    PerfilUsuario? perfil,
+    String? fotoActual,
+  ) {
+    final tieneNombre = _controladorNombre.text.trim().length >= 2;
+    final tieneApellido = _controladorApellido.text.trim().length >= 2;
+    final tieneCorreo = perfil?.correo.trim().isNotEmpty ?? false;
+    final tieneFoto =
+        (fotoActual != null && fotoActual.trim().isNotEmpty) ||
+        _controlador.fotoTemporal != null;
+
+    var completados = 0;
+    if (tieneNombre) completados++;
+    if (tieneApellido) completados++;
+    if (tieneCorreo) completados++;
+    if (tieneFoto) completados++;
+
+    String? pendiente;
+    if (!tieneNombre) {
+      pendiente = 'Completa tu nombre para personalizar tu cuenta.';
+    } else if (!tieneApellido) {
+      pendiente = 'Agrega tu apellido en Datos personales.';
+    } else if (!tieneFoto) {
+      pendiente = 'Agrega una foto de perfil para alcanzar el 100%.';
+    } else if (!tieneCorreo) {
+      pendiente = 'Tu correo se sincronizará al confirmar la sesión.';
+    }
+
+    return (
+      porcentaje: ((completados / 4) * 100).round(),
+      siguientePaso: pendiente,
+    );
+  }
+
   Widget _construirTarjetaEncabezado(
     PerfilUsuario? perfil,
     String correoMostrado,
@@ -581,6 +643,8 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
         ? perfil!.nombreCompleto
         : 'Paciente PsicoBloom';
     final fotoActual = _resolverFotoActual(perfil);
+    final completitud = _calcularCompletitudPerfil(perfil, fotoActual);
+    final estaCompleto = completitud.porcentaje == 100;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -593,57 +657,62 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SizedBox(
-            width: 108,
-            height: 108,
+            width: 112,
+            height: 112,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                AvatarPaciente(
-                  key: const Key('avatarPacientePerfil'),
-                  nombreCompleto: nombre,
-                  fotoUrl: fotoActual,
-                  bytesVistaPrevia: _controlador.fotoTemporal?.bytes,
-                  diametro: 104,
-                  anchoBorde: 3,
-                  colorBorde: TemaPsicobloom.colorPrincipal.withValues(
-                    alpha: 0.22,
+                Semantics(
+                  image: true,
+                  label: 'Fotografía de perfil de $nombre',
+                  child: AvatarPaciente(
+                    key: const Key('avatarPacientePerfil'),
+                    nombreCompleto: nombre,
+                    fotoUrl: fotoActual,
+                    bytesVistaPrevia: _controlador.fotoTemporal?.bytes,
+                    diametro: 104,
+                    anchoBorde: 3,
+                    colorBorde: paleta.colorPrincipal.withValues(alpha: 0.25),
+                    estaCargando: _controlador.estaProcesandoFoto,
                   ),
-                  estaCargando: _controlador.estaProcesandoFoto,
                 ),
                 Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Tooltip(
-                    message: 'Cambiar foto',
-                    child: Material(
-                      color: TemaPsicobloom.colorSuperficie,
-                      shape: CircleBorder(
-                        side: BorderSide(
-                          color: TemaPsicobloom.colorBorde.withValues(
-                            alpha: 0.9,
+                  right: -2,
+                  bottom: -2,
+                  child: Semantics(
+                    button: true,
+                    label: 'Cambiar foto de perfil',
+                    child: Tooltip(
+                      message: 'Cambiar foto',
+                      child: Material(
+                        color: paleta.colorSuperficie,
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: paleta.colorBorde.withValues(alpha: 0.9),
+                            width: 1.2,
                           ),
-                          width: 1.2,
                         ),
-                      ),
-                      elevation: 3,
-                      shadowColor: TemaPsicobloom.colorPrincipal.withValues(
-                        alpha: 0.22,
-                      ),
-                      child: InkWell(
-                        key: const Key('botonCambiarFotoPaciente'),
-                        customBorder: const CircleBorder(),
-                        onTap: _controlador.ocupado
-                            ? null
-                            : _abrirMenuFotografia,
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(
-                            Icons.photo_camera_outlined,
-                            size: 19,
-                            color: _controlador.ocupado
-                                ? TemaPsicobloom.colorTextoSecundario
-                                : TemaPsicobloom.colorPrincipal,
+                        elevation: 3,
+                        shadowColor: paleta.colorPrincipal.withValues(
+                          alpha: 0.22,
+                        ),
+                        child: InkWell(
+                          key: const Key('botonCambiarFotoPaciente'),
+                          customBorder: const CircleBorder(),
+                          onTap: _controlador.ocupado
+                              ? null
+                              : _abrirMenuFotografia,
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Icon(
+                              Icons.photo_camera_outlined,
+                              size: 20,
+                              color: _controlador.ocupado
+                                  ? paleta.colorTextoSecundario
+                                  : paleta.colorPrincipal,
+                            ),
                           ),
                         ),
                       ),
@@ -670,6 +739,86 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             style: TextStyle(
               fontSize: 13.5,
               color: paleta.colorTextoSecundario,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Semantics(
+            label:
+                'Completitud de tu perfil: ${completitud.porcentaje} por ciento',
+            child: Container(
+              key: const Key('indicadorCompletitudPerfilPaciente'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: paleta.colorFondo,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: paleta.colorBorde),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        estaCompleto
+                            ? Icons.verified_rounded
+                            : Icons.tune_rounded,
+                        size: 18,
+                        color: estaCompleto
+                            ? paleta.colorExito
+                            : paleta.colorPrincipal,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Completitud de tu perfil',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: paleta.colorTexto,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${completitud.porcentaje}%',
+                        key: const Key('porcentajeCompletitudPerfilPaciente'),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: estaCompleto
+                              ? paleta.colorExito
+                              : paleta.colorPrincipal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: completitud.porcentaje / 100.0,
+                      minHeight: 7,
+                      backgroundColor: paleta.colorLavanda,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        estaCompleto
+                            ? paleta.colorExito
+                            : paleta.colorPrincipal,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    estaCompleto
+                        ? 'Tu perfil cuenta con todos los datos completos.'
+                        : (completitud.siguientePaso ??
+                              'Completa tus datos para una mejor atención.'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.32,
+                      color: paleta.colorTextoSecundario,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -721,6 +870,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               key: const Key('campoNombrePaciente'),
               controller: _controladorNombre,
               enabled: !_controlador.ocupado,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              autofillHints: const <String>[AutofillHints.givenName],
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 hintText: 'Ingresa tu nombre',
                 prefixIcon: Icon(Icons.person_outline_rounded),
@@ -745,6 +898,11 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               key: const Key('campoApellidoPaciente'),
               controller: _controladorApellido,
               enabled: !_controlador.ocupado,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              autofillHints: const <String>[AutofillHints.familyName],
+              onChanged: (_) => setState(() {}),
+              onFieldSubmitted: (_) => unawaited(_guardarCambios()),
               decoration: const InputDecoration(
                 hintText: 'Ingresa tu apellido',
                 prefixIcon: Icon(Icons.badge_outlined),
@@ -859,36 +1017,33 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Sesión de la cuenta',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: paleta.colorTexto,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
           Text(
-            'Seguridad y sesión',
+            'Puedes administrar tu contraseña, notificaciones y cuenta desde Ajustes en el menú lateral.',
             style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: paleta.colorTexto,
+              fontSize: 12.4,
+              height: 1.35,
+              color: paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const Key('botonCambiarClavePerfilPaciente'),
-            onPressed: _controlador.ocupado
-                ? null
-                : () => unawaited(
-                    DialogoCambiarClave.mostrar(
-                      context,
-                      servicio: ServicioSeguridadCuenta(
-                        servicioSesion: widget.servicioSesion,
-                      ),
-                    ),
-                  ),
-            icon: const Icon(Icons.lock_reset_rounded),
-            label: const Text('Cambiar contraseña'),
-          ),
-          const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const Key('botonCerrarSesionPaciente'),
             onPressed: _controlador.ocupado ? null : _confirmarCierreSesion,
             style: OutlinedButton.styleFrom(
               foregroundColor: paleta.colorError,
+              minimumSize: const Size(double.infinity, 48),
               side: BorderSide(color: paleta.colorError, width: 1.2),
             ),
             icon: const Icon(Icons.logout_rounded),
@@ -896,35 +1051,6 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               _controlador.estaCerrandoSesion
                   ? 'Cerrando sesión...'
                   : 'Cerrar sesión',
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            key: const Key('botonEliminarCuentaPerfilPaciente'),
-            onPressed: _controlador.ocupado
-                ? null
-                : () => unawaited(
-                    DialogoEliminarCuenta.mostrar(
-                      context,
-                      servicio: ServicioSeguridadCuenta(
-                        servicioSesion: widget.servicioSesion,
-                      ),
-                    ),
-                  ),
-            style: TextButton.styleFrom(
-              foregroundColor: paleta.colorError,
-              minimumSize: const Size(double.infinity, 46),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: paleta.colorError.withValues(alpha: 0.35),
-                ),
-              ),
-            ),
-            icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            label: const Text(
-              'Eliminar mi cuenta',
-              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
