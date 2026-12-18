@@ -25,6 +25,8 @@ class PantallaCitasProfesional extends StatefulWidget {
     this.servicioAdelantos = const ServicioAdelantosCitas(),
     this.esVistaIntegrada = false,
     this.alCambiarCitas,
+    this.botonMenuIzquierdo,
+    this.botonNotificacionesDerecho,
   });
 
   final ControladorCitasProfesional? controlador;
@@ -32,6 +34,8 @@ class PantallaCitasProfesional extends StatefulWidget {
   final ServicioAdelantosCitas servicioAdelantos;
   final bool esVistaIntegrada;
   final VoidCallback? alCambiarCitas;
+  final Widget? botonMenuIzquierdo;
+  final Widget? botonNotificacionesDerecho;
 
   @override
   State<PantallaCitasProfesional> createState() =>
@@ -467,26 +471,42 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     );
   }
 
-  /// Encabezado limpio sin boton de recarga manual y con insignia de bandera de Ecuador.
+  /// Encabezado limpio con menu hamburguesa a la izquierda, titulo y campana
+  /// de notificaciones a la derecha, mas insignia de zona horaria Ecuador.
   Widget _construirCabeceraCompacta() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Solicitudes de citas',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: TemaPsicobloom.colorTexto,
-            letterSpacing: -0.3,
-          ),
+        Row(
+          children: [
+            if (widget.botonMenuIzquierdo != null) ...[
+              widget.botonMenuIzquierdo!,
+              const SizedBox(width: 4),
+            ],
+            Expanded(
+              child: Text(
+                'Solicitudes de citas',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: paleta.colorTexto,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+            if (widget.botonNotificacionesDerecho != null)
+              widget.botonNotificacionesDerecho!,
+          ],
         ),
         const SizedBox(height: 6),
         Container(
           key: const Key('insigniaZonaHorariaSolicitudes'),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
+            color: paleta.colorLavanda.withValues(alpha: 0.65),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),

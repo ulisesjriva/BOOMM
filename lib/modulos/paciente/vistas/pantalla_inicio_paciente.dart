@@ -1296,7 +1296,6 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   /// Tarjetas destacadas de accion rapida: Buscar profesional y Orientarme.
   Widget _construirTarjetasAccionRapida() {
     final paleta = TemaPsicobloom.paleta(context);
-    final esOscuro = paleta.esOscuro;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1306,15 +1305,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               clave: const Key('tarjetaAccionBuscarProfesional'),
               titulo: 'Buscar profesional',
               rutaImagen: 'assets/imagenes/mascota_buscar_profesional.png',
-              colorFondo: esOscuro
-                  ? paleta.colorLavanda
-                  : const Color(0xFFF5EFFC),
-              colorBorde: esOscuro
-                  ? paleta.colorPrincipal.withValues(alpha: 0.45)
-                  : const Color(0xFFB69ACF),
-              colorBrillo: esOscuro
-                  ? paleta.colorPrincipal
-                  : const Color(0xFFC8A2F0),
+              colorFondo: paleta.colorLavanda.withValues(alpha: 0.72),
+              colorBorde: paleta.colorPrincipal.withValues(alpha: 0.42),
+              colorBrillo: paleta.colorPrincipal.withValues(alpha: 0.55),
               alPresionar: _navegarABuscar,
             ),
           ),
@@ -1324,15 +1317,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               clave: const Key('tarjetaAccionOrientarme'),
               titulo: 'Orientarme',
               rutaImagen: 'assets/imagenes/mascota_orientarme.png',
-              colorFondo: esOscuro
-                  ? paleta.colorMenta
-                  : const Color(0xFFF0FAF5),
-              colorBorde: esOscuro
-                  ? paleta.colorSecundario.withValues(alpha: 0.45)
-                  : const Color(0xFFA1D4BF),
-              colorBrillo: esOscuro
-                  ? paleta.colorSecundario
-                  : const Color(0xFF98DFC3),
+              colorFondo: paleta.colorMenta.withValues(alpha: 0.85),
+              colorBorde: paleta.colorSecundario.withValues(alpha: 0.42),
+              colorBrillo: paleta.colorSecundario.withValues(alpha: 0.5),
               alPresionar: () {
                 if (GestorResultadoOrientacion.instancia.tieneResultado) {
                   Navigator.push(

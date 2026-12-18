@@ -152,16 +152,16 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                       alAbrirApoyoCrisis();
                     },
                   ),
-                  ValueListenableBuilder<ThemeMode>(
+                  ValueListenableBuilder<TemaAparienciaPsicobloom>(
                     valueListenable: ControladorTemaPsicobloom.instancia,
-                    builder: (context, modoTema, _) {
+                    builder: (context, apariencia, _) {
                       return _ElementoMenuPaciente(
                         key: const Key('menuPac_ajustes'),
                         paleta: paleta,
                         icono: Icons.settings_outlined,
                         titulo: 'Ajustes',
                         subtitulo:
-                            'Apariencia (${ControladorTemaPsicobloom.etiquetaModo(modoTema)}), clave y cuenta',
+                            'Apariencia (${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)}), clave y cuenta',
                         alTocar: () {
                           Navigator.of(context).pop();
                           alAbrirAjustes();
@@ -223,9 +223,7 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
     required String correoMostrar,
   }) {
     return Material(
-      color: paleta.colorLavanda.withValues(
-        alpha: paleta.esOscuro ? 0.55 : 0.45,
-      ),
+      color: paleta.colorLavanda.withValues(alpha: 0.48),
       child: InkWell(
         key: const Key('cabeceraMenuPacienteIrPerfil'),
         onTap: () {

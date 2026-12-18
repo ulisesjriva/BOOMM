@@ -30,6 +30,8 @@ class PantallaDisponibilidadProfesional extends StatefulWidget {
     this.estaPendienteAprobacion = false,
     this.esVistaIntegrada = false,
     this.alIrASolicitudes,
+    this.botonMenuIzquierdo,
+    this.botonNotificacionesDerecho,
     this.selectorArchivos =
         ServicioImportacionHorarios.seleccionarArchivosCsvOExcel,
     this.guardadorArchivo =
@@ -44,6 +46,8 @@ class PantallaDisponibilidadProfesional extends StatefulWidget {
   final bool estaPendienteAprobacion;
   final bool esVistaIntegrada;
   final VoidCallback? alIrASolicitudes;
+  final Widget? botonMenuIzquierdo;
+  final Widget? botonNotificacionesDerecho;
   final SelectorArchivosHorarios selectorArchivos;
   final GuardadorArchivoExportacion guardadorArchivo;
 
@@ -2070,6 +2074,34 @@ class _PantallaDisponibilidadProfesionalState
             physics: ContenedorRecargaBloom.fisicaDesplazamiento,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             children: <Widget>[
+              if (widget.botonMenuIzquierdo != null ||
+                  widget.botonNotificacionesDerecho != null) ...<Widget>[
+                Row(
+                  key: const Key('cabeceraIntegradaAgendaProfesional'),
+                  children: <Widget>[
+                    if (widget.botonMenuIzquierdo != null) ...<Widget>[
+                      widget.botonMenuIzquierdo!,
+                      const SizedBox(width: 4),
+                    ],
+                    Expanded(
+                      child: Text(
+                        'Agenda',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: TemaPsicobloom.paleta(context).colorTexto,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ),
+                    if (widget.botonNotificacionesDerecho != null)
+                      widget.botonNotificacionesDerecho!,
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
               _construirPanelSuperiorAgenda(),
               if (widget.estaPendienteAprobacion) ...<Widget>[
                 const SizedBox(height: 12),

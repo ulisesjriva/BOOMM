@@ -420,6 +420,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   }
 
   Widget _construirBotonNotificacionesProfesional({double tamanoIcono = 24}) {
+    final paleta = TemaPsicobloom.paleta(context);
     final noLeidas = _contarNotificacionesNoLeidas();
     final etiquetaAccesible = noLeidas == 0
         ? 'Notificaciones, sin avisos pendientes'
@@ -442,7 +443,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               noLeidas > 0
                   ? Icons.notifications_active_outlined
                   : Icons.notifications_none_rounded,
-              color: TemaPsicobloom.colorPrincipalOscuro,
+              color: paleta.colorPrincipalOscuro,
               size: tamanoIcono,
             ),
             if (noLeidas > 0)
@@ -457,7 +458,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: paleta.colorPrincipal,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white, width: 1.4),
                   ),
@@ -711,29 +712,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   }
 
   /// Acciones de la esquina superior derecha del profesional:
-  /// Engranaje de ajustes + Campana de notificaciones (el menu vive a la izquierda).
+  /// Unicamente campana de notificaciones (el engranaje vive en el menu lateral).
   List<Widget> _construirAccionesCabeceraProfesional({
     double tamanoIcono = 24,
   }) {
-    final paleta = TemaPsicobloom.paleta(context);
-    return [
-      Semantics(
-        button: true,
-        label: 'Abrir ajustes del profesional',
-        child: IconButton(
-          key: const Key('botonAjustesProfesional'),
-          tooltip: 'Ajustes',
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          onPressed: () => unawaited(_abrirAjustesProfesional()),
-          icon: Icon(
-            Icons.settings_outlined,
-            color: paleta.colorPrincipalOscuro,
-            size: tamanoIcono - 1,
-          ),
-        ),
-      ),
-      _construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono),
-    ];
+    return [_construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono)];
   }
 
   bool _esMismoDia(DateTime a, DateTime b) {
@@ -969,19 +952,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     }
   }
 
-  String _tituloAppBarPorPestana() {
-    switch (_indicePestana) {
-      case 1:
-        return 'Solicitudes';
-      case 2:
-        return 'Agenda';
-      case 3:
-        return 'Perfil';
-      default:
-        return 'PsicoBloom';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final hoyActual = _obtenerHoyEnEcuador();
@@ -1043,14 +1013,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   unawaited(_confirmarYCerrarSesion()),
               estaCerrandoSesion: _estaCerrandoSesion,
             ),
-            appBar: _indicePestana == 0
-                ? null
-                : AppBar(
-                    automaticallyImplyLeading: false,
-                    leading: _construirBotonMenuIzquierdoProfesional(),
-                    title: Text(_tituloAppBarPorPestana()),
-                    actions: _construirAccionesCabeceraProfesional(),
-                  ),
             body: FondoDecorativoBloom(
               mostrarHojas: false,
               mostrarCorazones: false,
@@ -1076,6 +1038,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           controlador: _controladorCitas,
           esVistaIntegrada: true,
           alCambiarCitas: _sincronizarAgendaTrasCambioCitas,
+          botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
+          botonNotificacionesDerecho:
+              _construirBotonNotificacionesProfesional(),
         );
       case 2:
         return PantallaDisponibilidadProfesional(
@@ -1086,6 +1051,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           estaPendienteAprobacion: perfilValido.aprobacion != 'aprobado',
           esVistaIntegrada: true,
           alIrASolicitudes: () => _irASolicitudes(),
+          botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
+          botonNotificacionesDerecho:
+              _construirBotonNotificacionesProfesional(),
           selectorArchivos: widget.selectorArchivos,
           guardadorArchivo: widget.guardadorArchivo,
         );
@@ -1107,6 +1075,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           guardadorArchivo: widget.guardadorArchivo,
           alIrAAgendaConFecha: (fecha) => _irAAgenda(fecha: fecha),
           esVistaIntegrada: true,
+          botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
+          botonNotificacionesDerecho:
+              _construirBotonNotificacionesProfesional(),
           seccionUnica: SeccionPerfilProfesional.datosProfesionales,
           versionSincronizacion: _versionPerfilSincronizado,
           alActualizarPerfil: _sincronizarPerfilActualizado,

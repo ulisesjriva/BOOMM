@@ -108,7 +108,6 @@ void main() {
           await tester.pumpWidget(
             MaterialApp(
               theme: TemaPsicobloom.obtenerTema(),
-              darkTheme: TemaPsicobloom.obtenerTemaOscuro(),
               home: PantallaInicioPaciente(
                 nombrePaciente: 'Sara',
                 perfilInicial: const PerfilUsuario(
@@ -446,17 +445,15 @@ void main() {
     );
   });
 
-  group('Etapa 4 — Modo oscuro Noche PsicoBloom en Ajustes', () {
+  group('Etapa 4 — Apariencia con 4 temas claros en Ajustes', () {
     testWidgets(
-      'permite alternar en vivo entre Modo claro y Noche PsicoBloom',
+      'permite alternar en vivo entre Clasico, Verde pastel, Azul y blanco y Blanco y naranja',
       (tester) async {
         await tester.pumpWidget(
-          ValueListenableBuilder<ThemeMode>(
+          ValueListenableBuilder<TemaAparienciaPsicobloom>(
             valueListenable: ControladorTemaPsicobloom.instancia,
-            builder: (context, modo, _) => MaterialApp(
-              theme: TemaPsicobloom.obtenerTema(),
-              darkTheme: TemaPsicobloom.obtenerTemaOscuro(),
-              themeMode: modo,
+            builder: (context, apariencia, _) => MaterialApp(
+              theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
               home: PantallaAjustesPsicobloom(
                 rol: 'paciente',
                 alSolicitarCierreSesion: () {},
@@ -466,16 +463,52 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(ControladorTemaPsicobloom.instancia.value, ThemeMode.light);
+        expect(
+          ControladorTemaPsicobloom.instancia.value,
+          TemaAparienciaPsicobloom.clasico,
+        );
 
-        await tester.tap(find.byKey(const Key('opcionTema_oscuro')));
+        await tester.tap(find.byKey(const Key('opcionTema_verdePastel')));
         await tester.pumpAndSettle();
-
-        expect(ControladorTemaPsicobloom.instancia.value, ThemeMode.dark);
-        final scaffold = tester.widget<Scaffold>(
+        expect(
+          ControladorTemaPsicobloom.instancia.value,
+          TemaAparienciaPsicobloom.verdePastel,
+        );
+        var scaffold = tester.widget<Scaffold>(
           find.byKey(const Key('pantallaAjustesPsicobloom')),
         );
-        expect(scaffold.backgroundColor, PaletaPsicobloom.oscura.colorFondo);
+        expect(
+          scaffold.backgroundColor,
+          PaletaPsicobloom.verdePastel.colorFondo,
+        );
+
+        await tester.tap(find.byKey(const Key('opcionTema_azulBlanco')));
+        await tester.pumpAndSettle();
+        expect(
+          ControladorTemaPsicobloom.instancia.value,
+          TemaAparienciaPsicobloom.azulBlanco,
+        );
+        scaffold = tester.widget<Scaffold>(
+          find.byKey(const Key('pantallaAjustesPsicobloom')),
+        );
+        expect(
+          scaffold.backgroundColor,
+          PaletaPsicobloom.azulBlanco.colorFondo,
+        );
+
+        await tester.tap(find.byKey(const Key('opcionTema_blancoNaranja')));
+        await tester.pumpAndSettle();
+        expect(
+          ControladorTemaPsicobloom.instancia.value,
+          TemaAparienciaPsicobloom.blancoNaranja,
+        );
+        scaffold = tester.widget<Scaffold>(
+          find.byKey(const Key('pantallaAjustesPsicobloom')),
+        );
+        expect(
+          scaffold.backgroundColor,
+          PaletaPsicobloom.blancoNaranja.colorFondo,
+        );
       },
     );
   });

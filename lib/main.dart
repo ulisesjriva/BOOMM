@@ -329,9 +329,9 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
+    return ValueListenableBuilder<TemaAparienciaPsicobloom>(
       valueListenable: ControladorTemaPsicobloom.instancia,
-      builder: (context, modoTema, _) {
+      builder: (context, apariencia, _) {
         return MaterialApp(
           title: 'PsicoBloom',
           debugShowCheckedModeBanner: false,
@@ -345,9 +345,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
           scrollBehavior: const ComportamientoDesplazamientoBloom(),
           navigatorKey: _navegador,
           scaffoldMessengerKey: _mensajero,
-          theme: TemaPsicobloom.obtenerTema(),
-          darkTheme: TemaPsicobloom.obtenerTemaOscuro(),
-          themeMode: modoTema,
+          theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
           home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
         );
       },

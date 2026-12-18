@@ -232,236 +232,263 @@ void main() {
     );
   });
 
-  group(
-    'Menu hamburguesa, engranaje de ajustes y UX responsive profesional',
-    () {
-      testWidgets(
-        'muestra [Menu 3 rayas] [Engranaje] [Campana] en orden, abre menu desplegable y hoja de ajustes',
-        (tester) async {
-          tester.view.physicalSize = const Size(412, 915);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
+  group('Menu hamburguesa izquierdo, cabeceras integradas y Ajustes pantalla completa profesional', () {
+    testWidgets(
+      'muestra cabecera integrada sin AppBar ni engranaje en Perfil, Solicitudes y Agenda, y abre Ajustes en pantalla completa',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: TemaPsicobloom.obtenerTema(),
-              home: PantallaInicioProfesional(
-                perfilInicial: const PerfilUsuario(
-                  id: 'usr-prof-1',
-                  nombre: 'Carlos',
-                  apellido: 'Pérez',
-                  correo: 'perezcarlos088@gmail.com',
-                  rol: 'profesional',
-                  aprobacion: 'aprobado',
-                  cuentaActiva: true,
-                ),
-                pestanaInicial: 3,
-                servicioSesion: const _ServicioSesionDummy(),
-                servicioCitas: crearServicioCitasProf(const []),
-                servicioDisponibilidad: crearServicioDispVacio(),
-                servicioPerfilProfesional: const _ServicioPerfilProfesionalStub(
-                  perfilProfesionalPrueba,
-                ),
-                repositorioEspecialidades:
-                    const _RepositorioEspecialidadesStub(),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: const PerfilUsuario(
+                id: 'usr-prof-1',
+                nombre: 'Carlos',
+                apellido: 'Pérez',
+                correo: 'perezcarlos088@gmail.com',
+                rol: 'profesional',
+                aprobacion: 'aprobado',
+                cuentaActiva: true,
               ),
+              pestanaInicial: 3,
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioCitas: crearServicioCitasProf(const []),
+              servicioDisponibilidad: crearServicioDispVacio(),
+              servicioPerfilProfesional: const _ServicioPerfilProfesionalStub(
+                perfilProfesionalPrueba,
+              ),
+              repositorioEspecialidades: const _RepositorioEspecialidadesStub(),
             ),
-          );
-          await tester.pumpAndSettle();
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          // Verifica orden horizontal exacto en la parte superior derecha: Menu -> Ajustes -> Campana
-          final xMenu = tester
-              .getTopLeft(find.byKey(const Key('botonMenuProfesional')))
-              .dx;
-          final xAjustes = tester
-              .getTopLeft(find.byKey(const Key('botonAjustesProfesional')))
-              .dx;
-          final xCampana = tester
-              .getTopLeft(
-                find.byKey(const Key('botonNotificacionesProfesional')),
-              )
-              .dx;
-          expect(xMenu, lessThan(xAjustes));
-          expect(xAjustes, lessThan(xCampana));
+        // No debe existir AppBar horizontal ni engranaje suelto en cabecera
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.byKey(const Key('botonAjustesProfesional')), findsNothing);
 
-          // Objetivos tactiles >= 44 px en la barra superior
-          expect(
-            tester
-                .getSize(find.byKey(const Key('botonMenuProfesional')))
-                .height,
-            greaterThanOrEqualTo(44),
-          );
-          expect(
-            tester
-                .getSize(find.byKey(const Key('botonAjustesProfesional')))
-                .height,
-            greaterThanOrEqualTo(44),
-          );
+        // En Perfil integrado: [Menu 3 rayas] Mi perfil ... [Guardar] [Campana]
+        final xMenu = tester
+            .getTopLeft(find.byKey(const Key('botonMenuProfesional')))
+            .dx;
+        final xGuardar = tester
+            .getTopLeft(
+              find.byKey(const Key('botonGuardarRapidoPerfilProfesional')),
+            )
+            .dx;
+        final xCampana = tester
+            .getTopLeft(find.byKey(const Key('botonNotificacionesProfesional')))
+            .dx;
+        expect(xMenu, lessThan(xGuardar));
+        expect(xGuardar, lessThan(xCampana));
 
-          // Perfil integrado limpio: solo datos personales/profesionales, sin barra de chips ni otras secciones
-          expect(
-            find.byKey(const Key('indicadorCompletitudPerfilProfesional')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('barraAtajosSeccionesPerfilProfesional')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_fotografia')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_datosProfesionales')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(
-              const Key('tarjetaPreferenciasNotificacionesProfesional'),
-            ),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_avisosTelegram')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_especialidadesServicios')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_modalidadConsultorio')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_horariosArchivos')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_cobroAdelanto')),
-            findsNothing,
-          );
+        // Objetivos tactiles >= 44 px en la cabecera integrada
+        expect(
+          tester.getSize(find.byKey(const Key('botonMenuProfesional'))).height,
+          greaterThanOrEqualTo(44),
+        );
+        expect(
+          tester
+              .getSize(find.byKey(const Key('botonNotificacionesProfesional')))
+              .height,
+          greaterThanOrEqualTo(44),
+        );
 
-          // Abrir menu hamburguesa (3 rayas) en el lado izquierdo y verificar panel + Especialidades
-          await tester.tap(find.byKey(const Key('botonMenuProfesional')));
-          await tester.pumpAndSettle();
-          final panelMenu = find.byKey(
-            const Key('panelMenuDesplegableProfesional'),
-          );
-          expect(panelMenu, findsOneWidget);
-          expect(tester.getTopLeft(panelMenu).dx, equals(0.0));
-          expect(find.byKey(const Key('menuProf_datos')), findsOneWidget);
-          expect(
-            find.byKey(const Key('menuProf_especialidades')),
-            findsOneWidget,
-          );
-          expect(find.byKey(const Key('menuProf_cobro')), findsOneWidget);
+        // Perfil integrado limpio: solo datos personales/profesionales, sin barra de chips ni otras secciones
+        expect(
+          find.byKey(const Key('indicadorCompletitudPerfilProfesional')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('barraAtajosSeccionesPerfilProfesional')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_fotografia')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_datosProfesionales')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaPreferenciasNotificacionesProfesional')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_avisosTelegram')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_especialidadesServicios')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_modalidadConsultorio')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_horariosArchivos')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_cobroAdelanto')),
+          findsNothing,
+        );
 
-          await tester.tap(find.byKey(const Key('menuProf_especialidades')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(
-              const Key('pantallaSeccionProfesional_especialidadesServicios'),
-            ),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_especialidadesServicios')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_datosProfesionales')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_cobroAdelanto')),
-            findsNothing,
-          );
+        // Abrir menu hamburguesa (3 rayas) en el lado izquierdo y verificar panel + Especialidades
+        await tester.tap(find.byKey(const Key('botonMenuProfesional')));
+        await tester.pumpAndSettle();
+        final panelMenu = find.byKey(
+          const Key('panelMenuDesplegableProfesional'),
+        );
+        expect(panelMenu, findsOneWidget);
+        expect(tester.getTopLeft(panelMenu).dx, equals(0.0));
+        expect(find.byKey(const Key('menuProf_datos')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuProf_especialidades')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuProf_cobro')), findsOneWidget);
 
-          // Volver desde la pantalla dedicada a Perfil
-          await tester.tap(
-            find.byKey(const Key('botonVolverSeccionProfesional')),
-          );
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('seccionPerfil_datosProfesionales')),
-            findsOneWidget,
-          );
+        await tester.tap(find.byKey(const Key('menuProf_especialidades')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(
+            const Key('pantallaSeccionProfesional_especialidadesServicios'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_especialidadesServicios')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_datosProfesionales')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_cobroAdelanto')),
+          findsNothing,
+        );
 
-          // Abrir menu hamburguesa nuevamente y verificar gestion + Cobro dedicado
-          await tester.tap(find.byKey(const Key('botonMenuProfesional')));
-          await tester.pumpAndSettle();
-          final listaMenu = find.descendant(
-            of: find.byKey(const Key('panelMenuDesplegableProfesional')),
-            matching: find.byType(Scrollable),
-          );
-          await tester.scrollUntilVisible(
-            find.byKey(const Key('menuProf_agenda')),
-            180,
-            scrollable: listaMenu.first,
-          );
-          await tester.pumpAndSettle();
-          expect(find.byKey(const Key('menuProf_solicitudes')), findsOneWidget);
-          expect(find.byKey(const Key('menuProf_agenda')), findsOneWidget);
-          expect(
-            find.byKey(const Key('menuProf_historialCitas')),
-            findsOneWidget,
-          );
+        // Volver desde la pantalla dedicada a Perfil
+        await tester.tap(
+          find.byKey(const Key('botonVolverSeccionProfesional')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('seccionPerfil_datosProfesionales')),
+          findsOneWidget,
+        );
 
-          // Desde el menu, abrir Ajustes
-          await tester.tap(find.byKey(const Key('menuProf_ajustes')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('hojaAjustesProfesional')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('tarjetaAparienciaAjustesProfesional')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('tarjetaPreferenciasAjustesProfesional')),
-            findsOneWidget,
-          );
-          expect(find.textContaining('América/Guayaquil'), findsOneWidget);
+        // Abrir menu hamburguesa nuevamente y verificar gestion + Cobro dedicado
+        await tester.tap(find.byKey(const Key('botonMenuProfesional')));
+        await tester.pumpAndSettle();
+        final listaMenu = find.descendant(
+          of: find.byKey(const Key('panelMenuDesplegableProfesional')),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuProf_agenda')),
+          180,
+          scrollable: listaMenu.first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('menuProf_solicitudes')), findsOneWidget);
+        expect(find.byKey(const Key('menuProf_agenda')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuProf_historialCitas')),
+          findsOneWidget,
+        );
 
-          // Desde Ajustes, abrir Avisos por Telegram abre pantalla dedicada exclusiva
-          await tester.ensureVisible(
-            find.byKey(const Key('ajusteProf_telegram')),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('ajusteProf_telegram')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('pantallaSeccionProfesional_telegram')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_avisosTelegram')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('seccionPerfil_datosProfesionales')),
-            findsNothing,
-          );
+        // Desde el menu, abrir Ajustes en pantalla completa (no modal flotante)
+        await tester.tap(find.byKey(const Key('menuProf_ajustes')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('hojaAjustesProfesional')), findsOneWidget);
+        expect(
+          find.byKey(const Key('pantallaAjustesPsicobloom')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaSelectorAparienciaAjustes')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('América/Guayaquil'), findsOneWidget);
 
-          await tester.tap(
-            find.byKey(const Key('botonVolverSeccionProfesional')),
-          );
-          await tester.pumpAndSettle();
+        // Verifica los 4 temas claros en Apariencia (sin modo oscuro)
+        expect(find.byKey(const Key('opcionTema_clasico')), findsOneWidget);
+        expect(find.byKey(const Key('opcionTema_verdePastel')), findsOneWidget);
+        expect(find.byKey(const Key('opcionTema_azulBlanco')), findsOneWidget);
+        expect(
+          find.byKey(const Key('opcionTema_blancoNaranja')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('opcionTema_oscuro')), findsNothing);
 
-          // Abrir ajustes directamente desde el engranaje superior derecho
-          await tester.tap(find.byKey(const Key('botonAjustesProfesional')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const Key('hojaAjustesProfesional')),
-            findsOneWidget,
-          );
-        },
-      );
-    },
-  );
+        // Desplaza hacia abajo dentro de Ajustes pantalla completa para abrir Telegram
+        final listaAjustes = find.descendant(
+          of: find.byKey(const Key('pantallaAjustesPsicobloom')),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('ajusteProf_telegram')),
+          220,
+          scrollable: listaAjustes.first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('ajusteProf_telegram')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('pantallaSeccionProfesional_telegram')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_avisosTelegram')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('seccionPerfil_datosProfesionales')),
+          findsNothing,
+        );
+
+        await tester.tap(
+          find.byKey(const Key('botonVolverSeccionProfesional')),
+        );
+        await tester.pumpAndSettle();
+
+        // Verifica pestanas Solicitudes y Agenda sin AppBar, con menu izquierdo y campana derecha
+        await tester.tap(
+          find.byKey(const Key('pestanaProfesional_solicitudes')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.text('Solicitudes de citas'), findsOneWidget);
+        expect(find.byKey(const Key('botonMenuProfesional')), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonNotificacionesProfesional')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppBar), findsNothing);
+        expect(
+          find.byKey(const Key('cabeceraIntegradaAgendaProfesional')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('botonMenuProfesional')), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonNotificacionesProfesional')),
+          findsOneWidget,
+        );
+      },
+    );
+  });
 }

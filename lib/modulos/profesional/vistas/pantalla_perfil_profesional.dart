@@ -65,6 +65,8 @@ class PantallaPerfilProfesional extends StatefulWidget {
   final ServicioNotificacionesSistema servicioNotificaciones;
   final SeccionPerfilProfesional? seccionEnfocada;
   final int disparadorEnfoque;
+  final Widget? botonMenuIzquierdo;
+  final Widget? botonNotificacionesDerecho;
 
   /// Cuando se indica una seccion, muestra unicamente esa seccion enfocada
   /// (por ejemplo, solo datos personales en Perfil o una ventana dedicada
@@ -100,6 +102,8 @@ class PantallaPerfilProfesional extends StatefulWidget {
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.seccionEnfocada,
     this.disparadorEnfoque = 0,
+    this.botonMenuIzquierdo,
+    this.botonNotificacionesDerecho,
     this.seccionUnica,
     this.versionSincronizacion = 0,
   });
@@ -1126,15 +1130,24 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   }
 
   Widget _construirBarraSuperiorIntegrada() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
+      key: const Key('cabeceraIntegradaPerfilProfesional'),
       children: [
-        const Expanded(
+        if (widget.botonMenuIzquierdo != null) ...[
+          widget.botonMenuIzquierdo!,
+          const SizedBox(width: 4),
+        ],
+        Expanded(
           child: Text(
             'Mi perfil',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: paleta.colorTexto,
+              letterSpacing: -0.3,
             ),
           ),
         ),
@@ -1143,12 +1156,14 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
           style: TextButton.styleFrom(
             minimumSize: const Size(44, 44),
             tapTargetSize: MaterialTapTargetSize.padded,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           ),
           onPressed: _controlador.ocupado ? null : _guardarFormulario,
           icon: const Icon(Icons.save_outlined, size: 18),
           label: const Text('Guardar'),
         ),
+        if (widget.botonNotificacionesDerecho != null)
+          widget.botonNotificacionesDerecho!,
       ],
     );
   }

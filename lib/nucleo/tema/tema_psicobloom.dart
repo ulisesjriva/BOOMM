@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// Paleta reactiva de PsicoBloom que se resuelve segun el tema activo
-/// (Modo claro o Noche PsicoBloom).
+import 'controlador_tema_psicobloom.dart';
+
+/// Paleta reactiva de PsicoBloom que se resuelve segun la apariencia clara
+/// seleccionada (Clasico, Verde pastel, Azul y blanco o Blanco y naranja).
 @immutable
 class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
   final Color colorPrincipal;
@@ -24,7 +26,8 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
   final Color colorFondoError;
   final Color colorInformacion;
   final Color colorFondoInformacion;
-  final bool esOscuro;
+  final Color colorOndaSecundaria;
+  final TemaAparienciaPsicobloom apariencia;
 
   const PaletaPsicobloom({
     required this.colorPrincipal,
@@ -47,11 +50,12 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
     required this.colorFondoError,
     required this.colorInformacion,
     required this.colorFondoInformacion,
-    required this.esOscuro,
+    required this.colorOndaSecundaria,
+    required this.apariencia,
   });
 
-  /// Paleta luminosa original de PsicoBloom.
-  static const PaletaPsicobloom clara = PaletaPsicobloom(
+  /// 1. Clasico: paleta lavanda y menta original de PsicoBloom.
+  static const PaletaPsicobloom clasica = PaletaPsicobloom(
     colorPrincipal: TemaPsicobloom.colorPrincipal,
     colorPrincipalOscuro: TemaPsicobloom.colorPrincipalOscuro,
     colorLavanda: TemaPsicobloom.colorLavanda,
@@ -72,34 +76,101 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
     colorFondoError: TemaPsicobloom.colorFondoError,
     colorInformacion: TemaPsicobloom.colorInformacion,
     colorFondoInformacion: TemaPsicobloom.colorFondoInformacion,
-    esOscuro: false,
+    colorOndaSecundaria: Color(0xFFE5DCF7),
+    apariencia: TemaAparienciaPsicobloom.clasico,
   );
 
-  /// Paleta nocturna "Noche PsicoBloom": pizarra lavanda suave con acentos
-  /// lavanda y menta desaturados para descansar la vista en sesiones nocturnas.
-  static const PaletaPsicobloom oscura = PaletaPsicobloom(
-    colorPrincipal: Color(0xFFA68DF0),
-    colorPrincipalOscuro: Color(0xFFD4C4FF),
-    colorLavanda: Color(0xFF2F254C),
-    colorFondo: Color(0xFF14111D),
-    colorSuperficie: Color(0xFF1E192C),
-    colorSuperficieElevada: Color(0xFF28223A),
-    colorSecundario: Color(0xFF66CCA6),
-    colorMenta: Color(0xFF18322B),
-    colorTexto: Color(0xFFF3EFFA),
-    colorTextoSecundario: Color(0xFFB5ADC8),
-    colorBorde: Color(0xFF37304D),
-    colorSobrePrincipal: Color(0xFF181129),
-    colorExito: Color(0xFF6BD4A2),
-    colorFondoExito: Color(0xFF163126),
-    colorAdvertencia: Color(0xFFF2C166),
-    colorFondoAdvertencia: Color(0xFF362A14),
-    colorError: Color(0xFFF48C87),
-    colorFondoError: Color(0xFF3A1B1E),
-    colorInformacion: Color(0xFF7EB4F5),
-    colorFondoInformacion: Color(0xFF172A40),
-    esOscuro: true,
+  /// 2. Verde pastel (mint / sage / matcha): fondos crema suaves con verdes
+  /// menta, salvia y oliva de contraste WCAG AA.
+  static const PaletaPsicobloom verdePastel = PaletaPsicobloom(
+    colorPrincipal: Color(0xFF2B7A5B),
+    colorPrincipalOscuro: Color(0xFF1D5942),
+    colorLavanda: Color(0xFFE2F2EA),
+    colorFondo: Color(0xFFF6FBF8),
+    colorSuperficie: Color(0xFFFFFFFF),
+    colorSuperficieElevada: Color(0xFFEDF6F1),
+    colorSecundario: Color(0xFF5A7848),
+    colorMenta: Color(0xFFEDF5E6),
+    colorTexto: Color(0xFF1E2E26),
+    colorTextoSecundario: Color(0xFF4F6258),
+    colorBorde: Color(0xFFCBE0D5),
+    colorSobrePrincipal: Color(0xFFFFFFFF),
+    colorExito: Color(0xFF1F6A44),
+    colorFondoExito: Color(0xFFE3F3EA),
+    colorAdvertencia: Color(0xFF805600),
+    colorFondoAdvertencia: Color(0xFFFFF3D6),
+    colorError: Color(0xFFB3261E),
+    colorFondoError: Color(0xFFFCE8E6),
+    colorInformacion: Color(0xFF2B628F),
+    colorFondoInformacion: Color(0xFFE7F1FA),
+    colorOndaSecundaria: Color(0xFFD5ECDF),
+    apariencia: TemaAparienciaPsicobloom.verdePastel,
   );
+
+  /// 3. Azul y blanco: estetica serena, limpia y de alta legibilidad.
+  static const PaletaPsicobloom azulBlanco = PaletaPsicobloom(
+    colorPrincipal: Color(0xFF2362A3),
+    colorPrincipalOscuro: Color(0xFF174575),
+    colorLavanda: Color(0xFFE4F0FC),
+    colorFondo: Color(0xFFF7FAFE),
+    colorSuperficie: Color(0xFFFFFFFF),
+    colorSuperficieElevada: Color(0xFFEDF4FC),
+    colorSecundario: Color(0xFF257A78),
+    colorMenta: Color(0xFFE5F4F3),
+    colorTexto: Color(0xFF1B2A3A),
+    colorTextoSecundario: Color(0xFF506276),
+    colorBorde: Color(0xFFCCDCED),
+    colorSobrePrincipal: Color(0xFFFFFFFF),
+    colorExito: Color(0xFF246B45),
+    colorFondoExito: Color(0xFFE7F4EB),
+    colorAdvertencia: Color(0xFF805600),
+    colorFondoAdvertencia: Color(0xFFFFF3D6),
+    colorError: Color(0xFFB3261E),
+    colorFondoError: Color(0xFFFCE8E6),
+    colorInformacion: Color(0xFF1F5A96),
+    colorFondoInformacion: Color(0xFFE6F0FB),
+    colorOndaSecundaria: Color(0xFFD7E8FA),
+    apariencia: TemaAparienciaPsicobloom.azulBlanco,
+  );
+
+  /// 4. Blanco y naranja: calido, acogedor y accesible (terracota suave).
+  static const PaletaPsicobloom blancoNaranja = PaletaPsicobloom(
+    colorPrincipal: Color(0xFFC45514),
+    colorPrincipalOscuro: Color(0xFF913C0B),
+    colorLavanda: Color(0xFFFCECE0),
+    colorFondo: Color(0xFFFFFBF7),
+    colorSuperficie: Color(0xFFFFFFFF),
+    colorSuperficieElevada: Color(0xFFFBF1E9),
+    colorSecundario: Color(0xFF2F7D62),
+    colorMenta: Color(0xFFE9F4EE),
+    colorTexto: Color(0xFF33231A),
+    colorTextoSecundario: Color(0xFF6B5548),
+    colorBorde: Color(0xFFEDD8C7),
+    colorSobrePrincipal: Color(0xFFFFFFFF),
+    colorExito: Color(0xFF246B45),
+    colorFondoExito: Color(0xFFE7F4EB),
+    colorAdvertencia: Color(0xFF8A5400),
+    colorFondoAdvertencia: Color(0xFFFFF2D6),
+    colorError: Color(0xFFB3261E),
+    colorFondoError: Color(0xFFFCE8E6),
+    colorInformacion: Color(0xFF305F9E),
+    colorFondoInformacion: Color(0xFFEAF1FB),
+    colorOndaSecundaria: Color(0xFFF8DFCB),
+    apariencia: TemaAparienciaPsicobloom.blancoNaranja,
+  );
+
+  static PaletaPsicobloom porApariencia(TemaAparienciaPsicobloom apariencia) {
+    switch (apariencia) {
+      case TemaAparienciaPsicobloom.verdePastel:
+        return verdePastel;
+      case TemaAparienciaPsicobloom.azulBlanco:
+        return azulBlanco;
+      case TemaAparienciaPsicobloom.blancoNaranja:
+        return blancoNaranja;
+      case TemaAparienciaPsicobloom.clasico:
+        return clasica;
+    }
+  }
 
   @override
   PaletaPsicobloom copyWith({
@@ -123,7 +194,8 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
     Color? colorFondoError,
     Color? colorInformacion,
     Color? colorFondoInformacion,
-    bool? esOscuro,
+    Color? colorOndaSecundaria,
+    TemaAparienciaPsicobloom? apariencia,
   }) {
     return PaletaPsicobloom(
       colorPrincipal: colorPrincipal ?? this.colorPrincipal,
@@ -149,7 +221,8 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
       colorInformacion: colorInformacion ?? this.colorInformacion,
       colorFondoInformacion:
           colorFondoInformacion ?? this.colorFondoInformacion,
-      esOscuro: esOscuro ?? this.esOscuro,
+      colorOndaSecundaria: colorOndaSecundaria ?? this.colorOndaSecundaria,
+      apariencia: apariencia ?? this.apariencia,
     );
   }
 
@@ -209,15 +282,19 @@ class PaletaPsicobloom extends ThemeExtension<PaletaPsicobloom> {
         other.colorFondoInformacion,
         t,
       )!,
-      esOscuro: t < 0.5 ? esOscuro : other.esOscuro,
+      colorOndaSecundaria: Color.lerp(
+        colorOndaSecundaria,
+        other.colorOndaSecundaria,
+        t,
+      )!,
+      apariencia: t < 0.5 ? apariencia : other.apariencia,
     );
   }
 }
 
-/// Define el tema visual y la paleta de colores normalizada para PsicoBloom,
-/// incluyendo el tema claro original y el tema nocturno "Noche PsicoBloom".
+/// Define el tema visual y las cuatro paletas claras normalizadas de PsicoBloom.
 class TemaPsicobloom {
-  // Paleta de colores base (modo claro)
+  // Paleta base Clasica (mantenida para compatibilidad de constantes estaticas)
   static const Color colorPrincipal = Color(0xFF6D4BC3);
   static const Color colorPrincipalOscuro = Color(0xFF4C328F);
   static const Color colorLavanda = Color(0xFFEDE6FA);
@@ -230,7 +307,7 @@ class TemaPsicobloom {
   static const Color colorBorde = Color(0xFFD8D0E5);
   static const Color colorSobrePrincipal = Color(0xFFFFFFFF);
 
-  // Colores semanticos (modo claro)
+  // Colores semanticos
   static const Color colorExito = Color(0xFF246B45);
   static const Color colorFondoExito = Color(0xFFE7F4EB);
   static const Color colorAdvertencia = Color(0xFF805600);
@@ -240,46 +317,25 @@ class TemaPsicobloom {
   static const Color colorInformacion = Color(0xFF305F9E);
   static const Color colorFondoInformacion = Color(0xFFEAF1FB);
 
-  /// Obtiene la paleta activa según el ThemeData del contexto.
+  /// Obtiene la paleta activa segun el ThemeData del contexto.
   static PaletaPsicobloom paleta(BuildContext context) {
-    final tema = Theme.of(context);
-    final extension = tema.extension<PaletaPsicobloom>();
-    if (extension != null) {
-      return extension;
-    }
-    return tema.brightness == Brightness.dark
-        ? PaletaPsicobloom.oscura
-        : PaletaPsicobloom.clara;
+    return Theme.of(context).extension<PaletaPsicobloom>() ??
+        PaletaPsicobloom.clasica;
   }
 
-  /// Indica si el contexto actual esta usando el tema nocturno Noche PsicoBloom.
-  static bool esModoOscuro(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark;
-  }
-
-  /// Construye y retorna la configuracion global de ThemeData (modo claro).
+  /// Construye el ThemeData clasico por defecto.
   static ThemeData obtenerTema() {
-    return _construirTema(
-      paleta: PaletaPsicobloom.clara,
-      brillo: Brightness.light,
-    );
+    return obtenerTemaPorApariencia(TemaAparienciaPsicobloom.clasico);
   }
 
-  /// Construye y retorna el tema nocturno "Noche PsicoBloom".
-  static ThemeData obtenerTemaOscuro() {
-    return _construirTema(
-      paleta: PaletaPsicobloom.oscura,
-      brillo: Brightness.dark,
-    );
-  }
-
-  static ThemeData _construirTema({
-    required PaletaPsicobloom paleta,
-    required Brightness brillo,
-  }) {
+  /// Construye el ThemeData correspondiente a la apariencia clara elegida.
+  static ThemeData obtenerTemaPorApariencia(
+    TemaAparienciaPsicobloom apariencia,
+  ) {
+    final paleta = PaletaPsicobloom.porApariencia(apariencia);
     final esquemaColores = ColorScheme.fromSeed(
       seedColor: paleta.colorPrincipal,
-      brightness: brillo,
+      brightness: Brightness.light,
       primary: paleta.colorPrincipal,
       onPrimary: paleta.colorSobrePrincipal,
       secondary: paleta.colorSecundario,
@@ -291,7 +347,7 @@ class TemaPsicobloom {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: brillo,
+      brightness: Brightness.light,
       colorScheme: esquemaColores,
       scaffoldBackgroundColor: paleta.colorFondo,
       dividerColor: paleta.colorBorde,

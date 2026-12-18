@@ -15,16 +15,18 @@ import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
 import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 
 /// Pantalla unificada de Ajustes de PsicoBloom para Paciente y Profesional.
-/// Reune Apariencia (Modo claro / Noche PsicoBloom / Sistema), Notificaciones,
-/// Seguridad (Cambiar contraseña), Apoyo en crisis, Documentos legales, Version,
-/// Cerrar sesion y Eliminar cuenta.
+/// Reune Apariencia (Clasico, Verde pastel, Azul y blanco, Blanco y naranja),
+/// Notificaciones, Seguridad (Cambiar contraseña), Apoyo en crisis, Documentos
+/// legales, Version, Cerrar sesion y Eliminar cuenta.
 class PantallaAjustesPsicobloom extends StatelessWidget {
   const PantallaAjustesPsicobloom({
     super.key,
     required this.rol,
+    this.titulo = 'Ajustes',
     this.perfil,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.servicioSeguridad = const ServicioSeguridadCuenta(),
+    this.seccionSuperiorRol,
     this.seccionAdicionalRol,
     this.alAbrirMiCuenta,
     required this.alSolicitarCierreSesion,
@@ -33,9 +35,11 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
   });
 
   final String rol;
+  final String titulo;
   final PerfilUsuario? perfil;
   final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioSeguridadCuenta servicioSeguridad;
+  final Widget? seccionSuperiorRol;
   final Widget? seccionAdicionalRol;
   final VoidCallback? alAbrirMiCuenta;
   final VoidCallback alSolicitarCierreSesion;
@@ -49,7 +53,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     return Scaffold(
       key: const Key('pantallaAjustesPsicobloom'),
       backgroundColor: paleta.colorFondo,
-      appBar: AppBar(title: const Text('Ajustes')),
+      appBar: AppBar(title: Text(titulo)),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -57,8 +61,12 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             children: [
-              TarjetaSelectorAparienciaBloom(
-                key: const Key('tarjetaSelectorAparienciaAjustes'),
+              if (seccionSuperiorRol != null) ...[
+                seccionSuperiorRol!,
+                const SizedBox(height: 16),
+              ],
+              const TarjetaSelectorAparienciaBloom(
+                key: Key('tarjetaSelectorAparienciaAjustes'),
               ),
               const SizedBox(height: 16),
               TarjetaPreferenciasNotificaciones(
@@ -307,8 +315,8 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
   }
 }
 
-/// Tarjeta interactiva para seleccionar el modo visual de PsicoBloom:
-/// Automático del sistema, Modo claro o Noche PsicoBloom.
+/// Tarjeta interactiva para seleccionar la paleta visual clara de PsicoBloom:
+/// Clasico, Verde pastel (menta/salvia), Azul y blanco, y Blanco y naranja.
 class TarjetaSelectorAparienciaBloom extends StatelessWidget {
   const TarjetaSelectorAparienciaBloom({super.key});
 
@@ -316,9 +324,9 @@ class TarjetaSelectorAparienciaBloom extends StatelessWidget {
   Widget build(BuildContext context) {
     final paleta = TemaPsicobloom.paleta(context);
 
-    return ValueListenableBuilder<ThemeMode>(
+    return ValueListenableBuilder<TemaAparienciaPsicobloom>(
       valueListenable: ControladorTemaPsicobloom.instancia,
-      builder: (context, modoActual, _) {
+      builder: (context, aparienciaActual, _) {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -335,13 +343,11 @@ class TarjetaSelectorAparienciaBloom extends StatelessWidget {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: paleta.colorLavanda.withValues(alpha: 0.7),
+                      color: paleta.colorLavanda.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      modoActual == ThemeMode.dark
-                          ? Icons.nights_stay_rounded
-                          : Icons.palette_outlined,
+                      Icons.palette_outlined,
                       color: paleta.colorPrincipalOscuro,
                       size: 20,
                     ),
@@ -361,7 +367,9 @@ class TarjetaSelectorAparienciaBloom extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          ControladorTemaPsicobloom.etiquetaModo(modoActual),
+                          ControladorTemaPsicobloom.etiquetaApariencia(
+                            aparienciaActual,
+                          ),
                           style: TextStyle(
                             fontSize: 12.4,
                             color: paleta.colorTextoSecundario,
@@ -373,34 +381,44 @@ class TarjetaSelectorAparienciaBloom extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              _OpcionModoTema(
-                key: const Key('opcionTema_sistema'),
-                paleta: paleta,
-                modo: ThemeMode.system,
-                seleccionado: modoActual == ThemeMode.system,
-                icono: Icons.brightness_auto_outlined,
-                muestraFondo: const Color(0xFF8C7AB8),
-                muestraAcento: const Color(0xFF66CCA6),
+              _OpcionAparienciaTema(
+                key: const Key('opcionTema_clasico'),
+                paletaActiva: paleta,
+                apariencia: TemaAparienciaPsicobloom.clasico,
+                paletaMuestra: PaletaPsicobloom.clasica,
+                seleccionado:
+                    aparienciaActual == TemaAparienciaPsicobloom.clasico,
+                icono: Icons.local_florist_outlined,
               ),
               const SizedBox(height: 8),
-              _OpcionModoTema(
-                key: const Key('opcionTema_claro'),
-                paleta: paleta,
-                modo: ThemeMode.light,
-                seleccionado: modoActual == ThemeMode.light,
-                icono: Icons.light_mode_outlined,
-                muestraFondo: TemaPsicobloom.colorFondo,
-                muestraAcento: TemaPsicobloom.colorPrincipal,
+              _OpcionAparienciaTema(
+                key: const Key('opcionTema_verdePastel'),
+                paletaActiva: paleta,
+                apariencia: TemaAparienciaPsicobloom.verdePastel,
+                paletaMuestra: PaletaPsicobloom.verdePastel,
+                seleccionado:
+                    aparienciaActual == TemaAparienciaPsicobloom.verdePastel,
+                icono: Icons.spa_outlined,
               ),
               const SizedBox(height: 8),
-              _OpcionModoTema(
-                key: const Key('opcionTema_oscuro'),
-                paleta: paleta,
-                modo: ThemeMode.dark,
-                seleccionado: modoActual == ThemeMode.dark,
-                icono: Icons.nights_stay_outlined,
-                muestraFondo: PaletaPsicobloom.oscura.colorFondo,
-                muestraAcento: PaletaPsicobloom.oscura.colorPrincipal,
+              _OpcionAparienciaTema(
+                key: const Key('opcionTema_azulBlanco'),
+                paletaActiva: paleta,
+                apariencia: TemaAparienciaPsicobloom.azulBlanco,
+                paletaMuestra: PaletaPsicobloom.azulBlanco,
+                seleccionado:
+                    aparienciaActual == TemaAparienciaPsicobloom.azulBlanco,
+                icono: Icons.water_drop_outlined,
+              ),
+              const SizedBox(height: 8),
+              _OpcionAparienciaTema(
+                key: const Key('opcionTema_blancoNaranja'),
+                paletaActiva: paleta,
+                apariencia: TemaAparienciaPsicobloom.blancoNaranja,
+                paletaMuestra: PaletaPsicobloom.blancoNaranja,
+                seleccionado:
+                    aparienciaActual == TemaAparienciaPsicobloom.blancoNaranja,
+                icono: Icons.wb_sunny_outlined,
               ),
             ],
           ),
@@ -410,76 +428,105 @@ class TarjetaSelectorAparienciaBloom extends StatelessWidget {
   }
 }
 
-class _OpcionModoTema extends StatelessWidget {
-  const _OpcionModoTema({
+class _OpcionAparienciaTema extends StatelessWidget {
+  const _OpcionAparienciaTema({
     super.key,
-    required this.paleta,
-    required this.modo,
+    required this.paletaActiva,
+    required this.apariencia,
+    required this.paletaMuestra,
     required this.seleccionado,
     required this.icono,
-    required this.muestraFondo,
-    required this.muestraAcento,
   });
 
-  final PaletaPsicobloom paleta;
-  final ThemeMode modo;
+  final PaletaPsicobloom paletaActiva;
+  final TemaAparienciaPsicobloom apariencia;
+  final PaletaPsicobloom paletaMuestra;
   final bool seleccionado;
   final IconData icono;
-  final Color muestraFondo;
-  final Color muestraAcento;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: seleccionado
-          ? paleta.colorLavanda.withValues(alpha: paleta.esOscuro ? 0.7 : 0.55)
-          : paleta.colorFondo,
+          ? paletaActiva.colorLavanda.withValues(alpha: 0.65)
+          : paletaActiva.colorFondo,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () =>
-            unawaited(ControladorTemaPsicobloom.instancia.cambiarModo(modo)),
+        onTap: () => unawaited(
+          ControladorTemaPsicobloom.instancia.cambiarApariencia(apariencia),
+        ),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: seleccionado ? paleta.colorPrincipal : paleta.colorBorde,
+              color: seleccionado
+                  ? paletaActiva.colorPrincipal
+                  : paletaActiva.colorBorde,
               width: seleccionado ? 1.6 : 1.0,
             ),
           ),
           child: Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: muestraFondo,
+                  color: paletaMuestra.colorLavanda,
                   shape: BoxShape.circle,
-                  border: Border.all(color: muestraAcento, width: 2),
+                  border: Border.all(
+                    color: paletaMuestra.colorPrincipal,
+                    width: 2,
+                  ),
                 ),
-                child: Icon(icono, size: 17, color: muestraAcento),
+                child: Icon(
+                  icono,
+                  size: 18,
+                  color: paletaMuestra.colorPrincipalOscuro,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      ControladorTemaPsicobloom.etiquetaModo(modo),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: paleta.colorTexto,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            ControladorTemaPsicobloom.etiquetaApariencia(
+                              apariencia,
+                            ),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: paletaActiva.colorTexto,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _PuntoMuestraColor(color: paletaMuestra.colorPrincipal),
+                        const SizedBox(width: 4),
+                        _PuntoMuestraColor(
+                          color: paletaMuestra.colorLavanda,
+                          conBorde: true,
+                        ),
+                        const SizedBox(width: 4),
+                        _PuntoMuestraColor(
+                          color: paletaMuestra.colorSecundario,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      ControladorTemaPsicobloom.descripcionModo(modo),
+                      ControladorTemaPsicobloom.descripcionApariencia(
+                        apariencia,
+                      ),
                       style: TextStyle(
                         fontSize: 11.8,
                         height: 1.3,
-                        color: paleta.colorTextoSecundario,
+                        color: paletaActiva.colorTextoSecundario,
                       ),
                     ),
                   ],
@@ -491,13 +538,38 @@ class _OpcionModoTema extends StatelessWidget {
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
                 color: seleccionado
-                    ? paleta.colorPrincipal
-                    : paleta.colorTextoSecundario,
+                    ? paletaActiva.colorPrincipal
+                    : paletaActiva.colorTextoSecundario,
                 size: 22,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PuntoMuestraColor extends StatelessWidget {
+  const _PuntoMuestraColor({required this.color, this.conBorde = false});
+
+  final Color color;
+  final bool conBorde;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 11,
+      height: 11,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: conBorde
+            ? Border.all(
+                color: TemaPsicobloom.paleta(context).colorBorde,
+                width: 0.8,
+              )
+            : null,
       ),
     );
   }
