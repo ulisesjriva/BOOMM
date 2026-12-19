@@ -50,7 +50,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
     if (!_aceptaTerminos) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorAdvertencia,
+          backgroundColor: context.paleta.colorAdvertencia,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -77,35 +77,32 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
           icon: Container(
             padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: TemaPsicobloom.colorFondoExito,
+            decoration: BoxDecoration(
+              color: context.paleta.colorFondoExito,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.check_circle_outline_rounded,
-              color: TemaPsicobloom.colorExito,
+              color: context.paleta.colorExito,
               size: 36,
             ),
           ),
-          title: const Text(
+          title: Text(
             'Perfil completado',
             style: TextStyle(
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           content: Text(
             'Se configuró tu cuenta como ${_tipoUsuario == TipoUsuario.paciente ? "Paciente" : "Profesional"}.\n\nAl integrar Supabase, tu sesión se iniciará y accederás directamente a la pantalla principal.',
-            style: const TextStyle(
-              color: TemaPsicobloom.colorTexto,
-              height: 1.4,
-            ),
+            style: TextStyle(color: context.paleta.colorTexto, height: 1.4),
           ),
           actions: [
             ElevatedButton(
@@ -137,7 +134,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                   padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                   child: IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                     onPressed: () => Navigator.pop(context),
                     tooltip: 'Regresar',
                   ),
@@ -163,10 +160,10 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorSuperficie,
+                            color: context.paleta.colorSuperficie,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                             ),
                           ),
                           child: Row(
@@ -177,28 +174,28 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Cuenta de Google conectada',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: TemaPsicobloom.colorSecundario,
+                                        color: context.paleta.colorSecundario,
                                       ),
                                     ),
                                     Text(
                                       widget.correoGoogle,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14,
-                                        color: TemaPsicobloom.colorTexto,
+                                        color: context.paleta.colorTexto,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.check_circle_rounded,
-                                color: TemaPsicobloom.colorSecundario,
+                                color: context.paleta.colorSecundario,
                                 size: 20,
                               ),
                             ],
@@ -206,31 +203,31 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                         ),
                         const SizedBox(height: 24),
 
-                        const Text(
+                        Text(
                           'Solo la primera vez',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Elige tu rol para configurar tu experiencia en PsicoBloom.',
                           style: TextStyle(
                             fontSize: 14,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         const SizedBox(height: 24),
 
                         // Campo Nombre
-                        const Text(
+                        Text(
                           'Nombre',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -250,12 +247,12 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                         const SizedBox(height: 18),
 
                         // Campo Apellido
-                        const Text(
+                        Text(
                           'Apellido',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -275,12 +272,12 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                         const SizedBox(height: 24),
 
                         // Tipo de usuario
-                        const Text(
+                        Text(
                           'Tipo de usuario',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -301,14 +298,14 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: _tipoUsuario == TipoUsuario.paciente
-                                        ? TemaPsicobloom.colorLavanda
-                                        : TemaPsicobloom.colorSuperficie,
+                                        ? context.paleta.colorLavanda
+                                        : context.paleta.colorSuperficie,
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
                                       color:
                                           _tipoUsuario == TipoUsuario.paciente
-                                          ? TemaPsicobloom.colorPrincipal
-                                          : TemaPsicobloom.colorBorde,
+                                          ? context.paleta.colorPrincipal
+                                          : context.paleta.colorBorde,
                                       width:
                                           _tipoUsuario == TipoUsuario.paciente
                                           ? 2
@@ -321,7 +318,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                         Icons.person_rounded,
                                         color:
                                             _tipoUsuario == TipoUsuario.paciente
-                                            ? TemaPsicobloom.colorPrincipal
+                                            ? context.paleta.colorPrincipal
                                             : TemaPsicobloom
                                                   .colorTextoSecundario,
                                       ),
@@ -335,7 +332,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                                   TipoUsuario.paciente
                                               ? TemaPsicobloom
                                                     .colorPrincipalOscuro
-                                              : TemaPsicobloom.colorTexto,
+                                              : context.paleta.colorTexto,
                                         ),
                                       ),
                                     ],
@@ -360,15 +357,15 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                   decoration: BoxDecoration(
                                     color:
                                         _tipoUsuario == TipoUsuario.profesional
-                                        ? TemaPsicobloom.colorLavanda
-                                        : TemaPsicobloom.colorSuperficie,
+                                        ? context.paleta.colorLavanda
+                                        : context.paleta.colorSuperficie,
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
                                       color:
                                           _tipoUsuario ==
                                               TipoUsuario.profesional
-                                          ? TemaPsicobloom.colorPrincipal
-                                          : TemaPsicobloom.colorBorde,
+                                          ? context.paleta.colorPrincipal
+                                          : context.paleta.colorBorde,
                                       width:
                                           _tipoUsuario ==
                                               TipoUsuario.profesional
@@ -383,7 +380,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                         color:
                                             _tipoUsuario ==
                                                 TipoUsuario.profesional
-                                            ? TemaPsicobloom.colorPrincipal
+                                            ? context.paleta.colorPrincipal
                                             : TemaPsicobloom
                                                   .colorTextoSecundario,
                                       ),
@@ -397,7 +394,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                                   TipoUsuario.profesional
                                               ? TemaPsicobloom
                                                     .colorPrincipalOscuro
-                                              : TemaPsicobloom.colorTexto,
+                                              : context.paleta.colorTexto,
                                         ),
                                       ),
                                     ],
@@ -414,7 +411,7 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                           children: [
                             Checkbox(
                               value: _aceptaTerminos,
-                              activeColor: TemaPsicobloom.colorPrincipal,
+                              activeColor: context.paleta.colorPrincipal,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(4),
                               ),
@@ -424,12 +421,12 @@ class _PantallaCompletarPerfilState extends State<PantallaCompletarPerfil> {
                                 });
                               },
                             ),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Acepto los términos de servicio de PsicoBloom.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                             ),

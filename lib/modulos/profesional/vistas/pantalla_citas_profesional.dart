@@ -8,9 +8,11 @@ import 'package:boom/modelos/gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import '../controladores/controlador_citas_profesional.dart';
@@ -25,6 +27,8 @@ class PantallaCitasProfesional extends StatefulWidget {
     this.servicioAdelantos = const ServicioAdelantosCitas(),
     this.esVistaIntegrada = false,
     this.alCambiarCitas,
+    this.botonMenuIzquierdo,
+    this.botonNotificacionesDerecho,
   });
 
   final ControladorCitasProfesional? controlador;
@@ -32,6 +36,8 @@ class PantallaCitasProfesional extends StatefulWidget {
   final ServicioAdelantosCitas servicioAdelantos;
   final bool esVistaIntegrada;
   final VoidCallback? alCambiarCitas;
+  final Widget? botonMenuIzquierdo;
+  final Widget? botonNotificacionesDerecho;
 
   @override
   State<PantallaCitasProfesional> createState() =>
@@ -115,7 +121,27 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
   }
 
-  Future<void> _abrirRevisionAdelanto(String idCita) async {
+  ResumenCitaParaHistorial _construirResumenCitaProfesional(
+    CitaProfesional cita,
+  ) {
+    return ResumenCitaParaHistorial(
+      nombrePersona: cita.nombrePaciente,
+      rolPersona: context.tr('Paciente', 'Patient'),
+      fechaLegible: cita.fechaLegible,
+      rangoHorario:
+          '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
+      modalidad: TraduccionesPsicobloom.etiquetaModalidad(
+        cita.modalidadProfesional,
+      ),
+      fechaSolicitudUtc: cita.fechaSolicitud,
+    );
+  }
+
+  Future<void> _abrirRevisionAdelanto(
+    String idCita, {
+    bool? permiteCancelarReserva,
+    ResumenCitaParaHistorial? resumenCita,
+  }) async {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -123,6 +149,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           idCita: idCita,
           esProfesional: true,
           servicio: widget.servicioAdelantos,
+          permiteCancelarReserva: permiteCancelarReserva,
+          resumenCita: resumenCita,
           alActualizar: () {
             unawaited(_recargarTodo());
             widget.alCambiarCitas?.call();
@@ -206,7 +234,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         await showModalBottomSheet<FiltroAvanzadoCitasProfesional>(
           context: context,
           isScrollControlled: true,
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
@@ -239,28 +267,43 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       context: context,
       builder: (contextoDialogo) {
         return AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
           title: Text(
             esAceptacion
-                ? 'Confirmar aceptación de cita'
-                : 'Confirmar rechazo de solicitud',
+                ? contextoDialogo.tr(
+                    'Confirmar aceptación de cita',
+                    'Confirm appointment acceptance',
+                  )
+                : contextoDialogo.tr(
+                    'Confirmar rechazo de solicitud',
+                    'Confirm request decline',
+                  ),
           ),
           content: Text(
             esAceptacion
                 ? (esConAdelanto
-                      ? '¿Deseas aceptar la solicitud de ${cita.nombrePaciente} para el ${cita.fechaLegible} de ${cita.horaInicioNormalizada} a ${cita.horaFinNormalizada}?\n\nEl horario se mantendrá reservado y se habilitará el envío del adelanto (${adelanto.textoMontoAdelanto}). La cita se confirmará cuando verifiques el ingreso.'
-                      : '¿Deseas aceptar la solicitud de ${cita.nombrePaciente} para el ${cita.fechaLegible} de ${cita.horaInicioNormalizada} a ${cita.horaFinNormalizada}?\n\nLa cita pasará a estado confirmada y el horario se mantendrá reservado.')
-                : '¿Deseas rechazar la solicitud de ${cita.nombrePaciente} para el ${cita.fechaLegible} de ${cita.horaInicioNormalizada} a ${cita.horaFinNormalizada}?\n\nLa solicitud se conservará como rechazada en el historial y el horario volverá a estar disponible.',
+                      ? contextoDialogo.tr(
+                          '¿Deseas aceptar la solicitud de ${cita.nombrePaciente} para el ${cita.fechaLegible} de ${cita.horaInicioNormalizada} a ${cita.horaFinNormalizada}?\n\nEl horario se mantendrá reservado y se habilitará el envío del adelanto (${adelanto.textoMontoAdelanto}). La cita se confirmará cuando verifiques el ingreso.',
+                          'Accept the request from ${cita.nombrePaciente} for ${cita.fechaLegible} from ${cita.horaInicioNormalizada} to ${cita.horaFinNormalizada}?\n\nThe slot will stay reserved and deposit submission (${adelanto.textoMontoAdelanto}) will be enabled. The appointment will be confirmed once you verify the payment.',
+                        )
+                      : contextoDialogo.tr(
+                          '¿Deseas aceptar la solicitud de ${cita.nombrePaciente} para el ${cita.fechaLegible} de ${cita.horaInicioNormalizada} a ${cita.horaFinNormalizada}?\n\nLa cita pasará a estado confirmada y el horario se mantendrá reservado.',
+                          'Accept the request from ${cita.nombrePaciente} for ${cita.fechaLegible} from ${cita.horaInicioNormalizada} to ${cita.horaFinNormalizada}?\n\nThe appointment will become confirmed and the slot will remain reserved.',
+                        ))
+                : contextoDialogo.tr(
+                    '¿Deseas rechazar la solicitud de ${cita.nombrePaciente} para el ${cita.fechaLegible} de ${cita.horaInicioNormalizada} a ${cita.horaFinNormalizada}?\n\nLa solicitud se conservará como rechazada en el historial y el horario volverá a estar disponible.',
+                    'Decline the request from ${cita.nombrePaciente} for ${cita.fechaLegible} from ${cita.horaInicioNormalizada} to ${cita.horaFinNormalizada}?\n\nThe request will stay in history as declined and the slot will become available again.',
+                  ),
             style: const TextStyle(height: 1.35),
           ),
           actions: [
             TextButton(
               key: const Key('botonCancelarDialogoDecisionCita'),
               onPressed: () => Navigator.of(contextoDialogo).pop(false),
-              child: const Text('Cancelar'),
+              child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
             ),
             ElevatedButton(
               key: Key(
@@ -270,13 +313,21 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: esAceptacion
-                    ? TemaPsicobloom.colorSecundario
-                    : TemaPsicobloom.colorError,
+                    ? context.paleta.colorSecundario
+                    : context.paleta.colorError,
                 minimumSize: const Size(140, 42),
               ),
               onPressed: () => Navigator.of(contextoDialogo).pop(true),
               child: Text(
-                esAceptacion ? 'Confirmar aceptación' : 'Confirmar rechazo',
+                esAceptacion
+                    ? contextoDialogo.tr(
+                        'Confirmar aceptación',
+                        'Confirm acceptance',
+                      )
+                    : contextoDialogo.tr(
+                        'Confirmar rechazo',
+                        'Confirm decline',
+                      ),
               ),
             ),
           ],
@@ -311,8 +362,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               : 'avisoCitaRechazadaProfesional',
         ),
         mensaje: esAceptacion
-            ? 'Cita confirmada con ${cita.nombrePaciente}.'
-            : 'Solicitud de ${cita.nombrePaciente} rechazada.',
+            ? context.tr(
+                'Cita confirmada con ${cita.nombrePaciente}.',
+                'Appointment confirmed with ${cita.nombrePaciente}.',
+              )
+            : context.tr(
+                'Solicitud de ${cita.nombrePaciente} rechazada.',
+                'Request from ${cita.nombrePaciente} declined.',
+              ),
         tipo: esAceptacion
             ? TipoNotificacionFlotante.exito
             : TipoNotificacionFlotante.advertencia,
@@ -329,24 +386,91 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
   }
 
-  Future<void> _confirmarYEliminarCitaDeBandeja(CitaProfesional cita) async {
+  Future<void> _confirmarAtencionRealizada(CitaProfesional cita) async {
     if (_controlador.estaProcesandoRespuesta) {
       return;
     }
 
-    final String descripcionContexto;
-    if (cita.esPendiente) {
-      descripcionContexto =
-          'Se quitará de tu bandeja la solicitud vencida de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}) para mantener tu lista limpia.';
-    } else if (cita.esCancelada) {
-      descripcionContexto =
-          'Se quitará de tu bandeja la cita cancelada de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
-    } else if (cita.esConfirmada) {
-      descripcionContexto =
-          'Se quitará de tu bandeja la sesión ya atendida con ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
-    } else {
-      descripcionContexto =
-          'Se quitará de tu bandeja el registro de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) {
+        final paletaDialogo = contextoDialogo.paleta;
+        return AlertDialog(
+          key: const Key('dialogoConfirmarAtencionRealizada'),
+          backgroundColor: paletaDialogo.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Text(
+            contextoDialogo.tr(
+              '¿La atención se realizó?',
+              'Did the appointment take place?',
+            ),
+          ),
+          content: Text(
+            contextoDialogo.tr(
+              'Confirma que atendiste esta cita. Después, el paciente podrá calificar su atención.',
+              'Confirm that you attended this appointment. Afterwards, the patient will be able to rate their care.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('botonVolverConfirmarAtencion'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(false),
+              child: Text(contextoDialogo.tr('Volver', 'Back')),
+            ),
+            ElevatedButton(
+              key: const Key('botonConfirmarAtencion'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: paletaDialogo.colorExito,
+                foregroundColor: paletaDialogo.colorSobrePrincipal,
+              ),
+              child: Text(
+                contextoDialogo.tr('Confirmar atención', 'Confirm care'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmado != true || !mounted) {
+      return;
+    }
+
+    final exito = await _controlador.finalizarCita(cita.idCita);
+    if (exito) {
+      widget.alCambiarCitas?.call();
+      await _cargarAdelantos();
+    }
+    if (!mounted) {
+      return;
+    }
+
+    if (exito) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoAtencionRealizadaProfesional'),
+        mensaje:
+            _controlador.mensajeExito ??
+            'Atención realizada registrada para ${cita.nombrePaciente}.',
+        tipo: TipoNotificacionFlotante.exito,
+        icono: Icons.task_alt_rounded,
+      );
+    } else if (_controlador.mensajeErrorOperacion != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoErrorAtencionRealizadaProfesional'),
+        mensaje: _controlador.mensajeErrorOperacion!,
+        tipo: TipoNotificacionFlotante.error,
+      );
+    }
+  }
+
+  Future<void> _confirmarYEliminarCitaDeBandeja(CitaProfesional cita) async {
+    if (_controlador.estaProcesandoRespuesta) {
+      return;
     }
 
     final confirmado = await showDialog<bool>(
@@ -354,30 +478,38 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       builder: (contextoDialogo) {
         return AlertDialog(
           key: const Key('dialogoConfirmarEliminarCitaProfesional'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Text('¿Eliminar cita de tu lista?'),
+          title: Text(
+            contextoDialogo.tr(
+              '¿Ocultar esta cita de tu lista?',
+              'Hide this appointment from your list?',
+            ),
+          ),
           content: Text(
-            descripcionContexto,
+            contextoDialogo.tr(
+              'La cita seguirá guardada en el historial del paciente y conservará sus datos.',
+              'The appointment will remain saved in the patient\'s history and keep its data.',
+            ),
             style: const TextStyle(height: 1.35),
           ),
           actions: [
             TextButton(
               key: const Key('botonCancelarEliminarCitaProfesional'),
               onPressed: () => Navigator.of(contextoDialogo).pop(false),
-              child: const Text('Cancelar'),
+              child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
             ),
             ElevatedButton.icon(
               key: const Key('botonConfirmarEliminarCitaProfesional'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: TemaPsicobloom.colorError,
+                backgroundColor: context.paleta.colorPrincipal,
                 minimumSize: const Size(124, 42),
               ),
               onPressed: () => Navigator.of(contextoDialogo).pop(true),
-              icon: const Icon(Icons.delete_outline_rounded, size: 18),
-              label: const Text('Eliminar'),
+              icon: const Icon(Icons.visibility_off_outlined, size: 18),
+              label: Text(contextoDialogo.tr('Ocultar', 'Hide')),
             ),
           ],
         );
@@ -396,7 +528,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     NotificacionFlotanteBloom.mostrar(
       context,
       clave: const Key('avisoCitaEliminadaLista'),
-      mensaje: 'Cita eliminada de tu lista',
+      mensaje: context.tr(
+        'Cita ocultada de tu lista',
+        'Appointment hidden from your list',
+      ),
       tipo: TipoNotificacionFlotante.informacion,
       duracion: const Duration(milliseconds: 2200),
       icono: Icons.check_circle_outline_rounded,
@@ -437,8 +572,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(title: const Text('Solicitudes')),
+      backgroundColor: context.paleta.colorFondo,
+      appBar: AppBar(title: Text(context.tr('Solicitudes', 'Requests'))),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -447,45 +582,66 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     );
   }
 
-  /// Encabezado limpio sin boton de recarga manual y con insignia de bandera de Ecuador.
+  /// Encabezado limpio con menu hamburguesa a la izquierda, titulo y campana
+  /// de notificaciones a la derecha, mas insignia de zona horaria Ecuador.
   Widget _construirCabeceraCompacta() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Solicitudes de citas',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: TemaPsicobloom.colorTexto,
-            letterSpacing: -0.3,
-          ),
+        Row(
+          children: [
+            if (widget.botonMenuIzquierdo != null) ...[
+              widget.botonMenuIzquierdo!,
+              const SizedBox(width: 4),
+            ],
+            Expanded(
+              child: Text(
+                context.tr('Solicitudes de citas', 'Appointment requests'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: paleta.colorTexto,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+            if (widget.botonNotificacionesDerecho != null)
+              widget.botonNotificacionesDerecho!,
+          ],
         ),
         const SizedBox(height: 6),
         Container(
           key: const Key('insigniaZonaHorariaSolicitudes'),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
+            color: paleta.colorLavanda.withValues(alpha: 0.65),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+              color: context.paleta.colorBorde.withValues(alpha: 0.8),
             ),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _IconoBanderaEcuador(key: Key('iconoBanderaEcuadorSolicitudes')),
-              SizedBox(width: 7),
+              const _IconoBanderaEcuador(
+                key: Key('iconoBanderaEcuadorSolicitudes'),
+              ),
+              const SizedBox(width: 7),
               Flexible(
                 child: Text(
-                  'Horario de Ecuador (América/Guayaquil)',
+                  context.tr(
+                    'Horario de Ecuador (América/Guayaquil)',
+                    'Ecuador time (America/Guayaquil)',
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -497,68 +653,116 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   }
 
   /// Buscador instantaneo por paciente o fecha + boton de apertura del modal de filtros.
+  /// Cumple WCAG 2.2: bordes limpios con foco visible de 2 px, areas tactiles >= 48 px
+  /// y contraste AA en icono, placeholder y acciones.
   Widget _construirBarraBusquedaYFiltros() {
+    final paleta = context.paleta;
     final cantidadFiltros = _controlador.filtroAvanzado.cantidadFiltrosActivos;
     final tieneFiltros = cantidadFiltros > 0;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: TemaPsicobloom.colorSuperficie,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.1),
-              boxShadow: [
-                BoxShadow(
-                  color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+          child: Semantics(
+            textField: true,
+            label: context.tr(
+              'Buscar solicitudes por paciente o fecha',
+              'Search requests by patient or date',
             ),
-            child: TextField(
-              key: const Key('campoBusquedaSolicitudesProfesional'),
-              controller: _controladorCampoBusqueda,
-              onChanged: _controlador.actualizarTextoBusqueda,
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(
-                fontSize: 14,
-                color: TemaPsicobloom.colorTexto,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: paleta.colorPrincipal.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'Buscar paciente o fecha...',
-                hintStyle: const TextStyle(
-                  fontSize: 13.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
+              child: TextField(
+                key: const Key('campoBusquedaSolicitudesProfesional'),
+                controller: _controladorCampoBusqueda,
+                onChanged: _controlador.actualizarTextoBusqueda,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: paleta.colorTexto,
                 ),
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: TemaPsicobloom.colorTextoSecundario,
-                ),
-                suffixIcon: _controlador.tieneBusquedaActiva
-                    ? IconButton(
-                        key: const Key('botonLimpiarBusquedaSolicitudes'),
-                        tooltip: 'Borrar búsqueda',
-                        onPressed: () {
-                          _controladorCampoBusqueda.clear();
-                          _controlador.actualizarTextoBusqueda('');
-                        },
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: TemaPsicobloom.colorTextoSecundario,
-                        ),
-                      )
-                    : null,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: paleta.colorSuperficie,
+                  isDense: false,
+                  constraints: const BoxConstraints(minHeight: 48),
+                  hintText: context.tr(
+                    'Buscar paciente o fecha...',
+                    'Search patient or date...',
+                  ),
+                  hintStyle: TextStyle(
+                    fontSize: 14,
+                    color: paleta.colorTextoSecundario,
+                  ),
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.only(left: 14, right: 8),
+                    child: Icon(
+                      Icons.search_rounded,
+                      size: 21,
+                      color: paleta.colorPrincipal,
+                    ),
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 42,
+                    minHeight: 44,
+                  ),
+                  suffixIcon: _controlador.tieneBusquedaActiva
+                      ? IconButton(
+                          key: const Key('botonLimpiarBusquedaSolicitudes'),
+                          tooltip: context.tr(
+                            'Borrar búsqueda',
+                            'Clear search',
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          onPressed: () {
+                            _controladorCampoBusqueda.clear();
+                            _controlador.actualizarTextoBusqueda('');
+                          },
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 19,
+                            color: paleta.colorTextoSecundario,
+                          ),
+                        )
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: paleta.colorBorde,
+                      width: 1.2,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: paleta.colorBorde,
+                      width: 1.2,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: paleta.colorPrincipal,
+                      width: 2.0,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ),
@@ -573,32 +777,44 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Material(
-                color: tieneFiltros
-                    ? TemaPsicobloom.colorLavanda
-                    : TemaPsicobloom.colorSuperficie,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: tieneFiltros
-                        ? TemaPsicobloom.colorPrincipal
-                        : TemaPsicobloom.colorBorde,
-                    width: tieneFiltros ? 1.4 : 1.0,
-                  ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: paleta.colorPrincipal.withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: InkWell(
-                  key: const Key('botonAbrirFiltrosSolicitudes'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _abrirPanelFiltros,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                      Icons.tune_rounded,
-                      size: 21,
+                child: Material(
+                  color: tieneFiltros
+                      ? paleta.colorLavanda
+                      : paleta.colorSuperficie,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
                       color: tieneFiltros
-                          ? TemaPsicobloom.colorPrincipalOscuro
-                          : TemaPsicobloom.colorTexto,
+                          ? paleta.colorPrincipal
+                          : paleta.colorBorde,
+                      width: tieneFiltros ? 1.5 : 1.2,
+                    ),
+                  ),
+                  child: InkWell(
+                    key: const Key('botonAbrirFiltrosSolicitudes'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _abrirPanelFiltros,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(
+                        Icons.tune_rounded,
+                        size: 21,
+                        color: tieneFiltros
+                            ? paleta.colorPrincipalOscuro
+                            : paleta.colorTexto,
+                      ),
                     ),
                   ),
                 ),
@@ -610,16 +826,16 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   child: Container(
                     key: const Key('insigniaCantidadFiltrosSolicitudes'),
                     constraints: const BoxConstraints(
-                      minWidth: 19,
-                      minHeight: 19,
+                      minWidth: 20,
+                      minHeight: 20,
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: paleta.colorPrincipal,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: TemaPsicobloom.colorSuperficie,
+                        color: paleta.colorSuperficie,
                         width: 1.5,
                       ),
                     ),
@@ -651,19 +867,24 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         if (filtro.tieneModalidadActiva)
           _construirChipFiltroRemovible(
             clave: const Key('chipFiltroActivo_modalidad'),
-            etiqueta: filtro.modalidad,
+            etiqueta: TraduccionesPsicobloom.etiquetaModalidad(
+              filtro.modalidad,
+            ),
+            iconoCategoria: Icons.medical_information_outlined,
             alQuitar: _controlador.quitarFiltroModalidad,
           ),
         if (filtro.tieneRangoFechaActivo)
           _construirChipFiltroRemovible(
             clave: const Key('chipFiltroActivo_fecha'),
             etiqueta: filtro.etiquetaChipFecha,
+            iconoCategoria: Icons.date_range_rounded,
             alQuitar: _controlador.quitarFiltroRangoFecha,
           ),
         if (filtro.tieneDuracionActiva)
           _construirChipFiltroRemovible(
             clave: const Key('chipFiltroActivo_duracion'),
             etiqueta: filtro.etiquetaChipDuracion,
+            iconoCategoria: Icons.schedule_rounded,
             alQuitar: _controlador.quitarFiltroDuracion,
           ),
       ],
@@ -673,35 +894,54 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   Widget _construirChipFiltroRemovible({
     required Key clave,
     required String etiqueta,
+    required IconData iconoCategoria,
     required VoidCallback alQuitar,
   }) {
-    return Material(
-      color: TemaPsicobloom.colorLavanda,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        key: clave,
+    return Semantics(
+      button: true,
+      label: 'Quitar filtro $etiqueta',
+      child: Material(
+        color: context.paleta.colorLavanda,
         borderRadius: BorderRadius.circular(999),
-        onTap: alQuitar,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 12, right: 9, top: 6, bottom: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                etiqueta,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
-                ),
+        child: InkWell(
+          key: clave,
+          borderRadius: BorderRadius.circular(999),
+          onTap: alQuitar,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: 12,
+                right: 10,
+                top: 8,
+                bottom: 8,
               ),
-              const SizedBox(width: 5),
-              const Icon(
-                Icons.close_rounded,
-                size: 15,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    iconoCategoria,
+                    size: 15,
+                    color: context.paleta.colorPrincipalOscuro,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    etiqueta,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: context.paleta.colorPrincipalOscuro,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: context.paleta.colorPrincipalOscuro,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -711,9 +951,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   /// Pestañas de estado con indicador inferior morado y realce lavanda suave.
   Widget _construirBarraPestanasEstado() {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: TemaPsicobloom.colorBorde, width: 1.0),
+          bottom: BorderSide(color: context.paleta.colorBorde, width: 1.0),
         ),
       ),
       child: SingleChildScrollView(
@@ -730,16 +970,40 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   Widget _construirPestanaEstado(FiltroEstadoCitaProfesional filtro) {
     final seleccionado = _controlador.filtroSeleccionado == filtro;
     final cantidad = _controlador.cantidadFiltradaPorEstado(filtro);
+    final IconData iconoFiltro;
+    final String etiquetaFiltro;
+    switch (filtro) {
+      case FiltroEstadoCitaProfesional.pendientes:
+        iconoFiltro = Icons.hourglass_top_rounded;
+        etiquetaFiltro = context.tr('Pendientes', 'Pending');
+        break;
+      case FiltroEstadoCitaProfesional.confirmadas:
+        iconoFiltro = Icons.check_circle_outline_rounded;
+        etiquetaFiltro = context.tr('Confirmadas', 'Confirmed');
+        break;
+      case FiltroEstadoCitaProfesional.finalizadas:
+        iconoFiltro = Icons.task_alt_rounded;
+        etiquetaFiltro = context.tr('Finalizadas', 'Completed');
+        break;
+      case FiltroEstadoCitaProfesional.rechazadas:
+        iconoFiltro = Icons.cancel_outlined;
+        etiquetaFiltro = context.tr('Rechazadas', 'Declined');
+        break;
+      case FiltroEstadoCitaProfesional.canceladas:
+        iconoFiltro = Icons.event_busy_rounded;
+        etiquetaFiltro = context.tr('Canceladas', 'Cancelled');
+        break;
+    }
 
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: Semantics(
         button: true,
         selected: seleccionado,
-        label: '${filtro.etiqueta} ($cantidad)',
+        label: '$etiquetaFiltro ($cantidad)',
         child: Material(
           color: seleccionado
-              ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.85)
+              ? context.paleta.colorLavanda.withValues(alpha: 0.85)
               : Colors.transparent,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
           child: InkWell(
@@ -750,8 +1014,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 : () => _controlador.cambiarFiltro(filtro),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              constraints: const BoxConstraints(minHeight: 42),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(12),
@@ -759,22 +1023,37 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 border: Border(
                   bottom: BorderSide(
                     color: seleccionado
-                        ? TemaPsicobloom.colorPrincipal
+                        ? context.paleta.colorPrincipal
                         : Colors.transparent,
                     width: 2.6,
                   ),
                 ),
               ),
               alignment: Alignment.center,
-              child: Text(
-                '${filtro.etiqueta} ($cantidad)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: seleccionado ? FontWeight.w700 : FontWeight.w600,
-                  color: seleccionado
-                      ? TemaPsicobloom.colorPrincipalOscuro
-                      : TemaPsicobloom.colorTextoSecundario,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    iconoFiltro,
+                    size: 15,
+                    color: seleccionado
+                        ? context.paleta.colorPrincipalOscuro
+                        : context.paleta.colorTextoSecundario,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$etiquetaFiltro ($cantidad)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: seleccionado
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      color: seleccionado
+                          ? context.paleta.colorPrincipalOscuro
+                          : context.paleta.colorTextoSecundario,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -788,26 +1067,26 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       key: const Key('bannerErrorOperacionCitasProfesional'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondoError,
+        color: context.paleta.colorFondoError,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+          color: context.paleta.colorError.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: TemaPsicobloom.colorError,
+            color: context.paleta.colorError,
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
+              style: TextStyle(
+                color: context.paleta.colorError,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.3,
@@ -821,11 +1100,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
   Widget _construirContenidoLista() {
     if (_controlador.estaCargando) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 42),
         child: Center(
           child: CircularProgressIndicator(
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
         ),
       );
@@ -836,25 +1115,25 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         key: const Key('estadoErrorCitasProfesional'),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondoError,
+          color: context.paleta.colorFondoError,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+            color: context.paleta.colorError.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
               size: 28,
             ),
             const SizedBox(height: 10),
             Text(
               _controlador.mensajeErrorCarga!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
+              style: TextStyle(
+                color: context.paleta.colorError,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -864,7 +1143,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               key: const Key('botonReintentarCitasProfesional'),
               onPressed: () => unawaited(_controlador.cargarCitasPropias()),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reintentar'),
+              label: Text(context.tr('Reintentar', 'Retry')),
             ),
           ],
         ),
@@ -881,8 +1160,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final totalPaginas = _controlador.totalPaginas;
     final totalResultados = citasFiltradas.length;
     final textoConteo = totalResultados == 1
-        ? 'Mostrando 1 resultado'
-        : 'Mostrando $totalResultados resultados';
+        ? context.tr('Mostrando 1 resultado', 'Showing 1 result')
+        : context.tr(
+            'Mostrando $totalResultados resultados',
+            'Showing $totalResultados results',
+          );
     final claveBloquePagina = ValueKey<String>(
       'pagina_${_controlador.filtroSeleccionado.valorEstado}_$paginaActual',
     );
@@ -896,10 +1178,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             child: Text(
               textoConteo,
               key: const Key('contadorResultadosFiltradosSolicitudes'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ),
@@ -994,9 +1276,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         key: const Key('barraPaginacionSolicitudes'),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
         child: Column(
           children: [
@@ -1015,14 +1297,14 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 ),
                 ...numerosVisibles.map((numero) {
                   if (numero == -1) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4),
                       child: Text(
                         '…',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     );
@@ -1044,12 +1326,15 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Página $paginaActual de $totalPaginas · Citas $inicio–$fin de $totalResultados',
+              context.tr(
+                'Página $paginaActual de $totalPaginas · Citas $inicio–$fin de $totalResultados',
+                'Page $paginaActual of $totalPaginas · Appointments $inicio–$fin of $totalResultados',
+              ),
               key: const Key('textoResumenPaginacionSolicitudes'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -1107,18 +1392,18 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: seleccionado
-                      ? TemaPsicobloom.colorPrincipal
-                      : TemaPsicobloom.colorFondo,
+                      ? context.paleta.colorPrincipal
+                      : context.paleta.colorFondo,
                   border: Border.all(
                     color: seleccionado
-                        ? TemaPsicobloom.colorPrincipal
-                        : TemaPsicobloom.colorBorde,
+                        ? context.paleta.colorPrincipal
+                        : context.paleta.colorBorde,
                     width: seleccionado ? 1.5 : 1.0,
                   ),
                   boxShadow: seleccionado
                       ? [
                           BoxShadow(
-                            color: TemaPsicobloom.colorPrincipal.withValues(
+                            color: context.paleta.colorPrincipal.withValues(
                               alpha: 0.25,
                             ),
                             blurRadius: 8,
@@ -1134,7 +1419,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                     fontWeight: FontWeight.w800,
                     color: seleccionado
                         ? Colors.white
-                        : TemaPsicobloom.colorPrincipalOscuro,
+                        : context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -1172,20 +1457,20 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: habilitado
-                      ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.65)
-                      : TemaPsicobloom.colorFondo.withValues(alpha: 0.5),
+                      ? context.paleta.colorLavanda.withValues(alpha: 0.65)
+                      : context.paleta.colorFondo.withValues(alpha: 0.5),
                   border: Border.all(
                     color: habilitado
-                        ? TemaPsicobloom.colorBorde
-                        : TemaPsicobloom.colorBorde.withValues(alpha: 0.45),
+                        ? context.paleta.colorBorde
+                        : context.paleta.colorBorde.withValues(alpha: 0.45),
                   ),
                 ),
                 child: Icon(
                   icono,
                   size: 20,
                   color: habilitado
-                      ? TemaPsicobloom.colorPrincipalOscuro
-                      : TemaPsicobloom.colorTextoSecundario.withValues(
+                      ? context.paleta.colorPrincipalOscuro
+                      : context.paleta.colorTextoSecundario.withValues(
                           alpha: 0.4,
                         ),
                 ),
@@ -1204,95 +1489,129 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         key: const Key('estadoSinCitasProfesional'),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
         child: Column(
           children: [
-            Image.asset(
-              'assets/imagenes/ilustracion_sin_resultados_filtros.png',
-              key: const Key('ilustracionSinResultadosFiltros'),
-              height: 168,
-              fit: BoxFit.contain,
-              semanticLabel: 'Ilustración de filtros sin resultados',
-              errorBuilder: (_, _, _) => const Icon(
-                Icons.manage_search_rounded,
-                size: 64,
-                color: TemaPsicobloom.colorPrincipal,
-              ),
+            const IlustracionAdaptativaBloom(
+              key: Key('ilustracionSinResultadosFiltros'),
+              tipo: TipoIlustracionAdaptativa.sinResultadosFiltros,
+              alto: 160,
+              etiquetaSemantica: 'Ilustración de filtros sin resultados',
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Sin resultados para estos filtros',
+            Text(
+              context.tr(
+                'Sin resultados para estos filtros',
+                'No results for these filters',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Intenta cambiar la modalidad o el rango de fecha para encontrar lo que buscas.',
+            Text(
+              context.tr(
+                'Intenta cambiar la modalidad o el rango de fecha para encontrar lo que buscas.',
+                'Try changing the format or date range to find what you are looking for.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
             const SizedBox(height: 16),
-            ElevatedButton(
+            ElevatedButton.icon(
               key: const Key('botonBorrarFiltrosSolicitudes'),
               onPressed: _limpiarTodoBusquedaYFiltros,
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(156, 42),
+                minimumSize: const Size(168, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 22,
-                  vertical: 10,
+                  vertical: 12,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text('Borrar filtros'),
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+              label: Text(context.tr('Borrar filtros', 'Clear filters')),
             ),
           ],
         ),
       );
     }
 
-    final String rutaIlustracion;
+    final TipoIlustracionAdaptativa tipoIlustracionAdaptativa;
     final Key claveIlustracion;
     final String tituloEstado;
     final String descripcionEstado;
 
     switch (_controlador.filtroSeleccionado) {
       case FiltroEstadoCitaProfesional.pendientes:
-        rutaIlustracion = 'assets/imagenes/ilustracion_pendientes_vacio.png';
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.pendientesVacio;
         claveIlustracion = const Key('ilustracionSolicitudesAlDia');
-        tituloEstado = 'Todo al día por aquí';
-        descripcionEstado = 'No tienes solicitudes pendientes por responder. Te avisaremos cuando llegue una nueva reserva.';
+        tituloEstado = context.tr('Todo al día por aquí', 'All caught up here');
+        descripcionEstado = context.tr(
+          'No tienes solicitudes pendientes por responder. Te avisaremos cuando llegue una nueva reserva.',
+          'You have no pending requests to answer. We will notify you when a new booking arrives.',
+        );
         break;
       case FiltroEstadoCitaProfesional.confirmadas:
-        rutaIlustracion = 'assets/imagenes/ilustracion_confirmadas_vacio.png';
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.confirmadasVacio;
         claveIlustracion = const Key('ilustracionConfirmadasVacio');
-        tituloEstado = 'Sin sesiones confirmadas aún';
-        descripcionEstado = 'Cuando aceptes una solicitud de tus pacientes, tus próximas sesiones aparecerán organizadas aquí.';
+        tituloEstado = context.tr(
+          'Sin sesiones confirmadas aún',
+          'No confirmed sessions yet',
+        );
+        descripcionEstado = context.tr(
+          'Cuando aceptes una solicitud de tus pacientes, tus próximas sesiones aparecerán organizadas aquí.',
+          'Once you accept a patient request, your upcoming sessions will appear organized here.',
+        );
+        break;
+      case FiltroEstadoCitaProfesional.finalizadas:
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.confirmadasVacio;
+        claveIlustracion = const Key('ilustracionFinalizadasVacio');
+        tituloEstado = context.tr(
+          'Sin atenciones finalizadas',
+          'No completed appointments',
+        );
+        descripcionEstado = context.tr(
+          'Cuando confirmes que una sesión se realizó, quedará registrada aquí para tu historial.',
+          'Once you confirm that a session took place, it will be recorded here in your history.',
+        );
         break;
       case FiltroEstadoCitaProfesional.rechazadas:
-        rutaIlustracion = 'assets/imagenes/ilustracion_rechazadas_vacio.png';
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.rechazadasVacio;
         claveIlustracion = const Key('ilustracionRechazadasVacio');
-        tituloEstado = 'Sin solicitudes rechazadas';
-        descripcionEstado = 'Tu registro está despejado. Aquí se archivarán las solicitudes que decidas no aceptar.';
+        tituloEstado = context.tr(
+          'Sin solicitudes rechazadas',
+          'No declined requests',
+        );
+        descripcionEstado = context.tr(
+          'Tu registro está despejado. Aquí se archivarán las solicitudes que decidas no aceptar.',
+          'Your record is clear. Requests you choose not to accept will be archived here.',
+        );
         break;
       case FiltroEstadoCitaProfesional.canceladas:
-        rutaIlustracion = 'assets/imagenes/ilustracion_rechazadas_vacio.png';
+        tipoIlustracionAdaptativa = TipoIlustracionAdaptativa.canceladasVacio;
         claveIlustracion = const Key('ilustracionCanceladasVacio');
-        tituloEstado = 'Sin citas canceladas';
-        descripcionEstado =
-            'No tienes reservas canceladas registradas en tu historial.';
+        tituloEstado = context.tr(
+          'Sin citas canceladas',
+          'No cancelled appointments',
+        );
+        descripcionEstado = context.tr(
+          'No tienes reservas canceladas registradas en tu historial.',
+          'You have no cancelled bookings recorded in your history.',
+        );
         break;
     }
 
@@ -1300,41 +1619,37 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       key: const Key('estadoSinCitasProfesional'),
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         children: [
-          Image.asset(
-            rutaIlustracion,
+          IlustracionAdaptativaBloom(
             key: claveIlustracion,
-            height: 168,
-            fit: BoxFit.contain,
-            semanticLabel: tituloEstado,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.spa_outlined,
-              size: 64,
-              color: TemaPsicobloom.colorPrincipal,
-            ),
+            tipo: tipoIlustracionAdaptativa,
+            alto: 164,
           ),
           const SizedBox(height: 14),
-          Text(
-            tituloEstado,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: TemaPsicobloom.colorTexto,
+          Semantics(
+            header: true,
+            child: Text(
+              tituloEstado,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: context.paleta.colorTexto,
+              ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             descripcionEstado,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.35,
             ),
           ),
@@ -1361,23 +1676,28 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final String etiquetaVisibleEstado;
 
     if (esPendienteVencida) {
-      colorFondoEstado = const Color(0xFFF1EEF7);
-      colorTextoEstado = TemaPsicobloom.colorTextoSecundario;
+      colorFondoEstado = context.paleta.colorSuperficieElevada;
+      colorTextoEstado = context.paleta.colorTextoSecundario;
       iconoEstado = Icons.event_busy_rounded;
-      etiquetaVisibleEstado = 'Vencida';
+      etiquetaVisibleEstado = context.tr('Vencida', 'Expired');
     } else if (cita.esPendiente) {
-      colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
-      colorTextoEstado = TemaPsicobloom.colorAdvertencia;
+      colorFondoEstado = context.paleta.colorFondoAdvertencia;
+      colorTextoEstado = context.paleta.colorAdvertencia;
       iconoEstado = Icons.hourglass_top_rounded;
       etiquetaVisibleEstado = cita.etiquetaEstado;
+    } else if (cita.esFinalizada) {
+      colorFondoEstado = context.paleta.colorFondoExito;
+      colorTextoEstado = context.paleta.colorExito;
+      iconoEstado = Icons.task_alt_rounded;
+      etiquetaVisibleEstado = cita.etiquetaEstado;
     } else if (cita.esConfirmada) {
-      colorFondoEstado = TemaPsicobloom.colorMenta;
-      colorTextoEstado = TemaPsicobloom.colorSecundario;
+      colorFondoEstado = context.paleta.colorMenta;
+      colorTextoEstado = context.paleta.colorSecundario;
       iconoEstado = Icons.check_circle_outline_rounded;
       etiquetaVisibleEstado = cita.etiquetaEstado;
     } else {
-      colorFondoEstado = TemaPsicobloom.colorFondoError;
-      colorTextoEstado = TemaPsicobloom.colorError;
+      colorFondoEstado = context.paleta.colorFondoError;
+      colorTextoEstado = context.paleta.colorError;
       iconoEstado = Icons.cancel_outlined;
       etiquetaVisibleEstado = cita.etiquetaEstado;
     }
@@ -1386,26 +1706,29 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         (cita.esPendiente && puedeResponder) ||
         (cita.esConfirmada && !yaConcluyo && !estaEnCurso);
     final String etiquetaBotonGestion = cita.esCancelada
-        ? 'Historial y devolución'
+        ? context.tr('Historial y devolución', 'History & refund')
         : (permiteCancelarAun
-              ? 'Cancelar o ver historial'
-              : 'Ver historial de la reserva');
+              ? context.tr('Cancelar o ver historial', 'Cancel or view history')
+              : context.tr(
+                  'Ver historial de la reserva',
+                  'View booking history',
+                ));
 
     return Container(
       key: Key('tarjetaCitaProfesional_${cita.idCita}'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: estaEnCurso
-              ? TemaPsicobloom.colorSecundario.withValues(alpha: 0.5)
-              : TemaPsicobloom.colorBorde,
+              ? context.paleta.colorSecundario.withValues(alpha: 0.5)
+              : context.paleta.colorBorde,
           width: estaEnCurso ? 1.3 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+            color: context.paleta.colorTexto.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1425,28 +1748,30 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   children: [
                     Text(
                       cita.nombrePaciente,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.medical_information_outlined,
                           size: 14,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            cita.modalidadProfesional,
-                            style: const TextStyle(
+                            TraduccionesPsicobloom.etiquetaModalidad(
+                              cita.modalidadProfesional,
+                            ),
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                         ),
@@ -1459,42 +1784,81 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    key: Key('chipEstadoCitaProfesional_${cita.idCita}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorFondoEstado,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(iconoEstado, size: 14, color: colorTextoEstado),
-                        const SizedBox(width: 4),
-                        Text(
-                          etiquetaVisibleEstado,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: colorTextoEstado,
+                  Semantics(
+                    label: 'Estado de la cita: $etiquetaVisibleEstado',
+                    child: Container(
+                      key: Key('chipEstadoCitaProfesional_${cita.idCita}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorFondoEstado,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(iconoEstado, size: 14, color: colorTextoEstado),
+                          const SizedBox(width: 4),
+                          Text(
+                            etiquetaVisibleEstado,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: colorTextoEstado,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   if (estaEnCurso || yaConcluyo) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      estaEnCurso ? 'En curso ahora' : 'Atendida',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(height: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
                         color: estaEnCurso
-                            ? TemaPsicobloom.colorSecundario
-                            : TemaPsicobloom.colorTextoSecundario,
+                            ? context.paleta.colorMenta
+                            : context.paleta.colorFondo,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: estaEnCurso
+                              ? context.paleta.colorSecundario.withValues(
+                                  alpha: 0.35,
+                                )
+                              : context.paleta.colorBorde,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            estaEnCurso
+                                ? Icons.fiber_manual_record_rounded
+                                : Icons.task_alt_rounded,
+                            size: estaEnCurso ? 9 : 12,
+                            color: estaEnCurso
+                                ? context.paleta.colorSecundario
+                                : context.paleta.colorTextoSecundario,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            estaEnCurso
+                                ? context.tr('En curso ahora', 'In progress')
+                                : context.tr('Atendida', 'Completed'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: estaEnCurso
+                                  ? context.paleta.colorSecundario
+                                  : context.paleta.colorTextoSecundario,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -1506,10 +1870,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondo,
+              color: context.paleta.colorFondo,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                color: context.paleta.colorBorde.withValues(alpha: 0.7),
               ),
             ),
             child: Column(
@@ -1517,19 +1881,19 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.event_outlined,
                       size: 16,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         cita.fechaLegible,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                     ),
@@ -1538,19 +1902,19 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule_outlined,
                       size: 16,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
+                          color: context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                     ),
@@ -1564,26 +1928,29 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F3FA),
+                color: context.paleta.colorSuperficieElevada,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                  color: context.paleta.colorBorde.withValues(alpha: 0.7),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.history_toggle_off_rounded,
                     size: 16,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                   SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Solicitud expirada · La fecha programada ya pasó sin confirmarse.',
+                      context.tr(
+                        'Solicitud expirada · La fecha programada ya pasó sin confirmarse.',
+                        'Expired request · The scheduled date passed without confirmation.',
+                      ),
                       style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         height: 1.3,
                       ),
                     ),
@@ -1598,26 +1965,31 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               key: Key('avisoErrorAdelantoProfesional_${cita.idCita}'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoAdvertencia,
+                color: context.paleta.colorFondoAdvertencia,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'No se pudo comprobar si esta solicitud requiere adelanto.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorAdvertencia,
+                        color: context.paleta.colorAdvertencia,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     onPressed: _cargandoAdelantos
                         ? null
                         : () => unawaited(_recargarTodo()),
-                    child: const Text('Reintentar'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text('Reintentar'),
                   ),
                 ],
               ),
@@ -1626,10 +1998,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             const SizedBox(height: 10),
             _construirBloqueAdelantoProfesional(
               _adelantosPorCita[cita.idCita]!,
+              permiteCancelarReserva: permiteCancelarAun,
+              resumenCita: _construirResumenCitaProfesional(cita),
             ),
           ],
           if (cita.esPendiente ||
               cita.esConfirmada ||
+              cita.esFinalizada ||
               cita.esCancelada ||
               cita.esRechazada)
             _construirFilaInferiorHistorialYEliminar(
@@ -1637,6 +2012,37 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               etiquetaBotonGestion: etiquetaBotonGestion,
               permiteCancelarAun: permiteCancelarAun,
             ),
+          if (cita.puedeConfirmarAtencion(referenciaUtc: ahoraUtc)) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                key: Key('botonAtencionRealizada_${cita.idCita}'),
+                onPressed: _controlador.estaProcesandoRespuesta
+                    ? null
+                    : () => unawaited(_confirmarAtencionRealizada(cita)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.paleta.colorExito,
+                  foregroundColor: context.paleta.colorSobrePrincipal,
+                  disabledBackgroundColor: context.paleta.colorBorde,
+                  disabledForegroundColor: context.paleta.colorTextoSecundario,
+                  minimumSize: const Size(44, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                icon: estaEnProceso
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.task_alt_rounded, size: 18),
+                label: const Text('Atención realizada'),
+              ),
+            ),
+          ],
           if (puedeResponder &&
               _errorAdelantos == null &&
               !_cargandoAdelantos &&
@@ -1655,12 +2061,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                             _confirmarDecision(cita, esAceptacion: false),
                           ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TemaPsicobloom.colorError,
-                      side: const BorderSide(color: TemaPsicobloom.colorError),
-                      minimumSize: const Size(0, 42),
+                      foregroundColor: context.paleta.colorError,
+                      side: BorderSide(color: context.paleta.colorError),
+                      minimumSize: const Size(44, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    label: const Text('Rechazar'),
+                    label: Text(context.tr('Rechazar', 'Decline')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1673,8 +2080,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                             _confirmarDecision(cita, esAceptacion: true),
                           ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: TemaPsicobloom.colorSecundario,
-                      minimumSize: const Size(0, 42),
+                      backgroundColor: context.paleta.colorSecundario,
+                      minimumSize: const Size(44, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: estaEnProceso
                         ? const SizedBox(
@@ -1686,7 +2094,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                             ),
                           )
                         : const Icon(Icons.check_rounded, size: 18),
-                    label: const Text('Aceptar'),
+                    label: Text(context.tr('Aceptar', 'Accept')),
                   ),
                 ),
               ],
@@ -1708,7 +2116,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final mostrarBotonEliminar =
         _controlador.puedeEliminarCita(cita) && !tieneRevisionAdelantoPendiente;
     final mostrarBotonHistorial =
-        cita.esPendiente || cita.esConfirmada || cita.esCancelada;
+        cita.esPendiente ||
+        cita.esConfirmada ||
+        cita.esFinalizada ||
+        cita.esCancelada;
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -1727,15 +2138,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 iconoBoton: permiteCancelarAun
                     ? Icons.event_busy_outlined
                     : Icons.history_rounded,
-                resumenCita: ResumenCitaParaHistorial(
-                  nombrePersona: cita.nombrePaciente,
-                  rolPersona: 'Paciente',
-                  fechaLegible: cita.fechaLegible,
-                  rangoHorario:
-                      '${cita.horaInicioNormalizada} - ${cita.horaFinNormalizada} (${cita.duracionMinutos} min)',
-                  modalidad: cita.modalidadProfesional,
-                  fechaSolicitudUtc: cita.fechaSolicitud,
-                ),
+                resumenCita: _construirResumenCitaProfesional(cita),
                 alActualizar: () {
                   if (mounted) {
                     unawaited(_recargarTodo());
@@ -1745,38 +2148,39 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               ),
             ),
           if (mostrarBotonHistorial && mostrarBotonEliminar)
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
           if (mostrarBotonEliminar)
             Semantics(
               button: true,
-              label: 'Eliminar cita de ${cita.nombrePaciente} de la lista',
+              label: 'Ocultar cita de ${cita.nombrePaciente} de mi lista',
               child: TextButton.icon(
                 key: Key('botonEliminarCitaProfesional_${cita.idCita}'),
                 onPressed: _controlador.estaProcesandoRespuesta
                     ? null
                     : () => unawaited(_confirmarYEliminarCitaDeBandeja(cita)),
                 style: TextButton.styleFrom(
-                  foregroundColor: TemaPsicobloom.colorError,
-                  backgroundColor: TemaPsicobloom.colorFondoError.withValues(
-                    alpha: 0.55,
+                  foregroundColor: context.paleta.colorTextoSecundario,
+                  backgroundColor: context.paleta.colorLavanda.withValues(
+                    alpha: 0.45,
                   ),
-                  minimumSize: const Size(0, 40),
+                  minimumSize: const Size(44, 44),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
+                    horizontal: 8,
+                    vertical: 8,
                   ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  tapTargetSize: MaterialTapTargetSize.padded,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: TemaPsicobloom.colorError.withValues(alpha: 0.28),
-                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: context.paleta.colorBorde),
                   ),
                 ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                label: const Text(
-                  'Eliminar',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                icon: const Icon(Icons.visibility_off_outlined, size: 15),
+                label: Text(
+                  context.tr('Ocultar de mi lista', 'Hide from my list'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -1785,19 +2189,23 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     );
   }
 
-  Widget _construirBloqueAdelantoProfesional(ResumenAdelantoCita adelanto) {
+  Widget _construirBloqueAdelantoProfesional(
+    ResumenAdelantoCita adelanto, {
+    required bool permiteCancelarReserva,
+    required ResumenCitaParaHistorial resumenCita,
+  }) {
     return Container(
       key: Key('bloqueAdelantoProfesional_${adelanto.idCita}'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: adelanto.revisionDemorada
-            ? TemaPsicobloom.colorFondoAdvertencia
-            : TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+            ? context.paleta.colorFondoAdvertencia
+            : context.paleta.colorLavanda.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: adelanto.revisionDemorada
-              ? TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.5)
-              : TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35),
+              ? context.paleta.colorAdvertencia.withValues(alpha: 0.5)
+              : context.paleta.colorPrincipal.withValues(alpha: 0.35),
         ),
       ),
       child: Column(
@@ -1811,8 +2219,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                     : Icons.payments_outlined,
                 size: 16,
                 color: adelanto.revisionDemorada
-                    ? TemaPsicobloom.colorAdvertencia
-                    : TemaPsicobloom.colorPrincipal,
+                    ? context.paleta.colorAdvertencia
+                    : context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1822,8 +2230,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: adelanto.revisionDemorada
-                        ? TemaPsicobloom.colorAdvertencia
-                        : TemaPsicobloom.colorTexto,
+                        ? context.paleta.colorAdvertencia
+                        : context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1831,11 +2239,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           ),
           if (adelanto.revisionDemorada) ...[
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Han pasado más de 12 horas desde el envío del comprobante. Revisa y verifica el ingreso.',
               style: TextStyle(
                 fontSize: 12,
-                color: TemaPsicobloom.colorAdvertencia,
+                color: context.paleta.colorAdvertencia,
               ),
             ),
           ],
@@ -1843,15 +2251,20 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: Key('botonRevisarAdelantoProfesional_${adelanto.idCita}'),
-              onPressed: () => _abrirRevisionAdelanto(adelanto.idCita),
+              onPressed: () => _abrirRevisionAdelanto(
+                adelanto.idCita,
+                permiteCancelarReserva: permiteCancelarReserva,
+                resumenCita: resumenCita,
+              ),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 36),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                  horizontal: 14,
+                  vertical: 10,
                 ),
               ),
-              icon: const Icon(Icons.receipt_long_outlined, size: 17),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
               label: Text(
                 adelanto.requiereRevisionProfesional
                     ? 'Revisar comprobante y verificar ingreso'
@@ -1873,10 +2286,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       return Center(
         child: Text(
           iniciales,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorPrincipalOscuro,
+            color: context.paleta.colorPrincipalOscuro,
           ),
         ),
       );
@@ -1887,10 +2300,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda,
+        color: context.paleta.colorLavanda,
         shape: BoxShape.circle,
         border: Border.all(
-          color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.3),
+          color: context.paleta.colorPrincipal.withValues(alpha: 0.3),
         ),
       ),
       child: ClipOval(
@@ -2057,8 +2470,11 @@ class _HojaFiltrosSolicitudesProfesionalState
   Widget build(BuildContext context) {
     final cantidadActiva = _borrador.cantidadFiltrosActivos;
     final textoBotonAplicar = cantidadActiva > 0
-        ? 'Aplicar filtros ($cantidadActiva)'
-        : 'Aplicar filtros';
+        ? context.tr(
+            'Aplicar filtros ($cantidadActiva)',
+            'Apply filters ($cantidadActiva)',
+          )
+        : context.tr('Aplicar filtros', 'Apply filters');
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -2077,7 +2493,7 @@ class _HojaFiltrosSolicitudesProfesionalState
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorBorde,
+                  color: context.paleta.colorBorde,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -2085,17 +2501,17 @@ class _HojaFiltrosSolicitudesProfesionalState
             const SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Filtrar solicitudes',
+                    context.tr('Filtrar solicitudes', 'Filter requests'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
-                TextButton(
+                TextButton.icon(
                   key: const Key('botonLimpiarTodoModalFiltros'),
                   onPressed: () {
                     setState(() {
@@ -2103,29 +2519,29 @@ class _HojaFiltrosSolicitudesProfesionalState
                     });
                   },
                   style: TextButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorPrincipal,
-                    minimumSize: const Size(0, 36),
+                    foregroundColor: context.paleta.colorPrincipal,
+                    minimumSize: const Size(44, 44),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
-                  child: const Text(
-                    'Limpiar todo',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  icon: const Icon(Icons.clear_all_rounded, size: 18),
+                  label: Text(
+                    context.tr('Limpiar todo', 'Clear all'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Modalidad',
+            Text(
+              context.tr('Modalidad', 'Format'),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 10),
@@ -2141,7 +2557,7 @@ class _HojaFiltrosSolicitudesProfesionalState
                 final seleccionado = _borrador.modalidad == opcion;
                 return _ChipSeleccionModal(
                   key: Key('opcionModalModalidad_$opcion'),
-                  etiqueta: opcion,
+                  etiqueta: TraduccionesPsicobloom.etiquetaModalidad(opcion),
                   seleccionado: seleccionado,
                   esOpcionBase: esPorDefecto,
                   alTocar: () {
@@ -2153,12 +2569,12 @@ class _HojaFiltrosSolicitudesProfesionalState
               }).toList(),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Rango de fecha',
+            Text(
+              context.tr('Rango de fecha', 'Date range'),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 10),
@@ -2198,12 +2614,12 @@ class _HojaFiltrosSolicitudesProfesionalState
               }).toList(),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Duración',
+            Text(
+              context.tr('Duración', 'Duration'),
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 10),
@@ -2213,7 +2629,7 @@ class _HojaFiltrosSolicitudesProfesionalState
               children: [
                 _ChipSeleccionModal(
                   key: const Key('opcionModalDuracion_todas'),
-                  etiqueta: 'Todas',
+                  etiqueta: context.tr('Todas', 'All'),
                   seleccionado: !_borrador.tieneDuracionActiva,
                   esOpcionBase: true,
                   alTocar: () {
@@ -2247,7 +2663,7 @@ class _HojaFiltrosSolicitudesProfesionalState
                 key: const Key('botonAplicarFiltrosModal'),
                 onPressed: () => Navigator.of(context).pop(_borrador),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+                  backgroundColor: context.paleta.colorPrincipalOscuro,
                   minimumSize: const Size(double.infinity, 48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -2289,22 +2705,22 @@ class _ChipSeleccionModal extends StatelessWidget {
     final bool estiloBaseSeleccionado = seleccionado && esOpcionBase;
 
     final Color colorFondo = estiloPrimarioOscuro
-        ? TemaPsicobloom.colorPrincipalOscuro
+        ? context.paleta.colorPrincipalOscuro
         : estiloBaseSeleccionado
-        ? TemaPsicobloom.colorLavanda
-        : TemaPsicobloom.colorSuperficie;
+        ? context.paleta.colorLavanda
+        : context.paleta.colorSuperficie;
 
     final Color colorTexto = estiloPrimarioOscuro
         ? Colors.white
         : estiloBaseSeleccionado
-        ? TemaPsicobloom.colorPrincipalOscuro
-        : TemaPsicobloom.colorTexto;
+        ? context.paleta.colorPrincipalOscuro
+        : context.paleta.colorTexto;
 
     final Color colorBorde = estiloPrimarioOscuro
-        ? TemaPsicobloom.colorPrincipalOscuro
+        ? context.paleta.colorPrincipalOscuro
         : estiloBaseSeleccionado
-        ? TemaPsicobloom.colorPrincipal.withValues(alpha: 0.45)
-        : TemaPsicobloom.colorBorde;
+        ? context.paleta.colorPrincipal.withValues(alpha: 0.45)
+        : context.paleta.colorBorde;
 
     return Semantics(
       button: true,
@@ -2317,8 +2733,8 @@ class _ChipSeleccionModal extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           onTap: alTocar,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 38),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: colorBorde, width: 1.1),

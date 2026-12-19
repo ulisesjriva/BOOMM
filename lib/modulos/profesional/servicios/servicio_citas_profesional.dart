@@ -18,6 +18,22 @@ typedef GuardadorCitasOcultasProfesional = Future<void> Function(
   Set<String> idsOcultos,
 );
 
+class ResultadoFinalizacionCita {
+  const ResultadoFinalizacionCita({
+    required this.idCita,
+    required this.estado,
+    this.finalizadaEn,
+    this.finalizadaPor,
+    this.yaFinalizada = false,
+  });
+
+  final String idCita;
+  final String estado;
+  final DateTime? finalizadaEn;
+  final String? finalizadaPor;
+  final bool yaFinalizada;
+}
+
 class ErrorCitasProfesional implements Exception {
   const ErrorCitasProfesional(
     this.mensaje, {
@@ -342,6 +358,59 @@ class ServicioCitasProfesional {
 
     throw const ErrorCitasProfesional(
       'El servidor devolvió una respuesta incompleta al procesar la solicitud de cita.',
+    );
+  }
+
+  /// Invoca la RPC autorizada para confirmar que la atención de la cita se realizó.
+  Future<ResultadoFinalizacionCita> finalizarCita({
+    required String idCita,
+  }) async {
+    _obtenerIdUsuarioActualExigido();
+    final idCitaLimpio = idCita.trim();
+    if (idCitaLimpio.isEmpty) {
+      throw const ErrorCitasProfesional(
+        'Debes indicar la cita que deseas confirmar como realizada.',
+        codigo: '22023',
+      );
+    }
+
+    final respuesta = await _invocarRpc(
+      'finalizar_cita_profesional',
+      <String, dynamic>{'p_id_cita': idCitaLimpio},
+    );
+
+    Map<String, dynamic>? fila;
+    if (respuesta is List && respuesta.isNotEmpty && respuesta.first is Map) {
+      fila = Map<String, dynamic>.from(respuesta.first as Map);
+    } else if (respuesta is Map) {
+      fila = Map<String, dynamic>.from(respuesta);
+    }
+
+    if (fila == null) {
+      throw const ErrorCitasProfesional(
+        'El servidor devolvió una respuesta incompleta al confirmar la atención.',
+      );
+    }
+
+    final estado = (fila['estado'] ?? '').toString().trim().toLowerCase();
+    final idDevuelto = (fila['id_cita'] ?? '').toString().trim();
+    if (idDevuelto.isEmpty || estado != 'finalizada') {
+      throw const ErrorCitasProfesional(
+        'El servidor no confirmó la finalización de la cita.',
+      );
+    }
+
+    final finalizadaEn = DateTime.tryParse(
+      (fila['finalizada_en'] ?? '').toString().trim(),
+    );
+    final finalizadaPor = (fila['finalizada_por'] ?? '').toString().trim();
+
+    return ResultadoFinalizacionCita(
+      idCita: idDevuelto,
+      estado: estado,
+      finalizadaEn: finalizadaEn,
+      finalizadaPor: finalizadaPor.isNotEmpty ? finalizadaPor : null,
+      yaFinalizada: fila['ya_finalizada'] == true,
     );
   }
 }

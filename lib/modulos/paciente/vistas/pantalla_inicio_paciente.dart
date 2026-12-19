@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
@@ -13,10 +14,18 @@ import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/panel_menu_desplegable_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
@@ -72,7 +81,9 @@ class PantallaInicioPaciente extends StatefulWidget {
 }
 
 class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   final int _indicePestana = 0;
+  bool _estaCerrandoSesion = false;
   PerfilUsuario? _perfilActual;
   List<Profesional> _profesionalesReales = const <Profesional>[];
   bool _estaCargandoProfesionales = false;
@@ -133,8 +144,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       unawaited(_sincronizarPerfilDesdeServidor());
     }
     if (_usaDatosReales) {
+      RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+          .addListener(_alActualizarResumenesCalificaciones);
       _cargarProfesionalesReales();
     }
+    unawaited(GestorFavoritos.instancia.cargarFavoritos());
     if (widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarConteoNotificacionesPaciente());
     }
@@ -203,12 +217,23 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   @override
   void dispose() {
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarResumenesCalificaciones);
     ServicioSesion.perfilPacienteSincronizado.removeListener(
       _alCambiarPerfilSincronizado,
     );
     _controladorCitas?.removeListener(_alCambiarCitasInicio);
     _controladorCitas?.dispose();
     super.dispose();
+  }
+
+  void _alActualizarResumenesCalificaciones() {
+    if (!mounted) return;
+    final repositorio = widget.repositorio;
+    if (repositorio is RepositorioProfesionalesSupabase) {
+      repositorio.limpiarCache();
+    }
+    unawaited(_cargarProfesionalesReales());
   }
 
   Future<void> _cargarProfesionalesReales() async {
@@ -230,8 +255,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       if (mounted) {
         setState(() {
           _estaCargandoProfesionales = false;
-          _mensajeErrorProfesionales =
-              'No se pudo cargar el directorio de profesionales.';
+          _mensajeErrorProfesionales = context.tr(
+            'No se pudo cargar el directorio de profesionales.',
+            'Could not load the professionals directory.',
+          );
         });
       }
     }
@@ -267,15 +294,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     return null;
   }
 
-  void _alternarFavorito(String idProfesional) {
-    final bool esFavorito = GestorFavoritos.instancia.alternarFavorito(
-      idProfesional,
-    );
-    _mostrarMensajeInformativo(
-      esFavorito
-          ? 'Guardado en tus profesionales favoritos'
-          : 'Eliminado de tus profesionales favoritos',
-    );
+  void _alternarFavorito(Profesional profesional) {
+    unawaited(alternarFavoritoConAviso(context, profesional: profesional));
   }
 
   void _navegarABuscar() {
@@ -296,6 +316,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   Future<void> _abrirMisCitas({
     SeccionMisCitas? seccionInicial,
     DateTime? fechaSeleccionada,
+    String? idCitaCalificarInicial,
   }) async {
     await Navigator.push(
       context,
@@ -307,6 +328,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           repositorio: widget.repositorio,
           seccionInicial: seccionInicial,
           fechaInicialSeleccionada: fechaSeleccionada,
+          idCitaCalificarInicial: idCitaCalificarInicial,
           guardadorArchivo: widget.guardadorArchivo,
         ),
       ),
@@ -325,6 +347,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       final lista = await widget.servicioNotificaciones.listarNotificaciones();
       if (!mounted) return;
       final noLeidas = lista.where((n) => !n.leida).length;
+      NavegacionLateralPaciente.contadorNoLeidas.value = noLeidas;
       if (noLeidas != _notificacionesNoLeidas) {
         setState(() => _notificacionesNoLeidas = noLeidas);
       }
@@ -341,11 +364,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       backgroundColor: Colors.transparent,
       builder: (_) => HojaNotificacionesSistema(
         servicio: widget.servicioNotificaciones,
-        descripcionSinNotificaciones: 'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        descripcionSinNotificaciones: context.tr(
+          'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+          'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
+        ),
         notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
             ? null
             : const <NotificacionSistema>[],
         alCambiarNoLeidas: (total) {
+          NavegacionLateralPaciente.contadorNoLeidas.value = total;
           if (mounted) {
             setState(() => _notificacionesNoLeidas = total);
           }
@@ -372,11 +399,26 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           builder: (_) => PantallaEstadoCuenta(
             perfil: _perfilActual,
             mensaje: (motivo != null && motivo.isNotEmpty)
-                ? 'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo'
-                : 'Tu cuenta recibió una actualización administrativa.',
+                ? context.tr(
+                    'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo',
+                    'Your account received an administrative update. Recorded reason: $motivo',
+                  )
+                : context.tr(
+                    'Tu cuenta recibió una actualización administrativa.',
+                    'Your account received an administrative update.',
+                  ),
             servicioSesion: widget.servicioSesion,
           ),
         ),
+      );
+      return;
+    }
+
+    if (destino.ruta == 'calificar_atencion' ||
+        destino.tipoEvento == 'cita_finalizada_calificar') {
+      await _abrirMisCitas(
+        seccionInicial: SeccionMisCitas.historial,
+        idCitaCalificarInicial: destino.idCita,
       );
       return;
     }
@@ -404,9 +446,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     final formato =
         await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
           context: context,
-          titulo: 'Descargar mis citas',
-          subtitulo:
-              'Exporta tus citas agendadas actualizadas en Excel, CSV o PDF.',
+          titulo: context.tr('Descargar mis citas', 'Download my appointments'),
+          subtitulo: context.tr(
+            'Exporta tus citas agendadas actualizadas en Excel, CSV o PDF.',
+            'Export your scheduled appointments as Excel, CSV, or PDF.',
+          ),
           totalRegistros: controlador.citasPropias.length,
           prefijoClaveOpcion: 'opcionExportarInicioPaciente',
         );
@@ -424,17 +468,26 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         nombreArchivo: archivo.nombreArchivo,
         bytes: archivo.bytes,
         tipoMime: archivo.formato.tipoMime,
-        tituloDialogo: 'Guardar mis citas agendadas',
+        tituloDialogo: context.tr(
+          'Guardar mis citas agendadas',
+          'Save my scheduled appointments',
+        ),
       );
       if (mounted && ruta != null) {
         _mostrarMensajeInformativo(
-          'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+          context.tr(
+            'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+            'Appointments downloaded as ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         _mostrarMensajeInformativo(
-          'No se pudo descargar el archivo de tus citas.',
+          context.tr(
+            'No se pudo descargar el archivo de tus citas.',
+            'Could not download your appointments file.',
+          ),
         );
       }
     } finally {
@@ -512,10 +565,146 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
   }
 
+  void _abrirMenuPaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    _claveScaffold.currentState?.openDrawer();
+  }
+
+  void _abrirMiCuentaPaciente() {
+    _gestionarCambioPestana(4);
+  }
+
+  void _abrirFavoritosPaciente() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => PantallaBuscarProfesionales(
+          repositorio: widget.repositorio,
+          soloFavoritosInicial: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _abrirHistorialCitasPaciente() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    await _abrirMisCitas(seccionInicial: SeccionMisCitas.historial);
+  }
+
+  void _abrirAparienciaPaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const PantallaAparienciaPsicobloom(),
+      ),
+    );
+  }
+
+  void _abrirIdiomaPaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PantallaIdiomaPsicobloom()),
+    );
+  }
+
+  void _abrirCambioClavePaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    unawaited(PantallaCambiarClave.abrir(context));
+  }
+
+  void _abrirAjustesPaciente() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaAjustesPsicobloom(
+          rol: 'paciente',
+          perfil: _perfilActual,
+          servicioNotificaciones: widget.servicioNotificaciones,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmarYCerrarSesionPaciente() async {
+    if (_estaCerrandoSesion) return;
+    final paleta = TemaPsicobloom.paleta(context);
+    final navegadorRaiz = Navigator.of(context, rootNavigator: true);
+    final confirmar = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (contextoDialogo) => AlertDialog(
+        backgroundColor: paleta.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(contextoDialogo.tr('Cerrar sesión', 'Sign out')),
+        content: Text(
+          contextoDialogo.tr(
+            '¿Deseas cerrar tu sesión actual en PsicoBloom?',
+            'Do you want to sign out of your current PsicoBloom session?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(contextoDialogo, false),
+            child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
+          ),
+          ElevatedButton(
+            key: const Key('botonConfirmarCerrarSesionMenuPac'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: paleta.colorError,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(120, 44),
+            ),
+            onPressed: () => Navigator.pop(contextoDialogo, true),
+            child: Text(contextoDialogo.tr('Cerrar sesión', 'Sign out')),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+    if (mounted) {
+      setState(() => _estaCerrandoSesion = true);
+    }
+    try {
+      await widget.servicioSesion.cerrarSesion();
+      if (!navegadorRaiz.mounted) return;
+      navegadorRaiz.pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(builder: (_) => const PantallaOpcionesAcceso()),
+        (_) => false,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _estaCerrandoSesion = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      key: _claveScaffold,
+      backgroundColor: paleta.colorFondo,
+      drawer: PanelMenuDesplegablePaciente(
+        nombreCompleto: _nombreCompletoMostrado,
+        correo: _perfilActual?.correo ?? '',
+        fotoUrl: _fotoPacienteMostrada,
+        perfil: _perfilActual,
+        notificacionesNoLeidas: _notificacionesNoLeidas,
+        alAbrirMiCuenta: _abrirMiCuentaPaciente,
+        alAbrirApariencia: _abrirAparienciaPaciente,
+        alAbrirIdioma: _abrirIdiomaPaciente,
+        alCambiarContrasena: _abrirCambioClavePaciente,
+        alAbrirHistorialCitas: () => unawaited(_abrirHistorialCitasPaciente()),
+        alAbrirFavoritos: _abrirFavoritosPaciente,
+        alAbrirNotificaciones: () =>
+            unawaited(_abrirCentroNotificacionesPaciente()),
+        alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const PantallaApoyoCrisis()),
+        ),
+        alAbrirAjustes: _abrirAjustesPaciente,
+        alSolicitarCierreSesion: () =>
+            unawaited(_confirmarYCerrarSesionPaciente()),
+        estaCerrandoSesion: _estaCerrandoSesion,
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: _indicePestana,
         alCambiarPestana: _gestionarCambioPestana,
@@ -570,7 +759,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (controlador == null) {
       return Material(
         key: const Key('seccionCalendarioCitasInicioPaciente'),
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           key: const Key('botonIrAMisCitasDesdeInicioPaciente'),
@@ -580,13 +769,13 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.calendar_month_rounded,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                   size: 22,
                 ),
                 SizedBox(width: 10),
@@ -595,19 +784,25 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Mi calendario y citas',
+                        context.tr(
+                          'Mi calendario y citas',
+                          'My calendar & appointments',
+                        ),
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        'Revisa tus próximas citas, solicitudes y descárgalas en Excel, CSV o PDF.',
+                        context.tr(
+                          'Revisa tus próximas citas, solicitudes y descárgalas en Excel, CSV o PDF.',
+                          'Check your upcoming appointments, requests, and download them in Excel, CSV, or PDF.',
+                        ),
                         style: TextStyle(
                           fontSize: 12,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     ],
@@ -615,7 +810,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ],
             ),
@@ -645,43 +840,49 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       key: const Key('seccionCalendarioCitasInicioPaciente'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_month_rounded,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Mi calendario y citas',
+                  context.tr(
+                    'Mi calendario y citas',
+                    'My calendar & appointments',
+                  ),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
               IconButton(
                 key: const Key('botonDescargarCitasDesdeInicioPaciente'),
-                tooltip: 'Descargar mis citas',
+                tooltip: context.tr(
+                  'Descargar mis citas',
+                  'Download my appointments',
+                ),
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 onPressed: _estaExportandoCitas
                     ? null
                     : _exportarCitasDesdeInicioPaciente,
-                icon: const Icon(
+                icon: Icon(
                   Icons.download_rounded,
                   size: 20,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
               TextButton(
@@ -692,9 +893,12 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () => unawaited(_abrirMisCitas()),
-                child: const Text(
-                  'Mis citas',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                child: Text(
+                  context.tr('Mis citas', 'My appointments'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -757,37 +961,49 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 indicadores: <IndicadorDiaCalendario>[
                   if (proximas > 0)
                     IndicadorDiaCalendario(
-                      color: TemaPsicobloom.colorExito,
+                      color: context.paleta.colorExito,
                       etiquetaSemantica: proximas == 1
-                          ? '1 cita confirmada'
-                          : '$proximas citas confirmadas',
+                          ? context.tr(
+                              '1 cita confirmada',
+                              '1 confirmed appointment',
+                            )
+                          : context.tr(
+                              '$proximas citas confirmadas',
+                              '$proximas confirmed appointments',
+                            ),
                       cantidad: proximas,
                     ),
                   if (pendientes > 0)
                     IndicadorDiaCalendario(
-                      color: TemaPsicobloom.colorAdvertencia,
+                      color: context.paleta.colorAdvertencia,
                       etiquetaSemantica: pendientes == 1
-                          ? '1 solicitud pendiente'
-                          : '$pendientes solicitudes pendientes',
+                          ? context.tr(
+                              '1 solicitud pendiente',
+                              '1 pending request',
+                            )
+                          : context.tr(
+                              '$pendientes solicitudes pendientes',
+                              '$pendientes pending requests',
+                            ),
                       cantidad: pendientes,
                     ),
                 ],
               );
             },
-            itemsLeyenda: const <ItemLeyendaCalendario>[
+            itemsLeyenda: <ItemLeyendaCalendario>[
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorExito,
-                etiqueta: 'Confirmadas',
+                color: context.paleta.colorExito,
+                etiqueta: context.tr('Confirmadas', 'Confirmed'),
               ),
               ItemLeyendaCalendario(
-                color: TemaPsicobloom.colorAdvertencia,
-                etiqueta: 'Pendientes',
+                color: context.paleta.colorAdvertencia,
+                etiqueta: context.tr('Pendientes', 'Pending'),
               ),
             ],
           ),
           const SizedBox(height: 10),
           if (controlador.estaCargandoCitasPropias && citasTodas.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Center(
                 child: SizedBox(
@@ -795,7 +1011,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                 ),
               ),
@@ -815,25 +1031,34 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
               cita: proximaCita,
               referenciaUtc: referenciaUtc,
               etiquetaEncabezado: proximaCita.esConfirmada
-                  ? 'Próxima cita confirmada'
-                  : 'Próxima solicitud pendiente',
+                  ? context.tr(
+                      'Próxima cita confirmada',
+                      'Next confirmed appointment',
+                    )
+                  : context.tr(
+                      'Próxima solicitud pendiente',
+                      'Next pending request',
+                    ),
             )
           else
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'No tienes citas programadas para esta fecha.',
+                      context.tr(
+                        'No tienes citas programadas para esta fecha.',
+                        'You have no appointments scheduled for this date.',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ),
@@ -844,9 +1069,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: _navegarABuscar,
-                    child: const Text(
-                      'Agendar',
-                      style: TextStyle(fontSize: 12),
+                    child: Text(
+                      context.tr('Agendar', 'Book'),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ],
@@ -868,7 +1093,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     );
 
     return Material(
-      color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+      color: context.paleta.colorLavanda.withValues(alpha: 0.35),
       borderRadius: BorderRadius.circular(13),
       child: InkWell(
         key: Key('tarjetaResumenCitaInicioPaciente_${cita.idCita}'),
@@ -884,7 +1109,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35),
+              color: context.paleta.colorPrincipal.withValues(alpha: 0.35),
             ),
           ),
           child: Row(
@@ -896,36 +1121,36 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                     if (etiquetaEncabezado != null) ...[
                       Text(
                         etiquetaEncabezado,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
+                          color: context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                       const SizedBox(height: 2),
                     ],
                     Text(
                       '${cita.nombreProfesional} · ${cita.rangoHorarioTexto}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${cita.fechaLegible} · $estadoVisible',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+                color: context.paleta.colorPrincipalOscuro,
               ),
             ],
           ),
@@ -934,157 +1159,188 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     );
   }
 
-  /// Barra superior con el logo oficial de PsicoBloom y la campana de notificaciones.
+  /// Barra superior con menu hamburguesa izquierdo, logo oficial de PsicoBloom
+  /// y campana de notificaciones a la derecha.
   Widget _construirCabeceraSuperior() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: TemaPsicobloom.colorBorde,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: TemaPsicobloom.colorPrincipal.withValues(
-                      alpha: 0.08,
-                    ),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/imagenes/icono_psicobloom.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.local_florist_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'PsicoBloom',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
-        _construirBotonNotificacionesPaciente(),
-      ],
+    return CabeceraMarcaPaciente(
+      alAbrirMenu: _abrirMenuPaciente,
+      alAbrirNotificaciones: () =>
+          unawaited(_abrirCentroNotificacionesPaciente()),
+      notificacionesNoLeidas: _notificacionesNoLeidas,
     );
   }
 
-  Widget _construirBotonNotificacionesPaciente() {
-    final etiquetaAccesible = _notificacionesNoLeidas == 0
-        ? 'Notificaciones, sin avisos nuevos'
-        : _notificacionesNoLeidas == 1
-        ? 'Notificaciones, 1 aviso sin leer'
-        : 'Notificaciones, $_notificacionesNoLeidas avisos sin leer';
-
-    return Semantics(
-      button: true,
-      label: etiquetaAccesible,
-      child: IconButton(
-        key: const Key('botonNotificacionesPaciente'),
-        tooltip: 'Notificaciones',
-        onPressed: _abrirCentroNotificacionesPaciente,
-        icon: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              _notificacionesNoLeidas > 0
-                  ? Icons.notifications_active_outlined
-                  : Icons.notifications_none_rounded,
-              color: TemaPsicobloom.colorTexto,
-              size: 26,
-            ),
-            if (_notificacionesNoLeidas > 0)
-              Positioned(
-                right: -5,
-                top: -4,
-                child: Container(
-                  key: const Key('badgeNotificacionesPaciente'),
-                  constraints: const BoxConstraints(
-                    minWidth: 17,
-                    minHeight: 17,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorPrincipal,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1.4),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    _notificacionesNoLeidas > 9
-                        ? '9+'
-                        : '$_notificacionesNoLeidas',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      height: 1.0,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+  String _obtenerSubtituloBienvenidaPaciente() {
+    final controlador = _controladorCitas;
+    if (controlador != null) {
+      if (controlador.citasProximas.isNotEmpty) {
+        final proxima = controlador.citasProximas.first;
+        return context.tr(
+          'Próxima cita: ${proxima.fechaLegible} · ${proxima.horaInicioNormalizada}',
+          'Next appointment: ${proxima.fechaLegible} · ${proxima.horaInicioNormalizada}',
+        );
+      }
+      if (controlador.citasPendientes.isNotEmpty) {
+        final total = controlador.citasPendientes.length;
+        return total == 1
+            ? context.tr(
+                'Tienes 1 solicitud pendiente de confirmación',
+                'You have 1 request pending confirmation',
+              )
+            : context.tr(
+                'Tienes $total solicitudes pendientes de confirmación',
+                'You have $total requests pending confirmation',
+              );
+      }
+    }
+    return context.tr(
+      'Tu espacio de bienestar y acompañamiento profesional',
+      'Your space for well-being and professional support',
     );
   }
 
-  /// Saludo al paciente acompañado de su foto circular o avatar con iniciales.
+  String _obtenerEtiquetaFechaHoyEcuador() {
+    final hoy = HorarioDisponibilidad.obtenerAhoraEnEcuador(
+      referenciaUtc: _controladorCitas?.obtenerAhoraUtc(),
+    );
+    return TraduccionesPsicobloom.formatearDiaYFechaCorta(
+      hoy,
+      enIngles: context.esIngles,
+    );
+  }
+
+  /// Saludo empatico y compacto inspirado en apps lideres de salud mental:
+  /// alinea el saludo personalizado con el avatar tocable y agrega una franja
+  /// contextual con el estado real de citas/bienestar y la fecha actual.
   Widget _construirSeccionBienvenida() {
+    final paleta = TemaPsicobloom.paleta(context);
+    final subtitulo = _obtenerSubtituloBienvenidaPaciente();
+    final tieneCitasActivas =
+        (_controladorCitas?.citasProximas.isNotEmpty ?? false) ||
+        (_controladorCitas?.citasPendientes.isNotEmpty ?? false);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 12.0),
+      key: const Key('tarjetaBienvenidaPaciente'),
+      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 14.0, 12.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(20),
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
-          width: 1.2,
+          color: paleta.colorBorde.withValues(alpha: 0.8),
+          width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: paleta.colorPrincipal.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Text(
-              'Hola, $_nombreMostrado 👋',
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
-                letterSpacing: -0.4,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    context.tr(
+                      'Hola, $_nombreMostrado 👋',
+                      'Hi, $_nombreMostrado 👋',
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: paleta.colorTexto,
+                      letterSpacing: -0.35,
+                    ),
+                  ),
+                ),
               ),
+              const SizedBox(width: 10),
+              Semantics(
+                button: true,
+                label: context.tr('Abrir mi perfil', 'Open my profile'),
+                child: Tooltip(
+                  message: context.tr('Mi perfil', 'My profile'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: _abrirMiCuentaPaciente,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: _construirAvatarPaciente(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: paleta.colorLavanda.withValues(alpha: 0.52),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  tieneCitasActivas
+                      ? Icons.event_available_rounded
+                      : Icons.wb_sunny_outlined,
+                  size: 16,
+                  color: paleta.colorPrincipalOscuro,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    subtitulo,
+                    key: const Key('subtituloBienvenidaPaciente'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.25,
+                      fontWeight: tieneCitasActivas
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: tieneCitasActivas
+                          ? paleta.colorPrincipalOscuro
+                          : paleta.colorTextoSecundario,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: paleta.colorSuperficie,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: paleta.colorBorde.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  child: Text(
+                    _obtenerEtiquetaFechaHoyEcuador(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: paleta.colorPrincipalOscuro,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 12),
-          _construirAvatarPaciente(),
         ],
       ),
     );
@@ -1097,12 +1353,13 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       key: const Key('avatarPacienteInicio'),
       nombreCompleto: _nombreCompletoMostrado,
       fotoUrl: _fotoPacienteMostrada,
-      diametro: 56,
+      diametro: 48,
     );
   }
 
   /// Tarjetas destacadas de accion rapida: Buscar profesional y Orientarme.
   Widget _construirTarjetasAccionRapida() {
+    final paleta = TemaPsicobloom.paleta(context);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1110,11 +1367,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           Expanded(
             child: _construirTarjetaAccion(
               clave: const Key('tarjetaAccionBuscarProfesional'),
-              titulo: 'Buscar profesional',
+              titulo: context.tr('Buscar profesional', 'Find a specialist'),
               rutaImagen: 'assets/imagenes/mascota_buscar_profesional.png',
-              colorFondo: const Color(0xFFF5EFFC),
-              colorBorde: const Color(0xFFB69ACF),
-              colorBrillo: const Color(0xFFC8A2F0),
+              colorFondo: paleta.colorLavanda.withValues(alpha: 0.72),
+              colorBorde: paleta.colorPrincipal.withValues(alpha: 0.42),
+              colorBrillo: paleta.colorPrincipal.withValues(alpha: 0.55),
               alPresionar: _navegarABuscar,
             ),
           ),
@@ -1122,11 +1379,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           Expanded(
             child: _construirTarjetaAccion(
               clave: const Key('tarjetaAccionOrientarme'),
-              titulo: 'Orientarme',
+              titulo: context.tr('Orientarme', 'Get guidance'),
               rutaImagen: 'assets/imagenes/mascota_orientarme.png',
-              colorFondo: const Color(0xFFF0FAF5),
-              colorBorde: const Color(0xFFA1D4BF),
-              colorBrillo: const Color(0xFF98DFC3),
+              colorFondo: paleta.colorMenta.withValues(alpha: 0.85),
+              colorBorde: paleta.colorSecundario.withValues(alpha: 0.42),
+              colorBrillo: paleta.colorSecundario.withValues(alpha: 0.5),
               alPresionar: () {
                 if (GestorResultadoOrientacion.instancia.tieneResultado) {
                   Navigator.push(
@@ -1225,10 +1482,10 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: TemaPsicobloom.paleta(context).colorTexto,
                   letterSpacing: -0.2,
                   height: 1.2,
                 ),
@@ -1242,16 +1499,17 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   /// Encabezado de la seccion con enlace "Ver todos".
   Widget _construirEncabezadoSeccionProfesionales() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Expanded(
+        Expanded(
           child: Text(
-            'Profesionales cerca de ti',
+            context.tr('Profesionales cerca de ti', 'Professionals near you'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: paleta.colorTexto,
               letterSpacing: -0.2,
             ),
           ),
@@ -1262,22 +1520,22 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             visualDensity: VisualDensity.compact,
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Ver todos',
+                context.tr('Ver todos', 'View all'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: paleta.colorPrincipal,
                 ),
               ),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Icon(
                 Icons.arrow_forward_rounded,
                 size: 14,
-                color: TemaPsicobloom.colorPrincipal,
+                color: paleta.colorPrincipal,
               ),
             ],
           ),
@@ -1291,24 +1549,27 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.4),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: TemaPsicobloom.colorBorde, width: 0.8),
+        border: Border.all(color: context.paleta.colorBorde, width: 0.8),
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(
             Icons.info_outline_rounded,
             size: 16,
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Demostración con datos referenciales para Riobamba.',
+              context.tr(
+                'Demostración con datos referenciales para Riobamba.',
+                'Demo using sample data for Riobamba.',
+              ),
               style: TextStyle(
                 fontSize: 11.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -1321,11 +1582,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   /// Lista vertical de tarjetas de profesionales conectada a datos reales o demostracion.
   Widget _construirListaProfesionales() {
     if (_usaDatosReales && _estaCargandoProfesionales) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: CircularProgressIndicator(
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
         ),
       );
@@ -1335,7 +1596,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondoError,
+          color: context.paleta.colorFondoError,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -1343,16 +1604,13 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             Text(
               _mensajeErrorProfesionales!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: context.paleta.colorError, fontSize: 13),
             ),
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: _cargarProfesionalesReales,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reintentar'),
+              label: Text(context.tr('Reintentar', 'Retry')),
             ),
           ],
         ),
@@ -1367,36 +1625,50 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
-        child: const Text(
-          'Aún no hay profesionales aprobados publicados en el directorio.',
+        child: Text(
+          context.tr(
+            'Aún no hay profesionales aprobados publicados en el directorio.',
+            'There are no approved professionals published in the directory yet.',
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13.5,
-            color: TemaPsicobloom.colorTextoSecundario,
+            color: context.paleta.colorTextoSecundario,
           ),
         ),
       );
     }
 
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: GestorFavoritos.instancia.favoritos,
-      builder: (context, conjuntoFavoritos, child) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[
+        GestorFavoritos.instancia.favoritos,
+        GestorFavoritos.instancia.enProceso,
+      ]),
+      builder: (context, child) {
         return Column(
           children: profesionalesMostrados.map((profesional) {
-            final bool esFavorito = conjuntoFavoritos.contains(profesional.id);
+            final bool esFavorito = GestorFavoritos.instancia
+                .esFavoritoProfesional(profesional);
+            final bool estaProcesando = GestorFavoritos.instancia
+                .estaProcesando(
+                  profesional.id,
+                  idAlterno: profesional.idProfesionalEfectivo,
+                );
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 12.0),
               child: TarjetaProfesional(
                 profesional: profesional,
                 esFavorito: esFavorito,
+                estaProcesandoFavorito: estaProcesando,
                 mostrarEtiquetaDisponibilidad: false,
+                mostrarDireccionConsultorio: true,
                 disenoCompactoInicio: true,
-                alAlternarFavorito: () => _alternarFavorito(profesional.id),
+                alAlternarFavorito: () => _alternarFavorito(profesional),
                 alVerPerfil: () async {
                   if (_habilitaPerfilPublico) {
                     await Navigator.push(
@@ -1411,9 +1683,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                     if (mounted && _controladorCitas != null) {
                       unawaited(_controladorCitas!.cargarCitasPropias());
                     }
+                    if (mounted && _usaDatosReales) {
+                      unawaited(_cargarProfesionalesReales());
+                    }
                   } else {
                     _mostrarMensajeInformativo(
-                      'La visualización de perfil detallado se implementará en etapas posteriores.',
+                      context.tr(
+                        'La visualización de perfil detallado se implementará en etapas posteriores.',
+                        'Detailed profile view will be available in upcoming stages.',
+                      ),
                     );
                   }
                 },

@@ -76,7 +76,27 @@ class RepositorioProfesionalesSimulado implements RepositorioProfesionales {
         );
         break;
       case CriterioOrdenamiento.calificacionDescendente:
-        resultados.sort((a, b) => b.calificacion.compareTo(a.calificacion));
+        resultados.sort((a, b) {
+          final aTiene = a.tieneCalificaciones;
+          final bTiene = b.tieneCalificaciones;
+          if (aTiene != bTiene) {
+            return aTiene ? -1 : 1;
+          }
+          if (aTiene && bTiene) {
+            final compProm = b.calificacion!.compareTo(a.calificacion!);
+            if (compProm != 0) return compProm;
+            final compCant = (b.cantidadCalificaciones ?? 0).compareTo(
+              a.cantidadCalificaciones ?? 0,
+            );
+            if (compCant != 0) return compCant;
+          }
+          final compNombre = _compararNombresAlfabeticamente(
+            a.nombre,
+            b.nombre,
+          );
+          if (compNombre != 0) return compNombre;
+          return a.id.compareTo(b.id);
+        });
         break;
       case CriterioOrdenamiento.especialidadAscendente:
         resultados.sort((a, b) {

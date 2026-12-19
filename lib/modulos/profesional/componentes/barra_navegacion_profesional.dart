@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Barra de navegacion inferior persistente para el modulo profesional.
@@ -18,19 +19,20 @@ class BarraNavegacionProfesional extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
       key: const Key('barraNavegacionProfesional'),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         border: Border(
           top: BorderSide(
-            color: TemaPsicobloom.colorBorde.withValues(alpha: 0.65),
+            color: paleta.colorBorde.withValues(alpha: 0.65),
             width: 1.0,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            color: paleta.colorTexto.withValues(alpha: 0.04),
             blurRadius: 12,
             offset: const Offset(0, -3),
           ),
@@ -44,39 +46,43 @@ class BarraNavegacionProfesional extends StatelessWidget {
             children: [
               Expanded(
                 child: _construirBotonPestana(
+                  context: context,
                   clave: const Key('pestanaProfesional_inicio'),
                   indice: 0,
                   iconoActivo: Icons.home_rounded,
                   iconoInactivo: Icons.home_outlined,
-                  etiqueta: 'Inicio',
+                  etiqueta: context.tr('Inicio', 'Home'),
                 ),
               ),
               Expanded(
                 child: _construirBotonPestana(
+                  context: context,
                   clave: const Key('pestanaProfesional_solicitudes'),
                   indice: 1,
                   iconoActivo: Icons.assignment_turned_in_rounded,
                   iconoInactivo: Icons.assignment_turned_in_outlined,
-                  etiqueta: 'Solicitudes',
+                  etiqueta: context.tr('Solicitudes', 'Requests'),
                   insigniaCantidad: solicitudesPendientes,
                 ),
               ),
               Expanded(
                 child: _construirBotonPestana(
+                  context: context,
                   clave: const Key('pestanaProfesional_agenda'),
                   indice: 2,
                   iconoActivo: Icons.calendar_month_rounded,
                   iconoInactivo: Icons.calendar_month_outlined,
-                  etiqueta: 'Agenda',
+                  etiqueta: context.tr('Agenda', 'Schedule'),
                 ),
               ),
               Expanded(
                 child: _construirBotonPestana(
+                  context: context,
                   clave: const Key('pestanaProfesional_perfil'),
                   indice: 3,
                   iconoActivo: Icons.person_rounded,
                   iconoInactivo: Icons.person_outline_rounded,
-                  etiqueta: 'Perfil',
+                  etiqueta: context.tr('Perfil', 'Profile'),
                 ),
               ),
             ],
@@ -87,6 +93,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
   }
 
   Widget _construirBotonPestana({
+    required BuildContext context,
     required Key clave,
     required int indice,
     required IconData iconoActivo,
@@ -94,10 +101,11 @@ class BarraNavegacionProfesional extends StatelessWidget {
     required String etiqueta,
     int insigniaCantidad = 0,
   }) {
+    final paleta = TemaPsicobloom.paleta(context);
     final bool esActiva = indice == indiceSeleccionado;
     final Color colorActual = esActiva
-        ? TemaPsicobloom.colorPrincipal
-        : TemaPsicobloom.colorTextoSecundario;
+        ? paleta.colorPrincipal
+        : paleta.colorTextoSecundario;
 
     return InkWell(
       key: clave,
@@ -126,7 +134,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: paleta.colorPrincipal,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       constraints: const BoxConstraints(
@@ -136,8 +144,8 @@ class BarraNavegacionProfesional extends StatelessWidget {
                       child: Text(
                         insigniaCantidad > 99 ? '99+' : '$insigniaCantidad',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: paleta.colorSobrePrincipal,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -164,9 +172,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
               height: 3,
               width: esActiva ? 20 : 0,
               decoration: BoxDecoration(
-                color: esActiva
-                    ? TemaPsicobloom.colorPrincipal
-                    : Colors.transparent,
+                color: esActiva ? paleta.colorPrincipal : Colors.transparent,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

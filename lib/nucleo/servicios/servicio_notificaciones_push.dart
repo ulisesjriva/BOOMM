@@ -152,6 +152,11 @@ class ServicioNotificacionesPush {
     }
   }
 
+  /// Guarda un destino de notificacion mientras el usuario completa el inicio de sesion.
+  void guardarDestinoPendienteInicio(DestinoNotificacionPush destino) {
+    _destinoPendienteInicio = destino;
+  }
+
   /// Devuelve y limpia el destino capturado si la app se abrio desde una notificacion.
   DestinoNotificacionPush? tomarDestinoPendienteInicio() {
     final pendiente = _destinoPendienteInicio;
@@ -233,6 +238,7 @@ class ServicioNotificacionesPush {
       // No impedir el cierre de sesion si no hay red.
     } finally {
       _ultimoTokenRegistrado = null;
+      _destinoPendienteInicio = null;
     }
   }
 

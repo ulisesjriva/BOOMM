@@ -399,7 +399,7 @@ class _DialogoCamaraWebState extends State<_DialogoCamaraWeb> {
         }
       },
       child: Dialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
@@ -412,22 +412,22 @@ class _DialogoCamaraWebState extends State<_DialogoCamaraWeb> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Tomar foto',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                     ),
                     IconButton(
                       tooltip: 'Cerrar',
                       onPressed: _capturando ? null : _cancelar,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],

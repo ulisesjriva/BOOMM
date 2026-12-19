@@ -18,24 +18,39 @@ class MapaGeoapify extends StatefulWidget {
   final double zoomInicial;
   final List<Marker> marcadores;
   final List<LatLng> ruta;
+  final List<LatLng> puntosEncuadre;
+  final LatLng? centroCirculoRadio;
+  final double? radioCirculoMetros;
   final ValueChanged<LatLng>? alTocar;
   final ValueChanged<double>? alCambiarZoom;
+  final void Function(LatLngBounds limites, bool porUsuario)?
+  alCambiarZonaVisible;
+  final bool movimientoInicialHabilitado;
+  final bool permitirTocarSinAcceso;
   final double altura;
   final TileProvider? proveedorTeselas;
   final VoidCallback? alAmpliar;
   final VoidCallback? onMapReady;
+  final int versionEncuadre;
   const MapaGeoapify({
     super.key,
     required this.centro,
     this.zoomInicial = 15,
     this.marcadores = const [],
     this.ruta = const [],
+    this.puntosEncuadre = const [],
+    this.centroCirculoRadio,
+    this.radioCirculoMetros,
     this.alTocar,
     this.alCambiarZoom,
+    this.alCambiarZonaVisible,
+    this.movimientoInicialHabilitado = false,
+    this.permitirTocarSinAcceso = false,
     this.altura = 220,
     this.proveedorTeselas,
     this.alAmpliar,
     this.onMapReady,
+    this.versionEncuadre = 0,
   });
   @override
   State<MapaGeoapify> createState() => _MapaGeoapifyState();
@@ -48,6 +63,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
   StreamSubscription<AuthState>? _sesion;
   bool _lista = false;
   bool _moverMapa = false;
+  bool _movimientoProgramaticoEnCurso = false;
   double? _ultimoZoomNotificado;
   late final ClienteTeselasGeoapify _clienteTeselas;
 
@@ -59,6 +75,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
   @override
   void initState() {
     super.initState();
+    _moverMapa = widget.movimientoInicialHabilitado;
     _clienteTeselas = ClienteTeselasGeoapify();
     _proveedor =
         widget.proveedorTeselas ??
@@ -80,49 +97,116 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
   @override
   void didUpdateWidget(covariant MapaGeoapify oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final cambioCentro = oldWidget.centro != widget.centro;
+    if (oldWidget.movimientoInicialHabilitado !=
+        widget.movimientoInicialHabilitado) {
+      _moverMapa = widget.movimientoInicialHabilitado;
+    }
+    final cambioVersionEncuadre =
+        oldWidget.versionEncuadre != widget.versionEncuadre;
+    final cambioCentro =
+        oldWidget.centro != widget.centro || cambioVersionEncuadre;
     final cambioZoom = oldWidget.zoomInicial != widget.zoomInicial;
     final esZoomProgramatico =
         cambioZoom &&
         (_ultimoZoomNotificado == null ||
             (widget.zoomInicial - _ultimoZoomNotificado!).abs() >= 0.01);
     final cambioRuta = !listEquals(oldWidget.ruta, widget.ruta);
-    if (cambioCentro || esZoomProgramatico || cambioRuta) {
+    final cambioPuntosEncuadre = !listEquals(
+      oldWidget.puntosEncuadre,
+      widget.puntosEncuadre,
+    );
+    if (cambioCentro ||
+        esZoomProgramatico ||
+        cambioRuta ||
+        cambioPuntosEncuadre) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _encuadrar(
             ajustarZoomObjetivo: esZoomProgramatico,
             forzarEncuadreRuta: cambioRuta,
+            forzarEncuadrePuntos:
+                cambioPuntosEncuadre ||
+                (cambioVersionEncuadre && widget.puntosEncuadre.length >= 2),
           );
         }
       });
     }
   }
 
+  bool _tienenCoordenadasDistintas(List<LatLng> coordenadas) {
+    if (coordenadas.length < 2) return false;
+    final base = coordenadas.first;
+    for (var i = 1; i < coordenadas.length; i++) {
+      final punto = coordenadas[i];
+      if ((punto.latitude - base.latitude).abs() >= 1e-6 ||
+          (punto.longitude - base.longitude).abs() >= 1e-6) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _encuadrar({
     bool ajustarZoomObjetivo = true,
     bool forzarEncuadreRuta = true,
+    bool forzarEncuadrePuntos = true,
   }) {
     if (!_lista) {
       return;
     }
-    if (forzarEncuadreRuta && widget.ruta.length >= 2) {
-      _camara.fitCamera(
-        CameraFit.coordinates(
-          coordinates: widget.ruta,
-          padding: const EdgeInsets.all(36),
-          maxZoom: 16,
-        ),
-      );
-      _notificarCambioZoom(_camara.camera.zoom);
-    } else {
-      final zoomBase = ajustarZoomObjetivo
-          ? widget.zoomInicial
-          : _camara.camera.zoom;
-      final zoomDestino = zoomBase.clamp(10.0, 19.0).toDouble();
-      _camara.move(widget.centro, zoomDestino);
-      _notificarCambioZoom(zoomDestino);
+    _movimientoProgramaticoEnCurso = true;
+    try {
+      if (forzarEncuadreRuta && widget.ruta.length >= 2) {
+        _camara.fitCamera(
+          CameraFit.coordinates(
+            coordinates: widget.ruta,
+            padding: const EdgeInsets.all(36),
+            maxZoom: 16,
+          ),
+        );
+        _notificarCambioZoom(_camara.camera.zoom);
+      } else if (forzarEncuadrePuntos && widget.puntosEncuadre.length >= 2) {
+        if (_tienenCoordenadasDistintas(widget.puntosEncuadre)) {
+          _camara.fitCamera(
+            CameraFit.coordinates(
+              coordinates: widget.puntosEncuadre,
+              padding: const EdgeInsets.all(42),
+              maxZoom: 16,
+            ),
+          );
+          _notificarCambioZoom(_camara.camera.zoom);
+        } else {
+          _camara.move(widget.puntosEncuadre.first, 16.0);
+          _notificarCambioZoom(16.0);
+        }
+      } else {
+        final zoomBase = ajustarZoomObjetivo
+            ? widget.zoomInicial
+            : _camara.camera.zoom;
+        final zoomDestino = zoomBase.clamp(10.0, 19.0).toDouble();
+        _camara.move(widget.centro, zoomDestino);
+        _notificarCambioZoom(zoomDestino);
+      }
+      _notificarZonaVisible(porUsuario: false);
+    } finally {
+      _movimientoProgramaticoEnCurso = false;
     }
+  }
+
+  void _notificarZonaVisible({required bool porUsuario}) {
+    final callback = widget.alCambiarZonaVisible;
+    if (!_lista || callback == null) return;
+    final limites = _camara.camera.visibleBounds;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _lista) {
+          callback(_camara.camera.visibleBounds, porUsuario);
+        }
+      });
+      return;
+    }
+    callback(limites, porUsuario);
   }
 
   void _notificarCambioZoom(double nuevoZoom) {
@@ -189,11 +273,18 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     // La mano habilita deliberadamente el desplazamiento del mapa.
                     interactionOptions: InteractionOptions(
                       flags: _moverMapa
-                          ? InteractiveFlag.all
+                          ? (InteractiveFlag.all &
+                                ~InteractiveFlag.doubleTapZoom)
                           : InteractiveFlag.none,
                     ),
-                    onPositionChanged: (camera, _) {
+                    onPositionChanged: (camera, hasGesture) {
                       _notificarCambioZoom(camera.zoom);
+                      if (!_movimientoProgramaticoEnCurso) {
+                        widget.alCambiarZonaVisible?.call(
+                          camera.visibleBounds,
+                          hasGesture,
+                        );
+                      }
                     },
                     onMapReady: () {
                       _lista = true;
@@ -204,7 +295,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                         }
                       });
                     },
-                    onTap: _tieneAcceso && widget.alTocar != null
+                    onTap:
+                        widget.alTocar != null &&
+                            (_tieneAcceso || widget.permitirTocarSinAcceso)
                         ? (_, punto) => widget.alTocar!(punto)
                         : null,
                   ),
@@ -220,12 +313,31 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                         userAgentPackageName: 'com.example.boom',
                         reset: _reinicio.stream,
                       ),
+                    if (widget.centroCirculoRadio != null &&
+                        widget.radioCirculoMetros != null &&
+                        widget.radioCirculoMetros! > 0)
+                      CircleLayer(
+                        key: const Key('capaCirculoRadioMapa'),
+                        circles: [
+                          CircleMarker(
+                            point: widget.centroCirculoRadio!,
+                            radius: widget.radioCirculoMetros!,
+                            useRadiusInMeter: true,
+                            color: context.paleta.colorPrincipal.withValues(
+                              alpha: 0.10,
+                            ),
+                            borderColor: context.paleta.colorPrincipal
+                                .withValues(alpha: 0.55),
+                            borderStrokeWidth: 2.0,
+                          ),
+                        ],
+                      ),
                     if (widget.ruta.length >= 2)
                       PolylineLayer(
                         polylines: [
                           Polyline(
                             points: widget.ruta,
-                            color: TemaPsicobloom.colorPrincipal,
+                            color: context.paleta.colorPrincipal,
                             strokeWidth: 5,
                             borderColor: Colors.white,
                             borderStrokeWidth: 2,
@@ -264,6 +376,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                               .toDouble();
                           _camara.move(_camara.camera.center, destino);
                           _notificarCambioZoom(destino);
+                          _notificarZonaVisible(porUsuario: true);
                         }),
                         _boton(Icons.remove, 'Alejar mapa', () {
                           final destino = (_camara.camera.zoom - 1)
@@ -271,6 +384,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                               .toDouble();
                           _camara.move(_camara.camera.center, destino);
                           _notificarCambioZoom(destino);
+                          _notificarZonaVisible(porUsuario: true);
                         }),
                         _boton(
                           Icons.center_focus_strong,
@@ -299,6 +413,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                       builder: (_, mensaje, _) => mensaje == null
                           ? const SizedBox.shrink()
                           : Card(
+                              key: const Key('avisoErrorTeselasMapa'),
                               child: Padding(
                                 padding: const EdgeInsets.all(6),
                                 child: Column(
@@ -309,6 +424,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                       style: const TextStyle(fontSize: 11),
                                     ),
                                     TextButton(
+                                      key: const Key(
+                                        'botonReintentarTeselasMapa',
+                                      ),
                                       onPressed: () {
                                         _clienteTeselas.aviso.value = null;
                                         _reinicio.add(null);
@@ -326,7 +444,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     right: 8,
                     bottom: 8,
                     child: Material(
-                      color: TemaPsicobloom.colorSuperficie.withValues(
+                      color: context.paleta.colorSuperficie.withValues(
                         alpha: 0.96,
                       ),
                       elevation: 2,
@@ -343,16 +461,16 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.open_in_full_rounded,
                                 size: 15,
-                                color: TemaPsicobloom.colorPrincipal,
+                                color: context.paleta.colorPrincipal,
                               ),
                               SizedBox(width: 5),
                               Text(
@@ -360,7 +478,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                             ],
@@ -400,10 +518,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         texto,
-        style: const TextStyle(
-          fontSize: 10,
-          color: TemaPsicobloom.colorPrincipal,
-        ),
+        style: TextStyle(fontSize: 10, color: context.paleta.colorPrincipal),
       ),
     ),
   );

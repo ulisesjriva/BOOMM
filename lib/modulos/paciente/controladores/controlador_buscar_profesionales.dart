@@ -15,7 +15,20 @@ class ControladorBuscarProfesionales extends ChangeNotifier {
     required this._repositorio,
     this.servicioUbicacion = const ServicioUbicacionConsultorio(),
     this.servicioRutas = const ServicioRutasConsultorio(),
-  });
+  }) {
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones.addListener(
+      _alActualizarResumenesCalificaciones,
+    );
+  }
+
+  void _alActualizarResumenesCalificaciones() {
+    if (_cerrado) return;
+    final repositorio = _repositorio;
+    if (repositorio is RepositorioProfesionalesSupabase) {
+      repositorio.limpiarCache();
+    }
+    buscar();
+  }
 
   static const int _maximoConsultasRuta = 5;
 
@@ -50,6 +63,21 @@ class ControladorBuscarProfesionales extends ChangeNotifier {
   bool get estaCargando => _estaCargando;
   String? get mensajeError => _mensajeError;
   String? get mensajeCercania => _mensajeCercania;
+  String? get errorResumenCalificaciones {
+    final repositorio = _repositorio;
+    if (repositorio is RepositorioProfesionalesSupabase) {
+      return repositorio.ultimoErrorResumenCalificaciones;
+    }
+    return null;
+  }
+
+  Future<void> reintentarResumenCalificaciones() {
+    final repositorio = _repositorio;
+    if (repositorio is RepositorioProfesionalesSupabase) {
+      repositorio.limpiarCache();
+    }
+    return buscar();
+  }
 
   /// Retorna una etiqueta legible de cercania cuando hay un filtro de cercania
   /// activo y se cuenta con datos de distancia o tiempo de ruta para el profesional.
@@ -315,6 +343,8 @@ class ControladorBuscarProfesionales extends ChangeNotifier {
   void dispose() {
     _cerrado = true;
     _versionBusqueda++;
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarResumenesCalificaciones);
     super.dispose();
   }
 }

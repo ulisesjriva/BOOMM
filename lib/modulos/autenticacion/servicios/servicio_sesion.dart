@@ -6,6 +6,7 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 
 /// Estados posibles al resolver la sesion inicial o activa del usuario.
 enum EstadoResolucionSesion {
@@ -69,12 +70,14 @@ class ServicioSesion {
   /// No confunde un fallo de red con una cuenta inactiva.
   Future<ResultadoResolucionSesion> resolverSesionActual() async {
     if (!ConfiguracionSupabase.estaConfigurado) {
+      ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
       return const ResultadoResolucionSesion.sinSesion();
     }
 
     final cliente = Supabase.instance.client;
     final sesion = cliente.auth.currentSession;
     if (sesion == null) {
+      ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
       return const ResultadoResolucionSesion.sinSesion();
     }
 
@@ -144,6 +147,8 @@ class ServicioSesion {
         notificarPerfilPacienteActualizado(perfil);
       }
 
+      await ControladorTemaPsicobloom.instancia.cargarParaUsuario(perfil.id);
+
       return ResultadoResolucionSesion.autenticado(perfil);
     } on AuthException catch (error) {
       if (_esSesionExpiradaOInvalida(error)) {
@@ -190,8 +195,9 @@ class ServicioSesion {
     }
   }
 
-  /// Cierra la sesion del usuario y limpia el estado privado en memoria.
+  /// Cierra la sesion del usuario, restablece el tema Clasico y limpia estado privado.
   Future<void> cerrarSesion() async {
+    ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
     GestorFavoritos.instancia.limpiar();
     GestorResultadoOrientacion.instancia.limpiar();
     limpiarPerfilPacienteSincronizado();
@@ -202,21 +208,28 @@ class ServicioSesion {
     try {
       await ServicioNotificacionesPush.instancia
           .desvincularTokenAlCerrarSesion();
+    } catch (_) {}
+    try {
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {
       // Incluso si falla la red, intentamos limpiar la sesion local.
+    } finally {
+      ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
     }
   }
 
   static Future<void> cerrarSesionLocalSilencioso(
     SupabaseClient cliente,
   ) async {
+    ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
     GestorFavoritos.instancia.limpiar();
     GestorResultadoOrientacion.instancia.limpiar();
     limpiarPerfilPacienteSincronizado();
     try {
       await ServicioNotificacionesPush.instancia
           .desvincularTokenAlCerrarSesion();
+    } catch (_) {}
+    try {
       await cliente.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
   }

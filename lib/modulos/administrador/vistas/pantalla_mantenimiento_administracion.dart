@@ -25,7 +25,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         title: const Text('Estados válidos del sistema'),
         content: const SingleChildScrollView(
           child: Column(
@@ -81,7 +81,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         title: const Text('Registros de prueba'),
         content: const SingleChildScrollView(
           child: Text(
@@ -107,24 +107,24 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(title: const Text('Mantenimiento de información')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          Text(
             'Administra la información general de la aplicación.',
             style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 16),
           _TarjetaMantenimiento(
             key: const Key('mantenimiento_especialidades'),
             icono: Icons.menu_book_outlined,
-            colorIcono: TemaPsicobloom.colorPrincipal,
-            colorFondo: TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
+            colorIcono: context.paleta.colorPrincipal,
+            colorFondo: context.paleta.colorLavanda.withValues(alpha: 0.65),
             titulo: 'Gestión de especialidades',
             subtitulo: 'Crear, editar, activar o desactivar especialidades.',
             alPresionar: () {
@@ -136,8 +136,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
           _TarjetaMantenimiento(
             key: const Key('mantenimiento_estados'),
             icono: Icons.flag_outlined,
-            colorIcono: TemaPsicobloom.colorSecundario,
-            colorFondo: TemaPsicobloom.colorMenta.withValues(alpha: 0.75),
+            colorIcono: context.paleta.colorSecundario,
+            colorFondo: context.paleta.colorMenta.withValues(alpha: 0.75),
             titulo: 'Gestión de estados',
             subtitulo: 'Consultar las transiciones válidas de citas y cuentas.',
             alPresionar: () => _mostrarGestionEstados(context),
@@ -146,8 +146,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
           _TarjetaMantenimiento(
             key: const Key('mantenimiento_registrosPrueba'),
             icono: Icons.science_outlined,
-            colorIcono: TemaPsicobloom.colorAdvertencia,
-            colorFondo: TemaPsicobloom.colorFondoAdvertencia,
+            colorIcono: context.paleta.colorAdvertencia,
+            colorFondo: context.paleta.colorFondoAdvertencia,
             titulo: 'Registros de prueba',
             subtitulo: 'Requiere marca explícita en servidor antes de depurar.',
             alPresionar: () => _mostrarRegistrosDePrueba(context),
@@ -156,8 +156,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
           _TarjetaMantenimiento(
             key: const Key('mantenimiento_profDeshabilitados'),
             icono: Icons.medical_services_outlined,
-            colorIcono: TemaPsicobloom.colorError,
-            colorFondo: TemaPsicobloom.colorFondoError.withValues(alpha: 0.8),
+            colorIcono: context.paleta.colorError,
+            colorFondo: context.paleta.colorFondoError.withValues(alpha: 0.8),
             titulo: 'Profesionales deshabilitados',
             subtitulo: 'Revisar y reactivar cuentas deshabilitadas.',
             alPresionar: () {
@@ -169,8 +169,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
           _TarjetaMantenimiento(
             key: const Key('mantenimiento_correcciones'),
             icono: Icons.edit_note_rounded,
-            colorIcono: TemaPsicobloom.colorPrincipalOscuro,
-            colorFondo: TemaPsicobloom.colorLavanda.withValues(alpha: 0.5),
+            colorIcono: context.paleta.colorPrincipalOscuro,
+            colorFondo: context.paleta.colorLavanda.withValues(alpha: 0.5),
             titulo: 'Correcciones de información',
             subtitulo: 'Ajustar nombre, apellido o registro desde Usuarios.',
             alPresionar: () {
@@ -221,7 +221,7 @@ class _TarjetaMantenimiento extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+              color: context.paleta.colorBorde.withValues(alpha: 0.7),
             ),
           ),
           child: Row(
@@ -230,7 +230,7 @@ class _TarjetaMantenimiento extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icono, color: colorIcono, size: 22),
@@ -242,26 +242,26 @@ class _TarjetaMantenimiento extends StatelessWidget {
                   children: [
                     Text(
                       titulo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       subtitulo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ],
           ),

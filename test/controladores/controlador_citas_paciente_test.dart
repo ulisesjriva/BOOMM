@@ -1116,6 +1116,42 @@ void main() {
           expect(tester.takeException(), isNull);
         },
       );
+
+      testWidgets(
+        'Clasifica cita finalizada en Historial con etiqueta Atencion realizada y sin boton Cancelar cita',
+        (tester) async {
+          backend.filasCitas.addAll(<Map<String, dynamic>>[
+            crearFilaCita(
+              id: 'cita-finalizada-pac',
+              fecha: '2026-11-15',
+              horaInicio: '09:00',
+              horaFin: '10:00',
+              estado: 'finalizada',
+            ),
+          ]);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              home: PantallaMisCitasPaciente(
+                servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('tarjetaCitaPaciente_cita-finalizada-pac')),
+            findsOneWidget,
+          );
+          expect(find.text('Atención realizada'), findsOneWidget);
+          expect(find.text('Ver historial'), findsOneWidget);
+          expect(find.text('Cancelar cita'), findsNothing);
+        },
+      );
     },
   );
 }

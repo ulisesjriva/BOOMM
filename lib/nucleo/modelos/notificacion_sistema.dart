@@ -120,6 +120,8 @@ class DestinoNotificacionPush {
         return 'detalle_cita_paciente';
       case 'cita_rechazada':
         return 'mis_citas_paciente';
+      case 'cita_finalizada_calificar':
+        return 'calificar_atencion';
       case 'nuevo_profesional_pendiente':
         return 'admin_profesionales';
       case 'alerta_moderacion':

@@ -462,9 +462,13 @@ void main() {
         final lienzoMapa = find.byKey(const Key('mapaGeoapify'));
         expect(lienzoMapa, findsOneWidget);
 
+        await tester.ensureVisible(lienzoMapa);
+        await tester.pumpAndSettle();
         await tester.tap(lienzoMapa);
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(botonGuardar);
+        await tester.pumpAndSettle();
         await tester.tap(botonGuardar);
         await tester.pumpAndSettle();
 
@@ -1007,44 +1011,42 @@ void main() {
       },
     );
 
-    test(
-      'Captura web profesional conserva foto anterior y limpia vista previa si falla almacenamiento',
-      () async {
-        const fotoAnterior =
-            'https://res.cloudinary.com/demo/image/upload/v1/psicobloom/profesionales/prof-100_anterior.jpg';
-        final perfilConFoto = perfilBase.copiarCon(fotoUrl: fotoAnterior);
-        final servicioFallo = _ServicioPerfilProfesionalFalso(
-          perfilActual: perfilConFoto,
-        )..errorSubidaSimulado = 'No se pudo subir la fotografía en este momento.';
+    test('Captura web profesional conserva foto anterior y limpia vista previa si falla almacenamiento', () async {
+      const fotoAnterior =
+          'https://res.cloudinary.com/demo/image/upload/v1/psicobloom/profesionales/prof-100_anterior.jpg';
+      final perfilConFoto = perfilBase.copiarCon(fotoUrl: fotoAnterior);
+      final servicioFallo =
+          _ServicioPerfilProfesionalFalso(perfilActual: perfilConFoto)
+            ..errorSubidaSimulado =
+                'No se pudo subir la fotografía en este momento.';
 
-        final controlador = ControladorPerfilProfesional(
-          servicio: servicioFallo,
-          repositorioEspecialidades: _RepositorioEspecialidadesFalso(
-            catalogo: const [espClinica],
+      final controlador = ControladorPerfilProfesional(
+        servicio: servicioFallo,
+        repositorioEspecialidades: _RepositorioEspecialidadesFalso(
+          catalogo: const [espClinica],
+        ),
+        servicioUbicacion: _ServicioUbicacionFalso(
+          resultadoUbicacion: const ResultadoUbicacionDispositivo.obtenida(
+            latitud: -1.67,
+            longitud: -78.64,
           ),
-          servicioUbicacion: _ServicioUbicacionFalso(
-            resultadoUbicacion: const ResultadoUbicacionDispositivo.obtenida(
-              latitud: -1.67,
-              longitud: -78.64,
-            ),
-          ),
-          perfilInicial: perfilConFoto,
-        );
-        addTearDown(controlador.dispose);
+        ),
+        perfilInicial: perfilConFoto,
+      );
+      addTearDown(controlador.dispose);
 
-        final exito = await controlador.seleccionarYSubirFotografiaDesdeCaptura(
-          () async => Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]),
-        );
+      final exito = await controlador.seleccionarYSubirFotografiaDesdeCaptura(
+        () async => Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2]),
+      );
 
-        expect(exito, isFalse);
-        expect(controlador.bytesFotoTemporal, isNull);
-        expect(controlador.perfil?.fotoUrl, equals(fotoAnterior));
-        expect(
-          controlador.mensajeError,
-          equals('No se pudo subir la fotografía en este momento.'),
-        );
-      },
-    );
+      expect(exito, isFalse);
+      expect(controlador.bytesFotoTemporal, isNull);
+      expect(controlador.perfil?.fotoUrl, equals(fotoAnterior));
+      expect(
+        controlador.mensajeError,
+        equals('No se pudo subir la fotografía en este momento.'),
+      );
+    });
 
     test('Captura web profesional conserva foto anterior y limpia vista previa si falla almacenamiento', () async {
       const fotoAnterior =

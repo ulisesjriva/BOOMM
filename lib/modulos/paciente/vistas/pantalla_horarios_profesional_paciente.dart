@@ -15,6 +15,7 @@ import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'pantalla_mis_citas_paciente.dart';
@@ -148,7 +149,10 @@ class _PantallaHorariosProfesionalPacienteState
       NotificacionFlotanteBloom.mostrar(
         context,
         clave: const Key('avisoSolicitudCitaEnviadaPaciente'),
-        mensaje: 'Solicitud de cita enviada. Quedó pendiente de confirmación.',
+        mensaje: context.tr(
+          'Solicitud de cita enviada. Quedó pendiente de confirmación.',
+          'Appointment request sent. It is pending confirmation.',
+        ),
         tipo: TipoNotificacionFlotante.exito,
         icono: Icons.event_available_rounded,
       );
@@ -156,7 +160,10 @@ class _PantallaHorariosProfesionalPacienteState
       setState(() => _aceptaCondicionesAdelanto = false);
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje: 'Las condiciones de la consulta cambiaron. Revisa la información actualizada.',
+        mensaje: context.tr(
+          'Las condiciones de la consulta cambiaron. Revisa la información actualizada.',
+          'Consultation terms changed. Please review the updated information.',
+        ),
         tipo: TipoNotificacionFlotante.advertencia,
       );
       if (_debeConsultarInfoEconomica) {
@@ -196,8 +203,10 @@ class _PantallaHorariosProfesionalPacienteState
     final citaSolicitada = _controlador.ultimaCitaSolicitada;
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(title: const Text('Consultar horarios')),
+      backgroundColor: context.paleta.colorFondo,
+      appBar: AppBar(
+        title: Text(context.tr('Consultar horarios', 'View schedule')),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -248,36 +257,42 @@ class _PantallaHorariosProfesionalPacienteState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             nombre,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            '$especialidad • Modalidad: $modalidad',
-            style: const TextStyle(
+            context.tr(
+              '$especialidad • Modalidad: $modalidad',
+              '$especialidad • Format: ${TraduccionesPsicobloom.etiquetaModalidad(modalidad)}',
+            ),
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Selecciona un intervalo completo disponible en hora de Ecuador continental (America/Guayaquil, UTC-05:00) para revisar el resumen y enviar tu solicitud de cita.',
+          Text(
+            context.tr(
+              'Selecciona un intervalo completo disponible en hora de Ecuador continental (America/Guayaquil, UTC-05:00) para revisar el resumen y enviar tu solicitud de cita.',
+              'Select an available time slot in Ecuador time (America/Guayaquil, UTC-05:00) to review the summary and send your appointment request.',
+            ),
             style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.35,
             ),
           ),
@@ -291,26 +306,26 @@ class _PantallaHorariosProfesionalPacienteState
       key: const Key('bannerErrorSolicitudCita'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondoError,
+        color: context.paleta.colorFondoError,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+          color: context.paleta.colorError.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: TemaPsicobloom.colorError,
+            color: context.paleta.colorError,
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
+              style: TextStyle(
+                color: context.paleta.colorError,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1.3,
@@ -327,10 +342,10 @@ class _PantallaHorariosProfesionalPacienteState
       key: const Key('confirmacionSolicitudEnviada'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorSecundario.withValues(alpha: 0.5),
+          color: context.paleta.colorSecundario.withValues(alpha: 0.5),
           width: 1.4,
         ),
       ),
@@ -341,24 +356,27 @@ class _PantallaHorariosProfesionalPacienteState
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorMenta,
+                decoration: BoxDecoration(
+                  color: context.paleta.colorMenta,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.mark_email_read_outlined,
-                  color: TemaPsicobloom.colorSecundario,
+                  color: context.paleta.colorSecundario,
                   size: 22,
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Solicitud de cita enviada',
+                  context.tr(
+                    'Solicitud de cita enviada',
+                    'Appointment request sent',
+                  ),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -385,19 +403,19 @@ class _PantallaHorariosProfesionalPacienteState
           const SizedBox(height: 10),
           Text(
             _controlador.mensajeExitoSolicitud ?? 'Tu solicitud fue registrada en estado pendiente de confirmación por el profesional.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.35,
             ),
           ),
           const SizedBox(height: 10),
           Text(
             'Profesional: ${cita.nombreProfesional}\nFecha: ${cita.fechaLegible}\nHorario: ${cita.rangoHorarioTexto} (${cita.duracionMinutos} minutos)',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
               height: 1.4,
             ),
           ),
@@ -408,7 +426,7 @@ class _PantallaHorariosProfesionalPacienteState
               key: const Key('botonIrAMisCitasDesdeConfirmacion'),
               onPressed: _abrirMisCitas,
               icon: const Icon(Icons.calendar_month_outlined, size: 19),
-              label: const Text('Mis citas'),
+              label: Text(context.tr('Mis citas', 'My appointments')),
             ),
           ),
         ],
@@ -428,47 +446,62 @@ class _PantallaHorariosProfesionalPacienteState
       key: const Key('resumenSolicitudCita'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.55),
+          color: context.paleta.colorPrincipal.withValues(alpha: 0.55),
           width: 1.4,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.fact_check_outlined,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
                 size: 20,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Resumen de solicitud de cita',
+                context.tr(
+                  'Resumen de solicitud de cita',
+                  'Appointment request summary',
+                ),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          _construirFilaResumen('Profesional', nombreProfesional),
-          const SizedBox(height: 6),
-          _construirFilaResumen('Fecha', horario.fechaLegible),
+          _construirFilaResumen(
+            context.tr('Profesional', 'Professional'),
+            nombreProfesional,
+          ),
           const SizedBox(height: 6),
           _construirFilaResumen(
-            'Hora de inicio',
+            context.tr('Fecha', 'Date'),
+            horario.fechaLegible,
+          ),
+          const SizedBox(height: 6),
+          _construirFilaResumen(
+            context.tr('Hora de inicio', 'Start time'),
             horario.horaInicioNormalizada,
           ),
           const SizedBox(height: 6),
-          _construirFilaResumen('Hora de fin', horario.horaFinNormalizada),
+          _construirFilaResumen(
+            context.tr('Hora de fin', 'End time'),
+            horario.horaFinNormalizada,
+          ),
           const SizedBox(height: 6),
-          _construirFilaResumen('Duración', '${horario.duracionMinutos} min'),
+          _construirFilaResumen(
+            context.tr('Duración', 'Duration'),
+            '${horario.duracionMinutos} min',
+          ),
           if (_debeConsultarInfoEconomica) ...[
             const SizedBox(height: 12),
             TarjetaInfoEconomicaProfesional(
@@ -494,21 +527,24 @@ class _PantallaHorariosProfesionalPacienteState
                   Checkbox(
                     key: const Key('casillaAceptarCondicionesAdelanto'),
                     value: _aceptaCondicionesAdelanto,
-                    activeColor: TemaPsicobloom.colorPrincipal,
+                    activeColor: context.paleta.colorPrincipal,
                     onChanged: _controlador.estaEnviandoSolicitud
                         ? null
                         : (valor) => setState(
                             () => _aceptaCondicionesAdelanto = valor ?? false,
                           ),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(top: 10),
                       child: Text(
-                        'Acepto las condiciones de adelanto: límite hasta 24 horas antes de la cita para transferir y adjuntar comprobante privado, y revisión del profesional en hasta 12 horas.',
+                        context.tr(
+                          'Acepto las condiciones de adelanto: límite hasta 24 horas antes de la cita para transferir y adjuntar comprobante privado, y revisión del profesional en hasta 12 horas.',
+                          'I accept the deposit terms: transfer and upload the private receipt up to 24 hours before the appointment, with professional review within 12 hours.',
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                           height: 1.3,
                         ),
                       ),
@@ -522,15 +558,18 @@ class _PantallaHorariosProfesionalPacienteState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondo,
+              color: context.paleta.colorFondo,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
-            child: const Text(
-              'Al enviar la solicitud, la cita quedará en estado pendiente y el horario se reservará para revisión del profesional.',
+            child: Text(
+              context.tr(
+                'Al enviar la solicitud, la cita quedará en estado pendiente y el horario se reservará para revisión del profesional.',
+                'Once sent, the appointment will stay pending while the slot is reserved for the professional to review.',
+              ),
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.3,
               ),
             ),
@@ -557,8 +596,8 @@ class _PantallaHorariosProfesionalPacienteState
                   : const Icon(Icons.send_rounded, size: 18),
               label: Text(
                 _controlador.estaEnviandoSolicitud
-                    ? 'Enviando solicitud...'
-                    : 'Enviar solicitud',
+                    ? context.tr('Enviando solicitud...', 'Sending request...')
+                    : context.tr('Enviar solicitud', 'Send request'),
               ),
             ),
           ),
@@ -575,20 +614,20 @@ class _PantallaHorariosProfesionalPacienteState
           width: 118,
           child: Text(
             '$etiqueta:',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
         ),
         Expanded(
           child: Text(
             valor,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
         ),
@@ -598,11 +637,11 @@ class _PantallaHorariosProfesionalPacienteState
 
   Widget _construirSeccionListaHorarios() {
     if (_controlador.estaCargandoHorarios) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 38),
         child: Center(
           child: CircularProgressIndicator(
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
           ),
         ),
       );
@@ -613,25 +652,25 @@ class _PantallaHorariosProfesionalPacienteState
         key: const Key('estadoErrorHorariosPaciente'),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondoError,
+          color: context.paleta.colorFondoError,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+            color: context.paleta.colorError.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
               size: 28,
             ),
             const SizedBox(height: 10),
             Text(
               _controlador.mensajeErrorHorarios!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
+              style: TextStyle(
+                color: context.paleta.colorError,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -643,7 +682,7 @@ class _PantallaHorariosProfesionalPacienteState
                 _controlador.cargarHorariosDisponibles(_idProfesionalEfectivo),
               ),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reintentar'),
+              label: Text(context.tr('Reintentar', 'Retry')),
             ),
           ],
         ),
@@ -656,16 +695,16 @@ class _PantallaHorariosProfesionalPacienteState
         key: const Key('estadoSinHorariosDisponiblesPaciente'),
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
-        child: const Column(
+        child: Column(
           children: [
             Icon(
               Icons.event_busy_outlined,
               size: 36,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
             SizedBox(height: 10),
             Text(
@@ -674,7 +713,7 @@ class _PantallaHorariosProfesionalPacienteState
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             SizedBox(height: 6),
@@ -683,7 +722,7 @@ class _PantallaHorariosProfesionalPacienteState
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
@@ -723,28 +762,28 @@ class _PantallaHorariosProfesionalPacienteState
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorSuperficie,
+            color: context.paleta.colorSuperficie,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: TemaPsicobloom.colorBorde),
+            border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.calendar_month_rounded,
                     size: 18,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Calendario de disponibilidad',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                   ),
@@ -835,7 +874,7 @@ class _PantallaHorariosProfesionalPacienteState
                       indicadores: total > 0
                           ? <IndicadorDiaCalendario>[
                               IndicadorDiaCalendario(
-                                color: TemaPsicobloom.colorExito,
+                                color: context.paleta.colorExito,
                                 etiquetaSemantica: total == 1
                                     ? '1 horario disponible'
                                     : '$total horarios disponibles',
@@ -845,9 +884,9 @@ class _PantallaHorariosProfesionalPacienteState
                           : const <IndicadorDiaCalendario>[],
                     );
                   },
-                  itemsLeyenda: const <ItemLeyendaCalendario>[
+                  itemsLeyenda: <ItemLeyendaCalendario>[
                     ItemLeyendaCalendario(
-                      color: TemaPsicobloom.colorExito,
+                      color: context.paleta.colorExito,
                       etiqueta: 'Días con horarios disponibles',
                     ),
                   ],
@@ -864,10 +903,10 @@ class _PantallaHorariosProfesionalPacienteState
                 _fechaFiltroCalendario == null
                     ? 'Horarios disponibles (${horarios.length})'
                     : 'Horarios del ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
             ),
@@ -889,16 +928,16 @@ class _PantallaHorariosProfesionalPacienteState
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorSuperficie,
+              color: context.paleta.colorSuperficie,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
-            child: const Text(
+            child: Text(
               'No hay turnos disponibles en esta fecha. Toca otro día resaltado en verde o pulsa "Ver todas".',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           )
@@ -922,8 +961,8 @@ class _PantallaHorariosProfesionalPacienteState
   ) {
     return Material(
       color: seleccionado
-          ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.45)
-          : TemaPsicobloom.colorSuperficie,
+          ? context.paleta.colorLavanda.withValues(alpha: 0.45)
+          : context.paleta.colorSuperficie,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         key: Key('opcionHorarioDisponible_${horario.idDisponibilidad}'),
@@ -937,8 +976,8 @@ class _PantallaHorariosProfesionalPacienteState
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: seleccionado
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorBorde,
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorBorde,
               width: seleccionado ? 1.6 : 1.0,
             ),
           ),
@@ -949,8 +988,8 @@ class _PantallaHorariosProfesionalPacienteState
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
                 color: seleccionado
-                    ? TemaPsicobloom.colorPrincipal
-                    : TemaPsicobloom.colorTextoSecundario,
+                    ? context.paleta.colorPrincipal
+                    : context.paleta.colorTextoSecundario,
                 size: 22,
               ),
               const SizedBox(width: 12),
@@ -960,19 +999,19 @@ class _PantallaHorariosProfesionalPacienteState
                   children: [
                     Text(
                       horario.fechaLegible,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       '${horario.rangoHorarioTexto} • ${horario.duracionMinutos} minutos',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                   ],
@@ -984,15 +1023,15 @@ class _PantallaHorariosProfesionalPacienteState
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorMenta,
+                  color: context.paleta.colorMenta,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   seleccionado ? 'Seleccionado' : 'Disponible',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorSecundario,
+                    color: context.paleta.colorSecundario,
                   ),
                 ),
               ),

@@ -6,8 +6,13 @@ import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
+/// Modos de presentacion disponibles para la pantalla de gestion de reserva.
+enum ModoGestionReserva { completo, historial, cancelar }
+
+/// Boton reutilizable para abrir historial o cancelacion segun el modo indicado.
 class BotonGestionCancelacion extends StatelessWidget {
   const BotonGestionCancelacion({
     super.key,
@@ -18,6 +23,9 @@ class BotonGestionCancelacion extends StatelessWidget {
     this.iconoBoton,
     this.resumenCita,
     this.rellenoSuperior = 6.0,
+    this.modo = ModoGestionReserva.completo,
+    this.colorContenido,
+    this.claveBoton,
   });
 
   final String idCita;
@@ -27,45 +35,146 @@ class BotonGestionCancelacion extends StatelessWidget {
   final IconData? iconoBoton;
   final ResumenCitaParaHistorial? resumenCita;
   final double rellenoSuperior;
+  final ModoGestionReserva modo;
+  final Color? colorContenido;
+  final Key? claveBoton;
 
   @override
   Widget build(BuildContext context) {
+    final etiquetaFinal =
+        etiquetaBoton ??
+        context.tr('Cancelación e historial', 'Cancellation & history');
     return Padding(
       padding: EdgeInsets.only(top: rellenoSuperior),
-      child: TextButton.icon(
-        key: Key('gestionCancelacion_$idCita'),
-        style: TextButton.styleFrom(
-          foregroundColor: TemaPsicobloom.colorPrincipalOscuro,
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      child: Semantics(
+        button: true,
+        label: etiquetaFinal,
+        child: TextButton.icon(
+          key: claveBoton ?? Key('gestionCancelacion_$idCita'),
+          style: TextButton.styleFrom(
+            foregroundColor:
+                colorContenido ?? context.paleta.colorPrincipalOscuro,
+            minimumSize: const Size(44, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-        ),
-        icon: Icon(iconoBoton ?? Icons.history_rounded, size: 18),
-        label: Text(
-          etiquetaBoton ?? 'Cancelación e historial',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        onPressed: () async {
-          await Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => PantallaGestionCancelacionCita(
-                idCita: idCita,
-                resumenCita: resumenCita,
-                servicio: ServicioCancelacionesCitas(
-                  ejecutorRpc: servicioAdelantos.ejecutorRpc,
-                  lectorUsuarioActualId:
-                      servicioAdelantos.lectorUsuarioActualId,
+          icon: Icon(iconoBoton ?? Icons.history_rounded, size: 18),
+          label: Text(
+            etiquetaFinal,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          onPressed: () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => PantallaGestionCancelacionCita(
+                  idCita: idCita,
+                  resumenCita: resumenCita,
+                  modo: modo,
+                  servicio: ServicioCancelacionesCitas(
+                    ejecutorRpc: servicioAdelantos.ejecutorRpc,
+                    lectorUsuarioActualId:
+                        servicioAdelantos.lectorUsuarioActualId,
+                  ),
                 ),
               ),
+            );
+            if (modo != ModoGestionReserva.historial) {
+              alActualizar();
+            }
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Muestra de forma separada el acceso al historial y, cuando aplica, a la cancelacion.
+class AccionesHistorialYCancelacion extends StatelessWidget {
+  const AccionesHistorialYCancelacion({
+    super.key,
+    required this.idCita,
+    required this.servicioAdelantos,
+    required this.alActualizar,
+    required this.permiteCancelar,
+    this.resumenCita,
+    this.rellenoSuperior = 6.0,
+    this.claveVerHistorial,
+    this.claveCancelarCita,
+    this.etiquetaHistorial = 'Ver historial',
+    this.modoHistorial = ModoGestionReserva.historial,
+  });
+
+  final String idCita;
+  final ServicioAdelantosCitas servicioAdelantos;
+  final VoidCallback alActualizar;
+  final bool permiteCancelar;
+  final ResumenCitaParaHistorial? resumenCita;
+  final double rellenoSuperior;
+  final Key? claveVerHistorial;
+  final Key? claveCancelarCita;
+  final String etiquetaHistorial;
+  final ModoGestionReserva modoHistorial;
+
+  @override
+  Widget build(BuildContext context) {
+    final etiquetaHistorialLocalizada = etiquetaHistorial == 'Ver historial'
+        ? context.tr('Ver historial', 'View history')
+        : etiquetaHistorial;
+    return Padding(
+      padding: EdgeInsets.only(top: rellenoSuperior),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(
+            hint: context.tr(
+              'Abre el historial de la reserva sin modificarla',
+              'Opens the booking history without modifying it',
             ),
-          );
-          alActualizar();
-        },
+            child: BotonGestionCancelacion(
+              claveBoton:
+                  claveVerHistorial ?? Key('botonVerHistorialCita_$idCita'),
+              idCita: idCita,
+              servicioAdelantos: servicioAdelantos,
+              alActualizar: alActualizar,
+              etiquetaBoton: etiquetaHistorialLocalizada,
+              iconoBoton: Icons.history_rounded,
+              modo: modoHistorial,
+              colorContenido: context.paleta.colorPrincipalOscuro,
+              rellenoSuperior: 0,
+              resumenCita: resumenCita,
+            ),
+          ),
+          if (permiteCancelar)
+            Semantics(
+              hint: context.tr(
+                'Abre el formulario para cancelar esta cita',
+                'Opens the form to cancel this appointment',
+              ),
+              child: BotonGestionCancelacion(
+                claveBoton:
+                    claveCancelarCita ?? Key('botonCancelarCita_$idCita'),
+                idCita: idCita,
+                servicioAdelantos: servicioAdelantos,
+                alActualizar: alActualizar,
+                etiquetaBoton: context.tr(
+                  'Cancelar cita',
+                  'Cancel appointment',
+                ),
+                iconoBoton: Icons.event_busy_outlined,
+                modo: ModoGestionReserva.cancelar,
+                colorContenido: context.paleta.colorError,
+                rellenoSuperior: 0,
+                resumenCita: resumenCita,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -77,11 +186,13 @@ class PantallaGestionCancelacionCita extends StatefulWidget {
     required this.idCita,
     this.servicio = const ServicioCancelacionesCitas(),
     this.resumenCita,
+    this.modo = ModoGestionReserva.completo,
   });
 
   final String idCita;
   final ServicioCancelacionesCitas servicio;
   final ResumenCitaParaHistorial? resumenCita;
+  final ModoGestionReserva modo;
 
   @override
   State<PantallaGestionCancelacionCita> createState() =>
@@ -245,7 +356,7 @@ class _PantallaGestionCancelacionCitaState
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (contexto) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Confirmar cancelación'),
         content: SingleChildScrollView(
@@ -264,7 +375,7 @@ class _PantallaGestionCancelacionCitaState
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorError,
+              backgroundColor: context.paleta.colorError,
               minimumSize: const Size(132, 42),
             ),
             onPressed: () => Navigator.pop(contexto, true),
@@ -294,7 +405,7 @@ class _PantallaGestionCancelacionCitaState
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (contexto) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Registrar verificación bancaria'),
         content: Text(
@@ -335,7 +446,7 @@ class _PantallaGestionCancelacionCitaState
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (contexto) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Registrar devolución manual'),
         content: Text(
@@ -398,7 +509,7 @@ class _PantallaGestionCancelacionCitaState
         labelText: etiqueta,
         hintText: sugerencia,
         filled: true,
-        fillColor: TemaPsicobloom.colorFondo,
+        fillColor: context.paleta.colorFondo,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
@@ -407,12 +518,20 @@ class _PantallaGestionCancelacionCitaState
   @override
   Widget build(BuildContext context) {
     final g = _gestion;
-    final tituloPantalla = (g != null && !g.puedeCancelar && !g.estaCancelada)
-        ? 'Historial de la reserva'
-        : 'Cancelación y devolución';
+    final String tituloPantalla;
+    switch (widget.modo) {
+      case ModoGestionReserva.historial:
+        tituloPantalla = 'Historial de la reserva';
+      case ModoGestionReserva.cancelar:
+        tituloPantalla = 'Cancelar cita';
+      case ModoGestionReserva.completo:
+        tituloPantalla = (g != null && !g.puedeCancelar && !g.estaCancelada)
+            ? 'Historial de la reserva'
+            : 'Cancelación y devolución';
+    }
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(title: Text(tituloPantalla)),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
@@ -425,22 +544,22 @@ class _PantallaGestionCancelacionCitaState
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               children: [
                 if (_ocupada && g == null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 48),
                     child: Center(
                       child: CircularProgressIndicator(
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   )
                 else ...[
                   if (_ocupada)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 12),
                       child: ClipRRect(
                         borderRadius: BorderRadius.all(Radius.circular(8)),
                         child: LinearProgressIndicator(
-                          color: TemaPsicobloom.colorPrincipal,
+                          color: context.paleta.colorPrincipal,
                         ),
                       ),
                     ),
@@ -452,27 +571,7 @@ class _PantallaGestionCancelacionCitaState
                     _construirBannerMensaje(_aviso!, esError: false),
                     const SizedBox(height: 12),
                   ],
-                  if (g != null) ...[
-                    _construirTarjetaResumenEconomicoYCita(g),
-                    if (g.puedeCancelar) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaFormularioCancelacion(g),
-                    ],
-                    if (g.puedeRevisarPago) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaRevisionBancaria(),
-                    ],
-                    if (g.puedeRegistrarDevolucion) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaRegistroDevolucion(),
-                    ],
-                    const SizedBox(height: 14),
-                    _construirTarjetaHistorialCronologico(g),
-                    if (g.rutaComprobante != null) ...[
-                      const SizedBox(height: 14),
-                      _construirTarjetaComprobanteDevolucion(),
-                    ],
-                  ],
+                  if (g != null) ..._construirContenidoSegunModo(g),
                 ],
                 const SizedBox(height: 24),
               ],
@@ -483,13 +582,140 @@ class _PantallaGestionCancelacionCitaState
     );
   }
 
+  List<Widget> _construirContenidoSegunModo(GestionCancelacionCita g) {
+    switch (widget.modo) {
+      case ModoGestionReserva.historial:
+        return [
+          _construirTarjetaResumenEconomicoYCita(g),
+          const SizedBox(height: 14),
+          _construirTarjetaHistorialCronologico(g),
+          if (g.rutaComprobante != null) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaComprobanteDevolucion(),
+          ],
+        ];
+      case ModoGestionReserva.cancelar:
+        return [
+          _construirTarjetaResumenEconomicoYCita(g),
+          const SizedBox(height: 14),
+          if (g.puedeCancelar)
+            _construirTarjetaFormularioCancelacion(g)
+          else
+            _construirTarjetaCancelacionNoDisponible(g),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('botonVerHistorialDesdeCancelar'),
+              style: TextButton.styleFrom(
+                foregroundColor: context.paleta.colorPrincipalOscuro,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              ),
+              onPressed: _ocupada ? null : _abrirSoloHistorial,
+              icon: const Icon(Icons.history_rounded, size: 18),
+              label: const Text(
+                'Ver historial de la reserva',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ];
+      case ModoGestionReserva.completo:
+        return [
+          _construirTarjetaResumenEconomicoYCita(g),
+          if (g.puedeCancelar) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaFormularioCancelacion(g),
+          ],
+          if (g.puedeRevisarPago) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaRevisionBancaria(),
+          ],
+          if (g.puedeRegistrarDevolucion) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaRegistroDevolucion(),
+          ],
+          const SizedBox(height: 14),
+          _construirTarjetaHistorialCronologico(g),
+          if (g.rutaComprobante != null) ...[
+            const SizedBox(height: 14),
+            _construirTarjetaComprobanteDevolucion(),
+          ],
+        ];
+    }
+  }
+
+  Future<void> _abrirSoloHistorial() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaGestionCancelacionCita(
+          idCita: widget.idCita,
+          resumenCita: widget.resumenCita,
+          servicio: widget.servicio,
+          modo: ModoGestionReserva.historial,
+        ),
+      ),
+    );
+  }
+
+  Widget _construirTarjetaCancelacionNoDisponible(GestionCancelacionCita g) {
+    final yaCancelada = g.estaCancelada;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.paleta.colorBorde),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            yaCancelada ? Icons.check_circle_outline : Icons.info_outline,
+            color: yaCancelada
+                ? context.paleta.colorExito
+                : context.paleta.colorInformacion,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  yaCancelada ? 'Cita cancelada' : 'Cancelación no disponible',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.paleta.colorTexto,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  yaCancelada
+                      ? 'Esta reserva ya se encuentra cancelada. Puedes revisar los movimientos registrados en su historial.'
+                      : 'Esta reserva ya no admite cancelación desde aquí. Puedes consultar su historial completo.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.paleta.colorTextoSecundario,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _construirBannerMensaje(String texto, {required bool esError}) {
     final colorBase = esError
-        ? TemaPsicobloom.colorError
-        : TemaPsicobloom.colorAdvertencia;
+        ? context.paleta.colorError
+        : context.paleta.colorAdvertencia;
     final colorFondo = esError
-        ? TemaPsicobloom.colorFondoError
-        : TemaPsicobloom.colorFondoAdvertencia;
+        ? context.paleta.colorFondoError
+        : context.paleta.colorFondoAdvertencia;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -550,26 +776,26 @@ class _PantallaGestionCancelacionCitaState
     final contexto = widget.resumenCita;
     final esCancelada = g.estaCancelada || g.estadoCita == 'cancelada';
     final Color colorFondoChip = esCancelada
-        ? TemaPsicobloom.colorFondoError
+        ? context.paleta.colorFondoError
         : (g.puedeCancelar
-              ? TemaPsicobloom.colorLavanda
-              : const Color(0xFFF1EEF7));
+              ? context.paleta.colorLavanda
+              : context.paleta.colorSuperficieElevada);
     final Color colorTextoChip = esCancelada
-        ? TemaPsicobloom.colorError
+        ? context.paleta.colorError
         : (g.puedeCancelar
-              ? TemaPsicobloom.colorPrincipalOscuro
-              : TemaPsicobloom.colorTextoSecundario);
+              ? context.paleta.colorPrincipalOscuro
+              : context.paleta.colorTextoSecundario);
 
     return Container(
       key: const Key('tarjetaResumenGestionCancelacion'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+            color: context.paleta.colorTexto.withValues(alpha: 0.03),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -580,19 +806,19 @@ class _PantallaGestionCancelacionCitaState
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.receipt_long_outlined,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Resumen de la reserva',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -623,10 +849,10 @@ class _PantallaGestionCancelacionCitaState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                  color: context.paleta.colorBorde.withValues(alpha: 0.7),
                 ),
               ),
               child: Column(
@@ -637,10 +863,10 @@ class _PantallaGestionCancelacionCitaState
                       contexto.rolPersona != null
                           ? '${contexto.rolPersona}: ${contexto.nombrePersona}'
                           : contexto.nombrePersona!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                   if (contexto.fechaLegible != null) ...[
@@ -649,10 +875,10 @@ class _PantallaGestionCancelacionCitaState
                       contexto.rangoHorario != null
                           ? '${contexto.fechaLegible} · ${contexto.rangoHorario}'
                           : contexto.fechaLegible!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                   ],
@@ -660,9 +886,9 @@ class _PantallaGestionCancelacionCitaState
                     const SizedBox(height: 2),
                     Text(
                       'Modalidad: ${contexto.modalidad}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
@@ -674,10 +900,10 @@ class _PantallaGestionCancelacionCitaState
           Container(
             padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.42),
+              color: context.paleta.colorLavanda.withValues(alpha: 0.42),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+                color: context.paleta.colorPrincipal.withValues(alpha: 0.25),
               ),
             ),
             child: Column(
@@ -685,28 +911,28 @@ class _PantallaGestionCancelacionCitaState
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.payments_outlined,
                       size: 18,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
+                      color: context.paleta.colorPrincipalOscuro,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Adelanto: ${g.textoMonto}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
+                          color: context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                     ),
                     Text(
                       g.etiquetaEstadoPagoLegible,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   ],
@@ -714,9 +940,9 @@ class _PantallaGestionCancelacionCitaState
                 const SizedBox(height: 6),
                 Text(
                   g.textoConsecuencia,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                     height: 1.35,
                   ),
                 ),
@@ -728,16 +954,16 @@ class _PantallaGestionCancelacionCitaState
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorSuperficie,
+                      color: context.paleta.colorSuperficie,
                       borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                      border: Border.all(color: context.paleta.colorBorde),
                     ),
                     child: Text(
                       g.etiquetaDevolucion,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                   ),
@@ -758,7 +984,7 @@ class _PantallaGestionCancelacionCitaState
     hitos.add(
       _HitoHistorialReserva(
         icono: Icons.event_note_rounded,
-        color: TemaPsicobloom.colorPrincipal,
+        color: context.paleta.colorPrincipal,
         titulo: 'Solicitud registrada',
         detalle: contexto?.fechaSolicitudEcuador != null
             ? 'Creada el ${contexto!.fechaSolicitudEcuador}.'
@@ -772,8 +998,8 @@ class _PantallaGestionCancelacionCitaState
             ? Icons.check_circle_outline_rounded
             : Icons.account_balance_wallet_outlined,
         color: g.estadoPago == 'recibido'
-            ? TemaPsicobloom.colorExito
-            : TemaPsicobloom.colorPrincipalOscuro,
+            ? context.paleta.colorExito
+            : context.paleta.colorPrincipalOscuro,
         titulo: g.montoCentavos == 0
             ? 'Reserva sin adelanto económico'
             : 'Estado del adelanto (${g.textoMonto})',
@@ -795,7 +1021,7 @@ class _PantallaGestionCancelacionCitaState
       hitos.add(
         _HitoHistorialReserva(
           icono: Icons.cancel_outlined,
-          color: TemaPsicobloom.colorError,
+          color: context.paleta.colorError,
           titulo: autor,
           detalle: partesDetalle.isNotEmpty
               ? partesDetalle.join('\n')
@@ -804,27 +1030,27 @@ class _PantallaGestionCancelacionCitaState
       );
     } else if (g.puedeCancelar) {
       hitos.add(
-        const _HitoHistorialReserva(
+        _HitoHistorialReserva(
           icono: Icons.schedule_rounded,
-          color: TemaPsicobloom.colorSecundario,
+          color: context.paleta.colorSecundario,
           titulo: 'Reserva activa',
           detalle: 'Aún puedes cancelar esta cita antes de su hora de inicio si necesitas liberar el turno.',
         ),
       );
     } else if (g.estadoCita.trim().toLowerCase() == 'rechazada') {
       hitos.add(
-        const _HitoHistorialReserva(
+        _HitoHistorialReserva(
           icono: Icons.highlight_off_rounded,
-          color: TemaPsicobloom.colorError,
+          color: context.paleta.colorError,
           titulo: 'Solicitud rechazada',
           detalle: 'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
         ),
       );
     } else if (g.estadoCita.trim().toLowerCase() == 'rechazada') {
       hitos.add(
-        const _HitoHistorialReserva(
+        _HitoHistorialReserva(
           icono: Icons.highlight_off_rounded,
-          color: TemaPsicobloom.colorError,
+          color: context.paleta.colorError,
           titulo: 'Solicitud rechazada',
           detalle: 'El profesional rechazó la solicitud. El registro se conserva en tu historial.',
         ),
@@ -835,7 +1061,7 @@ class _PantallaGestionCancelacionCitaState
       hitos.add(
         _HitoHistorialReserva(
           icono: Icons.inventory_2_outlined,
-          color: TemaPsicobloom.colorTextoSecundario,
+          color: context.paleta.colorTextoSecundario,
           titulo: esPendienteVencida
               ? 'Solicitud expirada sin confirmación'
               : 'Etapa de cancelación cerrada',
@@ -858,8 +1084,8 @@ class _PantallaGestionCancelacionCitaState
               ? Icons.verified_outlined
               : Icons.rule_outlined,
           color: g.estadoPago == 'recibido'
-              ? TemaPsicobloom.colorExito
-              : TemaPsicobloom.colorAdvertencia,
+              ? context.paleta.colorExito
+              : context.paleta.colorAdvertencia,
           titulo: g.estadoPago == 'recibido'
               ? 'Ingreso bancario verificado'
               : 'Revisión bancaria registrada',
@@ -884,8 +1110,8 @@ class _PantallaGestionCancelacionCitaState
               ? Icons.task_alt_rounded
               : Icons.hourglass_top_rounded,
           color: g.estadoDevolucion == 'registrada'
-              ? TemaPsicobloom.colorSecundario
-              : TemaPsicobloom.colorAdvertencia,
+              ? context.paleta.colorSecundario
+              : context.paleta.colorAdvertencia,
           titulo: g.etiquetaDevolucion,
           detalle: partesDev.join('\n'),
         ),
@@ -896,19 +1122,19 @@ class _PantallaGestionCancelacionCitaState
       key: const Key('seccionHistorialGestionCita'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.timeline_rounded,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Text(
@@ -916,7 +1142,7 @@ class _PantallaGestionCancelacionCitaState
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
             ],
@@ -947,7 +1173,7 @@ class _PantallaGestionCancelacionCitaState
                             child: Container(
                               width: 2,
                               margin: const EdgeInsets.symmetric(vertical: 3),
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                             ),
                           ),
                       ],
@@ -962,18 +1188,18 @@ class _PantallaGestionCancelacionCitaState
                         children: [
                           Text(
                             hito.titulo,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             hito.detalle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                               height: 1.35,
                             ),
                           ),
@@ -994,27 +1220,27 @@ class _PantallaGestionCancelacionCitaState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Cancelar esta cita',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Indica brevemente el motivo para dejar constancia en el historial y liberar el horario.',
             style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.3,
             ),
           ),
@@ -1030,11 +1256,11 @@ class _PantallaGestionCancelacionCitaState
               g.estadoPago == 'no_reportado') ...[
             const SizedBox(height: 6),
             Material(
-              color: TemaPsicobloom.colorSuperficie,
+              color: context.paleta.colorSuperficie,
               child: CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _pagoReportado,
-                activeColor: TemaPsicobloom.colorPrincipal,
+                activeColor: context.paleta.colorPrincipal,
                 onChanged: _ocupada
                     ? null
                     : (valor) =>
@@ -1055,7 +1281,7 @@ class _PantallaGestionCancelacionCitaState
           ElevatedButton.icon(
             onPressed: _ocupada ? null : _cancelar,
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorError,
+              backgroundColor: context.paleta.colorError,
               minimumSize: const Size(double.infinity, 46),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -1073,27 +1299,27 @@ class _PantallaGestionCancelacionCitaState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Verificación de ingreso bancario',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Comprueba el movimiento real en tu cuenta bancaria antes de registrar el resultado.',
             style: TextStyle(
               fontSize: 13,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.35,
             ),
           ),
@@ -1106,8 +1332,8 @@ class _PantallaGestionCancelacionCitaState
                 child: OutlinedButton(
                   onPressed: _ocupada ? null : () => _revisar(false),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorError,
-                    side: const BorderSide(color: TemaPsicobloom.colorError),
+                    foregroundColor: context.paleta.colorError,
+                    side: BorderSide(color: context.paleta.colorError),
                     minimumSize: const Size(0, 44),
                   ),
                   child: const Text('Ingreso no recibido'),
@@ -1118,7 +1344,7 @@ class _PantallaGestionCancelacionCitaState
                 child: ElevatedButton(
                   onPressed: _ocupada ? null : () => _revisar(true),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: TemaPsicobloom.colorSecundario,
+                    backgroundColor: context.paleta.colorSecundario,
                     minimumSize: const Size(0, 44),
                   ),
                   child: const Text('Ingreso recibido'),
@@ -1135,27 +1361,27 @@ class _PantallaGestionCancelacionCitaState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Registrar devolución al paciente',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Realiza la transferencia desde tu banca y luego adjunta aquí el comprobante privado. Si falla el envío, reintenta sin volver a transferir.',
             style: TextStyle(
               fontSize: 13,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.35,
             ),
           ),
@@ -1188,19 +1414,19 @@ class _PantallaGestionCancelacionCitaState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Comprobante privado de devolución',
             style: TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 10),
@@ -1210,24 +1436,24 @@ class _PantallaGestionCancelacionCitaState
               child: Image.network(
                 _url!,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stack) => const Padding(
+                errorBuilder: (context, error, stack) => Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Text(
                     'No se pudo mostrar la imagen. Estira la pantalla hacia abajo para renovar el acceso.',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                 ),
               ),
             ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Declaración registrada por el profesional (no constituye confirmación bancaria automática).',
             style: TextStyle(
               fontSize: 12,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.3,
             ),
           ),

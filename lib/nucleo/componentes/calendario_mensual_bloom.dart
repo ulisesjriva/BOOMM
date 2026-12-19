@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Punto o indicador semantico asociado a una fecha dentro del calendario mensual.
@@ -120,20 +121,16 @@ class CalendarioMensualBloom extends StatelessWidget {
         (corta: 'Dom', completa: 'Domingo'),
       ];
 
-  static const Map<int, String> _nombresMesesCapitalizados = <int, String>{
-    1: 'Enero',
-    2: 'Febrero',
-    3: 'Marzo',
-    4: 'Abril',
-    5: 'Mayo',
-    6: 'Junio',
-    7: 'Julio',
-    8: 'Agosto',
-    9: 'Septiembre',
-    10: 'Octubre',
-    11: 'Noviembre',
-    12: 'Diciembre',
-  };
+  static const List<({String corta, String completa})> _encabezadosSemanaEn =
+      <({String corta, String completa})>[
+        (corta: 'Mon', completa: 'Monday'),
+        (corta: 'Tue', completa: 'Tuesday'),
+        (corta: 'Wed', completa: 'Wednesday'),
+        (corta: 'Thu', completa: 'Thursday'),
+        (corta: 'Fri', completa: 'Friday'),
+        (corta: 'Sat', completa: 'Saturday'),
+        (corta: 'Sun', completa: 'Sunday'),
+      ];
 
   /// Normaliza una fecha al primer dia de su mes (`AAAA-MM-01`).
   static DateTime obtenerPrimerDiaDelMes(DateTime fecha) {
@@ -150,9 +147,9 @@ class CalendarioMensualBloom extends StatelessWidget {
     return DateTime(mesBase.year, mesBase.month + desplazamientoMeses, 1);
   }
 
-  /// Formatea el encabezado mensual: ej. "Noviembre 2026".
+  /// Formatea el encabezado mensual: ej. "Noviembre 2026" / "November 2026".
   static String formatearTituloMesAnio(DateTime fecha) {
-    final nombreMes = _nombresMesesCapitalizados[fecha.month] ?? '';
+    final nombreMes = TraduccionesPsicobloom.nombreMesLargo(fecha.month);
     return '$nombreMes ${fecha.year}';
   }
 
@@ -235,14 +232,16 @@ class CalendarioMensualBloom extends StatelessWidget {
           key: claveContenedor,
           padding: EdgeInsets.all(compacto ? 10 : 12),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorSuperficie,
+            color: TemaPsicobloom.paleta(context).colorSuperficie,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: TemaPsicobloom.colorBorde.withValues(alpha: 0.9),
+              color: TemaPsicobloom.paleta(context).colorBorde
+                  .withValues(alpha: 0.9),
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.04),
+                color: TemaPsicobloom.paleta(context).colorPrincipal
+                    .withValues(alpha: 0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -252,11 +251,12 @@ class CalendarioMensualBloom extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _construirBarraSuperiorMes(
+                context,
                 primerDiaVisible: primerDiaVisible,
                 estaEnMesYDiaHoy: estaEnMesYDiaHoy,
               ),
               SizedBox(height: compacto ? 8 : 10),
-              _construirFilaEncabezadosDias(),
+              _construirFilaEncabezadosDias(context),
               SizedBox(height: compacto ? 4 : 6),
               ...List<Widget>.generate(semanas.length, (indiceSemana) {
                 final semana = semanas[indiceSemana];
@@ -275,6 +275,7 @@ class CalendarioMensualBloom extends StatelessWidget {
                             right: indiceDia < 6 ? 4 : 0,
                           ),
                           child: _construirCeldaDia(
+                            context,
                             fechaCelda: fechaCelda,
                             perteneceAlMes: _esMismoMes(
                               fechaCelda,
@@ -296,7 +297,7 @@ class CalendarioMensualBloom extends StatelessWidget {
               }),
               if (itemsLeyenda.isNotEmpty) ...<Widget>[
                 SizedBox(height: compacto ? 8 : 10),
-                _construirLeyenda(),
+                _construirLeyenda(context),
               ],
             ],
           ),
@@ -305,7 +306,8 @@ class CalendarioMensualBloom extends StatelessWidget {
     );
   }
 
-  Widget _construirBarraSuperiorMes({
+  Widget _construirBarraSuperiorMes(
+    BuildContext context, {
     required DateTime primerDiaVisible,
     required bool estaEnMesYDiaHoy,
   }) {
@@ -315,17 +317,17 @@ class CalendarioMensualBloom extends StatelessWidget {
       key: claveBarraNavegacion,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: context.paleta.colorBorde.withValues(alpha: 0.8),
         ),
       ),
       child: Row(
         children: <Widget>[
           IconButton(
             key: claveBotonMesAnterior,
-            tooltip: 'Mes anterior',
+            tooltip: context.tr('Mes anterior', 'Previous month'),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -338,8 +340,8 @@ class CalendarioMensualBloom extends StatelessWidget {
               Icons.chevron_left_rounded,
               size: 22,
               color: puedeRetrocederMes
-                  ? TemaPsicobloom.colorPrincipalOscuro
-                  : TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.4),
+                  ? context.paleta.colorPrincipalOscuro
+                  : context.paleta.colorTextoSecundario.withValues(alpha: 0.4),
             ),
           ),
           Expanded(
@@ -350,20 +352,20 @@ class CalendarioMensualBloom extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.calendar_month_rounded,
                       size: 16,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       tituloMes,
                       key: claveTextoMes,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -374,7 +376,7 @@ class CalendarioMensualBloom extends StatelessWidget {
           ),
           IconButton(
             key: claveBotonMesSiguiente,
-            tooltip: 'Mes siguiente',
+            tooltip: context.tr('Mes siguiente', 'Next month'),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -387,8 +389,8 @@ class CalendarioMensualBloom extends StatelessWidget {
               Icons.chevron_right_rounded,
               size: 22,
               color: puedeAvanzarMes
-                  ? TemaPsicobloom.colorPrincipalOscuro
-                  : TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.4),
+                  ? context.paleta.colorPrincipalOscuro
+                  : context.paleta.colorTextoSecundario.withValues(alpha: 0.4),
             ),
           ),
           if (alIrAHoy != null) ...<Widget>[
@@ -396,12 +398,12 @@ class CalendarioMensualBloom extends StatelessWidget {
               width: 1,
               height: 20,
               margin: const EdgeInsets.symmetric(horizontal: 4),
-              color: TemaPsicobloom.colorBorde,
+              color: context.paleta.colorBorde,
             ),
             Material(
               color: estaEnMesYDiaHoy
-                  ? TemaPsicobloom.colorSuperficie.withValues(alpha: 0.65)
-                  : TemaPsicobloom.colorFondoExito,
+                  ? context.paleta.colorSuperficie.withValues(alpha: 0.65)
+                  : context.paleta.colorFondoExito,
               borderRadius: BorderRadius.circular(10),
               child: InkWell(
                 key: claveBotonHoy,
@@ -413,15 +415,15 @@ class CalendarioMensualBloom extends StatelessWidget {
                     vertical: 7,
                   ),
                   child: Text(
-                    'Hoy',
+                    context.tr('Hoy', 'Today'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: estaEnMesYDiaHoy
-                          ? TemaPsicobloom.colorTextoSecundario.withValues(
+                          ? context.paleta.colorTextoSecundario.withValues(
                               alpha: 0.55,
                             )
-                          : TemaPsicobloom.colorExito,
+                          : context.paleta.colorExito,
                     ),
                   ),
                 ),
@@ -433,10 +435,13 @@ class CalendarioMensualBloom extends StatelessWidget {
     );
   }
 
-  Widget _construirFilaEncabezadosDias() {
+  Widget _construirFilaEncabezadosDias(BuildContext context) {
+    final encabezados = context.esIngles
+        ? _encabezadosSemanaEn
+        : _encabezadosSemana;
     return Row(
-      children: List<Widget>.generate(_encabezadosSemana.length, (indice) {
-        final item = _encabezadosSemana[indice];
+      children: List<Widget>.generate(encabezados.length, (indice) {
+        final item = encabezados[indice];
         final esFinDeSemana = indice >= 5;
         return Expanded(
           child: Semantics(
@@ -453,10 +458,10 @@ class CalendarioMensualBloom extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: esFinDeSemana
-                          ? TemaPsicobloom.colorPrincipalOscuro.withValues(
+                          ? context.paleta.colorPrincipalOscuro.withValues(
                               alpha: 0.85,
                             )
-                          : TemaPsicobloom.colorTextoSecundario,
+                          : context.paleta.colorTextoSecundario,
                     ),
                   ),
                 ),
@@ -468,7 +473,8 @@ class CalendarioMensualBloom extends StatelessWidget {
     );
   }
 
-  Widget _construirCeldaDia({
+  Widget _construirCeldaDia(
+    BuildContext context, {
     required DateTime fechaCelda,
     required bool perteneceAlMes,
     required bool esHoy,
@@ -499,46 +505,46 @@ class CalendarioMensualBloom extends StatelessWidget {
     final double grosorBorde;
 
     if (esSeleccionado) {
-      colorFondo = TemaPsicobloom.colorPrincipal;
-      colorBorde = TemaPsicobloom.colorPrincipalOscuro;
+      colorFondo = context.paleta.colorPrincipal;
+      colorBorde = context.paleta.colorPrincipalOscuro;
       grosorBorde = 1.5;
     } else if (!perteneceAlMes) {
-      colorFondo = TemaPsicobloom.colorFondo.withValues(alpha: 0.45);
+      colorFondo = context.paleta.colorFondo.withValues(alpha: 0.45);
       colorBorde = Colors.transparent;
       grosorBorde = 1.0;
     } else if (!habilitado) {
-      colorFondo = TemaPsicobloom.colorFondo.withValues(alpha: 0.65);
-      colorBorde = TemaPsicobloom.colorBorde.withValues(alpha: 0.35);
+      colorFondo = context.paleta.colorFondo.withValues(alpha: 0.65);
+      colorBorde = context.paleta.colorBorde.withValues(alpha: 0.35);
       grosorBorde = 1.0;
     } else if (estado.esNoLaborable) {
-      colorFondo = TemaPsicobloom.colorFondoAdvertencia.withValues(alpha: 0.65);
+      colorFondo = context.paleta.colorFondoAdvertencia.withValues(alpha: 0.65);
       colorBorde = esHoy
-          ? TemaPsicobloom.colorPrincipal
-          : TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.5);
+          ? context.paleta.colorPrincipal
+          : context.paleta.colorAdvertencia.withValues(alpha: 0.5);
       grosorBorde = esHoy ? 1.6 : 1.0;
     } else if (esHoy) {
-      colorFondo = TemaPsicobloom.colorLavanda.withValues(alpha: 0.7);
-      colorBorde = TemaPsicobloom.colorPrincipal;
+      colorFondo = context.paleta.colorLavanda.withValues(alpha: 0.7);
+      colorBorde = context.paleta.colorPrincipal;
       grosorBorde = 1.6;
     } else if (estado.destacado) {
-      colorFondo = TemaPsicobloom.colorFondoExito.withValues(alpha: 0.65);
-      colorBorde = TemaPsicobloom.colorExito.withValues(alpha: 0.45);
+      colorFondo = context.paleta.colorFondoExito.withValues(alpha: 0.65);
+      colorBorde = context.paleta.colorExito.withValues(alpha: 0.45);
       grosorBorde = 1.1;
     } else {
-      colorFondo = TemaPsicobloom.colorFondo;
-      colorBorde = TemaPsicobloom.colorBorde.withValues(alpha: 0.7);
+      colorFondo = context.paleta.colorFondo;
+      colorBorde = context.paleta.colorBorde.withValues(alpha: 0.7);
       grosorBorde = 1.0;
     }
 
     final Color colorNumero;
     if (esSeleccionado) {
-      colorNumero = TemaPsicobloom.colorSobrePrincipal;
+      colorNumero = context.paleta.colorSobrePrincipal;
     } else if (!perteneceAlMes || !habilitado) {
-      colorNumero = TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.42);
+      colorNumero = context.paleta.colorTextoSecundario.withValues(alpha: 0.42);
     } else if (esHoy) {
-      colorNumero = TemaPsicobloom.colorPrincipalOscuro;
+      colorNumero = context.paleta.colorPrincipalOscuro;
     } else {
-      colorNumero = TemaPsicobloom.colorTexto;
+      colorNumero = context.paleta.colorTexto;
     }
 
     return Semantics(
@@ -592,6 +598,7 @@ class CalendarioMensualBloom extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 _construirIndicadorInferiorCelda(
+                  context,
                   estado: estado,
                   esSeleccionado: esSeleccionado,
                   perteneceAlMes: perteneceAlMes,
@@ -605,7 +612,8 @@ class CalendarioMensualBloom extends StatelessWidget {
     );
   }
 
-  Widget _construirIndicadorInferiorCelda({
+  Widget _construirIndicadorInferiorCelda(
+    BuildContext context, {
     required EstadoCeldaCalendario estado,
     required bool esSeleccionado,
     required bool perteneceAlMes,
@@ -632,14 +640,14 @@ class CalendarioMensualBloom extends StatelessWidget {
                       ? Colors.white
                       : (valor > 0
                             ? (estado.colorFondoContador ??
-                                  TemaPsicobloom.colorFondoExito)
+                                  context.paleta.colorFondoExito)
                             : Colors.transparent);
                   final colorTextoBadge = esSeleccionado
-                      ? TemaPsicobloom.colorPrincipalOscuro
+                      ? context.paleta.colorPrincipalOscuro
                       : (valor > 0
                             ? (estado.colorTextoContador ??
-                                  TemaPsicobloom.colorExito)
-                            : TemaPsicobloom.colorTextoSecundario.withValues(
+                                  context.paleta.colorExito)
+                            : context.paleta.colorTextoSecundario.withValues(
                                 alpha: 0.45,
                               ));
                   return Container(
@@ -671,7 +679,7 @@ class CalendarioMensualBloom extends StatelessWidget {
                 decoration: BoxDecoration(
                   color:
                       estado.colorFondoContadorSecundario ??
-                      TemaPsicobloom.colorFondoAdvertencia,
+                      context.paleta.colorFondoAdvertencia,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -681,7 +689,7 @@ class CalendarioMensualBloom extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color:
                         estado.colorTextoContadorSecundario ??
-                        TemaPsicobloom.colorAdvertencia,
+                        context.paleta.colorAdvertencia,
                   ),
                 ),
               ),
@@ -696,8 +704,8 @@ class CalendarioMensualBloom extends StatelessWidget {
         height: 4,
         decoration: BoxDecoration(
           color: esSeleccionado
-              ? TemaPsicobloom.colorFondoAdvertencia
-              : TemaPsicobloom.colorAdvertencia,
+              ? context.paleta.colorFondoAdvertencia
+              : context.paleta.colorAdvertencia,
           borderRadius: BorderRadius.circular(4),
         ),
       );
@@ -734,14 +742,14 @@ class CalendarioMensualBloom extends StatelessWidget {
     return const SizedBox(height: 6);
   }
 
-  Widget _construirLeyenda() {
+  Widget _construirLeyenda(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondo,
+        color: context.paleta.colorFondo,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.65),
+          color: context.paleta.colorBorde.withValues(alpha: 0.65),
         ),
       ),
       child: Wrap(
@@ -769,10 +777,10 @@ class CalendarioMensualBloom extends StatelessWidget {
                   const SizedBox(width: 5),
                   Text(
                     item.etiqueta,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                 ],

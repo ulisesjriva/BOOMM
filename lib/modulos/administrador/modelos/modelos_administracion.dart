@@ -63,7 +63,8 @@ class EntradaAuditoriaProfesional {
     return EntradaAuditoriaProfesional(
       idAuditoria: (datos['id_auditoria'] as String? ?? '').trim(),
       idAdministrador: (datos['id_administrador'] as String? ?? '').trim(),
-      nombreAdministrador: (datos['nombre_administrador'] as String? ?? '').trim(),
+      nombreAdministrador: (datos['nombre_administrador'] as String? ?? '')
+          .trim(),
       accion: (datos['accion'] as String? ?? '').trim(),
       entidad: (datos['entidad'] as String? ?? '').trim(),
       idObjetivo: (datos['id_objetivo'] as String?)?.trim(),
@@ -144,6 +145,7 @@ class UsuarioAdministracion {
   final bool cuentaActiva;
   final String? aprobacion;
   final String? fotoUrl;
+  final String? motivoEstadoCuenta;
   final DateTime? creadoEn;
   final int totalRegistros;
 
@@ -156,6 +158,7 @@ class UsuarioAdministracion {
     required this.cuentaActiva,
     this.aprobacion,
     this.fotoUrl,
+    this.motivoEstadoCuenta,
     this.creadoEn,
     this.totalRegistros = 0,
   });
@@ -193,6 +196,7 @@ class UsuarioAdministracion {
       cuentaActiva: datos['cuenta_activa'] as bool? ?? true,
       aprobacion: (datos['aprobacion'] as String?)?.trim(),
       fotoUrl: (datos['foto_url'] as String?)?.trim(),
+      motivoEstadoCuenta: (datos['motivo_estado_cuenta'] as String?)?.trim(),
       creadoEn: creadoEn,
       totalRegistros: (datos['total_registros'] as num?)?.toInt() ?? 0,
     );
@@ -217,6 +221,7 @@ class ProfesionalAdministracion {
   final String? direccionConsultorio;
   final String? fotoUrl;
   final String? motivoRechazo;
+  final String? motivoEstadoCuenta;
   final DateTime? creadoEn;
 
   const ProfesionalAdministracion({
@@ -236,43 +241,9 @@ class ProfesionalAdministracion {
     this.direccionConsultorio,
     this.fotoUrl,
     this.motivoRechazo,
+    this.motivoEstadoCuenta,
     this.creadoEn,
   });
-
-  /// Crea una copia con campos modificados para formularios de edición.
-  ProfesionalAdministracion copyWith({
-    String? nombre,
-    String? apellido,
-    String? correo,
-    String? especialidad,
-    String? numeroRegistro,
-    String? descripcion,
-    int? aniosExperiencia,
-    String? telefonoContacto,
-    String? modalidad,
-    String? direccionConsultorio,
-    String? fotoUrl,
-  }) {
-    return ProfesionalAdministracion(
-      idUsuario: idUsuario,
-      idProfesional: idProfesional,
-      nombre: nombre ?? this.nombre,
-      apellido: apellido ?? this.apellido,
-      correo: correo ?? this.correo,
-      aprobacion: aprobacion,
-      cuentaActiva: cuentaActiva,
-      especialidad: especialidad ?? this.especialidad,
-      numeroRegistro: numeroRegistro ?? this.numeroRegistro,
-      descripcion: descripcion ?? this.descripcion,
-      aniosExperiencia: aniosExperiencia ?? this.aniosExperiencia,
-      telefonoContacto: telefonoContacto ?? this.telefonoContacto,
-      modalidad: modalidad ?? this.modalidad,
-      direccionConsultorio: direccionConsultorio ?? this.direccionConsultorio,
-      fotoUrl: fotoUrl ?? this.fotoUrl,
-      motivoRechazo: motivoRechazo,
-      creadoEn: creadoEn,
-    );
-  }
 
   String get nombreCompleto => '${nombre.trim()} ${apellido.trim()}'.trim();
 
@@ -321,6 +292,44 @@ class ProfesionalAdministracion {
       direccionConsultorio: (datos['direccion_consultorio'] as String?)?.trim(),
       fotoUrl: (datos['foto_url'] as String?)?.trim(),
       motivoRechazo: (datos['motivo_rechazo'] as String?)?.trim(),
+      motivoEstadoCuenta: (datos['motivo_estado_cuenta'] as String?)?.trim(),
+      creadoEn: creadoEn,
+    );
+  }
+
+  /// Crea una copia con campos modificados para formularios de edicion administrativa.
+  ProfesionalAdministracion copyWith({
+    String? nombre,
+    String? apellido,
+    String? correo,
+    String? especialidad,
+    String? numeroRegistro,
+    String? descripcion,
+    int? aniosExperiencia,
+    String? telefonoContacto,
+    String? modalidad,
+    String? direccionConsultorio,
+    String? fotoUrl,
+    String? motivoEstadoCuenta,
+  }) {
+    return ProfesionalAdministracion(
+      idUsuario: idUsuario,
+      idProfesional: idProfesional,
+      nombre: nombre ?? this.nombre,
+      apellido: apellido ?? this.apellido,
+      correo: correo ?? this.correo,
+      aprobacion: aprobacion,
+      cuentaActiva: cuentaActiva,
+      especialidad: especialidad ?? this.especialidad,
+      numeroRegistro: numeroRegistro ?? this.numeroRegistro,
+      descripcion: descripcion ?? this.descripcion,
+      aniosExperiencia: aniosExperiencia ?? this.aniosExperiencia,
+      telefonoContacto: telefonoContacto ?? this.telefonoContacto,
+      modalidad: modalidad ?? this.modalidad,
+      direccionConsultorio: direccionConsultorio ?? this.direccionConsultorio,
+      fotoUrl: fotoUrl ?? this.fotoUrl,
+      motivoRechazo: motivoRechazo,
+      motivoEstadoCuenta: motivoEstadoCuenta ?? this.motivoEstadoCuenta,
       creadoEn: creadoEn,
     );
   }
@@ -389,6 +398,68 @@ class CitaAdministracion {
       fechaSolicitud: fechaSol,
       motivoRespuesta: (datos['motivo_respuesta'] as String?)?.trim(),
       totalRegistros: (datos['total_registros'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Evento persistido en la bitacora administrativa al desactivar o reactivar una cuenta.
+class RegistroEstadoCuentaAdmin {
+  final String idAuditoria;
+  final String idUsuarioAfectado;
+  final String nombreUsuarioAfectado;
+  final String correoUsuarioAfectado;
+  final String accion;
+  final String motivo;
+  final String detalle;
+  final String idAdministrador;
+  final String nombreAdministrador;
+  final DateTime? fechaEvento;
+
+  const RegistroEstadoCuentaAdmin({
+    required this.idAuditoria,
+    required this.idUsuarioAfectado,
+    required this.nombreUsuarioAfectado,
+    required this.correoUsuarioAfectado,
+    required this.accion,
+    required this.motivo,
+    required this.detalle,
+    required this.idAdministrador,
+    required this.nombreAdministrador,
+    this.fechaEvento,
+  });
+
+  bool get esReactivacion => accion.trim().toLowerCase().contains('reactiv');
+
+  factory RegistroEstadoCuentaAdmin.desdeMapa(Map<String, dynamic> datos) {
+    final fechaRaw = datos['fecha_evento'] ?? datos['creado_en'];
+    DateTime? fechaEvento;
+    if (fechaRaw is String && fechaRaw.trim().isNotEmpty) {
+      fechaEvento = DateTime.tryParse(fechaRaw.trim());
+    } else if (fechaRaw is DateTime) {
+      fechaEvento = fechaRaw;
+    }
+
+    final detalle = (datos['detalle'] as String? ?? '').trim();
+    final motivoBruto = (datos['motivo'] as String? ?? '').trim();
+
+    return RegistroEstadoCuentaAdmin(
+      idAuditoria: (datos['id_auditoria'] as String? ?? '').trim(),
+      idUsuarioAfectado:
+          (datos['id_usuario_afectado'] as String? ??
+                  datos['id_objetivo'] as String? ??
+                  '')
+              .trim(),
+      nombreUsuarioAfectado:
+          (datos['nombre_usuario_afectado'] as String? ?? 'Cuenta').trim(),
+      correoUsuarioAfectado: (datos['correo_usuario_afectado'] as String? ?? '')
+          .trim(),
+      accion: (datos['accion'] as String? ?? '').trim(),
+      motivo: motivoBruto.isNotEmpty ? motivoBruto : detalle,
+      detalle: detalle,
+      idAdministrador: (datos['id_administrador'] as String? ?? '').trim(),
+      nombreAdministrador:
+          (datos['nombre_administrador'] as String? ?? 'Administrador').trim(),
+      fechaEvento: fechaEvento,
     );
   }
 }

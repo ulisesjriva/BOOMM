@@ -11,27 +11,43 @@ IconData _iconoParaAccion(String accion) {
   if (a.contains('edit') || a.contains('actualiz')) return Icons.edit_outlined;
   if (a.contains('aprob')) return Icons.check_circle_outline_rounded;
   if (a.contains('rechaz')) return Icons.cancel_outlined;
-  if (a.contains('desactiv') || a.contains('inhabilit')) return Icons.block_outlined;
-  if (a.contains('reactiv') || a.contains('habilit')) return Icons.check_circle_outline_rounded;
+  if (a.contains('desactiv') || a.contains('inhabilit')) {
+    return Icons.block_outlined;
+  }
+  if (a.contains('reactiv') || a.contains('habilit')) {
+    return Icons.check_circle_outline_rounded;
+  }
   if (a.contains('foto')) return Icons.image_outlined;
-  if (a.contains('ubicacion') || a.contains('coordenad')) return Icons.location_on_outlined;
+  if (a.contains('ubicacion') || a.contains('coordenad')) {
+    return Icons.location_on_outlined;
+  }
   if (a.contains('especialidad')) return Icons.menu_book_outlined;
-  if (a.contains('correccion') || a.contains('correg')) return Icons.rule_outlined;
+  if (a.contains('correccion') || a.contains('correg')) {
+    return Icons.rule_outlined;
+  }
   return Icons.history_rounded;
 }
 
-Color _colorParaAccion(String accion) {
+Color _colorParaAccion(BuildContext context, String accion) {
   final a = accion.toLowerCase();
-  if (a.contains('rechaz') || a.contains('desactiv') || a.contains('inhabilit')) {
-    return TemaPsicobloom.colorError;
+  if (a.contains('rechaz') ||
+      a.contains('desactiv') ||
+      a.contains('inhabilit')) {
+    return context.paleta.colorError;
   }
-  if (a.contains('aprob') || a.contains('reactiv') || a.contains('habilit') || a.contains('cread')) {
-    return TemaPsicobloom.colorExito;
+  if (a.contains('aprob') ||
+      a.contains('reactiv') ||
+      a.contains('habilit') ||
+      a.contains('cread')) {
+    return context.paleta.colorExito;
   }
-  if (a.contains('edit') || a.contains('actualiz') || a.contains('foto') || a.contains('ubicacion')) {
-    return TemaPsicobloom.colorPrincipal;
+  if (a.contains('edit') ||
+      a.contains('actualiz') ||
+      a.contains('foto') ||
+      a.contains('ubicacion')) {
+    return context.paleta.colorPrincipal;
   }
-  return TemaPsicobloom.colorTextoSecundario;
+  return context.paleta.colorTextoSecundario;
 }
 
 /// Diálogo para mostrar el historial de auditoría de un profesional.
@@ -60,7 +76,8 @@ class DialogoHistorialAuditoria extends StatefulWidget {
   }
 
   @override
-  State<DialogoHistorialAuditoria> createState() => _DialogoHistorialAuditoriaState();
+  State<DialogoHistorialAuditoria> createState() =>
+      _DialogoHistorialAuditoriaState();
 }
 
 class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
@@ -85,11 +102,12 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
     }
 
     try {
-      final nuevo = await widget.controlador.obtenerHistorialAuditoriaProfesional(
-        usuarioId: widget.profesional.idUsuario,
-        limite: _limite,
-        offset: mas ? _offset : 0,
-      );
+      final nuevo = await widget.controlador
+          .obtenerHistorialAuditoriaProfesional(
+            usuarioId: widget.profesional.idUsuario,
+            limite: _limite,
+            offset: mas ? _offset : 0,
+          );
 
       if (!mounted) return;
 
@@ -120,8 +138,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: TemaPsicobloom.colorSuperficie,
-      title: Text('Historial de auditoría: ${widget.profesional.nombreCompleto}'),
+      backgroundColor: context.paleta.colorSuperficie,
+      title: Text(
+        'Historial de auditoría: ${widget.profesional.nombreCompleto}',
+      ),
       content: SizedBox(
         width: 600,
         height: 500,
@@ -136,7 +156,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     '${_historial.length} registros',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                   const Spacer(),
@@ -145,7 +165,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                       'Más recientes primero',
                       style: TextStyle(
                         fontSize: 11,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -158,48 +178,47 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
               child: _cargando && _historial.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : _historial.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.history_rounded,
-                                size: 48,
-                                color: TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.5),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Sin historial de auditoría',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: TemaPsicobloom.colorTextoSecundario,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'No se han registrado cambios administrativos para este profesional.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: TemaPsicobloom.colorTextoSecundario,
-                                ),
-                              ),
-                            ],
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 48,
+                            color: context.paleta.colorTextoSecundario
+                                .withValues(alpha: 0.5),
                           ),
-                        )
-                      : ListView.separated(
-                          itemCount: _historial.length + (_hayMas ? 1 : 0),
-                          separatorBuilder: (_, _) => Divider(
-                            height: 1,
-                            color: TemaPsicobloom.colorBorde,
+                          const SizedBox(height: 12),
+                          Text(
+                            'Sin historial de auditoría',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: context.paleta.colorTextoSecundario,
+                            ),
                           ),
-                          itemBuilder: (context, index) {
-                            if (index >= _historial.length) {
-                              return _buildCargarMas();
-                            }
-                            return _buildItemHistorial(_historial[index]);
-                          },
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'No se han registrado cambios administrativos para este profesional.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: context.paleta.colorTextoSecundario,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: _historial.length + (_hayMas ? 1 : 0),
+                      separatorBuilder: (_, _) =>
+                          Divider(height: 1, color: context.paleta.colorBorde),
+                      itemBuilder: (context, index) {
+                        if (index >= _historial.length) {
+                          return _buildCargarMas();
+                        }
+                        return _buildItemHistorial(_historial[index]);
+                      },
+                    ),
             ),
           ],
         ),
@@ -214,7 +233,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
   }
 
   Widget _buildItemHistorial(EntradaAuditoriaProfesional entrada) {
-    final colorAccion = _colorParaAccion(entrada.accion);
+    final colorAccion = _colorParaAccion(context, entrada.accion);
     final iconoAccion = _iconoParaAccion(entrada.accion);
 
     return Padding(
@@ -230,11 +249,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
               color: colorAccion.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              iconoAccion,
-              color: colorAccion,
-              size: 20,
-            ),
+            child: Icon(iconoAccion, color: colorAccion, size: 20),
           ),
           const SizedBox(width: 12),
 
@@ -249,10 +264,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     Expanded(
                       child: Text(
                         entrada.accion,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -263,7 +278,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                         'por ${entrada.nombreAdministrador}',
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                   ],
@@ -276,7 +291,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     entrada.detalle,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -289,7 +304,9 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     _formatearFechaCompleta(entrada.creadoEn),
                     style: TextStyle(
                       fontSize: 11,
-                      color: TemaPsicobloom.colorTextoSecundario.withValues(alpha: 0.7),
+                      color: context.paleta.colorTextoSecundario.withValues(
+                        alpha: 0.7,
+                      ),
                     ),
                   ),
                 ),

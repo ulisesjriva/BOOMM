@@ -4,6 +4,7 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Pantalla mostrada cuando una cuenta esta inactiva o cuando un rol no tiene permiso
@@ -55,7 +56,7 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: TemaPsicobloom.colorFondo,
+        backgroundColor: context.paleta.colorFondo,
         body: FondoDecorativoBloom(
           mostrarHojas: true,
           child: SafeArea(
@@ -65,9 +66,9 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                 child: Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -78,8 +79,8 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         height: 72,
                         decoration: BoxDecoration(
                           color: esErrorRed
-                              ? TemaPsicobloom.colorFondoAdvertencia
-                              : TemaPsicobloom.colorFondoError,
+                              ? context.paleta.colorFondoAdvertencia
+                              : context.paleta.colorFondoError,
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -88,27 +89,34 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                               : Icons.lock_person_outlined,
                           size: 36,
                           color: esErrorRed
-                              ? TemaPsicobloom.colorAdvertencia
-                              : TemaPsicobloom.colorError,
+                              ? context.paleta.colorAdvertencia
+                              : context.paleta.colorError,
                         ),
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        widget.titulo,
+                        widget.titulo == 'Cuenta inactiva'
+                            ? context.tr('Cuenta inactiva', 'Inactive account')
+                            : widget.titulo,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        widget.mensaje,
+                        widget.mensaje == 'Tu cuenta se encuentra desactivada temporalmente. Contacta al administrador de PsicoBloom para revisar tu acceso.'
+                            ? context.tr(
+                                'Tu cuenta se encuentra desactivada temporalmente. Contacta al administrador de PsicoBloom para revisar tu acceso.',
+                                'Your account is temporarily deactivated. Contact the PsicoBloom administrator to review your access.',
+                              )
+                            : widget.mensaje,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                           height: 1.4,
                         ),
                       ),
@@ -117,28 +125,28 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorFondo,
+                            color: context.paleta.colorFondo,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                             ),
                           ),
                           child: Column(
                             children: [
                               Text(
                                 widget.perfil!.nombreCompleto,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                               if (widget.perfil!.correo.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   widget.perfil!.correo,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
-                                    color: TemaPsicobloom.colorTextoSecundario,
+                                    color: context.paleta.colorTextoSecundario,
                                   ),
                                 ),
                               ],
@@ -151,7 +159,12 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         ElevatedButton.icon(
                           onPressed: _estaCerrando ? null : widget.alReintentar,
                           icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Reintentar conexión'),
+                          label: Text(
+                            context.tr(
+                              'Reintentar conexión',
+                              'Retry connection',
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -160,8 +173,14 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         icon: const Icon(Icons.logout_rounded),
                         label: Text(
                           _estaCerrando
-                              ? 'Cerrando sesión...'
-                              : 'Volver al inicio de acceso',
+                              ? context.tr(
+                                  'Cerrando sesión...',
+                                  'Signing out...',
+                                )
+                              : context.tr(
+                                  'Volver al inicio de acceso',
+                                  'Back to sign-in options',
+                                ),
                         ),
                       ),
                     ],
