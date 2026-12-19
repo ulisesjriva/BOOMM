@@ -342,7 +342,8 @@ void main() {
           findsNothing,
         );
 
-        // Abrir menu hamburguesa (3 rayas) en el lado izquierdo y verificar panel + Especialidades
+        // Abrir menu hamburguesa (3 rayas) en el lado izquierdo:
+        // 7 accesos claros sin duplicados con la barra inferior ni con Ajustes
         await tester.tap(find.byKey(const Key('botonMenuProfesional')));
         await tester.pumpAndSettle();
         final panelMenu = find.byKey(
@@ -351,13 +352,102 @@ void main() {
         expect(panelMenu, findsOneWidget);
         expect(tester.getTopLeft(panelMenu).dx, equals(0.0));
         expect(find.byKey(const Key('menuProf_datos')), findsOneWidget);
+        expect(find.byKey(const Key('menuProf_vistaPrevia')), findsOneWidget);
+        expect(find.byKey(const Key('menuProf_apariencia')), findsOneWidget);
+        expect(find.byKey(const Key('menuProf_cambiarClave')), findsOneWidget);
         expect(
-          find.byKey(const Key('menuProf_especialidades')),
+          find.byKey(const Key('menuProf_historialCitas')),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('menuProf_cobro')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuProf_notificaciones')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuProf_apoyoCrisis')), findsOneWidget);
+        expect(find.byKey(const Key('menuProf_ajustes')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('menuProf_ajustes')),
+            matching: find.text('Ajustes'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Ajustes ('), findsNothing);
+        expect(find.byKey(const Key('menuProf_cerrarSesion')), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('menuProf_especialidades')));
+        // Cero duplicados en el Drawer: consulta, barra inferior y legal ya no se repiten aqui
+        expect(find.byKey(const Key('menuProf_especialidades')), findsNothing);
+        expect(find.byKey(const Key('menuProf_consultorio')), findsNothing);
+        expect(find.byKey(const Key('menuProf_cobro')), findsNothing);
+        expect(find.byKey(const Key('menuProf_horarios')), findsNothing);
+        expect(find.byKey(const Key('menuProf_telegram')), findsNothing);
+        expect(find.byKey(const Key('menuProf_solicitudes')), findsNothing);
+        expect(find.byKey(const Key('menuProf_agenda')), findsNothing);
+        expect(
+          find.byKey(const Key('menuProf_documentosLegales')),
+          findsNothing,
+        );
+
+        // Desde Mi perfil y cuenta en el Drawer, abre Colores y tema visual (4 temas claros)
+        await tester.tap(find.byKey(const Key('menuProf_apariencia')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('pantallaAparienciaPsicobloom')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaSelectorApariencia')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('opcionTema_clasico')), findsOneWidget);
+        expect(find.byKey(const Key('opcionTema_verdePastel')), findsOneWidget);
+        expect(find.byKey(const Key('opcionTema_azulBlanco')), findsOneWidget);
+        expect(
+          find.byKey(const Key('opcionTema_blancoNaranja')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('opcionTema_oscuro')), findsNothing);
+
+        // Regresa a Perfil, abre el menu y entra a Ajustes en pantalla completa
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonMenuProfesional')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('menuProf_ajustes')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('hojaAjustesProfesional')), findsOneWidget);
+        expect(
+          find.byKey(const Key('pantallaAjustesPsicobloom')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('América/Guayaquil'), findsOneWidget);
+        expect(
+          find.byKey(const Key('ajusteProf_especialidades')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('ajusteProf_consultorio')), findsOneWidget);
+        expect(find.byKey(const Key('ajusteProf_cobro')), findsOneWidget);
+        expect(find.byKey(const Key('ajusteProf_horarios')), findsOneWidget);
+
+        // Cero duplicados en Ajustes del profesional
+        expect(
+          find.byKey(const Key('tarjetaSelectorApariencia')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('tarjetaSelectorAparienciaAjustes')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('ajuste_miCuenta')), findsNothing);
+        expect(find.byKey(const Key('ajuste_cambiarClave')), findsNothing);
+        expect(find.byKey(const Key('ajuste_apoyoCrisis')), findsNothing);
+        expect(find.byKey(const Key('ajuste_cerrarSesion')), findsNothing);
+        expect(find.byKey(const Key('ajusteProf_agenda')), findsNothing);
+        expect(find.byKey(const Key('ajusteProf_vistaPrevia')), findsNothing);
+
+        // Abre Especialidades y servicios desde Ajustes del profesional
+        await tester.tap(find.byKey(const Key('ajusteProf_especialidades')));
         await tester.pumpAndSettle();
         expect(
           find.byKey(
@@ -373,10 +463,6 @@ void main() {
           find.byKey(const Key('seccionPerfil_datosProfesionales')),
           findsNothing,
         );
-        expect(
-          find.byKey(const Key('seccionPerfil_cobroAdelanto')),
-          findsNothing,
-        );
 
         // Volver desde la pantalla dedicada a Perfil
         await tester.tap(
@@ -388,58 +474,31 @@ void main() {
           findsOneWidget,
         );
 
-        // Abrir menu hamburguesa nuevamente y verificar gestion + Cobro dedicado
+        // Reabre Ajustes y desplaza hasta Avisos por Telegram + Informacion legal + Baja
         await tester.tap(find.byKey(const Key('botonMenuProfesional')));
         await tester.pumpAndSettle();
-        final listaMenu = find.descendant(
-          of: find.byKey(const Key('panelMenuDesplegableProfesional')),
-          matching: find.byType(Scrollable),
-        );
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('menuProf_agenda')),
-          180,
-          scrollable: listaMenu.first,
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('menuProf_solicitudes')), findsOneWidget);
-        expect(find.byKey(const Key('menuProf_agenda')), findsOneWidget);
-        expect(
-          find.byKey(const Key('menuProf_historialCitas')),
-          findsOneWidget,
-        );
-
-        // Desde el menu, abrir Ajustes en pantalla completa (no modal flotante)
         await tester.tap(find.byKey(const Key('menuProf_ajustes')));
         await tester.pumpAndSettle();
-        expect(find.byKey(const Key('hojaAjustesProfesional')), findsOneWidget);
-        expect(
-          find.byKey(const Key('pantallaAjustesPsicobloom')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('tarjetaSelectorAparienciaAjustes')),
-          findsOneWidget,
-        );
-        expect(find.textContaining('América/Guayaquil'), findsOneWidget);
 
-        // Verifica los 4 temas claros en Apariencia (sin modo oscuro)
-        expect(find.byKey(const Key('opcionTema_clasico')), findsOneWidget);
-        expect(find.byKey(const Key('opcionTema_verdePastel')), findsOneWidget);
-        expect(find.byKey(const Key('opcionTema_azulBlanco')), findsOneWidget);
-        expect(
-          find.byKey(const Key('opcionTema_blancoNaranja')),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('opcionTema_oscuro')), findsNothing);
-
-        // Desplaza hacia abajo dentro de Ajustes pantalla completa para abrir Telegram
         final listaAjustes = find.descendant(
           of: find.byKey(const Key('pantallaAjustesPsicobloom')),
           matching: find.byType(Scrollable),
         );
         await tester.scrollUntilVisible(
-          find.byKey(const Key('ajusteProf_telegram')),
+          find.byKey(const Key('ajuste_eliminarCuenta')),
           220,
+          scrollable: listaAjustes.first,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('ajuste_documentosLegales')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('ajuste_eliminarCuenta')), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('ajusteProf_telegram')),
+          -220,
           scrollable: listaAjustes.first,
         );
         await tester.pumpAndSettle();

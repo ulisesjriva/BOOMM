@@ -4,20 +4,23 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
-import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
-import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
 import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 
 /// Pantalla unificada de Ajustes de PsicoBloom para Paciente y Profesional.
-/// Reune Apariencia (Clasico, Verde pastel, Azul y blanco, Blanco y naranja),
-/// Notificaciones, Seguridad (Cambiar contraseña), Apoyo en crisis, Documentos
-/// legales, Version, Cerrar sesion y Eliminar cuenta.
+/// Arquitectura sin duplicados con el menu hamburguesa:
+/// - Configuracion del rol (consulta/agenda en profesional)
+/// - Alertas y notificaciones (push, recordatorios y canales externos)
+/// - Informacion legal y version de la aplicacion
+/// - Zona de cuenta (eliminacion definitiva con validacion de citas/adelantos)
+///
+/// Apariencia, Cambiar contraseña, Datos de perfil, Ayuda en crisis y Cerrar
+/// sesion viven exclusivamente en el menu hamburguesa para evitar duplicados.
 class PantallaAjustesPsicobloom extends StatelessWidget {
   const PantallaAjustesPsicobloom({
     super.key,
@@ -28,10 +31,8 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     this.servicioSeguridad = const ServicioSeguridadCuenta(),
     this.seccionSuperiorRol,
     this.seccionAdicionalRol,
-    this.alAbrirMiCuenta,
-    required this.alSolicitarCierreSesion,
+    this.pieNotificacionesRol,
     this.alCompletarEliminacionCuenta,
-    this.estaCerrandoSesion = false,
   });
 
   final String rol;
@@ -41,10 +42,8 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
   final ServicioSeguridadCuenta servicioSeguridad;
   final Widget? seccionSuperiorRol;
   final Widget? seccionAdicionalRol;
-  final VoidCallback? alAbrirMiCuenta;
-  final VoidCallback alSolicitarCierreSesion;
+  final Widget? pieNotificacionesRol;
   final VoidCallback? alCompletarEliminacionCuenta;
-  final bool estaCerrandoSesion;
 
   @override
   Widget build(BuildContext context) {
@@ -65,25 +64,23 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
                 seccionSuperiorRol!,
                 const SizedBox(height: 16),
               ],
-              const TarjetaSelectorAparienciaBloom(
-                key: Key('tarjetaSelectorAparienciaAjustes'),
-              ),
-              const SizedBox(height: 16),
+              if (seccionAdicionalRol != null) ...[
+                seccionAdicionalRol!,
+                const SizedBox(height: 16),
+              ],
               TarjetaPreferenciasNotificaciones(
                 key: Key('tarjetaPreferenciasAjustes_$rol'),
                 rol: rol,
                 servicio: servicioNotificaciones,
               ),
-              if (seccionAdicionalRol != null) ...[
-                const SizedBox(height: 16),
-                seccionAdicionalRol!,
+              if (pieNotificacionesRol != null) ...[
+                const SizedBox(height: 12),
+                pieNotificacionesRol!,
               ],
               const SizedBox(height: 16),
-              _construirTarjetaCuentaYSeguridad(context, paleta),
+              _construirTarjetaInformacionLegal(context, paleta),
               const SizedBox(height: 16),
-              _construirTarjetaInformacionYRespaldo(context, paleta),
-              const SizedBox(height: 16),
-              _construirTarjetaSesionYBaja(context, paleta),
+              _construirTarjetaZonaCuenta(context, paleta),
             ],
           ),
         ),
@@ -91,7 +88,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaCuentaYSeguridad(
+  Widget _construirTarjetaInformacionLegal(
     BuildContext context,
     PaletaPsicobloom paleta,
   ) {
@@ -105,96 +102,24 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Cuenta y seguridad',
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-              color: paleta.colorPrincipalOscuro,
-            ),
-          ),
-          if (perfil?.correo.trim().isNotEmpty == true) ...[
-            const SizedBox(height: 4),
-            Text(
-              perfil!.correo.trim(),
+          Semantics(
+            header: true,
+            child: Text(
+              'Información legal y aplicación',
               style: TextStyle(
-                fontSize: 12.5,
-                color: paleta.colorTextoSecundario,
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          if (alAbrirMiCuenta != null) ...[
-            _FilaAjusteBloom(
-              key: const Key('ajuste_miCuenta'),
-              paleta: paleta,
-              icono: Icons.person_outline_rounded,
-              titulo: 'Mi cuenta',
-              subtitulo: 'Consulta o actualiza tus datos personales',
-              alTocar: () {
-                Navigator.of(context).pop();
-                alAbrirMiCuenta!();
-              },
-            ),
-            Divider(height: 1, color: paleta.colorBorde),
-          ],
-          _FilaAjusteBloom(
-            key: const Key('ajuste_cambiarClave'),
-            paleta: paleta,
-            icono: Icons.lock_reset_rounded,
-            titulo: 'Cambiar contraseña',
-            subtitulo: 'Actualiza tu clave de acceso de forma segura',
-            alTocar: () => unawaited(
-              DialogoCambiarClave.mostrar(context, servicio: servicioSeguridad),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _construirTarjetaInformacionYRespaldo(
-    BuildContext context,
-    PaletaPsicobloom paleta,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: paleta.colorSuperficie,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: paleta.colorBorde),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Respaldo e información',
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-              color: paleta.colorPrincipalOscuro,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _FilaAjusteBloom(
-            key: const Key('ajuste_apoyoCrisis'),
-            paleta: paleta,
-            icono: Icons.health_and_safety_outlined,
-            titulo: 'Apoyo en crisis y seguridad',
-            subtitulo: 'Líneas de emergencia en Ecuador y confidencialidad',
-            alTocar: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const PantallaApoyoCrisis(),
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+                color: paleta.colorPrincipalOscuro,
               ),
             ),
           ),
-          Divider(height: 1, color: paleta.colorBorde),
+          const SizedBox(height: 10),
           _FilaAjusteBloom(
             key: const Key('ajuste_documentosLegales'),
             paleta: paleta,
             icono: Icons.description_outlined,
-            titulo: 'Documentos legales y Acerca de',
-            subtitulo: 'Términos, privacidad y aviso de orientación IA',
+            titulo: 'Términos, privacidad y aviso IA',
+            subtitulo: 'Condiciones de uso, confidencialidad y Acerca de',
             alTocar: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => const PantallaDocumentosLegales(),
@@ -225,7 +150,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Versión de la aplicación',
+                        'Versión de PsicoBloom',
                         style: TextStyle(
                           fontSize: 14.2,
                           fontWeight: FontWeight.w600,
@@ -234,7 +159,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'PsicoBloom ${PantallaDocumentosLegales.versionAplicacion}',
+                        'v${PantallaDocumentosLegales.versionAplicacion}',
                         style: TextStyle(
                           fontSize: 12.2,
                           color: paleta.colorTextoSecundario,
@@ -251,7 +176,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaSesionYBaja(
+  Widget _construirTarjetaZonaCuenta(
     BuildContext context,
     PaletaPsicobloom paleta,
   ) {
@@ -260,30 +185,42 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
       decoration: BoxDecoration(
         color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: paleta.colorBorde),
+        border: Border.all(color: paleta.colorError.withValues(alpha: 0.28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OutlinedButton.icon(
-            key: const Key('ajuste_cerrarSesion'),
-            onPressed: estaCerrandoSesion
-                ? null
-                : () {
-                    Navigator.of(context).pop();
-                    alSolicitarCierreSesion();
-                  },
-            style: OutlinedButton.styleFrom(
-              foregroundColor: paleta.colorPrincipalOscuro,
-              side: BorderSide(color: paleta.colorBorde, width: 1.3),
-              minimumSize: const Size(double.infinity, 48),
-            ),
-            icon: const Icon(Icons.logout_rounded, size: 20),
-            label: Text(
-              estaCerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión',
+          Semantics(
+            header: true,
+            child: Text(
+              'Zona de cuenta',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: paleta.colorError,
+              ),
             ),
           ),
-          const SizedBox(height: 10),
+          if (perfil?.correo.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Cuenta activa: ${perfil!.correo.trim()}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: paleta.colorTextoSecundario,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            'Antes de eliminar tu cuenta verificamos que no tengas citas activas ni adelantos o devoluciones pendientes.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.35,
+              color: paleta.colorTextoSecundario,
+            ),
+          ),
+          const SizedBox(height: 12),
           TextButton.icon(
             key: const Key('ajuste_eliminarCuenta'),
             onPressed: () => unawaited(
@@ -299,7 +236,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(
-                  color: paleta.colorError.withValues(alpha: 0.35),
+                  color: paleta.colorError.withValues(alpha: 0.4),
                 ),
               ),
             ),

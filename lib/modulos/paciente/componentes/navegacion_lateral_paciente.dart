@@ -15,6 +15,7 @@ import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
+import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
@@ -22,8 +23,8 @@ import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
-import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
@@ -599,6 +600,18 @@ class NavegacionLateralPaciente {
                   ),
                 );
               },
+          alAbrirApariencia: () {
+            if (!contextoPagina.mounted) return;
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaAparienciaPsicobloom(),
+              ),
+            );
+          },
+          alCambiarContrasena: () {
+            if (!contextoPagina.mounted) return;
+            unawaited(DialogoCambiarClave.mostrar(contextoPagina));
+          },
           alAbrirHistorialCitas: () => unawaited(
             abrirHistorialCitasDesdeMenu(
               contextoPagina,
@@ -651,40 +664,7 @@ class NavegacionLateralPaciente {
                   rol: 'paciente',
                   perfil: perfilEfectivo,
                   servicioNotificaciones: servicioNotificaciones,
-                  alAbrirMiCuenta: yaEstaEnPerfil
-                      ? null
-                      : (alAbrirMiCuenta ??
-                            () {
-                              if (!contextoPagina.mounted) return;
-                              Navigator.of(contextoPagina).pushReplacement(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => PantallaPerfilPaciente(
-                                    perfilInicial: perfilEfectivo,
-                                    servicioSesion: servicioSesion,
-                                    repositorio: repositorio,
-                                    servicioNotificaciones:
-                                        servicioNotificaciones,
-                                  ),
-                                ),
-                              );
-                            }),
-                  alSolicitarCierreSesion:
-                      alSolicitarCierreSesion ??
-                      () => unawaited(
-                        confirmarYCerrarSesion(
-                          contextoPagina,
-                          servicioSesion: servicioSesion,
-                        ),
-                      ),
                 ),
-              ),
-            );
-          },
-          alAbrirDocumentosLegales: () {
-            if (!contextoPagina.mounted) return;
-            Navigator.of(contextoPagina).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const PantallaDocumentosLegales(),
               ),
             );
           },

@@ -7,9 +7,8 @@ import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Menu lateral izquierdo (Drawer) para el rol paciente en PsicoBloom.
-/// Concentra navegacion secundaria y personal sin duplicar la barra inferior:
-/// Mi cuenta, Historial de citas, Profesionales favoritos, Notificaciones,
-/// Apoyo en crisis, Ajustes, Documentos legales y Cerrar sesion.
+/// Concentra cuenta personal, apariencia, cambio de contraseña, actividad
+/// secundaria y ayuda en crisis sin duplicar la barra inferior ni Ajustes.
 class PanelMenuDesplegablePaciente extends StatelessWidget {
   const PanelMenuDesplegablePaciente({
     super.key,
@@ -19,12 +18,13 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
     this.perfil,
     required this.notificacionesNoLeidas,
     required this.alAbrirMiCuenta,
+    required this.alAbrirApariencia,
+    required this.alCambiarContrasena,
     required this.alAbrirHistorialCitas,
     required this.alAbrirFavoritos,
     required this.alAbrirNotificaciones,
     required this.alAbrirApoyoCrisis,
     required this.alAbrirAjustes,
-    required this.alAbrirDocumentosLegales,
     required this.alSolicitarCierreSesion,
     this.estaCerrandoSesion = false,
   });
@@ -35,12 +35,13 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
   final PerfilUsuario? perfil;
   final int notificacionesNoLeidas;
   final VoidCallback alAbrirMiCuenta;
+  final VoidCallback alAbrirApariencia;
+  final VoidCallback alCambiarContrasena;
   final VoidCallback alAbrirHistorialCitas;
   final VoidCallback alAbrirFavoritos;
   final VoidCallback alAbrirNotificaciones;
   final VoidCallback alAbrirApoyoCrisis;
   final VoidCallback alAbrirAjustes;
-  final VoidCallback alAbrirDocumentosLegales;
   final VoidCallback alSolicitarCierreSesion;
   final bool estaCerrandoSesion;
 
@@ -76,39 +77,57 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                 children: [
-                  _construirTituloGrupo(paleta, 'Mi cuenta y actividad'),
+                  _construirTituloGrupo(paleta, 'Mi perfil y cuenta'),
                   _ElementoMenuPaciente(
                     key: const Key('menuPac_miCuenta'),
                     paleta: paleta,
                     icono: Icons.person_outline_rounded,
-                    titulo: 'Mi cuenta',
-                    subtitulo: 'Datos personales y foto de perfil',
+                    titulo: 'Datos de mi perfil',
+                    subtitulo: 'Edita tu nombre, apellido y foto',
                     alTocar: () {
                       Navigator.of(context).pop();
                       alAbrirMiCuenta();
                     },
                   ),
-                  _ElementoMenuPaciente(
-                    key: const Key('menuPac_historialCitas'),
-                    paleta: paleta,
-                    icono: Icons.history_rounded,
-                    titulo: 'Historial de citas',
-                    subtitulo: 'Sesiones realizadas, canceladas y adelantos',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alAbrirHistorialCitas();
+                  ValueListenableBuilder<TemaAparienciaPsicobloom>(
+                    valueListenable: ControladorTemaPsicobloom.instancia,
+                    builder: (_, apariencia, _) {
+                      return _ElementoMenuPaciente(
+                        key: const Key('menuPac_apariencia'),
+                        paleta: paleta,
+                        icono: Icons.palette_outlined,
+                        titulo: 'Colores y tema visual',
+                        subtitulo:
+                            'Tema actual: ${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)}',
+                        alTocar: () {
+                          Navigator.of(context).pop();
+                          alAbrirApariencia();
+                        },
+                      );
                     },
                   ),
+                  _ElementoMenuPaciente(
+                    key: const Key('menuPac_cambiarClave'),
+                    paleta: paleta,
+                    icono: Icons.lock_reset_rounded,
+                    titulo: 'Cambiar contraseña',
+                    subtitulo: 'Actualiza tu clave de acceso de forma segura',
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alCambiarContrasena();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _construirTituloGrupo(paleta, 'Mi actividad'),
                   ValueListenableBuilder<Set<String>>(
                     valueListenable: GestorFavoritos.instancia.favoritos,
-                    builder: (context, favoritos, _) {
+                    builder: (_, favoritos, _) {
                       return _ElementoMenuPaciente(
                         key: const Key('menuPac_favoritos'),
                         paleta: paleta,
                         icono: Icons.favorite_border_rounded,
                         titulo: 'Profesionales favoritos',
-                        subtitulo:
-                            'Acceso rápido a tus especialistas guardados',
+                        subtitulo: 'Especialistas que guardaste',
                         insignia: favoritos.isNotEmpty
                             ? (favoritos.length > 99
                                   ? '99+'
@@ -122,11 +141,22 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     },
                   ),
                   _ElementoMenuPaciente(
+                    key: const Key('menuPac_historialCitas'),
+                    paleta: paleta,
+                    icono: Icons.history_rounded,
+                    titulo: 'Historial de citas',
+                    subtitulo: 'Sesiones realizadas, canceladas y adelantos',
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alAbrirHistorialCitas();
+                    },
+                  ),
+                  _ElementoMenuPaciente(
                     key: const Key('menuPac_notificaciones'),
                     paleta: paleta,
                     icono: Icons.notifications_none_rounded,
                     titulo: 'Notificaciones',
-                    subtitulo: 'Avisos de citas y recordatorios',
+                    subtitulo: 'Avisos recientes de tus citas',
                     insignia: notificacionesNoLeidas > 0
                         ? (notificacionesNoLeidas > 9
                               ? '9+'
@@ -138,46 +168,18 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Seguridad y preferencias'),
+                  _construirTituloGrupo(paleta, 'Ayuda y emergencias'),
                   _ElementoMenuPaciente(
                     key: const Key('menuPac_apoyoCrisis'),
                     paleta: paleta,
                     icono: Icons.health_and_safety_outlined,
-                    titulo: 'Apoyo en crisis y seguridad',
-                    subtitulo: 'ECU 911, líneas de ayuda y confidencialidad',
+                    titulo: 'Líneas de ayuda y crisis',
+                    subtitulo: 'ECU 911, soporte emocional y confidencialidad',
                     colorIconoPersonalizado: paleta.colorSecundario,
                     colorFondoIconoPersonalizado: paleta.colorMenta,
                     alTocar: () {
                       Navigator.of(context).pop();
                       alAbrirApoyoCrisis();
-                    },
-                  ),
-                  ValueListenableBuilder<TemaAparienciaPsicobloom>(
-                    valueListenable: ControladorTemaPsicobloom.instancia,
-                    builder: (context, apariencia, _) {
-                      return _ElementoMenuPaciente(
-                        key: const Key('menuPac_ajustes'),
-                        paleta: paleta,
-                        icono: Icons.settings_outlined,
-                        titulo: 'Ajustes',
-                        subtitulo:
-                            'Apariencia (${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)}), clave y cuenta',
-                        alTocar: () {
-                          Navigator.of(context).pop();
-                          alAbrirAjustes();
-                        },
-                      );
-                    },
-                  ),
-                  _ElementoMenuPaciente(
-                    key: const Key('menuPac_documentosLegales'),
-                    paleta: paleta,
-                    icono: Icons.description_outlined,
-                    titulo: 'Documentos legales y Acerca de',
-                    subtitulo: 'Privacidad, aviso IA y versión 1.0.0',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alAbrirDocumentosLegales();
                     },
                   ),
                 ],
@@ -186,28 +188,54 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
             Divider(height: 1, color: paleta.colorBorde),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-              child: TextButton.icon(
-                key: const Key('menuPac_cerrarSesion'),
-                onPressed: estaCerrandoSesion
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                        alSolicitarCierreSesion();
-                      },
-                style: TextButton.styleFrom(
-                  foregroundColor: paleta.colorError,
-                  minimumSize: const Size(double.infinity, 48),
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('menuPac_ajustes'),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      alAbrirAjustes();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    icon: const Icon(Icons.settings_outlined, size: 20),
+                    label: const Text(
+                      'Ajustes',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                icon: const Icon(Icons.logout_rounded, size: 20),
-                label: Text(
-                  estaCerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    key: const Key('menuPac_cerrarSesion'),
+                    onPressed: estaCerrandoSesion
+                        ? null
+                        : () {
+                            Navigator.of(context).pop();
+                            alSolicitarCierreSesion();
+                          },
+                    style: TextButton.styleFrom(
+                      foregroundColor: paleta.colorError,
+                      minimumSize: const Size(double.infinity, 48),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.logout_rounded, size: 20),
+                    label: Text(
+                      estaCerrandoSesion
+                          ? 'Cerrando sesión...'
+                          : 'Cerrar sesión',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

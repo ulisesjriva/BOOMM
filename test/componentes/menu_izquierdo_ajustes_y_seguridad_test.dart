@@ -21,6 +21,7 @@ import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
 import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
@@ -97,122 +98,149 @@ void main() {
     GestorFavoritos.instancia.limpiar();
   });
 
-  group(
-    'Etapa 1 y 5 — Menu izquierdo del paciente, favoritos, crisis y legal',
-    () {
-      testWidgets(
-        'abre Drawer izquierdo del paciente con badge de favoritos, crisis, legal y ajustes',
-        (tester) async {
-          tester.view.physicalSize = const Size(412, 915);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
+  group('Etapa 1 y 5 — Menu izquierdo del paciente sin duplicados, favoritos, crisis y ajustes', () {
+    testWidgets(
+      'abre Drawer izquierdo del paciente con apariencia, cambio de clave, favoritos, crisis y navega a Ajustes sin duplicados',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-          GestorFavoritos.instancia.alternarFavorito('prof-fav-1');
-          GestorFavoritos.instancia.alternarFavorito('prof-fav-2');
+        GestorFavoritos.instancia.alternarFavorito('prof-fav-1');
+        GestorFavoritos.instancia.alternarFavorito('prof-fav-2');
 
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: TemaPsicobloom.obtenerTema(),
-              home: PantallaInicioPaciente(
-                nombrePaciente: 'Sara',
-                perfilInicial: const PerfilUsuario(
-                  id: 'pac-1',
-                  nombre: 'Sara',
-                  apellido: 'Altamirano',
-                  correo: 'sara@correo.ec',
-                  rol: 'paciente',
-                  aprobacion: 'no_aplica',
-                  cuentaActiva: true,
-                ),
-                servicioSesion: const _ServicioSesionStub(),
-                servicioCitas: ServicioCitasPaciente(
-                  lectorUsuarioActualId: () => 'pac-1',
-                  ejecutorRpc: (nombre, [parametros]) async => const [],
-                ),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioPaciente(
+              nombrePaciente: 'Sara',
+              perfilInicial: const PerfilUsuario(
+                id: 'pac-1',
+                nombre: 'Sara',
+                apellido: 'Altamirano',
+                correo: 'sara@correo.ec',
+                rol: 'paciente',
+                aprobacion: 'no_aplica',
+                cuentaActiva: true,
+              ),
+              servicioSesion: const _ServicioSesionStub(),
+              servicioCitas: ServicioCitasPaciente(
+                lectorUsuarioActualId: () => 'pac-1',
+                ejecutorRpc: (nombre, [parametros]) async => const [],
               ),
             ),
-          );
-          await tester.pumpAndSettle();
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          // Boton hamburguesa ubicado a la izquierda de la campana
-          final xMenu = tester
-              .getTopLeft(find.byKey(const Key('botonMenuPaciente')))
-              .dx;
-          final xCampana = tester
-              .getTopLeft(find.byKey(const Key('botonNotificacionesPaciente')))
-              .dx;
-          expect(xMenu, lessThan(xCampana));
+        // Boton hamburguesa ubicado a la izquierda de la campana
+        final xMenu = tester
+            .getTopLeft(find.byKey(const Key('botonMenuPaciente')))
+            .dx;
+        final xCampana = tester
+            .getTopLeft(find.byKey(const Key('botonNotificacionesPaciente')))
+            .dx;
+        expect(xMenu, lessThan(xCampana));
 
-          await tester.tap(find.byKey(const Key('botonMenuPaciente')));
-          await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonMenuPaciente')));
+        await tester.pumpAndSettle();
 
-          expect(
-            find.byKey(const Key('panelMenuDesplegablePaciente')),
-            findsOneWidget,
-          );
-          expect(find.byKey(const Key('menuPac_miCuenta')), findsOneWidget);
-          expect(
-            find.byKey(const Key('menuPac_historialCitas')),
-            findsOneWidget,
-          );
-          expect(find.byKey(const Key('menuPac_favoritos')), findsOneWidget);
-          expect(
-            find.descendant(
-              of: find.byKey(const Key('menuPac_favoritos')),
-              matching: find.text('2'),
-            ),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('menuPac_notificaciones')),
-            findsOneWidget,
-          );
-          expect(find.byKey(const Key('menuPac_apoyoCrisis')), findsOneWidget);
-          expect(find.byKey(const Key('menuPac_ajustes')), findsOneWidget);
-          expect(
-            find.byKey(const Key('menuPac_documentosLegales')),
-            findsOneWidget,
-          );
-          expect(find.byKey(const Key('menuPac_cerrarSesion')), findsOneWidget);
+        expect(
+          find.byKey(const Key('panelMenuDesplegablePaciente')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuPac_miCuenta')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_apariencia')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_cambiarClave')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_favoritos')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('menuPac_favoritos')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuPac_historialCitas')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_notificaciones')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_apoyoCrisis')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_ajustes')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_cerrarSesion')), findsOneWidget);
+        // Documentos legales ahora vive exclusivamente en Ajustes
+        expect(
+          find.byKey(const Key('menuPac_documentosLegales')),
+          findsNothing,
+        );
 
-          // Navega a Apoyo en crisis desde el Drawer
-          await tester.tap(find.byKey(const Key('menuPac_apoyoCrisis')));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const Key('pantallaApoyoCrisis')), findsOneWidget);
-          expect(find.textContaining('ECU 911'), findsAtLeastNWidgets(1));
-          expect(find.textContaining('171'), findsAtLeastNWidgets(1));
+        // Navega a Lineas de ayuda y crisis desde el Drawer
+        await tester.ensureVisible(
+          find.byKey(const Key('menuPac_apoyoCrisis')),
+        );
+        await tester.tap(find.byKey(const Key('menuPac_apoyoCrisis')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('pantallaApoyoCrisis')), findsOneWidget);
+        expect(find.textContaining('ECU 911'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('171'), findsAtLeastNWidgets(1));
 
-          // Regresa y navega a Documentos legales y Acerca de
-          await tester.pageBack();
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const Key('botonMenuPaciente')));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(
-            find.byKey(const Key('menuPac_documentosLegales')),
-          );
-          await tester.tap(find.byKey(const Key('menuPac_documentosLegales')));
-          await tester.pumpAndSettle();
+        // Regresa, abre Ajustes y verifica cero duplicados + Documentos legales
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonMenuPaciente')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('menuPac_ajustes')));
+        await tester.pumpAndSettle();
 
-          expect(
-            find.byKey(const Key('pantallaDocumentosLegales')),
-            findsOneWidget,
-          );
-          expect(find.text('Versión 1.0.0'), findsOneWidget);
-          expect(
-            find.text(PantallaDocumentosLegales.lemaOficial),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const Key('avisoOrientacionIaLegal')),
-            findsOneWidget,
-          );
-        },
-      );
-    },
-  );
+        expect(
+          find.byKey(const Key('pantallaAjustesPsicobloom')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaPreferenciasAjustes_paciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('ajuste_documentosLegales')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('ajuste_eliminarCuenta')), findsOneWidget);
+        // Cero duplicados con el menu hamburguesa
+        expect(
+          find.byKey(const Key('tarjetaSelectorApariencia')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('tarjetaSelectorAparienciaAjustes')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('ajuste_miCuenta')), findsNothing);
+        expect(find.byKey(const Key('ajuste_cambiarClave')), findsNothing);
+        expect(find.byKey(const Key('ajuste_apoyoCrisis')), findsNothing);
+        expect(find.byKey(const Key('ajuste_cerrarSesion')), findsNothing);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('ajuste_documentosLegales')),
+        );
+        await tester.tap(find.byKey(const Key('ajuste_documentosLegales')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('pantallaDocumentosLegales')),
+          findsOneWidget,
+        );
+        expect(find.text('Versión 1.0.0'), findsOneWidget);
+        expect(
+          find.text(PantallaDocumentosLegales.lemaOficial),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('avisoOrientacionIaLegal')),
+          findsOneWidget,
+        );
+      },
+    );
+  });
 
   group('Etapa 2 — Historial de citas unificado', () {
     testWidgets('agrupa por fecha y filtra por estado y modalidad', (
@@ -453,73 +481,116 @@ void main() {
     );
   });
 
-  group('Etapa 4 — Apariencia con 4 temas claros en Ajustes', () {
-    testWidgets(
-      'permite alternar en vivo entre Clasico, Verde pastel, Azul y blanco y Blanco y naranja',
-      (tester) async {
-        await tester.pumpWidget(
-          ValueListenableBuilder<TemaAparienciaPsicobloom>(
-            valueListenable: ControladorTemaPsicobloom.instancia,
-            builder: (context, apariencia, _) => MaterialApp(
-              theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
-              home: PantallaAjustesPsicobloom(
-                rol: 'paciente',
-                alSolicitarCierreSesion: () {},
+  group(
+    'Etapa 4 — Pantalla dedicada Colores y tema visual (4 temas claros)',
+    () {
+      testWidgets(
+        'permite alternar en vivo entre Clasico, Verde pastel, Azul y blanco y Blanco y naranja',
+        (tester) async {
+          await tester.pumpWidget(
+            ValueListenableBuilder<TemaAparienciaPsicobloom>(
+              valueListenable: ControladorTemaPsicobloom.instancia,
+              builder: (context, apariencia, _) => MaterialApp(
+                theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+                home: const PantallaAparienciaPsicobloom(),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(
-          ControladorTemaPsicobloom.instancia.value,
-          TemaAparienciaPsicobloom.clasico,
-        );
+          expect(
+            ControladorTemaPsicobloom.instancia.value,
+            TemaAparienciaPsicobloom.clasico,
+          );
 
-        await tester.tap(find.byKey(const Key('opcionTema_verdePastel')));
-        await tester.pumpAndSettle();
-        expect(
-          ControladorTemaPsicobloom.instancia.value,
-          TemaAparienciaPsicobloom.verdePastel,
-        );
-        var scaffold = tester.widget<Scaffold>(
-          find.byKey(const Key('pantallaAjustesPsicobloom')),
-        );
-        expect(
-          scaffold.backgroundColor,
-          PaletaPsicobloom.verdePastel.colorFondo,
-        );
+          await tester.ensureVisible(
+            find.byKey(const Key('opcionTema_verdePastel')),
+          );
+          await tester.tap(find.byKey(const Key('opcionTema_verdePastel')));
+          await tester.pumpAndSettle();
+          expect(
+            ControladorTemaPsicobloom.instancia.value,
+            TemaAparienciaPsicobloom.verdePastel,
+          );
+          var scaffold = tester.widget<Scaffold>(
+            find.byKey(const Key('pantallaAparienciaPsicobloom')),
+          );
+          expect(
+            scaffold.backgroundColor,
+            PaletaPsicobloom.verdePastel.colorFondo,
+          );
 
-        await tester.tap(find.byKey(const Key('opcionTema_azulBlanco')));
-        await tester.pumpAndSettle();
-        expect(
-          ControladorTemaPsicobloom.instancia.value,
-          TemaAparienciaPsicobloom.azulBlanco,
-        );
-        scaffold = tester.widget<Scaffold>(
-          find.byKey(const Key('pantallaAjustesPsicobloom')),
-        );
-        expect(
-          scaffold.backgroundColor,
-          PaletaPsicobloom.azulBlanco.colorFondo,
-        );
+          await tester.ensureVisible(
+            find.byKey(const Key('opcionTema_azulBlanco')),
+          );
+          await tester.tap(find.byKey(const Key('opcionTema_azulBlanco')));
+          await tester.pumpAndSettle();
+          expect(
+            ControladorTemaPsicobloom.instancia.value,
+            TemaAparienciaPsicobloom.azulBlanco,
+          );
+          scaffold = tester.widget<Scaffold>(
+            find.byKey(const Key('pantallaAparienciaPsicobloom')),
+          );
+          expect(
+            scaffold.backgroundColor,
+            PaletaPsicobloom.azulBlanco.colorFondo,
+          );
 
-        await tester.tap(find.byKey(const Key('opcionTema_blancoNaranja')));
-        await tester.pumpAndSettle();
-        expect(
-          ControladorTemaPsicobloom.instancia.value,
-          TemaAparienciaPsicobloom.blancoNaranja,
-        );
-        scaffold = tester.widget<Scaffold>(
-          find.byKey(const Key('pantallaAjustesPsicobloom')),
-        );
-        expect(
-          scaffold.backgroundColor,
-          PaletaPsicobloom.blancoNaranja.colorFondo,
-        );
-      },
-    );
-  });
+          await tester.ensureVisible(
+            find.byKey(const Key('opcionTema_blancoNaranja')),
+          );
+          await tester.tap(find.byKey(const Key('opcionTema_blancoNaranja')));
+          await tester.pumpAndSettle();
+          expect(
+            ControladorTemaPsicobloom.instancia.value,
+            TemaAparienciaPsicobloom.blancoNaranja,
+          );
+          scaffold = tester.widget<Scaffold>(
+            find.byKey(const Key('pantallaAparienciaPsicobloom')),
+          );
+          expect(
+            scaffold.backgroundColor,
+            PaletaPsicobloom.blancoNaranja.colorFondo,
+          );
+        },
+      );
+
+      testWidgets(
+        'PantallaAjustesPsicobloom no duplica opciones que viven en el menu hamburguesa',
+        (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              home: const PantallaAjustesPsicobloom(rol: 'paciente'),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('tarjetaPreferenciasAjustes_paciente')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('ajuste_documentosLegales')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('ajuste_eliminarCuenta')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('tarjetaSelectorApariencia')),
+            findsNothing,
+          );
+          expect(find.byKey(const Key('ajuste_miCuenta')), findsNothing);
+          expect(find.byKey(const Key('ajuste_cambiarClave')), findsNothing);
+          expect(find.byKey(const Key('ajuste_apoyoCrisis')), findsNothing);
+          expect(find.byKey(const Key('ajuste_cerrarSesion')), findsNothing);
+        },
+      );
+    },
+  );
 
   group('Etapa 5 — Llamada en Apoyo en crisis', () {
     testWidgets('boton ECU 911 invoca URI tel:911', (tester) async {

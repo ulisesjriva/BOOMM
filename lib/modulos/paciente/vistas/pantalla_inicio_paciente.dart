@@ -8,6 +8,7 @@ import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart'
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
@@ -17,8 +18,8 @@ import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
-import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -596,6 +597,20 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     );
   }
 
+  void _abrirAparienciaPaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const PantallaAparienciaPsicobloom(),
+      ),
+    );
+  }
+
+  void _abrirCambioClavePaciente() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    unawaited(DialogoCambiarClave.mostrar(context));
+  }
+
   void _abrirAjustesPaciente() {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -603,10 +618,6 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           rol: 'paciente',
           perfil: _perfilActual,
           servicioNotificaciones: widget.servicioNotificaciones,
-          alAbrirMiCuenta: _abrirMiCuentaPaciente,
-          alSolicitarCierreSesion: () =>
-              unawaited(_confirmarYCerrarSesionPaciente()),
-          estaCerrandoSesion: _estaCerrandoSesion,
         ),
       ),
     );
@@ -673,6 +684,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         perfil: _perfilActual,
         notificacionesNoLeidas: _notificacionesNoLeidas,
         alAbrirMiCuenta: _abrirMiCuentaPaciente,
+        alAbrirApariencia: _abrirAparienciaPaciente,
+        alCambiarContrasena: _abrirCambioClavePaciente,
         alAbrirHistorialCitas: () => unawaited(_abrirHistorialCitasPaciente()),
         alAbrirFavoritos: _abrirFavoritosPaciente,
         alAbrirNotificaciones: () =>
@@ -681,11 +694,6 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           MaterialPageRoute<void>(builder: (_) => const PantallaApoyoCrisis()),
         ),
         alAbrirAjustes: _abrirAjustesPaciente,
-        alAbrirDocumentosLegales: () => Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => const PantallaDocumentosLegales(),
-          ),
-        ),
         alSolicitarCierreSesion: () =>
             unawaited(_confirmarYCerrarSesionPaciente()),
         estaCerrandoSesion: _estaCerrandoSesion,

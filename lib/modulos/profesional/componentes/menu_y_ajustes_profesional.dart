@@ -9,7 +9,6 @@ import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
-import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 
 /// Secciones navegables dentro de la pantalla de Perfil del profesional.
 enum SeccionPerfilProfesional {
@@ -25,9 +24,9 @@ enum SeccionPerfilProfesional {
 }
 
 /// Menu lateral izquierdo (Drawer hamburguesa) para el rol profesional.
-/// Reune los accesos de configuracion profesional, historial de citas,
-/// notificaciones, apoyo en crisis, documentos legales, ajustes y cierre de sesion
-/// con objetivos tactiles WCAG 2.2 (>= 48 px) y soporte para los cuatro temas claros.
+/// Reune accesos de cuenta personal, apariencia, cambio de contraseña,
+/// actividad secundaria, lineas de ayuda en crisis, ajustes y cierre de sesion
+/// sin duplicar la barra inferior ni las configuraciones de Ajustes.
 class PanelMenuDesplegableProfesional extends StatelessWidget {
   const PanelMenuDesplegableProfesional({
     super.key,
@@ -37,15 +36,15 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
     required this.totalSolicitudesPendientes,
     required this.totalHorariosActivos,
     required this.notificacionesNoLeidas,
-    required this.alSeleccionarPestana,
     required this.alIrASeccionPerfil,
+    required this.alAbrirApariencia,
+    required this.alCambiarContrasena,
     required this.alAbrirAjustes,
     required this.alAbrirNotificaciones,
     required this.alPrevisualizarPerfil,
     required this.alSolicitarCierreSesion,
     this.alAbrirHistorialCitas,
     this.alAbrirApoyoCrisis,
-    this.alAbrirDocumentosLegales,
     this.estaCerrandoSesion = false,
   });
 
@@ -55,15 +54,15 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
   final int totalSolicitudesPendientes;
   final int totalHorariosActivos;
   final int notificacionesNoLeidas;
-  final ValueChanged<int> alSeleccionarPestana;
   final ValueChanged<SeccionPerfilProfesional> alIrASeccionPerfil;
+  final VoidCallback alAbrirApariencia;
+  final VoidCallback alCambiarContrasena;
   final VoidCallback alAbrirAjustes;
   final VoidCallback alAbrirNotificaciones;
   final VoidCallback alPrevisualizarPerfil;
   final VoidCallback alSolicitarCierreSesion;
   final VoidCallback? alAbrirHistorialCitas;
   final VoidCallback? alAbrirApoyoCrisis;
-  final VoidCallback? alAbrirDocumentosLegales;
   final bool estaCerrandoSesion;
 
   @override
@@ -103,12 +102,12 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                 children: [
-                  _construirTituloGrupo(paleta, 'Mi perfil y configuración'),
+                  _construirTituloGrupo(paleta, 'Mi perfil y cuenta'),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_datos'),
                     icono: Icons.badge_outlined,
-                    titulo: 'Mi cuenta y datos personales',
-                    subtitulo: 'Nombre, foto, registro, experiencia y enfoque',
+                    titulo: 'Datos de mi perfil',
+                    subtitulo: 'Edita tu nombre, foto, registro y enfoque',
                     seleccionado: indicePestanaActual == 3,
                     alTocar: () {
                       Navigator.of(context).pop();
@@ -118,118 +117,60 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                     },
                   ),
                   _ElementoMenuProfesional(
-                    key: const Key('menuProf_especialidades'),
-                    icono: Icons.psychology_outlined,
-                    titulo: 'Especialidades y servicios',
-                    subtitulo: 'Áreas de atención y servicios ofrecidos',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alIrASeccionPerfil(
-                        SeccionPerfilProfesional.especialidadesServicios,
-                      );
-                    },
-                  ),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_consultorio'),
-                    icono: Icons.location_on_outlined,
-                    titulo: 'Modalidad y consultorio',
-                    subtitulo: 'Presencial, virtual, híbrida y ubicación',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alIrASeccionPerfil(
-                        SeccionPerfilProfesional.modalidadConsultorio,
-                      );
-                    },
-                  ),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_cobro'),
-                    icono: Icons.qr_code_2_rounded,
-                    titulo: 'Cobro y adelanto (USD)',
-                    subtitulo: 'Tarifa, adelanto y código QR bancario',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alIrASeccionPerfil(
-                        SeccionPerfilProfesional.cobroAdelanto,
-                      );
-                    },
-                  ),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_horarios'),
-                    icono: Icons.upload_file_rounded,
-                    titulo: 'Importar y exportar horarios',
-                    subtitulo: 'Archivos CSV, Excel (.xlsx) y PDF',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alIrASeccionPerfil(
-                        SeccionPerfilProfesional.archivosHorarios,
-                      );
-                    },
-                  ),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_telegram'),
-                    icono: Icons.send_outlined,
-                    titulo: 'Avisos por Telegram',
-                    subtitulo:
-                        'Vincula tu bot para recibir alertas al instante',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alIrASeccionPerfil(SeccionPerfilProfesional.telegram);
-                    },
-                  ),
-                  _ElementoMenuProfesional(
                     key: const Key('menuProf_vistaPrevia'),
                     icono: Icons.visibility_outlined,
-                    titulo: 'Vista previa pública',
-                    subtitulo: 'Mira cómo ven tu ficha los pacientes',
+                    titulo: 'Ver cómo me ven los pacientes',
+                    subtitulo: 'Vista previa de tu ficha en el directorio',
                     alTocar: () {
                       Navigator.of(context).pop();
                       alPrevisualizarPerfil();
                     },
                   ),
+                  ValueListenableBuilder<TemaAparienciaPsicobloom>(
+                    valueListenable: ControladorTemaPsicobloom.instancia,
+                    builder: (_, apariencia, _) {
+                      return _ElementoMenuProfesional(
+                        key: const Key('menuProf_apariencia'),
+                        icono: Icons.palette_outlined,
+                        titulo: 'Colores y tema visual',
+                        subtitulo:
+                            'Tema actual: ${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)}',
+                        alTocar: () {
+                          Navigator.of(context).pop();
+                          alAbrirApariencia();
+                        },
+                      );
+                    },
+                  ),
+                  _ElementoMenuProfesional(
+                    key: const Key('menuProf_cambiarClave'),
+                    icono: Icons.lock_reset_rounded,
+                    titulo: 'Cambiar contraseña',
+                    subtitulo: 'Actualiza tu clave de acceso de forma segura',
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alCambiarContrasena();
+                    },
+                  ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Actividad y consulta'),
+                  _construirTituloGrupo(paleta, 'Mi actividad'),
                   if (alAbrirHistorialCitas != null)
                     _ElementoMenuProfesional(
                       key: const Key('menuProf_historialCitas'),
                       icono: Icons.history_rounded,
                       titulo: 'Historial de citas',
-                      subtitulo: 'Sesiones realizadas, canceladas y adelantos',
+                      subtitulo:
+                          'Revisa sesiones pasadas, canceladas y adelantos',
                       alTocar: () {
                         Navigator.of(context).pop();
                         alAbrirHistorialCitas!();
                       },
                     ),
                   _ElementoMenuProfesional(
-                    key: const Key('menuProf_solicitudes'),
-                    icono: Icons.assignment_turned_in_outlined,
-                    titulo: 'Solicitudes de citas',
-                    subtitulo:
-                        'Pendientes, confirmadas, rechazadas y canceladas',
-                    seleccionado: indicePestanaActual == 1,
-                    insignia: totalSolicitudesPendientes > 0
-                        ? '$totalSolicitudesPendientes'
-                        : null,
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alSeleccionarPestana(1);
-                    },
-                  ),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_agenda'),
-                    icono: Icons.calendar_month_outlined,
-                    titulo: 'Agenda y disponibilidad',
-                    subtitulo: '$totalHorariosActivos horario(s) publicado(s)',
-                    seleccionado: indicePestanaActual == 2,
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alSeleccionarPestana(2);
-                    },
-                  ),
-                  _ElementoMenuProfesional(
                     key: const Key('menuProf_notificaciones'),
                     icono: Icons.notifications_none_rounded,
-                    titulo: 'Centro de notificaciones',
-                    subtitulo: 'Avisos operativos de tu agenda',
+                    titulo: 'Notificaciones',
+                    subtitulo: 'Avisos recientes de solicitudes y agenda',
                     insignia: notificacionesNoLeidas > 0
                         ? (notificacionesNoLeidas > 9
                               ? '9+'
@@ -241,12 +182,14 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Seguridad y respaldo'),
+                  _construirTituloGrupo(paleta, 'Ayuda y emergencias'),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_apoyoCrisis'),
                     icono: Icons.health_and_safety_outlined,
-                    titulo: 'Apoyo en crisis y seguridad',
-                    subtitulo: 'Líneas de emergencia y confidencialidad',
+                    titulo: 'Líneas de ayuda y crisis',
+                    subtitulo: 'ECU 911, soporte emocional y confidencialidad',
+                    colorIconoPersonalizado: paleta.colorSecundario,
+                    colorFondoIconoPersonalizado: paleta.colorMenta,
                     alTocar: () {
                       Navigator.of(context).pop();
                       if (alAbrirApoyoCrisis != null) {
@@ -255,24 +198,6 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                         Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
                             builder: (_) => const PantallaApoyoCrisis(),
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  _ElementoMenuProfesional(
-                    key: const Key('menuProf_documentosLegales'),
-                    icono: Icons.description_outlined,
-                    titulo: 'Documentos legales y Acerca de',
-                    subtitulo: 'Privacidad, aviso IA y versión 1.0.0',
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      if (alAbrirDocumentosLegales != null) {
-                        alAbrirDocumentosLegales!();
-                      } else {
-                        Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const PantallaDocumentosLegales(),
                           ),
                         );
                       }
@@ -287,28 +212,23 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ValueListenableBuilder<TemaAparienciaPsicobloom>(
-                    valueListenable: ControladorTemaPsicobloom.instancia,
-                    builder: (context, apariencia, _) {
-                      return OutlinedButton.icon(
-                        key: const Key('menuProf_ajustes'),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          alAbrirAjustes();
-                        },
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 48),
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                        icon: const Icon(Icons.settings_outlined, size: 20),
-                        label: Text(
-                          'Ajustes (${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
+                  OutlinedButton.icon(
+                    key: const Key('menuProf_ajustes'),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      alAbrirAjustes();
                     },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    icon: const Icon(Icons.settings_outlined, size: 20),
+                    label: const Text(
+                      'Ajustes',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextButton.icon(
@@ -561,6 +481,8 @@ class _ElementoMenuProfesional extends StatelessWidget {
     required this.alTocar,
     this.seleccionado = false,
     this.insignia,
+    this.colorIconoPersonalizado,
+    this.colorFondoIconoPersonalizado,
   });
 
   final IconData icono;
@@ -569,6 +491,8 @@ class _ElementoMenuProfesional extends StatelessWidget {
   final VoidCallback alTocar;
   final bool seleccionado;
   final String? insignia;
+  final Color? colorIconoPersonalizado;
+  final Color? colorFondoIconoPersonalizado;
 
   @override
   Widget build(BuildContext context) {
@@ -602,7 +526,8 @@ class _ElementoMenuProfesional extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: seleccionado
                             ? paleta.colorPrincipal
-                            : paleta.colorLavanda.withValues(alpha: 0.65),
+                            : (colorFondoIconoPersonalizado ??
+                                  paleta.colorLavanda.withValues(alpha: 0.65)),
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: Icon(
@@ -610,7 +535,8 @@ class _ElementoMenuProfesional extends StatelessWidget {
                         size: 20,
                         color: seleccionado
                             ? paleta.colorSobrePrincipal
-                            : paleta.colorPrincipalOscuro,
+                            : (colorIconoPersonalizado ??
+                                  paleta.colorPrincipalOscuro),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -680,10 +606,13 @@ class _ElementoMenuProfesional extends StatelessWidget {
   }
 }
 
-/// Pantalla completa de Ajustes y configuracion del rol profesional (coherente
-/// con el rol paciente, sin ventanas flotantes). Reune estado de aprobacion,
-/// Apariencia (4 temas claros), Notificaciones, Configuracion de la consulta,
-/// Cambiar contraseña, Apoyo en crisis, Documentos legales, Cerrar sesion y Baja.
+/// Pantalla completa de Ajustes del rol profesional sin duplicados con el
+/// menu hamburguesa:
+/// - Resumen de verificacion y zona horaria oficial
+/// - Configuracion de tu consulta (especialidades, consultorio, cobro, horarios)
+/// - Alertas y notificaciones (push, recordatorios y Avisos por Telegram)
+/// - Informacion legal y version de la aplicacion
+/// - Zona de cuenta (eliminacion definitiva con validacion de citas/adelantos)
 class HojaAjustesProfesional extends StatelessWidget {
   const HojaAjustesProfesional({
     super.key,
@@ -692,10 +621,6 @@ class HojaAjustesProfesional extends StatelessWidget {
     required this.servicioNotificaciones,
     this.servicioSeguridad = const ServicioSeguridadCuenta(),
     required this.alIrASeccionPerfil,
-    required this.alIrAAgenda,
-    required this.alPrevisualizarPerfil,
-    required this.alSolicitarCierreSesion,
-    this.estaCerrandoSesion = false,
   });
 
   final PerfilUsuario perfil;
@@ -703,10 +628,6 @@ class HojaAjustesProfesional extends StatelessWidget {
   final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioSeguridadCuenta servicioSeguridad;
   final ValueChanged<SeccionPerfilProfesional> alIrASeccionPerfil;
-  final VoidCallback alIrAAgenda;
-  final VoidCallback alPrevisualizarPerfil;
-  final VoidCallback alSolicitarCierreSesion;
-  final bool estaCerrandoSesion;
 
   /// Abre Ajustes del profesional en pantalla completa (igual que Paciente).
   static Future<void> mostrar({
@@ -716,10 +637,6 @@ class HojaAjustesProfesional extends StatelessWidget {
     required ServicioNotificacionesSistema servicioNotificaciones,
     ServicioSeguridadCuenta servicioSeguridad = const ServicioSeguridadCuenta(),
     required ValueChanged<SeccionPerfilProfesional> alIrASeccionPerfil,
-    required VoidCallback alIrAAgenda,
-    required VoidCallback alPrevisualizarPerfil,
-    required VoidCallback alSolicitarCierreSesion,
-    bool estaCerrandoSesion = false,
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -730,10 +647,6 @@ class HojaAjustesProfesional extends StatelessWidget {
           servicioNotificaciones: servicioNotificaciones,
           servicioSeguridad: servicioSeguridad,
           alIrASeccionPerfil: alIrASeccionPerfil,
-          alIrAAgenda: alIrAAgenda,
-          alPrevisualizarPerfil: alPrevisualizarPerfil,
-          alSolicitarCierreSesion: alSolicitarCierreSesion,
-          estaCerrandoSesion: estaCerrandoSesion,
         ),
       ),
     );
@@ -763,10 +676,7 @@ class HojaAjustesProfesional extends StatelessWidget {
         paleta,
         modalidadActual: modalidadActual,
       ),
-      alAbrirMiCuenta: () =>
-          alIrASeccionPerfil(SeccionPerfilProfesional.datosProfesionales),
-      alSolicitarCierreSesion: alSolicitarCierreSesion,
-      estaCerrandoSesion: estaCerrandoSesion,
+      pieNotificacionesRol: _construirTarjetaCanalTelegram(context, paleta),
     );
   }
 
@@ -862,39 +772,34 @@ class HojaAjustesProfesional extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              'Configuración de tu consulta',
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: paleta.colorPrincipalOscuro,
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Configuración de tu consulta',
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: paleta.colorPrincipalOscuro,
+                ),
               ),
             ),
           ),
           _ElementoMenuProfesional(
-            key: const Key('ajusteProf_telegram'),
-            icono: Icons.send_outlined,
-            titulo: 'Avisos por Telegram',
-            subtitulo: 'Conecta o comprueba tu bot de avisos inmediatos',
+            key: const Key('ajusteProf_especialidades'),
+            icono: Icons.psychology_outlined,
+            titulo: 'Especialidades y servicios',
+            subtitulo: 'Define tus áreas de atención y servicios ofrecidos',
             alTocar: () {
               Navigator.of(context).pop();
-              alIrASeccionPerfil(SeccionPerfilProfesional.telegram);
-            },
-          ),
-          _ElementoMenuProfesional(
-            key: const Key('ajusteProf_cobro'),
-            icono: Icons.qr_code_2_rounded,
-            titulo: 'Cobro, tarifas y QR bancario',
-            subtitulo: 'Configura tarifa USD, adelanto opcional y cuenta',
-            alTocar: () {
-              Navigator.of(context).pop();
-              alIrASeccionPerfil(SeccionPerfilProfesional.cobroAdelanto);
+              alIrASeccionPerfil(
+                SeccionPerfilProfesional.especialidadesServicios,
+              );
             },
           ),
           _ElementoMenuProfesional(
             key: const Key('ajusteProf_consultorio'),
             icono: Icons.location_on_outlined,
-            titulo: 'Modalidad y ubicación',
+            titulo: 'Modalidad y consultorio',
             subtitulo: 'Modalidad actual: $modalidadActual',
             alTocar: () {
               Navigator.of(context).pop();
@@ -902,36 +807,50 @@ class HojaAjustesProfesional extends StatelessWidget {
             },
           ),
           _ElementoMenuProfesional(
+            key: const Key('ajusteProf_cobro'),
+            icono: Icons.qr_code_2_rounded,
+            titulo: 'Tarifas, adelanto y QR bancario',
+            subtitulo: 'Configura tarifa USD, adelanto opcional y cuenta',
+            alTocar: () {
+              Navigator.of(context).pop();
+              alIrASeccionPerfil(SeccionPerfilProfesional.cobroAdelanto);
+            },
+          ),
+          _ElementoMenuProfesional(
             key: const Key('ajusteProf_horarios'),
-            icono: Icons.calendar_month_rounded,
-            titulo: 'Importar o exportar horarios',
+            icono: Icons.upload_file_rounded,
+            titulo: 'Importar y exportar horarios',
             subtitulo: 'Gestiona archivos CSV, Excel (.xlsx) y reportes PDF',
             alTocar: () {
               Navigator.of(context).pop();
               alIrASeccionPerfil(SeccionPerfilProfesional.archivosHorarios);
             },
           ),
-          _ElementoMenuProfesional(
-            key: const Key('ajusteProf_agenda'),
-            icono: Icons.event_note_outlined,
-            titulo: 'Administrar agenda mensual',
-            subtitulo: 'Publica horarios o marca días no laborables',
-            alTocar: () {
-              Navigator.of(context).pop();
-              alIrAAgenda();
-            },
-          ),
-          _ElementoMenuProfesional(
-            key: const Key('ajusteProf_vistaPrevia'),
-            icono: Icons.visibility_outlined,
-            titulo: 'Previsualizar perfil público',
-            subtitulo: 'Verifica tu ficha antes de recibir pacientes',
-            alTocar: () {
-              Navigator.of(context).pop();
-              alPrevisualizarPerfil();
-            },
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaCanalTelegram(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: paleta.colorBorde),
+      ),
+      child: _ElementoMenuProfesional(
+        key: const Key('ajusteProf_telegram'),
+        icono: Icons.send_outlined,
+        titulo: 'Avisos por Telegram',
+        subtitulo: 'Conecta o comprueba tu bot de alertas inmediatas',
+        alTocar: () {
+          Navigator.of(context).pop();
+          alIrASeccionPerfil(SeccionPerfilProfesional.telegram);
+        },
       ),
     );
   }

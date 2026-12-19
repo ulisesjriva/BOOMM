@@ -27,6 +27,7 @@ import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -34,8 +35,8 @@ import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
-import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
@@ -632,6 +633,20 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     );
   }
 
+  void _abrirAparienciaProfesional() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const PantallaAparienciaPsicobloom(),
+      ),
+    );
+  }
+
+  void _abrirCambioClaveProfesional() {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    unawaited(DialogoCambiarClave.mostrar(context));
+  }
+
   Future<void> _abrirAjustesProfesional() async {
     NotificacionFlotanteBloom.cerrarActual(context);
     await HojaAjustesProfesional.mostrar(
@@ -640,10 +655,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       perfilDetallado: _perfilProfesionalDetallado,
       servicioNotificaciones: widget.servicioNotificaciones,
       alIrASeccionPerfil: _irASeccionPerfil,
-      alIrAAgenda: () => _irAAgenda(),
-      alPrevisualizarPerfil: _abrirVistaPreviaPerfilPublico,
-      alSolicitarCierreSesion: () => unawaited(_confirmarYCerrarSesion()),
-      estaCerrandoSesion: _estaCerrandoSesion,
     );
   }
 
@@ -991,8 +1002,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               totalSolicitudesPendientes: _controladorCitas.totalPendientes,
               totalHorariosActivos: _controladorDisponibilidad.horarios.length,
               notificacionesNoLeidas: _contarNotificacionesNoLeidas(),
-              alSeleccionarPestana: _cambiarPestana,
               alIrASeccionPerfil: _irASeccionPerfil,
+              alAbrirApariencia: _abrirAparienciaProfesional,
+              alCambiarContrasena: _abrirCambioClaveProfesional,
               alAbrirHistorialCitas: () =>
                   unawaited(_abrirHistorialCitasProfesional()),
               alAbrirAjustes: () => unawaited(_abrirAjustesProfesional()),
@@ -1002,11 +1014,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const PantallaApoyoCrisis(),
-                ),
-              ),
-              alAbrirDocumentosLegales: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PantallaDocumentosLegales(),
                 ),
               ),
               alSolicitarCierreSesion: () =>
