@@ -90,10 +90,10 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
         context: context,
         barrierDismissible: false,
         builder: (contextoDialogo) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
-          icon: const Icon(
+          backgroundColor: context.paleta.colorSuperficie,
+          icon: Icon(
             Icons.check_circle_outline_rounded,
-            color: TemaPsicobloom.colorExito,
+            color: context.paleta.colorExito,
             size: 42,
           ),
           title: const Text('Contraseña actualizada'),
@@ -135,7 +135,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                     padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       onPressed: _ocupado ? null : _irAlLogin,
                       tooltip: 'Regresar',
                     ),
@@ -165,7 +165,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: TemaPsicobloom.colorPrincipal
+                                    color: context.paleta.colorPrincipal
                                         .withValues(alpha: 0.12),
                                     blurRadius: 18,
                                     offset: const Offset(0, 6),
@@ -176,10 +176,10 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                 'assets/imagenes/icono_psicobloom.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
+                                    Icon(
                                       Icons.local_florist_rounded,
                                       size: 64,
-                                      color: TemaPsicobloom.colorPrincipal,
+                                      color: context.paleta.colorPrincipal,
                                     ),
                               ),
                             ),
@@ -187,21 +187,21 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                           const SizedBox(height: 24),
 
                           // Titulo y subtitulo
-                          const Text(
+                          Text(
                             'Nueva contraseña',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Valida el enlace de tu correo y crea una contraseña nueva.',
                             style: TextStyle(
                               fontSize: 14.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                               height: 1.35,
                             ),
                             textAlign: TextAlign.center,
@@ -225,12 +225,12 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                           ],
 
                           // Campo Nueva contrasena
-                          const Text(
+                          Text(
                             'Nueva contraseña',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -262,25 +262,25 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                             validator: ControladorNuevaClave.validarClave,
                           ),
                           const SizedBox(height: 4),
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(left: 4.0),
                             child: Text(
                               'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                               ),
                             ),
                           ),
                           const SizedBox(height: 18),
 
                           // Campo Confirmar contrasena
-                          const Text(
+                          Text(
                             'Confirmar contraseña',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),

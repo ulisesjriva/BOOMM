@@ -14,6 +14,7 @@ import 'package:boom/modulos/profesional/controladores/controlador_citas_profesi
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart';
+import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -359,27 +360,19 @@ void main() {
 
         controlador.cambiarFiltro(FiltroEstadoCitaProfesional.rechazadas);
         await tester.pumpAndSettle();
-        final imgRechazadas = tester.widget<Image>(
+        final ilusRechazadas = tester.widget<IlustracionAdaptativaBloom>(
           find.byKey(const Key('ilustracionRechazadasVacio')),
         );
-        final rutaRechazadas = (imgRechazadas.image as AssetImage).assetName;
 
         controlador.cambiarFiltro(FiltroEstadoCitaProfesional.canceladas);
         await tester.pumpAndSettle();
-        final imgCanceladas = tester.widget<Image>(
+        final ilusCanceladas = tester.widget<IlustracionAdaptativaBloom>(
           find.byKey(const Key('ilustracionCanceladasVacio')),
         );
-        final rutaCanceladas = (imgCanceladas.image as AssetImage).assetName;
 
-        expect(
-          rutaRechazadas,
-          'assets/imagenes/ilustracion_rechazadas_vacio.png',
-        );
-        expect(
-          rutaCanceladas,
-          'assets/imagenes/ilustracion_canceladas_vacio.png',
-        );
-        expect(rutaRechazadas, isNot(equals(rutaCanceladas)));
+        expect(ilusRechazadas.tipo, TipoIlustracionAdaptativa.rechazadasVacio);
+        expect(ilusCanceladas.tipo, TipoIlustracionAdaptativa.canceladasVacio);
+        expect(ilusRechazadas.tipo, isNot(equals(ilusCanceladas.tipo)));
       },
     );
   });

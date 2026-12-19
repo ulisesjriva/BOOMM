@@ -65,6 +65,8 @@ class PantallaPerfilProfesional extends StatefulWidget {
   final ServicioNotificacionesSistema servicioNotificaciones;
   final SeccionPerfilProfesional? seccionEnfocada;
   final int disparadorEnfoque;
+  final Widget? botonMenuIzquierdo;
+  final Widget? botonNotificacionesDerecho;
 
   /// Cuando se indica una seccion, muestra unicamente esa seccion enfocada
   /// (por ejemplo, solo datos personales en Perfil o una ventana dedicada
@@ -100,6 +102,8 @@ class PantallaPerfilProfesional extends StatefulWidget {
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.seccionEnfocada,
     this.disparadorEnfoque = 0,
+    this.botonMenuIzquierdo,
+    this.botonNotificacionesDerecho,
     this.seccionUnica,
     this.versionSincronizacion = 0,
   });
@@ -251,7 +255,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
           boxShadow: resaltada
               ? [
                   BoxShadow(
-                    color: TemaPsicobloom.colorPrincipal.withValues(
+                    color: context.paleta.colorPrincipal.withValues(
                       alpha: 0.24,
                     ),
                     blurRadius: 16,
@@ -389,7 +393,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -407,20 +411,20 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorBorde,
+                      color: context.paleta.colorBorde,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
                     'Cambiar foto',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
@@ -433,22 +437,22 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   leading: Container(
                     width: 38,
                     height: 38,
-                    decoration: const BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.photo_library_outlined,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                       size: 20,
                     ),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Elegir de la galería',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   onTap: () {
@@ -464,22 +468,22 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   leading: Container(
                     width: 38,
                     height: 38,
-                    decoration: const BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.photo_camera_outlined,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                       size: 20,
                     ),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Tomar foto',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                   onTap: () {
@@ -1006,15 +1010,12 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorFondoError,
+            color: context.paleta.colorFondoError,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             _controlador.mensajeError!,
-            style: const TextStyle(
-              color: TemaPsicobloom.colorError,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: context.paleta.colorError, fontSize: 13),
           ),
         ),
         const SizedBox(height: 12),
@@ -1054,11 +1055,11 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             alRecargar: _inicializarDatos,
             child: ListView(
               physics: ContenedorRecargaBloom.fisicaDesplazamiento,
-              children: const [
-                SizedBox(height: 180),
+              children: [
+                const SizedBox(height: 180),
                 Center(
                   child: CircularProgressIndicator(
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                 ),
               ],
@@ -1096,7 +1097,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: widget.seccionUnica != null
           ? Key('pantallaSeccionProfesional_${widget.seccionUnica!.name}')
           : null,
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(
         leading: Navigator.of(context).canPop()
             ? IconButton(
@@ -1126,15 +1127,24 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   }
 
   Widget _construirBarraSuperiorIntegrada() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
+      key: const Key('cabeceraIntegradaPerfilProfesional'),
       children: [
-        const Expanded(
+        if (widget.botonMenuIzquierdo != null) ...[
+          widget.botonMenuIzquierdo!,
+          const SizedBox(width: 4),
+        ],
+        Expanded(
           child: Text(
             'Mi perfil',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: paleta.colorTexto,
+              letterSpacing: -0.3,
             ),
           ),
         ),
@@ -1143,12 +1153,14 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
           style: TextButton.styleFrom(
             minimumSize: const Size(44, 44),
             tapTargetSize: MaterialTapTargetSize.padded,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           ),
           onPressed: _controlador.ocupado ? null : _guardarFormulario,
           icon: const Icon(Icons.save_outlined, size: 18),
           label: const Text('Guardar'),
         ),
+        if (widget.botonNotificacionesDerecho != null)
+          widget.botonNotificacionesDerecho!,
       ],
     );
   }
@@ -1208,10 +1220,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         texto,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: TemaPsicobloom.colorTexto,
+          color: context.paleta.colorTexto,
         ),
       ),
     );
@@ -1228,15 +1240,15 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     final bool esRechazado = estadoAprobacion == 'rechazado';
 
     final Color colorFondo = esAprobado
-        ? TemaPsicobloom.colorFondoExito
+        ? context.paleta.colorFondoExito
         : esRechazado
-        ? TemaPsicobloom.colorFondoError
-        : TemaPsicobloom.colorFondoAdvertencia;
+        ? context.paleta.colorFondoError
+        : context.paleta.colorFondoAdvertencia;
     final Color colorTexto = esAprobado
-        ? TemaPsicobloom.colorExito
+        ? context.paleta.colorExito
         : esRechazado
-        ? TemaPsicobloom.colorError
-        : TemaPsicobloom.colorAdvertencia;
+        ? context.paleta.colorError
+        : context.paleta.colorAdvertencia;
     final IconData icono = esAprobado
         ? Icons.verified_rounded
         : esRechazado
@@ -1281,9 +1293,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 const SizedBox(height: 2),
                 Text(
                   resumen,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ],
@@ -1298,23 +1310,20 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondoError,
+        color: context.paleta.colorFondoError,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TemaPsicobloom.colorError),
+        border: Border.all(color: context.paleta.colorError),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.report_problem_outlined,
-            color: TemaPsicobloom.colorError,
-          ),
+          Icon(Icons.report_problem_outlined, color: context.paleta.colorError),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Motivo de observación administrativa: $motivo',
-              style: const TextStyle(
-                color: TemaPsicobloom.colorError,
+              style: TextStyle(
+                color: context.paleta.colorError,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -1344,9 +1353,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: const Key('seccionPerfil_fotografia'),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -1365,7 +1374,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   bytesVistaPrevia: _controlador.bytesFotoTemporal,
                   diametro: 104,
                   anchoBorde: 3,
-                  colorBorde: TemaPsicobloom.colorPrincipal.withValues(
+                  colorBorde: context.paleta.colorPrincipal.withValues(
                     alpha: 0.22,
                   ),
                   estaCargando: _controlador.estaSubiendoFoto,
@@ -1379,17 +1388,17 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     child: Tooltip(
                       message: 'Cambiar foto',
                       child: Material(
-                        color: TemaPsicobloom.colorSuperficie,
+                        color: context.paleta.colorSuperficie,
                         shape: CircleBorder(
                           side: BorderSide(
-                            color: TemaPsicobloom.colorBorde.withValues(
+                            color: context.paleta.colorBorde.withValues(
                               alpha: 0.9,
                             ),
                             width: 1.2,
                           ),
                         ),
                         elevation: 3,
-                        shadowColor: TemaPsicobloom.colorPrincipal.withValues(
+                        shadowColor: context.paleta.colorPrincipal.withValues(
                           alpha: 0.22,
                         ),
                         child: InkWell(
@@ -1406,8 +1415,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                                 Icons.photo_camera_outlined,
                                 size: 20,
                                 color: _controlador.ocupado
-                                    ? TemaPsicobloom.colorTextoSecundario
-                                    : TemaPsicobloom.colorPrincipal,
+                                    ? context.paleta.colorTextoSecundario
+                                    : context.paleta.colorPrincipal,
                               ),
                             ),
                           ),
@@ -1424,10 +1433,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             nombreMostrado,
             key: const Key('nombreEncabezadoPerfilProfesional'),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 4),
@@ -1435,9 +1444,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             correoMostrado,
             key: const Key('correoEncabezadoPerfilProfesional'),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 14),
@@ -1452,9 +1461,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondo,
+                  color: context.paleta.colorFondo,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1467,8 +1476,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                               : Icons.tune_rounded,
                           size: 16,
                           color: completo
-                              ? TemaPsicobloom.colorExito
-                              : TemaPsicobloom.colorPrincipal,
+                              ? context.paleta.colorExito
+                              : context.paleta.colorPrincipal,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -1476,10 +1485,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                             completo
                                 ? 'Perfil completo y listo para destacar'
                                 : 'Completitud de tu ficha profesional',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                         ),
@@ -1489,8 +1498,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: completo
-                                ? TemaPsicobloom.colorExito
-                                : TemaPsicobloom.colorPrincipalOscuro,
+                                ? context.paleta.colorExito
+                                : context.paleta.colorPrincipalOscuro,
                           ),
                         ),
                       ],
@@ -1501,11 +1510,11 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       child: LinearProgressIndicator(
                         value: porcentaje / 100,
                         minHeight: 6,
-                        backgroundColor: TemaPsicobloom.colorLavanda,
+                        backgroundColor: context.paleta.colorLavanda,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           completo
-                              ? TemaPsicobloom.colorExito
-                              : TemaPsicobloom.colorPrincipal,
+                              ? context.paleta.colorExito
+                              : context.paleta.colorPrincipal,
                         ),
                       ),
                     ),
@@ -1563,28 +1572,28 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: const Key('seccionPerfil_avisosTelegram'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.notifications_active_outlined,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Avisos por Telegram',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1596,13 +1605,13 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 ),
                 decoration: BoxDecoration(
                   color: estado.conectado
-                      ? TemaPsicobloom.colorExito.withValues(alpha: 0.14)
-                      : TemaPsicobloom.colorFondo,
+                      ? context.paleta.colorExito.withValues(alpha: 0.14)
+                      : context.paleta.colorFondo,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: estado.conectado
-                        ? TemaPsicobloom.colorExito
-                        : TemaPsicobloom.colorBorde,
+                        ? context.paleta.colorExito
+                        : context.paleta.colorBorde,
                   ),
                 ),
                 child: Text(
@@ -1611,28 +1620,28 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: estado.conectado
-                        ? TemaPsicobloom.colorExito
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? context.paleta.colorExito
+                        : context.paleta.colorTextoSecundario,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Recibe un aviso cuando tengas una nueva solicitud.',
             style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           if (!estado.conectado && estado.tieneCodigoPendiente) ...[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Enlace generado. Toca «Iniciar» en Telegram y luego «Comprobar conexión».',
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
             ),
           ],
@@ -1667,7 +1676,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   key: const Key('botonDesconectarTelegram'),
                   onPressed: _controlador.ocupado ? null : _desconectarTelegram,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorError,
+                    foregroundColor: context.paleta.colorError,
                   ),
                   icon: const Icon(Icons.link_off_rounded, size: 18),
                   label: const Text('Desconectar'),
@@ -1686,19 +1695,19 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: const Key('seccionPerfil_datosProfesionales'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.badge_outlined,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -1707,7 +1716,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1718,37 +1727,37 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+                  color: context.paleta.colorBorde.withValues(alpha: 0.7),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.mail_outline_rounded,
                     size: 18,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Correo electrónico de la cuenta (solo lectura)',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         Text(
                           correoCuenta,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                       ],
@@ -1852,19 +1861,19 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: const Key('seccionPerfil_especialidadesServicios'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.psychology_outlined,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -1873,7 +1882,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1882,11 +1891,11 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
           const SizedBox(height: 12),
           _construirEtiquetaCampo('Catálogo de especialidades'),
           if (opciones.isEmpty)
-            const Text(
+            Text(
               'El catálogo de especialidades está vacío en el servidor.',
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             )
           else
@@ -1901,8 +1910,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     esp.activa ? esp.nombre : '${esp.nombre} (histórica)',
                   ),
                   selected: seleccionada,
-                  selectedColor: TemaPsicobloom.colorLavanda,
-                  checkmarkColor: TemaPsicobloom.colorPrincipalOscuro,
+                  selectedColor: context.paleta.colorLavanda,
+                  checkmarkColor: context.paleta.colorPrincipalOscuro,
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: (_) => _controlador.alternarEspecialidad(esp),
                 );
@@ -1936,19 +1945,19 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: const Key('seccionPerfil_modalidadConsultorio'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.location_on_outlined,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -1957,7 +1966,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1980,12 +1989,12 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   iconoMod,
                   size: 17,
                   color: activa
-                      ? TemaPsicobloom.colorPrincipalOscuro
-                      : TemaPsicobloom.colorTextoSecundario,
+                      ? context.paleta.colorPrincipalOscuro
+                      : context.paleta.colorTextoSecundario,
                 ),
                 label: Text(mod),
                 selected: activa,
-                selectedColor: TemaPsicobloom.colorLavanda,
+                selectedColor: context.paleta.colorLavanda,
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 onSelected: (_) => _controlador.cambiarModalidad(mod),
               );
@@ -2114,9 +2123,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             const SizedBox(height: 10),
             Text(
               _controlador.avisoUbicacion!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -2136,12 +2145,12 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     width: 42,
                     height: 42,
                     alignment: Alignment.topCenter,
-                    child: const Tooltip(
+                    child: Tooltip(
                       message: 'Ubicación seleccionada',
                       child: Icon(
                         Icons.location_on,
                         size: 40,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   ),
@@ -2205,28 +2214,28 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       key: const Key('seccionPerfil_cobroAdelanto'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.qr_code_2_rounded,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Cobro y adelanto (USD)',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -2238,13 +2247,13 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 ),
                 decoration: BoxDecoration(
                   color: _requiereAdelanto
-                      ? TemaPsicobloom.colorExito.withValues(alpha: 0.14)
-                      : TemaPsicobloom.colorFondo,
+                      ? context.paleta.colorExito.withValues(alpha: 0.14)
+                      : context.paleta.colorFondo,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: _requiereAdelanto
-                        ? TemaPsicobloom.colorExito
-                        : TemaPsicobloom.colorBorde,
+                        ? context.paleta.colorExito
+                        : context.paleta.colorBorde,
                   ),
                 ),
                 child: Text(
@@ -2253,25 +2262,25 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: _requiereAdelanto
-                        ? TemaPsicobloom.colorExito
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? context.paleta.colorExito
+                        : context.paleta.colorTextoSecundario,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Configura tu tarifa en USD, el adelanto opcional y tu código QR bancario privado.',
             style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2280,7 +2289,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     SizedBox(height: 2),
@@ -2288,7 +2297,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       'Requiere precio, monto de adelanto, QR privado y datos mínimos del beneficiario.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
@@ -2298,7 +2307,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
               Switch.adaptive(
                 key: const Key('interruptorRequiereAdelanto'),
                 value: _requiereAdelanto,
-                activeTrackColor: TemaPsicobloom.colorPrincipal,
+                activeTrackColor: context.paleta.colorPrincipal,
                 onChanged: _controlador.ocupado
                     ? null
                     : (valor) => setState(() => _requiereAdelanto = valor),
@@ -2393,9 +2402,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondo,
+              color: context.paleta.colorFondo,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
             child: Column(
               children: [
@@ -2406,10 +2415,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       bytesQr,
                       height: 180,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
+                      errorBuilder: (_, _, _) => Icon(
                         Icons.qr_code_2_rounded,
                         size: 64,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   )
@@ -2420,10 +2429,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       urlQr,
                       height: 180,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
+                      errorBuilder: (_, _, _) => Icon(
                         Icons.qr_code_2_rounded,
                         size: 64,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   )
@@ -2434,8 +2443,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                         : Icons.qr_code_2_rounded,
                     size: 56,
                     color: tieneQr
-                        ? TemaPsicobloom.colorExito
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? context.paleta.colorExito
+                        : context.paleta.colorTextoSecundario,
                   ),
                 const SizedBox(height: 8),
                 Text(
@@ -2443,9 +2452,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                       ? 'QR bancario almacenado en carpeta privada (sin recorte ni compresión).'
                       : 'Aún no has cargado un código QR bancario.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -2503,19 +2512,19 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
         key: const Key('seccionPerfil_horariosArchivos'),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.calendar_month_rounded,
                   size: 20,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
                 SizedBox(width: 8),
                 Expanded(
@@ -2524,18 +2533,18 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Importa uno o varios archivos CSV o Excel (.xlsx) para integrarlos automáticamente en tu calendario mensual, o descarga tus horarios actualizados en Excel, CSV o PDF.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
@@ -2547,26 +2556,26 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondo,
+                  color: context.paleta.colorFondo,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.sync_rounded,
                       size: 16,
-                      color: TemaPsicobloom.colorExito,
+                      color: context.paleta.colorExito,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Estado actual sincronizado: $totalHorarios horario(s) · $totalCitas cita(s)',
                         key: const Key('resumenSincronizadoHorariosPerfil'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                     ),
@@ -2657,19 +2666,19 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Sesión de la cuenta',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 10),
@@ -2677,11 +2686,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             key: const Key('botonCerrarSesionDesdePerfilProfesional'),
             onPressed: widget.estaCerrandoSesion ? null : widget.alCerrarSesion,
             style: OutlinedButton.styleFrom(
-              foregroundColor: TemaPsicobloom.colorError,
-              side: const BorderSide(
-                color: TemaPsicobloom.colorError,
-                width: 1.2,
-              ),
+              foregroundColor: context.paleta.colorError,
+              side: BorderSide(color: context.paleta.colorError, width: 1.2),
             ),
             icon: const Icon(Icons.logout_rounded),
             label: Text(

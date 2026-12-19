@@ -64,7 +64,7 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          backgroundColor: context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -85,13 +85,13 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
       await showDialog<void>(
         context: context,
         builder: (contextoDialogo) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          icon: const Icon(
+          icon: Icon(
             Icons.mark_email_read_outlined,
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
             size: 36,
           ),
           title: const Text('Solicitud recibida'),
@@ -137,7 +137,7 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                     padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       onPressed: _estaEnviando
                           ? null
                           : () => Navigator.pop(context),
@@ -169,7 +169,7 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: TemaPsicobloom.colorPrincipal
+                                    color: context.paleta.colorPrincipal
                                         .withValues(alpha: 0.12),
                                     blurRadius: 18,
                                     offset: const Offset(0, 6),
@@ -180,10 +180,10 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                                 'assets/imagenes/icono_psicobloom.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
+                                    Icon(
                                       Icons.local_florist_rounded,
                                       size: 64,
-                                      color: TemaPsicobloom.colorPrincipal,
+                                      color: context.paleta.colorPrincipal,
                                     ),
                               ),
                             ),
@@ -191,21 +191,21 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                           const SizedBox(height: 24),
 
                           // Titulo y descripcion del proceso de recuperacion
-                          const Text(
+                          Text(
                             'Recuperar contraseña',
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Escribe tu correo y te enviaremos un enlace para restablecer tu contraseña.',
                             style: TextStyle(
                               fontSize: 14.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                               height: 1.35,
                             ),
                             textAlign: TextAlign.center,
@@ -213,12 +213,12 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                           const SizedBox(height: 32),
 
                           // Campo Correo electronico
-                          const Text(
+                          Text(
                             'Correo electrónico',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),

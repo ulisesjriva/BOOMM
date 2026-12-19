@@ -29,10 +29,14 @@ import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
+import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
 /// Contenedor principal del modulo Profesional con barra inferior persistente
@@ -416,6 +420,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   }
 
   Widget _construirBotonNotificacionesProfesional({double tamanoIcono = 24}) {
+    final paleta = TemaPsicobloom.paleta(context);
     final noLeidas = _contarNotificacionesNoLeidas();
     final etiquetaAccesible = noLeidas == 0
         ? 'Notificaciones, sin avisos pendientes'
@@ -438,7 +443,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               noLeidas > 0
                   ? Icons.notifications_active_outlined
                   : Icons.notifications_none_rounded,
-              color: TemaPsicobloom.colorPrincipalOscuro,
+              color: paleta.colorPrincipalOscuro,
               size: tamanoIcono,
             ),
             if (noLeidas > 0)
@@ -453,7 +458,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: paleta.colorPrincipal,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white, width: 1.4),
                   ),
@@ -476,7 +481,58 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
   void _abrirMenuDesplegableProfesional() {
     NotificacionFlotanteBloom.cerrarActual(context);
-    _claveScaffold.currentState?.openEndDrawer();
+    _claveScaffold.currentState?.openDrawer();
+  }
+
+  Future<void> _abrirHistorialCitasProfesional() async {
+    NotificacionFlotanteBloom.cerrarActual(context);
+    final referenciaUtc = _controladorCitas.obtenerAhoraUtc();
+    Map<String, dynamic> adelantosMapa = const {};
+    if (ConfiguracionSupabase.estaConfigurado) {
+      try {
+        adelantosMapa = await const ServicioAdelantosCitas()
+            .listarResumenAdelantosVisibles();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+
+    List<ElementoHistorialCita> construirElementos() {
+      return _controladorCitas.citas
+          .map(
+            (cita) => ElementoHistorialCita.desdeCitaProfesional(
+              cita,
+              referenciaUtc: referenciaUtc,
+              adelanto: adelantosMapa[cita.idCita],
+            ),
+          )
+          .toList(growable: false);
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaHistorialCitas(
+          elementos: construirElementos(),
+          esProfesional: true,
+          alRecargar: () async {
+            if (_tieneServicioCitasDisponible) {
+              await _controladorCitas.cargarCitasPropias();
+            }
+            return construirElementos();
+          },
+          alSeleccionarElemento: (item) {
+            Navigator.of(context).pop();
+            final estado = item.estadoCrudo.trim().toLowerCase();
+            final filtro = switch (estado) {
+              'confirmada' => FiltroEstadoCitaProfesional.confirmadas,
+              'rechazada' => FiltroEstadoCitaProfesional.rechazadas,
+              'cancelada' => FiltroEstadoCitaProfesional.canceladas,
+              _ => FiltroEstadoCitaProfesional.pendientes,
+            };
+            _irASolicitudes(filtro: filtro);
+          },
+        ),
+      ),
+    );
   }
 
   void _irASeccionPerfil(SeccionPerfilProfesional seccion) {
@@ -600,9 +656,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.logout_rounded, color: TemaPsicobloom.colorError),
+              Icon(Icons.logout_rounded, color: context.paleta.colorError),
               SizedBox(width: 8),
               Expanded(child: Text('¿Cerrar sesión?')),
             ],
@@ -619,7 +675,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             ElevatedButton.icon(
               key: const Key('botonConfirmarCerrarSesionMenuProf'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: TemaPsicobloom.colorError,
+                backgroundColor: context.paleta.colorError,
                 minimumSize: const Size(44, 44),
               ),
               onPressed: () => Navigator.of(contextoDialogo).pop(true),
@@ -635,44 +691,32 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     }
   }
 
+  /// Boton hamburguesa del lado izquierdo para abrir el Drawer del profesional.
+  Widget _construirBotonMenuIzquierdoProfesional({double tamanoIcono = 24}) {
+    final paleta = TemaPsicobloom.paleta(context);
+    return Semantics(
+      button: true,
+      label: 'Abrir menú lateral del profesional',
+      child: IconButton(
+        key: const Key('botonMenuProfesional'),
+        tooltip: 'Menú del profesional',
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        onPressed: _abrirMenuDesplegableProfesional,
+        icon: Icon(
+          Icons.menu_rounded,
+          color: paleta.colorPrincipalOscuro,
+          size: tamanoIcono,
+        ),
+      ),
+    );
+  }
+
   /// Acciones de la esquina superior derecha del profesional:
-  /// Menu desplegable (3 rayas) + Engranaje de ajustes + Campana de notificaciones.
+  /// Unicamente campana de notificaciones (el engranaje vive en el menu lateral).
   List<Widget> _construirAccionesCabeceraProfesional({
     double tamanoIcono = 24,
   }) {
-    return [
-      Semantics(
-        button: true,
-        label: 'Abrir menú desplegable del profesional',
-        child: IconButton(
-          key: const Key('botonMenuProfesional'),
-          tooltip: 'Menú del profesional',
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          onPressed: _abrirMenuDesplegableProfesional,
-          icon: Icon(
-            Icons.menu_rounded,
-            color: TemaPsicobloom.colorPrincipalOscuro,
-            size: tamanoIcono,
-          ),
-        ),
-      ),
-      Semantics(
-        button: true,
-        label: 'Abrir ajustes del profesional',
-        child: IconButton(
-          key: const Key('botonAjustesProfesional'),
-          tooltip: 'Ajustes',
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          onPressed: () => unawaited(_abrirAjustesProfesional()),
-          icon: Icon(
-            Icons.settings_outlined,
-            color: TemaPsicobloom.colorPrincipalOscuro,
-            size: tamanoIcono - 1,
-          ),
-        ),
-      ),
-      _construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono),
-    ];
+    return [_construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono)];
   }
 
   bool _esMismoDia(DateTime a, DateTime b) {
@@ -803,15 +847,15 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       builder: (contextoDialogo) {
         return AlertDialog(
           key: const Key('dialogoDetalleProximaCitaProfesional'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Row(
+          title: Row(
             children: [
               Icon(
                 Icons.event_available_rounded,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 8),
               Expanded(
@@ -871,19 +915,19 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       children: [
         Text(
           etiqueta,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: TemaPsicobloom.colorTextoSecundario,
+            color: context.paleta.colorTextoSecundario,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           valor,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w600,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
       ],
@@ -905,19 +949,6 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           (_) => false,
         );
       }
-    }
-  }
-
-  String _tituloAppBarPorPestana() {
-    switch (_indicePestana) {
-      case 1:
-        return 'Solicitudes';
-      case 2:
-        return 'Agenda';
-      case 3:
-        return 'Perfil';
-      default:
-        return 'PsicoBloom';
     }
   }
 
@@ -952,8 +983,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           },
           child: Scaffold(
             key: _claveScaffold,
-            backgroundColor: TemaPsicobloom.colorFondo,
-            endDrawer: PanelMenuDesplegableProfesional(
+            backgroundColor: TemaPsicobloom.paleta(context).colorFondo,
+            drawer: PanelMenuDesplegableProfesional(
               perfil: perfilValido,
               perfilDetallado: _perfilProfesionalDetallado,
               indicePestanaActual: _indicePestana,
@@ -962,31 +993,26 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               notificacionesNoLeidas: _contarNotificacionesNoLeidas(),
               alSeleccionarPestana: _cambiarPestana,
               alIrASeccionPerfil: _irASeccionPerfil,
+              alAbrirHistorialCitas: () =>
+                  unawaited(_abrirHistorialCitasProfesional()),
               alAbrirAjustes: () => unawaited(_abrirAjustesProfesional()),
               alAbrirNotificaciones: () =>
                   unawaited(_abrirCentroNotificaciones()),
               alPrevisualizarPerfil: _abrirVistaPreviaPerfilPublico,
+              alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PantallaApoyoCrisis(),
+                ),
+              ),
+              alAbrirDocumentosLegales: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PantallaDocumentosLegales(),
+                ),
+              ),
               alSolicitarCierreSesion: () =>
                   unawaited(_confirmarYCerrarSesion()),
               estaCerrandoSesion: _estaCerrandoSesion,
             ),
-            appBar: _indicePestana == 0
-                ? null
-                : AppBar(
-                    automaticallyImplyLeading: false,
-                    leading: IconButton(
-                      key: const Key('botonVolverInicioProfesional'),
-                      tooltip: 'Volver a Inicio',
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
-                      ),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => _cambiarPestana(0),
-                    ),
-                    title: Text(_tituloAppBarPorPestana()),
-                    actions: _construirAccionesCabeceraProfesional(),
-                  ),
             body: FondoDecorativoBloom(
               mostrarHojas: false,
               mostrarCorazones: false,
@@ -1012,6 +1038,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           controlador: _controladorCitas,
           esVistaIntegrada: true,
           alCambiarCitas: _sincronizarAgendaTrasCambioCitas,
+          botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
+          botonNotificacionesDerecho:
+              _construirBotonNotificacionesProfesional(),
         );
       case 2:
         return PantallaDisponibilidadProfesional(
@@ -1022,6 +1051,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           estaPendienteAprobacion: perfilValido.aprobacion != 'aprobado',
           esVistaIntegrada: true,
           alIrASolicitudes: () => _irASolicitudes(),
+          botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
+          botonNotificacionesDerecho:
+              _construirBotonNotificacionesProfesional(),
           selectorArchivos: widget.selectorArchivos,
           guardadorArchivo: widget.guardadorArchivo,
         );
@@ -1043,6 +1075,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           guardadorArchivo: widget.guardadorArchivo,
           alIrAAgendaConFecha: (fecha) => _irAAgenda(fecha: fecha),
           esVistaIntegrada: true,
+          botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
+          botonNotificacionesDerecho:
+              _construirBotonNotificacionesProfesional(),
           seccionUnica: SeccionPerfilProfesional.datosProfesionales,
           versionSincronizacion: _versionPerfilSincronizado,
           alActualizarPerfil: _sincronizarPerfilActualizado,
@@ -1079,9 +1114,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     );
   }
 
-  /// 1. CABECERA: Icono original de PsicoBloom, nombre de la marca y campana
-  /// de notificaciones (sin boton de cerrar sesion).
+  /// 1. CABECERA: Menu izquierdo, icono oficial de PsicoBloom, nombre de la
+  /// marca, acceso rapido a ajustes y campana de notificaciones.
   Widget _construirCabeceraSuperiorMarca() {
+    final paleta = TemaPsicobloom.paleta(context);
     return Row(
       key: const Key('cabeceraMarcaInicioProfesional'),
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1090,21 +1126,18 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _construirBotonMenuIzquierdoProfesional(tamanoIcono: 25),
+              const SizedBox(width: 4),
               Container(
-                width: 40,
-                height: 40,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: paleta.colorSuperficie,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: TemaPsicobloom.colorBorde,
-                    width: 1.0,
-                  ),
+                  border: Border.all(color: paleta.colorBorde, width: 1.0),
                   boxShadow: [
                     BoxShadow(
-                      color: TemaPsicobloom.colorPrincipal.withValues(
-                        alpha: 0.08,
-                      ),
+                      color: paleta.colorPrincipal.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -1115,24 +1148,24 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                     'assets/imagenes/icono_psicobloom.png',
                     key: const Key('iconoMarcaCabeceraProfesional'),
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
+                    errorBuilder: (context, error, stackTrace) => Icon(
                       Icons.local_florist_rounded,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: paleta.colorPrincipal,
                       size: 22,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              const Flexible(
+              const SizedBox(width: 8),
+              Flexible(
                 child: Text(
                   'PsicoBloom',
-                  key: Key('textoMarcaCabeceraProfesional'),
+                  key: const Key('textoMarcaCabeceraProfesional'),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: paleta.colorPrincipalOscuro,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -1156,15 +1189,15 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       key: const Key('tarjetaBienvenidaProfesional'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.75),
+          color: context.paleta.colorBorde.withValues(alpha: 0.75),
           width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.05),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1180,20 +1213,20 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 Text(
                   'Hola, $nombreSaludo 👋',
                   key: const Key('textoSaludoBienvenidaProfesional'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                     letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Estas son tus citas de hoy',
                   key: Key('subtituloBienvenidaProfesional'),
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1222,9 +1255,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       width: 52,
       height: 52,
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda,
+        color: context.paleta.colorLavanda,
         shape: BoxShape.circle,
-        border: Border.all(color: TemaPsicobloom.colorBorde, width: 2.0),
+        border: Border.all(color: context.paleta.colorBorde, width: 2.0),
       ),
       child: ClipOval(
         child: tieneFoto
@@ -1247,10 +1280,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       child: Text(
         iniciales,
         key: const Key('inicialesBienvenidaProfesional'),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipalOscuro,
+          color: context.paleta.colorPrincipalOscuro,
         ),
       ),
     );
@@ -1279,14 +1312,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Tu calendario',
                 key: Key('tituloTuCalendarioProfesional'),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ),
@@ -1338,7 +1371,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             final indicadores = <IndicadorDiaCalendario>[
               if (confirmadas > 0)
                 IndicadorDiaCalendario(
-                  color: TemaPsicobloom.colorExito,
+                  color: context.paleta.colorExito,
                   etiquetaSemantica: confirmadas == 1
                       ? '1 cita confirmada'
                       : '$confirmadas citas confirmadas',
@@ -1346,7 +1379,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 ),
               if (pendientes > 0)
                 IndicadorDiaCalendario(
-                  color: TemaPsicobloom.colorAdvertencia,
+                  color: context.paleta.colorAdvertencia,
                   etiquetaSemantica: pendientes == 1
                       ? '1 solicitud pendiente'
                       : '$pendientes solicitudes pendientes',
@@ -1354,7 +1387,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 ),
               if (disponibles > 0)
                 IndicadorDiaCalendario(
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                   etiquetaSemantica: disponibles == 1
                       ? '1 turno disponible'
                       : '$disponibles turnos disponibles',
@@ -1373,29 +1406,29 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   ? Key('conteoPendientesDia_$fechaIso')
                   : null,
               colorFondoContadorSecundario:
-                  TemaPsicobloom.colorFondoAdvertencia,
-              colorTextoContadorSecundario: TemaPsicobloom.colorAdvertencia,
+                  context.paleta.colorFondoAdvertencia,
+              colorTextoContadorSecundario: context.paleta.colorAdvertencia,
               esNoLaborable: esNoLab,
               destacado: confirmadas > 0,
             );
           },
-          itemsLeyenda: const <ItemLeyendaCalendario>[
+          itemsLeyenda: <ItemLeyendaCalendario>[
             ItemLeyendaCalendario(
-              color: TemaPsicobloom.colorExito,
+              color: context.paleta.colorExito,
               etiqueta: 'Confirmadas',
             ),
             ItemLeyendaCalendario(
-              color: TemaPsicobloom.colorAdvertencia,
+              color: context.paleta.colorAdvertencia,
               etiqueta: 'Pendientes',
             ),
             ItemLeyendaCalendario(
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
               etiqueta: 'Turnos libres',
             ),
           ],
         ),
         const SizedBox(height: 8),
-        const Wrap(
+        Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
@@ -1404,13 +1437,13 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.circle, size: 8, color: TemaPsicobloom.colorExito),
+                Icon(Icons.circle, size: 8, color: context.paleta.colorExito),
                 SizedBox(width: 4),
                 Text(
                   'Confirmadas',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1422,14 +1455,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 Icon(
                   Icons.circle,
                   size: 8,
-                  color: TemaPsicobloom.colorAdvertencia,
+                  color: context.paleta.colorAdvertencia,
                 ),
                 SizedBox(width: 4),
                 Text(
                   'Pendientes',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1438,12 +1471,12 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Elige cualquier día del mes para ver citas, solicitudes y horarios',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
-            color: TemaPsicobloom.colorTextoSecundario,
+            color: context.paleta.colorTextoSecundario,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -1460,10 +1493,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 key: const Key('tituloDiaSeleccionadoInicioProfesional'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ),
@@ -1483,17 +1516,17 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorFondoExito,
+                        color: context.paleta.colorFondoExito,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
                         totalDelDia == 1
                             ? '1 cita confirmada'
                             : '$totalDelDia citas confirmadas',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: TemaPsicobloom.colorExito,
+                          color: context.paleta.colorExito,
                         ),
                       ),
                     ),
@@ -1513,17 +1546,17 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorFondoAdvertencia,
+                            color: context.paleta.colorFondoAdvertencia,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
                             totalPendientesDelDia == 1
                                 ? '1 pendiente'
                                 : '$totalPendientesDelDia pendientes',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: TemaPsicobloom.colorAdvertencia,
+                              color: context.paleta.colorAdvertencia,
                             ),
                           ),
                         ),
@@ -1557,9 +1590,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       key: const Key('barraIntegracionDiaInicioProfesional'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Wrap(
         spacing: 8,
@@ -1570,10 +1603,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.event_note_rounded,
                 size: 16,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -1582,10 +1615,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                       ? '1 turno libre ese día'
                       : '$horariosDisponibles turnos libres ese día',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1608,10 +1641,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   ),
                   child: Text(
                     'Pendientes ($pendientesDelDia)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: TemaPsicobloom.colorAdvertencia,
+                      color: context.paleta.colorAdvertencia,
                     ),
                   ),
                 ),
@@ -1644,18 +1677,18 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         key: const Key('estadoCargandoCitasInicioProfesional'),
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
-        child: const Column(
+        child: Column(
           children: [
             SizedBox(
               width: 26,
               height: 26,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
             ),
             SizedBox(height: 10),
@@ -1664,7 +1697,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -1682,26 +1715,26 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         key: const Key('estadoErrorCitasInicioProfesional'),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: TemaPsicobloom.colorError.withValues(alpha: 0.35),
+            color: context.paleta.colorError.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
               size: 28,
             ),
             const SizedBox(height: 8),
             Text(
               mensajeMostrado,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
                 height: 1.3,
               ),
             ),
@@ -1726,18 +1759,18 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         key: const Key('estadoSinCitasDiaSeleccionado'),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.event_busy_outlined,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                   size: 20,
                 ),
                 SizedBox(width: 10),
@@ -1747,7 +1780,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
@@ -1789,10 +1822,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       key: const Key('tarjetaProximaCitaConfirmada'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.35),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.3),
+          color: context.paleta.colorPrincipal.withValues(alpha: 0.3),
         ),
       ),
       child: Column(
@@ -1800,28 +1833,28 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.event_available_rounded,
                 size: 16,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Próxima cita confirmada',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
               Text(
                 proximaCita.fechaLegible,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                 ),
               ),
             ],
@@ -1832,10 +1865,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
               Expanded(
                 child: Text(
                   '${proximaCita.rangoHorarioCompacto} · ${proximaCita.nombrePaciente}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1875,16 +1908,16 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       key: Key('tarjetaCitaConfirmadaInicio_${cita.idCita}'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: esProxima
-              ? TemaPsicobloom.colorPrincipal.withValues(alpha: 0.45)
-              : TemaPsicobloom.colorBorde,
+              ? context.paleta.colorPrincipal.withValues(alpha: 0.45)
+              : context.paleta.colorBorde,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+            color: context.paleta.colorTexto.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1895,19 +1928,19 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.access_time_rounded,
                 size: 18,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+                color: context.paleta.colorPrincipalOscuro,
               ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   cita.rangoHorarioCompacto,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -1921,16 +1954,16 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                      color: context.paleta.colorLavanda,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Próxima',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                   ),
@@ -1957,10 +1990,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                         Expanded(
                           child: Text(
                             cita.nombrePaciente,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                         ),
@@ -1981,7 +2014,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                               vertical: 4,
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
@@ -1989,14 +2022,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorPrincipalOscuro,
+                                  color: context.paleta.colorPrincipalOscuro,
                                 ),
                               ),
                               SizedBox(width: 2),
                               Icon(
                                 Icons.chevron_right_rounded,
                                 size: 16,
-                                color: TemaPsicobloom.colorPrincipalOscuro,
+                                color: context.paleta.colorPrincipalOscuro,
                               ),
                             ],
                           ),
@@ -2015,16 +2048,16 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                             Icon(
                               iconoModalidad,
                               size: 14,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
                                 cita.modalidadProfesional,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -2037,16 +2070,16 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorFondoExito,
+                            color: context.paleta.colorFondoExito,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.check_rounded,
                                 size: 13,
-                                color: TemaPsicobloom.colorExito,
+                                color: context.paleta.colorExito,
                               ),
                               SizedBox(width: 3),
                               Text(
@@ -2054,7 +2087,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: TemaPsicobloom.colorExito,
+                                  color: context.paleta.colorExito,
                                 ),
                               ),
                             ],
@@ -2078,7 +2111,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
     return Material(
       key: const Key('tarjetaSolicitudesCitasProfesional'),
-      color: TemaPsicobloom.colorSuperficie,
+      color: context.paleta.colorSuperficie,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         key: const Key('botonIrACitasProfesional'),
@@ -2089,7 +2122,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: TemaPsicobloom.colorBorde),
+            border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Row(
             children: [
@@ -2097,23 +2130,23 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.65),
+                  color: context.paleta.colorLavanda.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.assignment_outlined,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                   size: 19,
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Solicitudes pendientes',
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -2124,22 +2157,22 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   vertical: 3,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondoExito,
+                  color: context.paleta.colorFondoExito,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   '$pendientes',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorExito,
+                    color: context.paleta.colorExito,
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+                color: context.paleta.colorPrincipalOscuro,
                 size: 22,
               ),
             ],
@@ -2232,10 +2265,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       return Center(
         child: Text(
           iniciales,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorPrincipalOscuro,
+            color: context.paleta.colorPrincipalOscuro,
           ),
         ),
       );
@@ -2245,8 +2278,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       key: Key('avatarPacienteInicio_${cita.idCita}'),
       width: 40,
       height: 40,
-      decoration: const BoxDecoration(
-        color: TemaPsicobloom.colorLavanda,
+      decoration: BoxDecoration(
+        color: context.paleta.colorLavanda,
         shape: BoxShape.circle,
       ),
       child: ClipOval(

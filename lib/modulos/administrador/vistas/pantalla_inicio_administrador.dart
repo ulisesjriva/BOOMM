@@ -398,7 +398,7 @@ class _PantallaInicioAdministradorState
       context: context,
       builder: (contextoDialogo) => StatefulBuilder(
         builder: (contextoEstado, actualizarEstadoDialogo) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           title: const Text('Rechazar solicitud'),
           content: SingleChildScrollView(
             child: Column(
@@ -407,9 +407,9 @@ class _PantallaInicioAdministradorState
               children: [
                 Text(
                   'Profesional: $nombreCompleto',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -495,13 +495,13 @@ class _PantallaInicioAdministradorState
       builder: (contextoDialogo) => StatefulBuilder(
         builder: (contextoEstado, actualizarEstado) => AlertDialog(
           key: Key('dialogoHistorialEstadoCuenta_$usuarioId'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.history_rounded, color: TemaPsicobloom.colorPrincipal),
+              Icon(Icons.history_rounded, color: context.paleta.colorPrincipal),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -519,10 +519,10 @@ class _PantallaInicioAdministradorState
               children: [
                 Text(
                   '$nombreCuenta ($correoCuenta)',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -538,11 +538,11 @@ class _PantallaInicioAdministradorState
                         builder: (contextoFuturo, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
-                            return const Padding(
+                            return Padding(
                               padding: EdgeInsets.symmetric(vertical: 24),
                               child: Center(
                                 child: CircularProgressIndicator(
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                 ),
                               ),
                             );
@@ -555,8 +555,8 @@ class _PantallaInicioAdministradorState
                               children: [
                                 Text(
                                   resultado?.error ?? 'No se pudo consultar el historial de estado de cuenta.',
-                                  style: const TextStyle(
-                                    color: TemaPsicobloom.colorError,
+                                  style: TextStyle(
+                                    color: context.paleta.colorError,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -581,13 +581,13 @@ class _PantallaInicioAdministradorState
                           }
                           final registros = resultado.registros;
                           if (registros.isEmpty) {
-                            return const Padding(
+                            return Padding(
                               padding: EdgeInsets.symmetric(vertical: 16),
                               child: Text(
                                 'Esta cuenta aún no registra eventos de desactivación ni reactivación.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                 ),
                               ),
                             );
@@ -603,11 +603,11 @@ class _PantallaInicioAdministradorState
                                 final item = registros[indice];
                                 final esReactivacion = item.esReactivacion;
                                 final colorEstado = esReactivacion
-                                    ? TemaPsicobloom.colorExito
-                                    : TemaPsicobloom.colorError;
+                                    ? context.paleta.colorExito
+                                    : context.paleta.colorError;
                                 final colorFondo = esReactivacion
-                                    ? TemaPsicobloom.colorFondoExito
-                                    : TemaPsicobloom.colorFondoError;
+                                    ? context.paleta.colorFondoExito
+                                    : context.paleta.colorFondoError;
                                 final fechaTexto = item.fechaEvento != null
                                     ? _formatearFechaHoraEvento(
                                         item.fechaEvento!,
@@ -617,10 +617,10 @@ class _PantallaInicioAdministradorState
                                 return Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: TemaPsicobloom.colorFondo,
+                                    color: context.paleta.colorFondo,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: TemaPsicobloom.colorBorde,
+                                      color: context.paleta.colorBorde,
                                     ),
                                   ),
                                   child: Column(
@@ -662,10 +662,10 @@ class _PantallaInicioAdministradorState
                                       const SizedBox(height: 6),
                                       Text(
                                         'Motivo: ${item.motivo}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
-                                          color: TemaPsicobloom.colorTexto,
+                                          color: context.paleta.colorTexto,
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -721,7 +721,7 @@ class _PantallaInicioAdministradorState
       context: context,
       builder: (contextoDialogo) => StatefulBuilder(
         builder: (contextoEstado, actualizarEstado) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           title: Text(activar ? 'Reactivar cuenta' : 'Desactivar cuenta'),
           content: SingleChildScrollView(
             child: Column(
@@ -740,9 +740,9 @@ class _PantallaInicioAdministradorState
                   activar
                       ? 'La cuenta volverá a tener acceso según su rol. Si es profesional, conservará su estado de aprobación previo (no se aprueba automáticamente).'
                       : 'La cuenta quedará restringida en el servidor conservando su perfil, citas y relaciones históricas.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -769,8 +769,8 @@ class _PantallaInicioAdministradorState
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: activar
-                    ? TemaPsicobloom.colorSecundario
-                    : TemaPsicobloom.colorError,
+                    ? context.paleta.colorSecundario
+                    : context.paleta.colorError,
               ),
               onPressed: () {
                 final limpio = motivo.trim();
@@ -854,7 +854,7 @@ class _PantallaInicioAdministradorState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(mensaje),
-          backgroundColor: TemaPsicobloom.colorExito,
+          backgroundColor: context.paleta.colorExito,
           duration: const Duration(seconds: 2),
         ),
       );
@@ -873,26 +873,26 @@ class _PantallaInicioAdministradorState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_outline_rounded,
                       size: 48,
-                      color: TemaPsicobloom.colorError,
+                      color: context.paleta.colorError,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Acceso restringido',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Esta sección está disponible únicamente para cuentas de administrador.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -910,7 +910,7 @@ class _PantallaInicioAdministradorState
     }
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       body: FondoDecorativoBloom(
         child: SafeArea(
           child: Column(
@@ -940,8 +940,8 @@ class _PantallaInicioAdministradorState
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indicePestana,
         onDestinationSelected: _cambiarPestana,
-        backgroundColor: TemaPsicobloom.colorSuperficie,
-        indicatorColor: TemaPsicobloom.colorLavanda,
+        backgroundColor: context.paleta.colorSuperficie,
+        indicatorColor: context.paleta.colorLavanda,
         destinations: const [
           NavigationDestination(
             key: Key('navAdmin_inicio'),
@@ -987,12 +987,12 @@ class _PantallaInicioAdministradorState
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda,
+              color: context.paleta.colorLavanda,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.admin_panel_settings_outlined,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
               size: 20,
             ),
           ),
@@ -1001,21 +1001,21 @@ class _PantallaInicioAdministradorState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Administración PsicoBloom',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                 ),
                 Text(
                   widget.perfilInicial.nombreCompleto,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
               ],
@@ -1074,7 +1074,7 @@ class _PantallaInicioAdministradorState
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white, width: 1.4),
                   ),
@@ -1102,8 +1102,8 @@ class _PantallaInicioAdministradorState
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: esError
-            ? TemaPsicobloom.colorFondoError
-            : TemaPsicobloom.colorFondoExito,
+            ? context.paleta.colorFondoError
+            : context.paleta.colorFondoExito,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
@@ -1111,8 +1111,8 @@ class _PantallaInicioAdministradorState
         style: TextStyle(
           fontSize: 13,
           color: esError
-              ? TemaPsicobloom.colorError
-              : TemaPsicobloom.colorExito,
+              ? context.paleta.colorError
+              : context.paleta.colorExito,
         ),
       ),
     );
@@ -1127,20 +1127,20 @@ class _PantallaInicioAdministradorState
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          const Text(
+          Text(
             'Panel de administración',
             style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'Resumen general del sistema',
             style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 14),
@@ -1155,48 +1155,48 @@ class _PantallaInicioAdministradorState
               children: [
                 TarjetaKpiAdministracion(
                   icono: Icons.people_outline_rounded,
-                  colorIcono: TemaPsicobloom.colorPrincipal,
-                  colorFondoIcono: TemaPsicobloom.colorLavanda,
+                  colorIcono: context.paleta.colorPrincipal,
+                  colorFondoIcono: context.paleta.colorLavanda,
                   etiqueta: 'Usuarios registrados',
                   valor: resumen.usuariosRegistrados,
                   alTocar: () => _cambiarPestana(1),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.verified_user_outlined,
-                  colorIcono: TemaPsicobloom.colorSecundario,
-                  colorFondoIcono: TemaPsicobloom.colorMenta,
+                  colorIcono: context.paleta.colorSecundario,
+                  colorFondoIcono: context.paleta.colorMenta,
                   etiqueta: 'Profesionales activos',
                   valor: resumen.profesionalesActivosAprobados,
                   alTocar: () => _cambiarPestana(2),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.pending_actions_outlined,
-                  colorIcono: TemaPsicobloom.colorAdvertencia,
-                  colorFondoIcono: TemaPsicobloom.colorFondoAdvertencia,
+                  colorIcono: context.paleta.colorAdvertencia,
+                  colorFondoIcono: context.paleta.colorFondoAdvertencia,
                   etiqueta: 'Prof. pendientes',
                   valor: resumen.profesionalesPendientes,
                   alTocar: () => _cambiarPestana(2),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.flag_outlined,
-                  colorIcono: TemaPsicobloom.colorPrincipalOscuro,
-                  colorFondoIcono: TemaPsicobloom.colorLavanda,
+                  colorIcono: context.paleta.colorPrincipalOscuro,
+                  colorFondoIcono: context.paleta.colorLavanda,
                   etiqueta: 'Solicitudes de cita',
                   valor: resumen.citasPendientes,
                   alTocar: () => _cambiarPestana(4),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.check_rounded,
-                  colorIcono: TemaPsicobloom.colorExito,
-                  colorFondoIcono: TemaPsicobloom.colorFondoExito,
+                  colorIcono: context.paleta.colorExito,
+                  colorFondoIcono: context.paleta.colorFondoExito,
                   etiqueta: 'Citas confirmadas',
                   valor: resumen.citasConfirmadas,
                   alTocar: () => _cambiarPestana(4),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.close_rounded,
-                  colorIcono: TemaPsicobloom.colorError,
-                  colorFondoIcono: TemaPsicobloom.colorFondoError,
+                  colorIcono: context.paleta.colorError,
+                  colorFondoIcono: context.paleta.colorFondoError,
                   etiqueta: 'Citas canceladas',
                   valor: resumen.citasCanceladas,
                   alTocar: () => _cambiarPestana(4),
@@ -1206,39 +1206,39 @@ class _PantallaInicioAdministradorState
             const SizedBox(height: 14),
             GraficoDonutCitas(resumen: resumen),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Actividad reciente',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 10),
             if (resumen.actividadReciente.isEmpty)
-              const Text(
+              Text(
                 'Sin actividad reciente registrada.',
-                style: TextStyle(color: TemaPsicobloom.colorTextoSecundario),
+                style: TextStyle(color: context.paleta.colorTextoSecundario),
               )
             else
               ...resumen.actividadReciente.map(
                 (evento) => Card(
                   margin: const EdgeInsets.only(bottom: 8),
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: TemaPsicobloom.colorBorde),
+                    side: BorderSide(color: context.paleta.colorBorde),
                   ),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: TemaPsicobloom.colorLavanda,
+                      backgroundColor: context.paleta.colorLavanda,
                       child: Icon(
                         evento.tipo == 'solicitud_cita'
                             ? Icons.calendar_month_outlined
                             : evento.tipo == 'nuevo_profesional'
                             ? Icons.medical_services_outlined
                             : Icons.history_rounded,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                         size: 20,
                       ),
                     ),
@@ -1256,9 +1256,9 @@ class _PantallaInicioAdministradorState
                     trailing: evento.fecha != null
                         ? Text(
                             _formatearFechaCorta(evento.fecha!),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           )
                         : null,
@@ -1268,12 +1268,12 @@ class _PantallaInicioAdministradorState
           ],
           if (_controlador.pendientes.isNotEmpty) ...[
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Profesionales pendientes de revisión',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 10),
@@ -1282,27 +1282,27 @@ class _PantallaInicioAdministradorState
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       solicitud.nombreCompleto,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       solicitud.correo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                     if (solicitud.especialidad != null) ...[
@@ -1331,7 +1331,7 @@ class _PantallaInicioAdministradorState
                                     nombreCompleto: solicitud.nombreCompleto,
                                   ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: TemaPsicobloom.colorError,
+                              foregroundColor: context.paleta.colorError,
                               minimumSize: const Size(0, 42),
                             ),
                             child: const Text('Rechazar'),
@@ -1357,9 +1357,9 @@ class _PantallaInicioAdministradorState
             ),
           ] else if (!_controlador.estaCargando) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'No hay solicitudes profesionales pendientes de revisión en este momento.',
-              style: TextStyle(color: TemaPsicobloom.colorTextoSecundario),
+              style: TextStyle(color: context.paleta.colorTextoSecundario),
             ),
             if (resumen == null) ...[
               const SizedBox(height: 12),
@@ -1382,12 +1382,12 @@ class _PantallaInicioAdministradorState
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          const Text(
+          Text(
             'Gestión de usuarios',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 10),
@@ -1422,7 +1422,7 @@ class _PantallaInicioAdministradorState
                   key: Key('filtroRolUsuario_${opcion.$1}'),
                   label: Text(opcion.$2),
                   selected: _controlador.filtroRolUsuario == opcion.$1,
-                  selectedColor: TemaPsicobloom.colorLavanda,
+                  selectedColor: context.paleta.colorLavanda,
                   onSelected: (_) => _controlador.cargarUsuarios(
                     rol: opcion.$1,
                     reiniciar: true,
@@ -1433,9 +1433,9 @@ class _PantallaInicioAdministradorState
           const SizedBox(height: 10),
           Text(
             '${_controlador.totalUsuarios} usuarios registrados',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 10),
@@ -1458,9 +1458,9 @@ class _PantallaInicioAdministradorState
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1485,9 +1485,9 @@ class _PantallaInicioAdministradorState
                               ),
                               Text(
                                 usuario.correo,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -1498,8 +1498,8 @@ class _PantallaInicioAdministradorState
                                   EtiquetaEstadoAdministracion(
                                     texto: usuario.rolLegible,
                                     colorTexto:
-                                        TemaPsicobloom.colorPrincipalOscuro,
-                                    colorFondo: TemaPsicobloom.colorLavanda,
+                                        context.paleta.colorPrincipalOscuro,
+                                    colorFondo: context.paleta.colorLavanda,
                                   ),
                                   EtiquetaEstadoAdministracion.desdeCuenta(
                                     activa: usuario.cuentaActiva,
@@ -1524,15 +1524,15 @@ class _PantallaInicioAdministradorState
                           vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondo,
+                          color: context.paleta.colorFondo,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: TemaPsicobloom.colorBorde),
+                          border: Border.all(color: context.paleta.colorBorde),
                         ),
                         child: Text(
                           'Motivo registrado: ${usuario.motivoEstadoCuenta}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ),
@@ -1567,8 +1567,8 @@ class _PantallaInicioAdministradorState
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(0, 38),
                               backgroundColor: usuario.cuentaActiva
-                                  ? TemaPsicobloom.colorError
-                                  : TemaPsicobloom.colorSecundario,
+                                  ? context.paleta.colorError
+                                  : context.paleta.colorSecundario,
                             ),
                             child: Text(
                               usuario.cuentaActiva ? 'Desactivar' : 'Reactivar',
@@ -1658,20 +1658,20 @@ class _PantallaInicioAdministradorState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Profesionales',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Gestiona aprobación, activación y datos de profesionales.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
@@ -1723,7 +1723,7 @@ class _PantallaInicioAdministradorState
                   key: Key('filtroProfesional_${filtro.$1}'),
                   label: Text(filtro.$2),
                   selected: _controlador.filtroEstadoProfesional == filtro.$1,
-                  selectedColor: TemaPsicobloom.colorLavanda,
+                  selectedColor: context.paleta.colorLavanda,
                   onSelected: (_) =>
                       _controlador.cargarProfesionales(estado: filtro.$1),
                 ),
@@ -1786,9 +1786,9 @@ class _PantallaInicioAdministradorState
             children: [
               Text(
                 'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                 ),
               ),
               const Spacer(),
@@ -1798,7 +1798,7 @@ class _PantallaInicioAdministradorState
                   icon: const Icon(Icons.clear_rounded, size: 16),
                   label: const Text('Limpiar búsqueda'),
                   style: TextButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorTextoSecundario,
+                    foregroundColor: context.paleta.colorTextoSecundario,
                   ),
                 ),
             ],
@@ -1845,7 +1845,7 @@ class _PantallaInicioAdministradorState
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1854,14 +1854,14 @@ class _PantallaInicioAdministradorState
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     Text(
                       'Gestiona las especialidades disponibles en la aplicación.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
@@ -1905,9 +1905,9 @@ class _PantallaInicioAdministradorState
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Row(
                   children: [
@@ -1915,12 +1915,12 @@ class _PantallaInicioAdministradorState
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: TemaPsicobloom.colorLavanda,
+                        color: context.paleta.colorLavanda,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.menu_book_outlined,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                         size: 20,
                       ),
                     ),
@@ -1939,9 +1939,9 @@ class _PantallaInicioAdministradorState
                           if (esp.descripcion.isNotEmpty)
                             Text(
                               esp.descripcion,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                               ),
                             ),
                         ],
@@ -1950,11 +1950,11 @@ class _PantallaInicioAdministradorState
                     EtiquetaEstadoAdministracion(
                       texto: esp.activa ? 'Activo' : 'Desactivado',
                       colorTexto: esp.activa
-                          ? TemaPsicobloom.colorExito
-                          : TemaPsicobloom.colorError,
+                          ? context.paleta.colorExito
+                          : context.paleta.colorError,
                       colorFondo: esp.activa
-                          ? TemaPsicobloom.colorFondoExito
-                          : TemaPsicobloom.colorFondoError,
+                          ? context.paleta.colorFondoExito
+                          : context.paleta.colorFondoError,
                     ),
                     IconButton(
                       tooltip: 'Editar especialidad',
@@ -1989,7 +1989,7 @@ class _PantallaInicioAdministradorState
     await showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         title: const Text('Exportación CSV lista'),
         content: SingleChildScrollView(
           child: Column(
@@ -2004,9 +2004,9 @@ class _PantallaInicioAdministradorState
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondo,
+                  color: context.paleta.colorFondo,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: SelectableText(
                   csv,
@@ -2035,7 +2035,7 @@ class _PantallaInicioAdministradorState
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2044,14 +2044,14 @@ class _PantallaInicioAdministradorState
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     Text(
                       'Consulta y supervisa todas las citas registradas.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
@@ -2088,7 +2088,7 @@ class _PantallaInicioAdministradorState
                   key: Key('filtroCitaAdmin_${estado.$1}'),
                   label: Text(estado.$2),
                   selected: _controlador.filtroEstadoCita == estado.$1,
-                  selectedColor: TemaPsicobloom.colorLavanda,
+                  selectedColor: context.paleta.colorLavanda,
                   onSelected: (_) => _controlador.cargarCitas(
                     estado: estado.$1,
                     reiniciar: true,
@@ -2099,9 +2099,9 @@ class _PantallaInicioAdministradorState
           const SizedBox(height: 8),
           Text(
             'Mostrando ${_controlador.citas.length} de ${_controlador.totalCitas} citas',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
           ),
           const SizedBox(height: 10),
@@ -2124,9 +2124,9 @@ class _PantallaInicioAdministradorState
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Row(
                   children: [
@@ -2136,28 +2136,28 @@ class _PantallaInicioAdministradorState
                         children: [
                           Text(
                             '${cita.fecha} · ${cita.horaInicio} - ${cita.horaFin}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             '${cita.pacienteNombre} → ${cita.profesionalNombre}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           if (_errorAdelantosAdmin != null)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.only(top: 4),
                               child: Text(
                                 'Adelanto: estado no disponible (desliza para reintentar)',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: TemaPsicobloom.colorAdvertencia,
+                                  color: context.paleta.colorAdvertencia,
                                 ),
                               ),
                             )
@@ -2173,8 +2173,8 @@ class _PantallaInicioAdministradorState
                                   color:
                                       _adelantosCitas[cita.idCita]!
                                           .revisionDemorada
-                                      ? TemaPsicobloom.colorAdvertencia
-                                      : TemaPsicobloom.colorPrincipalOscuro,
+                                      ? context.paleta.colorAdvertencia
+                                      : context.paleta.colorPrincipalOscuro,
                                 ),
                               ),
                             ),
@@ -2184,9 +2184,9 @@ class _PantallaInicioAdministradorState
                               padding: const EdgeInsets.only(top: 3),
                               child: Text(
                                 'Motivo: ${cita.motivoRespuesta}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                 ),
                               ),
                             ),
@@ -2217,16 +2217,16 @@ class _PantallaInicioAdministradorState
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         children: [
           Text(
             mensaje,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TemaPsicobloom.colorTextoSecundario),
+            style: TextStyle(color: context.paleta.colorTextoSecundario),
           ),
           const SizedBox(height: 10),
           OutlinedButton(
@@ -2289,12 +2289,12 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.04),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -2320,10 +2320,10 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     children: [
                       Text(
                         profesional.nombreCompleto,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 15.5,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -2338,15 +2338,15 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: TemaPsicobloom.colorLavanda,
+                              color: context.paleta.colorLavanda,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               profesional.especialidad,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: TemaPsicobloom.colorPrincipalOscuro,
+                                color: context.paleta.colorPrincipalOscuro,
                               ),
                             ),
                           ),
@@ -2364,7 +2364,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+          Divider(height: 1, color: context.paleta.colorBorde),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -2438,9 +2438,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondo,
+                      color: context.paleta.colorFondo,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                      border: Border.all(color: context.paleta.colorBorde),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2450,7 +2450,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                             Icon(
                               Icons.description_outlined,
                               size: 16,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -2458,7 +2458,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                               ),
                             ),
                           ],
@@ -2466,9 +2466,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           profesional.descripcion!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                             height: 1.4,
                           ),
                         ),
@@ -2489,15 +2489,15 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondo,
+                      color: context.paleta.colorFondo,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                      border: Border.all(color: context.paleta.colorBorde),
                     ),
                     child: Text(
                       'Motivo de cuenta: ${profesional.motivoEstadoCuenta}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ),
@@ -2509,9 +2509,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondoError,
+                      color: context.paleta.colorFondoError,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: TemaPsicobloom.colorError),
+                      border: Border.all(color: context.paleta.colorError),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2521,7 +2521,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                             Icon(
                               Icons.block_outlined,
                               size: 16,
-                              color: TemaPsicobloom.colorError,
+                              color: context.paleta.colorError,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -2529,7 +2529,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: TemaPsicobloom.colorError,
+                                color: context.paleta.colorError,
                               ),
                             ),
                           ],
@@ -2539,7 +2539,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                           profesional.motivoRechazo!,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: TemaPsicobloom.colorError,
+                            color: context.paleta.colorError,
                             height: 1.4,
                           ),
                         ),
@@ -2550,7 +2550,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+          Divider(height: 1, color: context.paleta.colorBorde),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Wrap(
@@ -2566,10 +2566,8 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text('Editar datos'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorPrincipal,
-                    side: const BorderSide(
-                      color: TemaPsicobloom.colorPrincipal,
-                    ),
+                    foregroundColor: context.paleta.colorPrincipal,
+                    side: BorderSide(color: context.paleta.colorPrincipal),
                     minimumSize: const Size(120, 40),
                   ),
                 ),
@@ -2581,7 +2579,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     icon: const Icon(Icons.check_circle_outlined, size: 18),
                     label: const Text('Aprobar'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: TemaPsicobloom.colorExito,
+                      backgroundColor: context.paleta.colorExito,
                       minimumSize: const Size(110, 40),
                     ),
                   ),
@@ -2593,8 +2591,8 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     icon: const Icon(Icons.cancel_outlined, size: 18),
                     label: const Text('Rechazar'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TemaPsicobloom.colorError,
-                      side: const BorderSide(color: TemaPsicobloom.colorError),
+                      foregroundColor: context.paleta.colorError,
+                      side: BorderSide(color: context.paleta.colorError),
                       minimumSize: const Size(110, 40),
                     ),
                   ),
@@ -2612,12 +2610,12 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: profesional.cuentaActiva
-                        ? TemaPsicobloom.colorError
-                        : TemaPsicobloom.colorSecundario,
+                        ? context.paleta.colorError
+                        : context.paleta.colorSecundario,
                     side: BorderSide(
                       color: profesional.cuentaActiva
-                          ? TemaPsicobloom.colorError
-                          : TemaPsicobloom.colorSecundario,
+                          ? context.paleta.colorError
+                          : context.paleta.colorSecundario,
                     ),
                     minimumSize: const Size(120, 40),
                   ),
@@ -2644,10 +2642,8 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   icon: const Icon(Icons.history_rounded, size: 18),
                   label: const Text('Historial de cambios'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorPrincipal,
-                    side: const BorderSide(
-                      color: TemaPsicobloom.colorPrincipal,
-                    ),
+                    foregroundColor: context.paleta.colorPrincipal,
+                    side: BorderSide(color: context.paleta.colorPrincipal),
                     minimumSize: const Size(110, 40),
                   ),
                 ),
@@ -2666,10 +2662,8 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   icon: const Icon(Icons.visibility_outlined, size: 18),
                   label: const Text('Ver como paciente'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorSecundario,
-                    side: const BorderSide(
-                      color: TemaPsicobloom.colorSecundario,
-                    ),
+                    foregroundColor: context.paleta.colorSecundario,
+                    side: BorderSide(color: context.paleta.colorSecundario),
                     minimumSize: const Size(140, 40),
                   ),
                 ),
@@ -2696,8 +2690,8 @@ class _IndicadorCompletitud extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: completo
-              ? TemaPsicobloom.colorFondoExito
-              : TemaPsicobloom.colorFondoAdvertencia,
+              ? context.paleta.colorFondoExito
+              : context.paleta.colorFondoAdvertencia,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
@@ -2709,8 +2703,8 @@ class _IndicadorCompletitud extends StatelessWidget {
                   : Icons.warning_amber_rounded,
               size: 14,
               color: completo
-                  ? TemaPsicobloom.colorExito
-                  : TemaPsicobloom.colorAdvertencia,
+                  ? context.paleta.colorExito
+                  : context.paleta.colorAdvertencia,
             ),
             const SizedBox(width: 4),
             Text(
@@ -2719,8 +2713,8 @@ class _IndicadorCompletitud extends StatelessWidget {
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: completo
-                    ? TemaPsicobloom.colorExito
-                    : TemaPsicobloom.colorAdvertencia,
+                    ? context.paleta.colorExito
+                    : context.paleta.colorAdvertencia,
               ),
             ),
           ],
@@ -2752,14 +2746,14 @@ class _InfoItem extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icono, size: 15, color: TemaPsicobloom.colorTextoSecundario),
+            Icon(icono, size: 15, color: context.paleta.colorTextoSecundario),
             const SizedBox(width: 6),
             Text(
               etiqueta,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -2769,10 +2763,7 @@ class _InfoItem extends StatelessWidget {
           valor,
           maxLines: anchoCompleto ? 2 : 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12.5,
-            color: TemaPsicobloom.colorTexto,
-          ),
+          style: TextStyle(fontSize: 12.5, color: context.paleta.colorTexto),
         ),
       ],
     );
@@ -2849,7 +2840,7 @@ class _DialogoCorreccionUsuarioState extends State<_DialogoCorreccionUsuario> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       title: const Text('Corregir datos de cuenta'),
       content: SingleChildScrollView(
         child: Column(
@@ -2877,8 +2868,8 @@ class _DialogoCorreccionUsuarioState extends State<_DialogoCorreccionUsuario> {
               const SizedBox(height: 8),
               Text(
                 _errorLocal!,
-                style: const TextStyle(
-                  color: TemaPsicobloom.colorError,
+                style: TextStyle(
+                  color: context.paleta.colorError,
                   fontSize: 12.5,
                 ),
               ),
@@ -2966,7 +2957,7 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       title: Text(
         widget.existente == null ? 'Nueva especialidad' : 'Editar especialidad',
       ),
@@ -2994,8 +2985,8 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
               const SizedBox(height: 8),
               Text(
                 _errorLocal!,
-                style: const TextStyle(
-                  color: TemaPsicobloom.colorError,
+                style: TextStyle(
+                  color: context.paleta.colorError,
                   fontSize: 12.5,
                 ),
               ),

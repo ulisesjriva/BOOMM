@@ -131,7 +131,7 @@ class _PantallaResultadoOrientacionState
     return PopScope(
       canPop: true,
       child: Scaffold(
-        backgroundColor: TemaPsicobloom.colorFondo,
+        backgroundColor: context.paleta.colorFondo,
         appBar: AppBar(
           title: const Text('Resultado de orientación'),
           leading: IconButton(
@@ -153,19 +153,19 @@ class _PantallaResultadoOrientacionState
                   Container(
                     padding: const EdgeInsets.all(16.0),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondoError,
+                      color: context.paleta.colorFondoError,
                       borderRadius: BorderRadius.circular(16.0),
                       border: Border.all(
-                        color: TemaPsicobloom.colorError.withValues(alpha: 0.5),
+                        color: context.paleta.colorError.withValues(alpha: 0.5),
                         width: 1.5,
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
                           Icons.emergency_outlined,
-                          color: TemaPsicobloom.colorError,
+                          color: context.paleta.colorError,
                           size: 28,
                         ),
                         SizedBox(width: 12),
@@ -178,7 +178,7 @@ class _PantallaResultadoOrientacionState
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorError,
+                                  color: context.paleta.colorError,
                                 ),
                               ),
                               SizedBox(height: 4),
@@ -186,7 +186,7 @@ class _PantallaResultadoOrientacionState
                                 'Tus respuestas indican momentos de malestar intenso. No estás solo/a. Puedes comunicarte de forma gratuita a la línea 171 (Opción 6) o al ECU 911 para recibir contención inmediata.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                   height: 1.35,
                                 ),
                               ),
@@ -203,17 +203,17 @@ class _PantallaResultadoOrientacionState
                 Container(
                   padding: const EdgeInsets.all(20.0),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(20.0),
                     border: Border.all(
-                      color: TemaPsicobloom.colorPrincipal.withValues(
+                      color: context.paleta.colorPrincipal.withValues(
                         alpha: 0.3,
                       ),
                       width: 1.5,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: TemaPsicobloom.colorPrincipal.withValues(
+                        color: context.paleta.colorPrincipal.withValues(
                           alpha: 0.08,
                         ),
                         blurRadius: 16,
@@ -229,12 +229,12 @@ class _PantallaResultadoOrientacionState
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: TemaPsicobloom.colorLavanda,
+                              color: context.paleta.colorLavanda,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.psychology_outlined,
-                              color: TemaPsicobloom.colorPrincipal,
+                              color: context.paleta.colorPrincipal,
                               size: 26,
                             ),
                           ),
@@ -243,11 +243,11 @@ class _PantallaResultadoOrientacionState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Especialidad sugerida',
                                   style: TextStyle(
                                     fontSize: 12.5,
-                                    color: TemaPsicobloom.colorTextoSecundario,
+                                    color: context.paleta.colorTextoSecundario,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -260,8 +260,8 @@ class _PantallaResultadoOrientacionState
                                   ),
                                   decoration: BoxDecoration(
                                     color: esIa
-                                        ? TemaPsicobloom.colorMenta
-                                        : TemaPsicobloom.colorFondoInformacion,
+                                        ? context.paleta.colorMenta
+                                        : context.paleta.colorFondoInformacion,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -269,8 +269,8 @@ class _PantallaResultadoOrientacionState
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: esIa
-                                          ? TemaPsicobloom.colorSecundario
-                                          : TemaPsicobloom.colorInformacion,
+                                          ? context.paleta.colorSecundario
+                                          : context.paleta.colorInformacion,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -283,33 +283,30 @@ class _PantallaResultadoOrientacionState
                       const SizedBox(height: 16),
                       Text(
                         resultado.especialidadRecomendada,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorPrincipalOscuro,
+                          color: context.paleta.colorPrincipalOscuro,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Text(
                         resultado.descripcion,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                           height: 1.45,
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Divider(
-                        height: 1,
-                        color: TemaPsicobloom.colorBorde,
-                      ),
+                      Divider(height: 1, color: context.paleta.colorBorde),
                       const SizedBox(height: 14),
-                      const Text(
+                      Text(
                         'Áreas de interés identificadas:',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -319,15 +316,15 @@ class _PantallaResultadoOrientacionState
                         children: resultado.categoriasDetectadas.map((cat) {
                           return Chip(
                             label: Text(cat),
-                            backgroundColor: TemaPsicobloom.colorMenta,
+                            backgroundColor: context.paleta.colorMenta,
                             side: BorderSide.none,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            labelStyle: const TextStyle(
+                            labelStyle: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorSecundario,
+                              color: context.paleta.colorSecundario,
                             ),
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                           );
@@ -346,18 +343,18 @@ class _PantallaResultadoOrientacionState
                 Container(
                   padding: const EdgeInsets.all(18.0),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(18.0),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(
                             Icons.location_on_outlined,
-                            color: TemaPsicobloom.colorSecundario,
+                            color: context.paleta.colorSecundario,
                             size: 22,
                           ),
                           SizedBox(width: 8),
@@ -367,7 +364,7 @@ class _PantallaResultadoOrientacionState
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                               ),
                             ),
                           ),
@@ -380,21 +377,21 @@ class _PantallaResultadoOrientacionState
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(top: 4.0),
                                 child: Icon(
                                   Icons.check_circle_outline_rounded,
                                   size: 16,
-                                  color: TemaPsicobloom.colorSecundario,
+                                  color: context.paleta.colorSecundario,
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   centro,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13.5,
-                                    color: TemaPsicobloom.colorTexto,
+                                    color: context.paleta.colorTexto,
                                     height: 1.3,
                                   ),
                                 ),
@@ -412,15 +409,15 @@ class _PantallaResultadoOrientacionState
                 Container(
                   padding: const EdgeInsets.all(14.0),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorFondoInformacion,
+                    color: context.paleta.colorFondoInformacion,
                     borderRadius: BorderRadius.circular(14.0),
                   ),
-                  child: const Row(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
                         Icons.info_outline_rounded,
-                        color: TemaPsicobloom.colorInformacion,
+                        color: context.paleta.colorInformacion,
                         size: 20,
                       ),
                       SizedBox(width: 10),
@@ -429,7 +426,7 @@ class _PantallaResultadoOrientacionState
                           'Aviso ético: Esta orientación tiene carácter estrictamente informativo y preliminar. No constituye ni sustituye un diagnóstico clínico formal.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                             height: 1.35,
                           ),
                         ),
@@ -464,10 +461,10 @@ class _PantallaResultadoOrientacionState
       key: const Key('seccionProfesionalesRecomendados'),
       padding: const EdgeInsets.all(18.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18.0),
         border: Border.all(
-          color: TemaPsicobloom.colorSecundario.withValues(alpha: 0.35),
+          color: context.paleta.colorSecundario.withValues(alpha: 0.35),
           width: 1.2,
         ),
       ),
@@ -479,23 +476,23 @@ class _PantallaResultadoOrientacionState
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorMenta,
+                  color: context.paleta.colorMenta,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.person_search_rounded,
-                  color: TemaPsicobloom.colorSecundario,
+                  color: context.paleta.colorSecundario,
                   size: 20,
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Profesionales disponibles en el directorio',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -503,11 +500,11 @@ class _PantallaResultadoOrientacionState
           ),
           const SizedBox(height: 12),
           if (_cargandoProfesionales)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Center(
                 child: CircularProgressIndicator(
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
             )
@@ -517,9 +514,9 @@ class _PantallaResultadoOrientacionState
               children: [
                 Text(
                   _errorProfesionales!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: TemaPsicobloom.colorError,
+                    color: context.paleta.colorError,
                     height: 1.35,
                   ),
                 ),
@@ -537,11 +534,11 @@ class _PantallaResultadoOrientacionState
               key: const Key('estadoVacioProfesionalesOrientacion'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Por ahora no encontramos perfiles disponibles que coincidan directamente con la especialidad sugerida en el directorio.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     height: 1.4,
                   ),
                 ),
@@ -571,9 +568,9 @@ class _PantallaResultadoOrientacionState
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondo,
+        color: context.paleta.colorFondo,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,28 +589,28 @@ class _PantallaResultadoOrientacionState
                   children: [
                     Text(
                       profesional.nombre,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       profesional.especialidad,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: TemaPsicobloom.colorSecundario,
+                        color: context.paleta.colorSecundario,
                       ),
                     ),
                     if (profesional.modalidad.trim().isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         'Modalidad: ${profesional.modalidad}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     ],

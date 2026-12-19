@@ -15,6 +15,7 @@ import 'modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'nucleo/modelos/notificacion_sistema.dart';
 import 'nucleo/servicios/servicio_notificaciones_push.dart';
+import 'nucleo/tema/controlador_tema_psicobloom.dart';
 import 'nucleo/tema/tema_psicobloom.dart';
 import 'modulos/autenticacion/vistas/pantalla_carga.dart';
 import 'modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
@@ -77,6 +78,12 @@ Future<void> main() async {
   } else {
     debugPrint('[PsicoBloom] Falta SUPABASE_URL o SUPABASE_ANON_KEY.');
   }
+  final usuarioInicialId = ConfiguracionSupabase.estaConfigurado
+      ? Supabase.instance.client.auth.currentUser?.id
+      : null;
+  await ControladorTemaPsicobloom.instancia.inicializar(
+    usuarioId: usuarioInicialId,
+  );
   await ServicioNotificacionesPush.instancia.inicializarFirebaseSiCorresponde();
   runApp(const AplicacionPsicoBloom());
 }
@@ -103,6 +110,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
   final _navegador = GlobalKey<NavigatorState>();
   final _mensajero = GlobalKey<ScaffoldMessengerState>();
   final _controladorEnlaces = ControladorEnlacesAutenticacion();
+  StreamSubscription<AuthState>? _suscripcionEstadoAuth;
   Future<ResultadoResolucionSesion>? _resolucionSesion;
   bool _resolviendoArranque = false;
 
@@ -110,6 +118,17 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
   void initState() {
     super.initState();
     _controladorEnlaces.addListener(_atenderCambiosDeEnlaces);
+    if (ConfiguracionSupabase.estaConfigurado) {
+      try {
+        _suscripcionEstadoAuth = Supabase.instance.client.auth.onAuthStateChange
+            .listen((estado) {
+              if (estado.event == AuthChangeEvent.signedOut) {
+                ControladorTemaPsicobloom.instancia
+                    .restablecerAClasicoAlCerrarSesion();
+              }
+            });
+      } catch (_) {}
+    }
     _resolucionSesion = widget.servicioSesion.resolverSesionActual();
     if (widget.flujoEnlaces != null ||
         widget.obtenerEnlaceInicial != null ||
@@ -320,6 +339,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
 
   @override
   void dispose() {
+    unawaited(_suscripcionEstadoAuth?.cancel());
     _controladorEnlaces.removeListener(_atenderCambiosDeEnlaces);
     _controladorEnlaces.dispose();
     super.dispose();
@@ -327,21 +347,26 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'PsicoBloom',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('es', 'EC'),
-      supportedLocales: const [Locale('es', 'EC'), Locale('es')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      scrollBehavior: const ComportamientoDesplazamientoBloom(),
-      navigatorKey: _navegador,
-      scaffoldMessengerKey: _mensajero,
-      theme: TemaPsicobloom.obtenerTema(),
-      home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
+    return ValueListenableBuilder<TemaAparienciaPsicobloom>(
+      valueListenable: ControladorTemaPsicobloom.instancia,
+      builder: (context, apariencia, _) {
+        return MaterialApp(
+          title: 'PsicoBloom',
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('es', 'EC'),
+          supportedLocales: const [Locale('es', 'EC'), Locale('es')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          scrollBehavior: const ComportamientoDesplazamientoBloom(),
+          navigatorKey: _navegador,
+          scaffoldMessengerKey: _mensajero,
+          theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+          home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
+        );
+      },
     );
   }
 }

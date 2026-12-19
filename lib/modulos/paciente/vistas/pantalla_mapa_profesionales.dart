@@ -10,6 +10,7 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
@@ -23,14 +24,11 @@ import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
-import 'pantalla_buscar_profesionales.dart';
-import 'pantalla_inicio_paciente.dart';
-import 'pantalla_mis_citas_paciente.dart';
-import 'pantalla_perfil_paciente.dart';
 import 'pantalla_perfil_publico_profesional.dart';
 
 /// Pantalla 7 (preliminar): Mapa de profesionales para el rol paciente.
@@ -42,6 +40,7 @@ class PantallaMapaProfesionales extends StatefulWidget {
   final PerfilUsuario? perfilInicial;
   final ServicioSesion servicioSesion;
   final ServicioUbicacionConsultorio servicioUbicacion;
+  final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioRutasConsultorio servicioRutas;
   final ServicioGeoapify servicioGeoapify;
   final TileProvider? proveedorTeselas;
@@ -52,6 +51,7 @@ class PantallaMapaProfesionales extends StatefulWidget {
     this.perfilInicial,
     this.servicioSesion = const ServicioSesion(),
     this.servicioUbicacion = const ServicioUbicacionConsultorio(),
+    this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.servicioRutas = const ServicioRutasConsultorio(),
     this.servicioGeoapify = const ServicioGeoapify(),
     this.proveedorTeselas,
@@ -65,6 +65,7 @@ class PantallaMapaProfesionales extends StatefulWidget {
 enum _OpcionAccionMapa { cercaDeMi, seleccionarEnMapa, verTodos }
 
 class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   static const double _zoomInicialPorDefecto = 15.0;
   static const CoordenadaMapa _centroRiobamba = CoordenadaMapa(
     latitud: ServicioUbicacionConsultorio.latitudReferenciaRiobamba,
@@ -244,6 +245,11 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     unawaited(_cargarProfesionalesDisponibles());
     unawaited(_obtenerUbicacionPacienteOpcional());
     unawaited(GestorFavoritos.instancia.cargarFavoritos());
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
+      ),
+    );
   }
 
   void _actualizarVistaRuta() {
@@ -1076,68 +1082,31 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     unawaited(alternarFavoritoConAviso(context, profesional: profesional));
   }
 
-  void _mostrarMensajeInformativo(String mensaje) {
-    if (!mounted) return;
-    AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
-  }
-
   void _gestionarCambioPestana(int nuevoIndice) {
-    if (nuevoIndice == 2) return; // Ya estamos en Mapa
-
-    switch (nuevoIndice) {
-      case 0:
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (context) => PantallaInicioPaciente(
-                perfilInicial: widget.perfilInicial,
-                servicioSesion: widget.servicioSesion,
-                repositorio: widget.repositorio,
-              ),
-            ),
-          );
-        }
-        break;
-      case 1:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            builder: (context) =>
-                PantallaBuscarProfesionales(repositorio: widget.repositorio),
-          ),
-        );
-        break;
-      case 3:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => PantallaMisCitasPaciente(
-              repositorio: widget.repositorio,
-              perfilInicial: widget.perfilInicial,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
-      case 4:
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (context) => PantallaPerfilPaciente(
-              perfilInicial: widget.perfilInicial,
-              servicioSesion: widget.servicioSesion,
-            ),
-          ),
-        );
-        break;
-    }
+    NavegacionLateralPaciente.navegarAPestana(
+      context,
+      indiceActual: 2,
+      nuevoIndice: nuevoIndice,
+      perfil: widget.perfilInicial,
+      servicioSesion: widget.servicioSesion,
+      servicioNotificaciones: widget.servicioNotificaciones,
+      repositorio: widget.repositorio,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      key: _claveScaffold,
+      backgroundColor: paleta.colorFondo,
+      drawer: NavegacionLateralPaciente.construirDrawerEstandar(
+        context,
+        perfil: widget.perfilInicial,
+        servicioSesion: widget.servicioSesion,
+        servicioNotificaciones: widget.servicioNotificaciones,
+        repositorio: widget.repositorio,
+      ),
       bottomNavigationBar: BarraNavegacionPaciente(
         indiceSeleccionado: 2,
         alCambiarPestana: _gestionarCambioPestana,
@@ -1174,83 +1143,23 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   /// Barra superior institucional con logo de PsicoBloom y campana de notificaciones.
   Widget _construirCabeceraSuperior() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: TemaPsicobloom.colorBorde,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: TemaPsicobloom.colorPrincipal.withValues(
-                      alpha: 0.08,
-                    ),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/imagenes/icono_psicobloom.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.local_florist_rounded,
-                    color: TemaPsicobloom.colorPrincipal,
-                    size: 20,
-                  ),
-                ),
-              ),
+    return ValueListenableBuilder<int>(
+      valueListenable: NavegacionLateralPaciente.contadorNoLeidas,
+      builder: (context, noLeidas, _) {
+        return CabeceraMarcaPaciente(
+          alAbrirMenu: () => _claveScaffold.currentState?.openDrawer(),
+          alAbrirNotificaciones: () => unawaited(
+            NavegacionLateralPaciente.abrirCentroNotificaciones(
+              context,
+              servicioNotificaciones: widget.servicioNotificaciones,
+              perfilActual: widget.perfilInicial,
+              servicioSesion: widget.servicioSesion,
+              repositorio: widget.repositorio,
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'PsicoBloom',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorPrincipalOscuro,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-                color: TemaPsicobloom.colorTexto,
-                size: 24,
-              ),
-              tooltip: 'Notificaciones',
-              onPressed: () {
-                _mostrarMensajeInformativo('No tienes nuevas notificaciones.');
-              },
-            ),
-            Positioned(
-              top: 10,
-              right: 12,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorPrincipal,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+          notificacionesNoLeidas: noLeidas,
+        );
+      },
     );
   }
 
@@ -1259,15 +1168,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     return Container(
       key: const Key('bannerMapaProfesionales'),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F1FC),
+        color: context.paleta.colorSuperficieElevada,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: context.paleta.colorBorde.withValues(alpha: 0.8),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.06),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1291,7 +1200,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                 ),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 9.0),
               child: Text(
                 'Encuentra atención cerca de ti',
@@ -1299,7 +1208,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w600,
-                  color: TemaPsicobloom.colorPrincipalOscuro,
+                  color: context.paleta.colorPrincipalOscuro,
                   letterSpacing: -0.1,
                 ),
               ),
@@ -1407,17 +1316,17 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   final mensajeRuta = _controladorRuta.mensajeEstado;
 
                   return Scaffold(
-                    backgroundColor: TemaPsicobloom.colorFondo,
+                    backgroundColor: context.paleta.colorFondo,
                     body: SafeArea(
                       child: Column(
                         children: [
                           Container(
                             padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                            decoration: const BoxDecoration(
-                              color: TemaPsicobloom.colorSuperficie,
+                            decoration: BoxDecoration(
+                              color: context.paleta.colorSuperficie,
                               border: Border(
                                 bottom: BorderSide(
-                                  color: TemaPsicobloom.colorBorde,
+                                  color: context.paleta.colorBorde,
                                 ),
                               ),
                             ),
@@ -1426,9 +1335,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.map_outlined,
-                                      color: TemaPsicobloom.colorPrincipal,
+                                      color: context.paleta.colorPrincipal,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -1436,12 +1345,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
+                                          Text(
                                             'Mapa de consultorios',
                                             style: TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.bold,
-                                              color: TemaPsicobloom.colorTexto,
+                                              color: context.paleta.colorTexto,
                                             ),
                                           ),
                                           Text(
@@ -1648,24 +1557,24 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                 horizontal: 14,
                                 vertical: 10,
                               ),
-                              decoration: const BoxDecoration(
-                                color: TemaPsicobloom.colorSuperficie,
+                              decoration: BoxDecoration(
+                                color: context.paleta.colorSuperficie,
                                 border: Border(
                                   top: BorderSide(
-                                    color: TemaPsicobloom.colorBorde,
+                                    color: context.paleta.colorBorde,
                                   ),
                                 ),
                               ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Por ahora no hay profesionales disponibles para mostrar.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.bold,
-                                      color: TemaPsicobloom.colorTexto,
+                                      color: context.paleta.colorTexto,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -1694,13 +1603,13 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                 horizontal: 16,
                                 vertical: 10,
                               ),
-                              color: TemaPsicobloom.colorSuperficie,
-                              child: const Text(
+                              color: context.paleta.colorSuperficie,
+                              child: Text(
                                 'Toca un punto del mapa para ver quién atiende ahí.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTextoSecundario,
+                                  color: context.paleta.colorTextoSecundario,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -1750,9 +1659,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           key: const Key('panelRutaMapaAmpliado'),
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-          decoration: const BoxDecoration(
-            color: TemaPsicobloom.colorSuperficie,
-            border: Border(top: BorderSide(color: TemaPsicobloom.colorBorde)),
+          decoration: BoxDecoration(
+            color: context.paleta.colorSuperficie,
+            border: Border(top: BorderSide(color: context.paleta.colorBorde)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1764,7 +1673,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                     nombre: seleccionado.nombre,
                     fotoUrl: seleccionado.fotoUrl,
                     diametro: 40,
-                    colorBorde: TemaPsicobloom.colorPrincipal,
+                    colorBorde: context.paleta.colorPrincipal,
                     anchoBorde: 1.8,
                   ),
                   const SizedBox(width: 10),
@@ -1776,10 +1685,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           seleccionado.nombre,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         Text(
@@ -1788,9 +1697,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                               : seleccionado.especialidad,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -1865,16 +1774,16 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   for (final medio in MedioTransporte.values)
                     ChoiceChip(
                       key: Key('transporteAmpliado_${medio.valorApi}'),
-                      selectedColor: TemaPsicobloom.colorPrincipal,
+                      selectedColor: context.paleta.colorPrincipal,
                       backgroundColor: medio == MedioTransporte.auto
-                          ? TemaPsicobloom.colorMenta.withValues(alpha: 0.6)
-                          : TemaPsicobloom.colorLavanda.withValues(alpha: 0.6),
+                          ? context.paleta.colorMenta.withValues(alpha: 0.6)
+                          : context.paleta.colorLavanda.withValues(alpha: 0.6),
                       labelStyle: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: _controladorRuta.medioTransporte == medio
                             ? Colors.white
-                            : TemaPsicobloom.colorTexto,
+                            : context.paleta.colorTexto,
                       ),
                       avatar: Icon(
                         medio == MedioTransporte.auto
@@ -1883,7 +1792,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                         size: 16,
                         color: _controladorRuta.medioTransporte == medio
                             ? Colors.white
-                            : TemaPsicobloom.colorTexto,
+                            : context.paleta.colorTexto,
                       ),
                       label: Text(medio.etiqueta),
                       selected: _controladorRuta.medioTransporte == medio,
@@ -1920,14 +1829,14 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               ),
               if (_controladorRuta.estaCalculando) ...[
                 const SizedBox(height: 8),
-                const Row(
+                Row(
                   children: [
                     SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                     SizedBox(width: 10),
@@ -1936,7 +1845,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                         'Calculando ruta hacia el consultorio...',
                         style: TextStyle(
                           fontSize: 13,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                     ),
@@ -1953,10 +1862,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.55),
+                    color: context.paleta.colorLavanda.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: TemaPsicobloom.colorPrincipal.withValues(
+                      color: context.paleta.colorPrincipal.withValues(
                         alpha: 0.25,
                       ),
                     ),
@@ -1967,7 +1876,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                         ruta.medioTransporte == MedioTransporte.auto
                             ? Icons.directions_car_rounded
                             : Icons.directions_walk_rounded,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                         size: 20,
                       ),
                       const SizedBox(width: 10),
@@ -1977,18 +1886,18 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           children: [
                             Text(
                               '${ruta.medioTransporte.etiqueta} · ${ruta.tiempoEstimadoTexto}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                               ),
                             ),
                             Text(
                               'Recorrido: ${ruta.distanciaTexto}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                               ),
                             ),
                           ],
@@ -2003,19 +1912,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   key: const Key('avisoErrorRutaMapaAmpliado'),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorFondoAdvertencia,
+                    color: context.paleta.colorFondoAdvertencia,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: TemaPsicobloom.colorAdvertencia.withValues(
+                      color: context.paleta.colorAdvertencia.withValues(
                         alpha: 0.4,
                       ),
                     ),
                   ),
                   child: Text(
                     mensajeRuta,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
@@ -2041,12 +1950,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       key: const Key('areaPreliminarMapa'),
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.2),
+        border: Border.all(color: context.paleta.colorBorde, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.05),
+            color: context.paleta.colorPrincipal.withValues(alpha: 0.05),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
@@ -2098,9 +2007,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               'Referencia de búsqueda: $_etiquetaPuntoBusqueda',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -2141,15 +2050,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               borderRadius: BorderRadius.circular(20),
             ),
             backgroundColor: seleccionado
-                ? TemaPsicobloom.colorPrincipal
-                : TemaPsicobloom.colorSuperficie,
+                ? context.paleta.colorPrincipal
+                : context.paleta.colorSuperficie,
             foregroundColor: seleccionado
                 ? Colors.white
-                : TemaPsicobloom.colorPrincipal,
+                : context.paleta.colorPrincipal,
             side: BorderSide(
               color: seleccionado
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorBorde,
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorBorde,
             ),
           ),
           icon: Icon(icono, size: compacto ? 15 : 16),
@@ -2183,7 +2092,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         style: TextStyle(
           fontSize: compacto ? 12.5 : 13,
           fontWeight: FontWeight.w600,
-          color: TemaPsicobloom.colorSecundario,
+          color: context.paleta.colorSecundario,
         ),
       );
     } else {
@@ -2221,7 +2130,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       final estiloBase = TextStyle(
         fontSize: compacto ? 12.5 : 13,
         fontWeight: FontWeight.w500,
-        color: TemaPsicobloom.colorSecundario,
+        color: context.paleta.colorSecundario,
         height: 1.25,
       );
 
@@ -2257,10 +2166,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           vertical: compacto ? 7 : 9,
         ),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorMenta.withValues(alpha: 0.45),
+          color: context.paleta.colorMenta.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: TemaPsicobloom.colorSecundario.withValues(alpha: 0.22),
+            color: context.paleta.colorSecundario.withValues(alpha: 0.22),
           ),
         ),
         child: Row(
@@ -2269,7 +2178,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             Icon(
               Icons.people_alt_rounded,
               size: compacto ? 17 : 18,
-              color: TemaPsicobloom.colorSecundario,
+              color: context.paleta.colorSecundario,
             ),
             const SizedBox(width: 8),
             Expanded(child: contenidoTexto),
@@ -2291,16 +2200,16 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           key: const Key('indicadorObteniendoUbicacionMapa'),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.7),
+            color: context.paleta.colorLavanda.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.gps_fixed_rounded,
                 size: 13,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               SizedBox(width: 6),
               Flexible(
@@ -2308,7 +2217,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   'Buscando tu ubicación…',
                   style: TextStyle(
                     fontSize: 12,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -2325,12 +2234,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       key: const Key('encabezadoBusquedaUbicacionMapa'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           '¿Dónde te gustaría recibir atención?',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
         const SizedBox(height: 8),
@@ -2340,37 +2249,34 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           textInputAction: TextInputAction.search,
           onChanged: _alCambiarTextoDireccion,
           onSubmitted: (_) => _enviarBusquedaDireccion(),
-          style: const TextStyle(
-            fontSize: 13.5,
-            color: TemaPsicobloom.colorTexto,
-          ),
+          style: TextStyle(fontSize: 13.5, color: context.paleta.colorTexto),
           decoration: InputDecoration(
             hintText: 'Escribe una calle o dirección',
-            hintStyle: const TextStyle(
+            hintStyle: TextStyle(
               fontSize: 13,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
             ),
             isDense: true,
             filled: true,
-            fillColor: TemaPsicobloom.colorFondo,
+            fillColor: context.paleta.colorFondo,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 10,
             ),
-            prefixIcon: const Icon(
+            prefixIcon: Icon(
               Icons.search_rounded,
               size: 19,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
             suffixIcon: _buscandoDireccion
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(11),
                     child: SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   )
@@ -2379,25 +2285,25 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                     key: const Key('botonLimpiarDireccionMapa'),
                     tooltip: 'Limpiar dirección',
                     onPressed: _limpiarCampoDireccion,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
                       size: 18,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   )
                 : null,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: TemaPsicobloom.colorBorde),
+              borderSide: BorderSide(color: context.paleta.colorBorde),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: TemaPsicobloom.colorBorde),
+              borderSide: BorderSide(color: context.paleta.colorBorde),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: TemaPsicobloom.colorPrincipal,
+              borderSide: BorderSide(
+                color: context.paleta.colorPrincipal,
                 width: 1.4,
               ),
             ),
@@ -2437,11 +2343,11 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         ),
         if (_elegirPuntoEnMapa) ...[
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Toca el mapa para elegir dónde buscar.',
             style: TextStyle(
               fontSize: 12,
-              color: TemaPsicobloom.colorPrincipalOscuro,
+              color: context.paleta.colorPrincipalOscuro,
             ),
           ),
         ],
@@ -2451,26 +2357,26 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             key: const Key('errorBusquedaDireccionMapa'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorError.withValues(alpha: 0.08),
+              color: context.paleta.colorError.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: TemaPsicobloom.colorError.withValues(alpha: 0.3),
+                color: context.paleta.colorError.withValues(alpha: 0.3),
               ),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.error_outline_rounded,
                   size: 16,
-                  color: TemaPsicobloom.colorError,
+                  color: context.paleta.colorError,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _errorBusquedaDireccion!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorError,
+                      color: context.paleta.colorError,
                     ),
                   ),
                 ),
@@ -2483,20 +2389,20 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             key: const Key('sinResultadosDireccionMapa'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondo,
+              color: context.paleta.colorFondo,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
             child: Wrap(
               spacing: 8,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
+                Text(
                   'No encontramos ese lugar. Prueba con otra dirección o elígelo en el mapa.',
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
                 TextButton.icon(
@@ -2524,10 +2430,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           const SizedBox(height: 6),
           Material(
             key: const Key('listaSugerenciasDireccionMapa'),
-            color: TemaPsicobloom.colorFondo,
+            color: context.paleta.colorFondo,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: TemaPsicobloom.colorBorde),
+              side: BorderSide(color: context.paleta.colorBorde),
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
@@ -2542,10 +2448,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                       indice++
                     ) ...[
                       if (indice > 0)
-                        const Divider(
-                          height: 1,
-                          color: TemaPsicobloom.colorBorde,
-                        ),
+                        Divider(height: 1, color: context.paleta.colorBorde),
                       Builder(
                         builder: (context) {
                           final sugerencia = _sugerenciasDireccion[indice];
@@ -2554,19 +2457,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                             key: Key('sugerenciaDireccionMapa_$indice'),
                             dense: true,
                             visualDensity: VisualDensity.compact,
-                            leading: const Icon(
+                            leading: Icon(
                               Icons.place_outlined,
                               size: 18,
-                              color: TemaPsicobloom.colorPrincipal,
+                              color: context.paleta.colorPrincipal,
                             ),
                             title: Text(
                               sugerencia.nombreVisible,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                               ),
                             ),
                             subtitle: direccionVisible != null
@@ -2574,10 +2477,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                     direccionVisible,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
                                       color:
-                                          TemaPsicobloom.colorTextoSecundario,
+                                          context.paleta.colorTextoSecundario,
                                     ),
                                   )
                                 : null,
@@ -2608,20 +2511,20 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         key: const Key('estadoCargandoMapa'),
         padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondo,
+          color: context.paleta.colorFondo,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
-        child: const Column(
+        child: Column(
           children: [
-            CircularProgressIndicator(color: TemaPsicobloom.colorPrincipal),
+            CircularProgressIndicator(color: context.paleta.colorPrincipal),
             SizedBox(height: 12),
             Text(
               'Cargando profesionales disponibles en Riobamba...',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ],
@@ -2634,26 +2537,26 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         key: const Key('estadoErrorMapa'),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondoError,
+          color: context.paleta.colorFondoError,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: TemaPsicobloom.colorError.withValues(alpha: 0.3),
+            color: context.paleta.colorError.withValues(alpha: 0.3),
           ),
         ),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.cloud_off_rounded,
-              color: TemaPsicobloom.colorError,
+              color: context.paleta.colorError,
               size: 28,
             ),
             const SizedBox(height: 8),
             Text(
               _mensajeError!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorError,
+                color: context.paleta.colorError,
                 height: 1.35,
               ),
             ),
@@ -2675,9 +2578,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.location_searching_rounded,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
               size: 28,
             ),
             const SizedBox(height: 8),
@@ -2686,19 +2589,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   ? 'Por ahora no hay profesionales disponibles para mostrar.'
                   : 'Sin ubicaciones registradas en el mapa',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Cuando los profesionales aprobados registren las coordenadas de su consultorio, podrás seleccionarlos en el mapa y calcular cómo llegar.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
@@ -2747,25 +2650,25 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         key: const Key('estadoVacioZonaMapa'),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         decoration: BoxDecoration(
-          color: TemaPsicobloom.colorFondo,
+          color: context.paleta.colorFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: TemaPsicobloom.colorBorde),
+          border: Border.all(color: context.paleta.colorBorde),
         ),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.location_off_outlined,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
               size: 28,
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Por ahora no hay profesionales disponibles para mostrar.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
             ),
             const SizedBox(height: 12),
@@ -2812,9 +2715,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           key: const Key('tarjetaProfesionalSeleccionadoMapa'),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorFondo,
+            color: context.paleta.colorFondo,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: TemaPsicobloom.colorBorde),
+            border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2826,7 +2729,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                     nombre: seleccionado.nombre,
                     fotoUrl: seleccionado.fotoUrl,
                     diametro: 52,
-                    colorBorde: TemaPsicobloom.colorPrincipal,
+                    colorBorde: context.paleta.colorPrincipal,
                     anchoBorde: 2.0,
                   ),
                   const SizedBox(width: 12),
@@ -2836,10 +2739,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                       children: [
                         Text(
                           seleccionado.nombre,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -2847,9 +2750,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           seleccionado.especialidades.isNotEmpty
                               ? seleccionado.especialidades.join(', ')
                               : seleccionado.especialidad,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         if (seleccionado.direccionConsultorio
@@ -2859,21 +2762,21 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(top: 2),
                                 child: Icon(
                                   Icons.location_on_outlined,
                                   size: 14,
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                 ),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
                                   seleccionado.direccionConsultorio.trim(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
-                                    color: TemaPsicobloom.colorTextoSecundario,
+                                    color: context.paleta.colorTextoSecundario,
                                   ),
                                 ),
                               ),
@@ -2934,14 +2837,14 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   }
 
   Widget _construirMensajeSeleccionUbicacion() {
-    return const Padding(
+    return Padding(
       key: Key('mensajeSeleccionUbicacionMapa'),
       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
           Icon(
             Icons.info_outline_rounded,
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
             size: 18,
           ),
           SizedBox(width: 8),
@@ -2951,7 +2854,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.3,
               ),
             ),
@@ -2973,10 +2876,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       key: const Key('bannerRadioEfectivoMapa'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+        color: context.paleta.colorLavanda.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.28),
+          color: context.paleta.colorPrincipal.withValues(alpha: 0.28),
         ),
       ),
       child: Column(
@@ -2984,19 +2887,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.radar_rounded,
                 size: 17,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Encontramos $cantidad ${cantidad == 1 ? "profesional" : "profesionales"} a menos de $radioKm km.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -3004,13 +2907,13 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           ),
           if (resultado.fueAmpliada) ...[
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Ampliamos la búsqueda para darte opciones.',
               key: Key('avisoAmpliacionRadioMapa'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: TemaPsicobloom.colorPrincipalOscuro,
+                color: context.paleta.colorPrincipalOscuro,
               ),
             ),
           ],
@@ -3029,9 +2932,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       key: const Key('avisoSeleccionMapaAmpliado'),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: const BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
-        border: Border(top: BorderSide(color: TemaPsicobloom.colorBorde)),
+      decoration: BoxDecoration(
+        color: context.paleta.colorSuperficie,
+        border: Border(top: BorderSide(color: context.paleta.colorBorde)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -3041,12 +2944,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             alActualizarDialogo: alActualizarDialogo,
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Toca un punto del mapa para ver quién atiende ahí.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -3084,12 +2987,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       ),
       decoration: BoxDecoration(
         color: compacto
-            ? TemaPsicobloom.colorSuperficie
-            : TemaPsicobloom.colorFondo,
+            ? context.paleta.colorSuperficie
+            : context.paleta.colorFondo,
         borderRadius: compacto ? null : BorderRadius.circular(14),
         border: compacto
-            ? const Border(top: BorderSide(color: TemaPsicobloom.colorBorde))
-            : Border.all(color: TemaPsicobloom.colorBorde),
+            ? Border(top: BorderSide(color: context.paleta.colorBorde))
+            : Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -3098,11 +3001,11 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 1),
                 child: Icon(
                   Icons.near_me_outlined,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                   size: 18,
                 ),
               ),
@@ -3113,19 +3016,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   children: [
                     Text(
                       'Estas son las opciones que encontramos.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                         height: 1.3,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'La distancia por calles puede ser diferente.',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         height: 1.25,
                       ),
                     ),
@@ -3270,8 +3173,8 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
     return Material(
       color: estaSeleccionada
-          ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.45)
-          : TemaPsicobloom.colorSuperficie,
+          ? context.paleta.colorLavanda.withValues(alpha: 0.45)
+          : context.paleta.colorSuperficie,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: Key('itemUbicacionCercana_${ubicacion.id}'),
@@ -3288,8 +3191,8 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: estaSeleccionada
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorBorde,
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorBorde,
             ),
           ),
           child: Column(
@@ -3302,16 +3205,16 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                      color: context.paleta.colorLavanda,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       '${ubicacion.cantidadProfesionales}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                   ),
@@ -3324,10 +3227,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           ubicacion.titulo,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -3337,9 +3240,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                               : '${ubicacion.cantidadProfesionales} profesionales atienden aquí.',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -3351,15 +3254,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
+                  color: context.paleta.colorLavanda,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   ubicacionCercana.textoDistanciaLugarBuscado,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -3420,8 +3323,8 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
     return Material(
       color: seleccionado
-          ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.45)
-          : TemaPsicobloom.colorSuperficie,
+          ? context.paleta.colorLavanda.withValues(alpha: 0.45)
+          : context.paleta.colorSuperficie,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: Key('itemProfesionalCercano_${profesional.id}'),
@@ -3436,8 +3339,8 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: seleccionado
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorBorde,
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorBorde,
             ),
           ),
           child: Column(
@@ -3454,19 +3357,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           profesional.nombre,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         Text(
                           especialidad,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         if (direccion.isNotEmpty)
@@ -3474,9 +3377,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                             direccion,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                       ],
@@ -3497,15 +3400,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
+                  color: context.paleta.colorLavanda,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   cercano.textoDistanciaLugarBuscado,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),

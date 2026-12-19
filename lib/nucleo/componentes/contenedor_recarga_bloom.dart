@@ -42,8 +42,8 @@ class ContenedorRecargaBloom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      color: TemaPsicobloom.colorPrincipal,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      color: context.paleta.colorPrincipal,
+      backgroundColor: context.paleta.colorSuperficie,
       strokeWidth: 2.6,
       displacement: desplazamientoIndicador,
       onRefresh: alRecargar,

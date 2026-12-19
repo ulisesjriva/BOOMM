@@ -61,7 +61,7 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                   padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                   child: IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                     onPressed: () => Navigator.pop(context),
                     tooltip: 'Regresar',
                   ),
@@ -89,15 +89,15 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: TemaPsicobloom.colorLavanda,
+                                color: context.paleta.colorLavanda,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Paso 1 de 2',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorPrincipalOscuro,
+                                  color: context.paleta.colorPrincipalOscuro,
                                 ),
                               ),
                             ),
@@ -105,11 +105,11 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                             Expanded(
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(4),
-                                child: const LinearProgressIndicator(
+                                child: LinearProgressIndicator(
                                   value: 0.5,
-                                  backgroundColor: TemaPsicobloom.colorBorde,
+                                  backgroundColor: context.paleta.colorBorde,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    TemaPsicobloom.colorPrincipal,
+                                    context.paleta.colorPrincipal,
                                   ),
                                   minHeight: 6,
                                 ),
@@ -119,31 +119,31 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         ),
                         const SizedBox(height: 20),
 
-                        const Text(
+                        Text(
                           'Crear cuenta',
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Comencemos con tus datos personales.',
                           style: TextStyle(
                             fontSize: 15,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         const SizedBox(height: 28),
 
                         // Campo Nombre
-                        const Text(
+                        Text(
                           'Nombre',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -168,12 +168,12 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         const SizedBox(height: 20),
 
                         // Campo Apellido
-                        const Text(
+                        Text(
                           'Apellido',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -198,12 +198,12 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         const SizedBox(height: 20),
 
                         // Campo Correo electronico
-                        const Text(
+                        Text(
                           'Correo electrónico',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -238,10 +238,10 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text(
+                            Text(
                               '¿Ya tienes una cuenta? ',
                               style: TextStyle(
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                                 fontSize: 14,
                               ),
                             ),
@@ -255,10 +255,10 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                                   ),
                                 );
                               },
-                              child: const Text(
+                              child: Text(
                                 'Inicia sesión',
                                 style: TextStyle(
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 14,
                                 ),

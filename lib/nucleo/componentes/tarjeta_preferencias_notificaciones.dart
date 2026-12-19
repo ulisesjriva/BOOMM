@@ -89,6 +89,7 @@ class _TarjetaPreferenciasNotificacionesState
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     final rolNormalizado = widget.rol.trim().toLowerCase();
     final esCitaRol =
         rolNormalizado == 'paciente' || rolNormalizado == 'profesional';
@@ -96,10 +97,10 @@ class _TarjetaPreferenciasNotificacionesState
     final pushActivo = _preferencias.pushHabilitado;
 
     return Material(
-      color: TemaPsicobloom.colorSuperficie,
+      color: paleta.colorSuperficie,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: TemaPsicobloom.colorBorde),
+        side: BorderSide(color: paleta.colorBorde),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -112,43 +113,43 @@ class _TarjetaPreferenciasNotificacionesState
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+                    color: paleta.colorLavanda.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.notifications_active_outlined,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: paleta.colorPrincipalOscuro,
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Preferencias de notificaciones',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
+                      color: paleta.colorPrincipalOscuro,
                     ),
                   ),
                 ),
                 if (_estaCargando || _estaGuardando)
-                  const SizedBox(
+                  SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: paleta.colorPrincipal,
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Elige qué alertas push quieres recibir en tu dispositivo. Los avisos críticos de seguridad y estado de cuenta siempre se conservan.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
@@ -156,15 +157,22 @@ class _TarjetaPreferenciasNotificacionesState
             SwitchListTile.adaptive(
               key: const Key('switchNotificacionesPush'),
               contentPadding: EdgeInsets.zero,
-              title: const Text(
+              title: Text(
                 'Notificaciones push',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: paleta.colorTexto,
+                ),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Alertas en tiempo real sobre solicitudes, citas y cambios relevantes.',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: paleta.colorTextoSecundario,
+                ),
               ),
-              activeTrackColor: TemaPsicobloom.colorPrincipal,
+              activeTrackColor: paleta.colorPrincipal,
               value: pushActivo,
               onChanged: _estaGuardando
                   ? null
@@ -173,7 +181,7 @@ class _TarjetaPreferenciasNotificacionesState
                     ),
             ),
             if (esCitaRol) ...[
-              const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+              Divider(height: 1, color: paleta.colorBorde),
               SwitchListTile.adaptive(
                 key: const Key('switchRecordatoriosCitas'),
                 contentPadding: EdgeInsets.zero,
@@ -183,15 +191,18 @@ class _TarjetaPreferenciasNotificacionesState
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: pushActivo
-                        ? TemaPsicobloom.colorTexto
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? paleta.colorTexto
+                        : paleta.colorTextoSecundario,
                   ),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Te avisa con anticipación antes de tus próximas sesiones confirmadas.',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: paleta.colorTextoSecundario,
+                  ),
                 ),
-                activeTrackColor: TemaPsicobloom.colorPrincipal,
+                activeTrackColor: paleta.colorPrincipal,
                 value: _preferencias.recordatoriosHabilitados,
                 onChanged: (!pushActivo || _estaGuardando)
                     ? null
@@ -203,7 +214,7 @@ class _TarjetaPreferenciasNotificacionesState
               ),
             ],
             if (esAdmin) ...[
-              const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+              Divider(height: 1, color: paleta.colorBorde),
               SwitchListTile.adaptive(
                 key: const Key('switchResumenDiarioAdmin'),
                 contentPadding: EdgeInsets.zero,
@@ -213,15 +224,18 @@ class _TarjetaPreferenciasNotificacionesState
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: pushActivo
-                        ? TemaPsicobloom.colorTexto
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? paleta.colorTexto
+                        : paleta.colorTextoSecundario,
                   ),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Reporte matutino con profesionales pendientes y citas del día.',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: paleta.colorTextoSecundario,
+                  ),
                 ),
-                activeTrackColor: TemaPsicobloom.colorPrincipal,
+                activeTrackColor: paleta.colorPrincipal,
                 value: _preferencias.resumenDiarioHabilitado,
                 onChanged: (!pushActivo || _estaGuardando)
                     ? null

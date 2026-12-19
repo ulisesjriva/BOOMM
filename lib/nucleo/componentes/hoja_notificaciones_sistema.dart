@@ -198,8 +198,8 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.78,
         ),
-        decoration: const BoxDecoration(
-          color: TemaPsicobloom.colorSuperficie,
+        decoration: BoxDecoration(
+          color: context.paleta.colorSuperficie,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -210,7 +210,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorBorde,
+                color: context.paleta.colorBorde,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -222,7 +222,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda.withValues(
+                      color: context.paleta.colorLavanda.withValues(
                         alpha: 0.45,
                       ),
                       borderRadius: BorderRadius.circular(12),
@@ -232,7 +232,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                         _totalNoLeidas > 0
                             ? Icons.notifications_active_rounded
                             : Icons.notifications_none_rounded,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                         size: 20,
                       ),
                     ),
@@ -244,12 +244,12 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                       children: [
                         Semantics(
                           header: true,
-                          child: const Text(
+                          child: Text(
                             'Notificaciones',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorPrincipalOscuro,
+                              color: context.paleta.colorPrincipalOscuro,
                             ),
                           ),
                         ),
@@ -261,9 +261,9 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                                 : _totalNoLeidas == 1
                                 ? '1 aviso sin leer'
                                 : '$_totalNoLeidas avisos sin leer',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                         ),
@@ -302,12 +302,12 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+            Divider(height: 1, color: context.paleta.colorBorde),
             if (_estaCargando)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 36),
                 child: CircularProgressIndicator(
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               )
             else if (_mensajeError != null)
@@ -319,9 +319,9 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                     Text(
                       _mensajeError!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -344,38 +344,38 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                         width: 62,
                         height: 62,
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondoExito,
+                          color: context.paleta.colorFondoExito,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: TemaPsicobloom.colorExito.withValues(
+                            color: context.paleta.colorExito.withValues(
                               alpha: 0.28,
                             ),
                             width: 1.5,
                           ),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.check_rounded,
-                          color: TemaPsicobloom.colorExito,
+                          color: context.paleta.colorExito,
                           size: 32,
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'No tienes notificaciones nuevas',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       widget.descripcionSinNotificaciones,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         height: 1.35,
                       ),
                     ),
@@ -413,22 +413,22 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.only(left: 18),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondoExito,
+                          color: context.paleta.colorFondoExito,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.check_circle_outline_rounded,
-                              color: TemaPsicobloom.colorExito,
+                              color: context.paleta.colorExito,
                               size: 20,
                             ),
                             SizedBox(width: 6),
                             Text(
                               'Marcar leída',
                               style: TextStyle(
-                                color: TemaPsicobloom.colorExito,
+                                color: context.paleta.colorExito,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12.5,
                               ),
@@ -441,7 +441,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                         label: '${item.titulo}. ${item.cuerpo}',
                         child: Material(
                           color: item.leida
-                              ? TemaPsicobloom.colorFondo.withValues(alpha: 0.6)
+                              ? context.paleta.colorFondo.withValues(alpha: 0.6)
                               : estilo.colorFondo,
                           borderRadius: BorderRadius.circular(14),
                           child: InkWell(
@@ -460,7 +460,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: item.leida
-                                      ? TemaPsicobloom.colorBorde
+                                      ? context.paleta.colorBorde
                                       : estilo.colorAcento.withValues(
                                           alpha: 0.35,
                                         ),
@@ -501,7 +501,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                                                       ? FontWeight.w600
                                                       : FontWeight.bold,
                                                   color:
-                                                      TemaPsicobloom.colorTexto,
+                                                      context.paleta.colorTexto,
                                                 ),
                                               ),
                                             ),
@@ -571,65 +571,65 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
   _EstiloNotificacionSistema _estiloPorTipo(String tipoEvento) {
     switch (tipoEvento) {
       case 'cita_confirmada':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.event_available_rounded,
-          colorAcento: TemaPsicobloom.colorExito,
-          colorFondo: TemaPsicobloom.colorFondoExito,
+          colorAcento: context.paleta.colorExito,
+          colorFondo: context.paleta.colorFondoExito,
         );
       case 'resultado_revision_profesional':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.verified_user_rounded,
-          colorAcento: TemaPsicobloom.colorExito,
-          colorFondo: TemaPsicobloom.colorFondoExito,
+          colorAcento: context.paleta.colorExito,
+          colorFondo: context.paleta.colorFondoExito,
         );
       case 'cita_rechazada':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.event_busy_rounded,
-          colorAcento: TemaPsicobloom.colorError,
-          colorFondo: TemaPsicobloom.colorFondoError,
+          colorAcento: context.paleta.colorError,
+          colorFondo: context.paleta.colorFondoError,
         );
       case 'cambio_estado_cuenta':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.manage_accounts_rounded,
-          colorAcento: TemaPsicobloom.colorError,
-          colorFondo: TemaPsicobloom.colorFondoError,
+          colorAcento: context.paleta.colorError,
+          colorFondo: context.paleta.colorFondoError,
         );
       case 'alerta_moderacion':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.gpp_maybe_rounded,
-          colorAcento: TemaPsicobloom.colorError,
-          colorFondo: TemaPsicobloom.colorFondoError,
+          colorAcento: context.paleta.colorError,
+          colorFondo: context.paleta.colorFondoError,
         );
       case 'auditoria_estado_cuenta':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.fact_check_rounded,
-          colorAcento: TemaPsicobloom.colorPrincipal,
-          colorFondo: TemaPsicobloom.colorFondoInformacion,
+          colorAcento: context.paleta.colorPrincipal,
+          colorFondo: context.paleta.colorFondoInformacion,
         );
       case 'nuevo_profesional_pendiente':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.person_add_alt_1_rounded,
-          colorAcento: TemaPsicobloom.colorAdvertencia,
-          colorFondo: TemaPsicobloom.colorFondoAdvertencia,
+          colorAcento: context.paleta.colorAdvertencia,
+          colorFondo: context.paleta.colorFondoAdvertencia,
         );
       case 'resumen_diario_admin':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.insights_rounded,
-          colorAcento: TemaPsicobloom.colorPrincipal,
-          colorFondo: TemaPsicobloom.colorFondoInformacion,
+          colorAcento: context.paleta.colorPrincipal,
+          colorFondo: context.paleta.colorFondoInformacion,
         );
       case 'recordatorio_cita_24h':
       case 'recordatorio_cita_1h':
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.schedule_rounded,
-          colorAcento: TemaPsicobloom.colorAdvertencia,
-          colorFondo: TemaPsicobloom.colorFondoAdvertencia,
+          colorAcento: context.paleta.colorAdvertencia,
+          colorFondo: context.paleta.colorFondoAdvertencia,
         );
       default:
-        return const _EstiloNotificacionSistema(
+        return _EstiloNotificacionSistema(
           icono: Icons.notifications_outlined,
-          colorAcento: TemaPsicobloom.colorPrincipal,
-          colorFondo: TemaPsicobloom.colorFondoInformacion,
+          colorAcento: context.paleta.colorPrincipal,
+          colorFondo: context.paleta.colorFondoInformacion,
         );
     }
   }

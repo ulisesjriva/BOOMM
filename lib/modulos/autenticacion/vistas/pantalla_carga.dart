@@ -52,7 +52,7 @@ class _PantallaCargaState extends State<PantallaCarga> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       body: FondoDecorativoBloom(
         mostrarHojas: true,
         child: SafeArea(
@@ -69,7 +69,7 @@ class _PantallaCargaState extends State<PantallaCarga> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: TemaPsicobloom.colorPrincipal.withValues(
+                          color: context.paleta.colorPrincipal.withValues(
                             alpha: 0.12,
                           ),
                           blurRadius: 28,
@@ -80,31 +80,31 @@ class _PantallaCargaState extends State<PantallaCarga> {
                     child: Image.asset(
                       'assets/imagenes/icono_psicobloom.png',
                       fit: BoxFit.contain,
-                      errorBuilder: (_, error, pila) => const Icon(
+                      errorBuilder: (_, error, pila) => Icon(
                         Icons.local_florist_rounded,
                         size: 90,
-                        color: TemaPsicobloom.colorPrincipal,
+                        color: context.paleta.colorPrincipal,
                       ),
                     ),
                   ),
                   const SizedBox(height: 22),
-                  const Text(
+                  Text(
                     'PsicoBloom',
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF38236B),
+                      color: context.paleta.colorPrincipalOscuro,
                       letterSpacing: -0.5,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Tu camino hacia el bienestar\ncomienza con una\nconexión',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF544A63),
+                      color: context.paleta.colorTextoSecundario,
                       height: 1.35,
                     ),
                     textAlign: TextAlign.center,
@@ -116,18 +116,18 @@ class _PantallaCargaState extends State<PantallaCarga> {
                     child: CircularProgressIndicator(
                       strokeWidth: 3.2,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        TemaPsicobloom.colorPrincipal.withValues(alpha: 0.7),
+                        context.paleta.colorPrincipal.withValues(alpha: 0.7),
                       ),
-                      backgroundColor: TemaPsicobloom.colorLavanda,
+                      backgroundColor: context.paleta.colorLavanda,
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Cargando...',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                 ],

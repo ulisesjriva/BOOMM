@@ -20,19 +20,19 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
+        title: Text(
           '¿Deseas repetir el cuestionario?',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
-        content: const Text(
+        content: Text(
           'Al iniciar un nuevo cuestionario, se descartarán los resultados temporales actuales y comenzarás una nueva orientación desde el inicio.\n\n'
           'Tus respuestas no se guardan en tablas de historial clínico de PsicoBloom; si el servicio en línea está activo pueden procesarse en el servidor y mediante un proveedor externo de IA.',
-          style: TextStyle(color: TemaPsicobloom.colorTexto, height: 1.35),
+          style: TextStyle(color: context.paleta.colorTexto, height: 1.35),
         ),
         actions: [
           TextButton(
@@ -42,7 +42,7 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorPrincipal,
+              backgroundColor: context.paleta.colorPrincipal,
               foregroundColor: Colors.white,
             ),
             child: const Text('Sí, repetir'),
@@ -67,7 +67,7 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
     final resultado = GestorResultadoOrientacion.instancia.resultadoActual;
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
+      backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(
         title: const Text('Orientación psicológica'),
         leading: IconButton(
@@ -95,40 +95,40 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                     width: 88,
                     height: 88,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: TemaPsicobloom.colorPrincipal.withValues(
+                        color: context.paleta.colorPrincipal.withValues(
                           alpha: 0.3,
                         ),
                         width: 2,
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.task_alt_rounded,
                       size: 46,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                const Text(
+                Text(
                   'Cuestionario completado',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 10),
 
-                const Text(
+                Text(
                   'Ya has completado tu cuestionario de orientación psicológica en esta sesión. Tus recomendaciones están listas para que las consultes.',
                   style: TextStyle(
                     fontSize: 14.5,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     height: 1.4,
                   ),
                   textAlign: TextAlign.center,
@@ -140,15 +140,15 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(20.0),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorSuperficie,
+                      color: context.paleta.colorSuperficie,
                       borderRadius: BorderRadius.circular(18.0),
                       border: Border.all(
-                        color: TemaPsicobloom.colorBorde,
+                        color: context.paleta.colorBorde,
                         width: 1.2,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: TemaPsicobloom.colorTexto.withValues(
+                          color: context.paleta.colorTexto.withValues(
                             alpha: 0.04,
                           ),
                           blurRadius: 12,
@@ -164,52 +164,52 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: TemaPsicobloom.colorMenta,
+                                color: context.paleta.colorMenta,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.psychology_outlined,
-                                color: TemaPsicobloom.colorSecundario,
+                                color: context.paleta.colorSecundario,
                                 size: 22,
                               ),
                             ),
                             const SizedBox(width: 12),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Orientación actual disponible',
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'Especialidad sugerida para tu caso:',
                           style: TextStyle(
                             fontSize: 13,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           resultado.especialidadRecomendada,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorPrincipalOscuro,
+                            color: context.paleta.colorPrincipalOscuro,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           resultado.etiquetaOrigen,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorInformacion,
+                            color: context.paleta.colorInformacion,
                           ),
                         ),
                         if (resultado.categoriasDetectadas.isNotEmpty) ...[
@@ -225,16 +225,16 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                                       vertical: 4.0,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: TemaPsicobloom.colorLavanda,
+                                      color: context.paleta.colorLavanda,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
                                       categoria,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color:
-                                            TemaPsicobloom.colorPrincipalOscuro,
+                                            context.paleta.colorPrincipalOscuro,
                                       ),
                                     ),
                                   ),

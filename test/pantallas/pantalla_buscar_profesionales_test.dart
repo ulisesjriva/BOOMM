@@ -315,6 +315,10 @@ void main() {
         find.byKey(const Key('mensajeSeleccionUbicacionMapa')),
         findsOneWidget,
       );
+      expect(
+        find.text('Toca un punto del mapa para ver quién atiende ahí.'),
+        findsOneWidget,
+      );
     },
   );
 

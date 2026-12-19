@@ -77,7 +77,7 @@ class AvatarProfesional extends StatelessWidget {
         style: TextStyle(
           fontSize: tamanoFuente,
           fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipal,
+          color: context.paleta.colorPrincipal,
         ),
       ),
     );
@@ -88,9 +88,9 @@ class AvatarProfesional extends StatelessWidget {
           width: tamano,
           height: tamano,
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorLavanda,
+            color: context.paleta.colorLavanda,
             borderRadius: BorderRadius.circular(radio),
-            border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.0),
+            border: Border.all(color: context.paleta.colorBorde, width: 1.0),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular((radio - 1).clamp(0, radio)),
@@ -113,10 +113,10 @@ class AvatarProfesional extends StatelessWidget {
               width: tamano >= 80 ? 14 : 12,
               height: tamano >= 80 ? 14 : 12,
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorExito,
+                color: context.paleta.colorExito,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   width: 2.0,
                 ),
               ),
@@ -169,9 +169,9 @@ class BotonFavoritoProfesional extends StatelessWidget {
             ? SizedBox(
                 width: tamanoIcono - 4,
                 height: tamanoIcono - 4,
-                child: const CircularProgressIndicator(
+                child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               )
             : Icon(
@@ -179,8 +179,8 @@ class BotonFavoritoProfesional extends StatelessWidget {
                     ? Icons.favorite_rounded
                     : Icons.favorite_outline_rounded,
                 color: esFavorito
-                    ? TemaPsicobloom.colorPrincipal
-                    : TemaPsicobloom.colorTextoSecundario,
+                    ? context.paleta.colorPrincipal
+                    : context.paleta.colorTextoSecundario,
                 size: tamanoIcono,
               ),
         tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
@@ -265,19 +265,23 @@ class TarjetaProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaCompactaInicio(Widget botonVerPerfil) {
+  Widget _construirTarjetaCompactaInicio(
+    BuildContext context,
+    Widget botonVerPerfil,
+  ) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
       padding: const EdgeInsets.all(12.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: paleta.colorBorde.withValues(alpha: 0.8),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            color: paleta.colorTexto.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -302,10 +306,10 @@ class TarjetaProfesional extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           profesional.nombre,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: paleta.colorTexto,
                             height: 1.2,
                           ),
                         ),
@@ -318,9 +322,9 @@ class TarjetaProfesional extends StatelessWidget {
                 // Segunda fila: especialidades
                 Text(
                   _textoEspecialidades,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: paleta.colorTextoSecundario,
                     fontWeight: FontWeight.w500,
                     height: 1.25,
                   ),
@@ -330,18 +334,18 @@ class TarjetaProfesional extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.location_on_outlined,
                       size: 14,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: paleta.colorTextoSecundario,
                     ),
                     const SizedBox(width: 3),
                     Expanded(
                       child: Text(
                         _textoUbicacion,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: paleta.colorTextoSecundario,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -362,19 +366,19 @@ class TarjetaProfesional extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondo,
+                          color: paleta.colorFondo,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: TemaPsicobloom.colorBorde,
+                            color: paleta.colorBorde,
                             width: 0.9,
                           ),
                         ),
                         child: Text(
                           profesional.modalidad,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: paleta.colorTextoSecundario,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -395,11 +399,12 @@ class TarjetaProfesional extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     final botonVerPerfil = ElevatedButton(
       onPressed: alVerPerfil,
       style: ElevatedButton.styleFrom(
-        backgroundColor: TemaPsicobloom.colorPrincipal,
-        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+        backgroundColor: paleta.colorPrincipal,
+        foregroundColor: paleta.colorSobrePrincipal,
         minimumSize: const Size(98, 34),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -419,7 +424,7 @@ class TarjetaProfesional extends StatelessWidget {
     );
 
     if (disenoCompactoInicio) {
-      return _construirTarjetaCompactaInicio(botonVerPerfil);
+      return _construirTarjetaCompactaInicio(context, botonVerPerfil);
     }
 
     return Container(
@@ -427,15 +432,15 @@ class TarjetaProfesional extends StatelessWidget {
           ? const EdgeInsets.all(14.0)
           : const EdgeInsets.fromLTRB(14.0, 12.0, 14.0, 10.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+          color: paleta.colorBorde.withValues(alpha: 0.8),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            color: paleta.colorTexto.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -453,10 +458,10 @@ class TarjetaProfesional extends StatelessWidget {
                     width: 58,
                     height: 58,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                      color: context.paleta.colorLavanda,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: TemaPsicobloom.colorBorde,
+                        color: context.paleta.colorBorde,
                         width: 1.0,
                       ),
                     ),
@@ -473,10 +478,10 @@ class TarjetaProfesional extends StatelessWidget {
                               errorBuilder: (_, _, _) => Center(
                                 child: Text(
                                   _obtenerIniciales(profesional.nombre),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: TemaPsicobloom.colorPrincipal,
+                                    color: context.paleta.colorPrincipal,
                                   ),
                                 ),
                               ),
@@ -484,10 +489,10 @@ class TarjetaProfesional extends StatelessWidget {
                           : Center(
                               child: Text(
                                 _obtenerIniciales(profesional.nombre),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                 ),
                               ),
                             ),
@@ -501,10 +506,10 @@ class TarjetaProfesional extends StatelessWidget {
                         width: 12,
                         height: 12,
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorExito,
+                          color: context.paleta.colorExito,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: TemaPsicobloom.colorSuperficie,
+                            color: context.paleta.colorSuperficie,
                             width: 2.0,
                           ),
                         ),
@@ -520,36 +525,36 @@ class TarjetaProfesional extends StatelessWidget {
                   children: [
                     Text(
                       profesional.nombre,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _textoEspecialidades,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: paleta.colorTextoSecundario,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.location_on_outlined,
                           size: 14,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                         const SizedBox(width: 3),
                         Flexible(
                           child: Text(
                             _textoUbicacion,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -561,19 +566,19 @@ class TarjetaProfesional extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorFondo,
+                            color: context.paleta.colorFondo,
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                               width: 0.8,
                             ),
                           ),
                           child: Text(
                             profesional.modalidad,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                         ),
@@ -588,7 +593,7 @@ class TarjetaProfesional extends StatelessWidget {
           ),
           if (mostrarEtiquetaDisponibilidad) ...[
             const SizedBox(height: 12),
-            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+            Divider(height: 1, color: context.paleta.colorBorde),
             const SizedBox(height: 10),
             // Fila inferior: Disponibilidad y boton Ver perfil
             Row(
@@ -602,8 +607,8 @@ class TarjetaProfesional extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: profesional.estaDisponible
-                          ? TemaPsicobloom.colorFondoExito
-                          : TemaPsicobloom.colorFondoAdvertencia,
+                          ? context.paleta.colorFondoExito
+                          : context.paleta.colorFondoAdvertencia,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -613,8 +618,8 @@ class TarjetaProfesional extends StatelessWidget {
                           Icons.calendar_today_outlined,
                           size: 13,
                           color: profesional.estaDisponible
-                              ? TemaPsicobloom.colorExito
-                              : TemaPsicobloom.colorAdvertencia,
+                              ? context.paleta.colorExito
+                              : context.paleta.colorAdvertencia,
                         ),
                         const SizedBox(width: 5),
                         Flexible(
@@ -624,8 +629,8 @@ class TarjetaProfesional extends StatelessWidget {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: profesional.estaDisponible
-                                  ? TemaPsicobloom.colorExito
-                                  : TemaPsicobloom.colorAdvertencia,
+                                  ? context.paleta.colorExito
+                                  : context.paleta.colorAdvertencia,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),

@@ -107,10 +107,10 @@ class _DialogoVistaPreviaPacienteState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       title: Row(
         children: [
-          Icon(Icons.visibility_outlined, color: TemaPsicobloom.colorPrincipal),
+          Icon(Icons.visibility_outlined, color: context.paleta.colorPrincipal),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
@@ -121,7 +121,7 @@ class _DialogoVistaPreviaPacienteState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondoExito,
+              color: context.paleta.colorFondoExito,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -129,7 +129,7 @@ class _DialogoVistaPreviaPacienteState
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorExito,
+                color: context.paleta.colorExito,
               ),
             ),
           ),
@@ -150,13 +150,13 @@ class _DialogoVistaPreviaPacienteState
                       Icon(
                         Icons.error_outline_rounded,
                         size: 48,
-                        color: TemaPsicobloom.colorError,
+                        color: context.paleta.colorError,
                       ),
                       const SizedBox(height: 12),
                       Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: TemaPsicobloom.colorError),
+                        style: TextStyle(color: context.paleta.colorError),
                       ),
                     ],
                   ),
@@ -185,9 +185,9 @@ class _DialogoVistaPreviaPacienteState
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.3),
+              color: context.paleta.colorLavanda.withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
+              border: Border.all(color: context.paleta.colorBorde),
             ),
             child: Row(
               children: [
@@ -198,7 +198,7 @@ class _DialogoVistaPreviaPacienteState
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: TemaPsicobloom.colorBorde,
+                      color: context.paleta.colorBorde,
                       width: 2,
                     ),
                   ),
@@ -222,10 +222,10 @@ class _DialogoVistaPreviaPacienteState
                     children: [
                       Text(
                         prof.nombre,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -234,14 +234,14 @@ class _DialogoVistaPreviaPacienteState
                           Icon(
                             Icons.verified_rounded,
                             size: 16,
-                            color: TemaPsicobloom.colorExito,
+                            color: context.paleta.colorExito,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'Profesional verificado',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: TemaPsicobloom.colorExito,
+                              color: context.paleta.colorExito,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -263,7 +263,7 @@ class _DialogoVistaPreviaPacienteState
                 child: _InfoChip(
                   icono: Icons.menu_book_outlined,
                   etiqueta: prof.especialidad,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
               const SizedBox(width: 12),
@@ -275,7 +275,7 @@ class _DialogoVistaPreviaPacienteState
                       ? Icons.devices_outlined
                       : Icons.location_on_outlined,
                   etiqueta: prof.modalidad,
-                  color: TemaPsicobloom.colorSecundario,
+                  color: context.paleta.colorSecundario,
                 ),
               ),
             ],
@@ -293,15 +293,15 @@ class _DialogoVistaPreviaPacienteState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.home_outlined,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -328,7 +328,7 @@ class _DialogoVistaPreviaPacienteState
                         height: 40,
                         child: Icon(
                           Icons.location_on_rounded,
-                          color: TemaPsicobloom.colorError,
+                          color: context.paleta.colorError,
                           size: 36,
                         ),
                       ),
@@ -348,15 +348,15 @@ class _DialogoVistaPreviaPacienteState
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
               child: Text(
                 prof.descripcion,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                   height: 1.5,
                 ),
               ),
@@ -372,7 +372,7 @@ class _DialogoVistaPreviaPacienteState
                   child: _InfoChip(
                     icono: Icons.work_history_outlined,
                     etiqueta: '${prof.aniosExperiencia} años de experiencia',
-                    color: TemaPsicobloom.colorAdvertencia,
+                    color: context.paleta.colorAdvertencia,
                   ),
                 ),
               if (prof.servicios.isNotEmpty)
@@ -380,7 +380,7 @@ class _DialogoVistaPreviaPacienteState
                   child: _InfoChip(
                     icono: Icons.medical_services_outlined,
                     etiqueta: 'Servicios: ${prof.servicios}',
-                    color: TemaPsicobloom.colorInformacion,
+                    color: context.paleta.colorInformacion,
                   ),
                 ),
             ],
@@ -393,10 +393,10 @@ class _DialogoVistaPreviaPacienteState
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda,
+              color: context.paleta.colorLavanda,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.5),
+                color: context.paleta.colorPrincipal.withValues(alpha: 0.5),
               ),
             ),
             child: Row(
@@ -404,7 +404,7 @@ class _DialogoVistaPreviaPacienteState
               children: [
                 Icon(
                   Icons.calendar_month_outlined,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -412,7 +412,7 @@ class _DialogoVistaPreviaPacienteState
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                 ),
               ],
@@ -425,12 +425,12 @@ class _DialogoVistaPreviaPacienteState
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorFondoInformacion.withValues(
+              color: context.paleta.colorFondoInformacion.withValues(
                 alpha: 0.3,
               ),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: TemaPsicobloom.colorInformacion.withValues(alpha: 0.5),
+                color: context.paleta.colorInformacion.withValues(alpha: 0.5),
               ),
             ),
             child: Row(
@@ -439,7 +439,7 @@ class _DialogoVistaPreviaPacienteState
                 Icon(
                   Icons.info_outline_rounded,
                   size: 18,
-                  color: TemaPsicobloom.colorInformacion,
+                  color: context.paleta.colorInformacion,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -448,7 +448,7 @@ class _DialogoVistaPreviaPacienteState
                     'Los datos mostrados dependen del estado de aprobación y activación del profesional.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                 ),
@@ -475,14 +475,14 @@ class _DialogoVistaPreviaPacienteState
       }
     }
     return Container(
-      color: TemaPsicobloom.colorLavanda,
+      color: context.paleta.colorLavanda,
       alignment: Alignment.center,
       child: Text(
         iniciales,
         style: TextStyle(
           fontSize: 24,
           fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipalOscuro,
+          color: context.paleta.colorPrincipalOscuro,
         ),
       ),
     );
@@ -491,14 +491,14 @@ class _DialogoVistaPreviaPacienteState
   Widget _buildSeccionTitulo(String titulo, IconData icono) {
     return Row(
       children: [
-        Icon(icono, size: 18, color: TemaPsicobloom.colorPrincipal),
+        Icon(icono, size: 18, color: context.paleta.colorPrincipal),
         const SizedBox(width: 6),
         Text(
           titulo,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
       ],

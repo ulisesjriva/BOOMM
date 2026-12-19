@@ -21,7 +21,7 @@ class DialogosArchivosAgendaBloom {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -38,7 +38,7 @@ class DialogosArchivosAgendaBloom {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorBorde,
+                    color: context.paleta.colorBorde,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -50,12 +50,12 @@ class DialogosArchivosAgendaBloom {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                      color: context.paleta.colorLavanda,
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.download_rounded,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                       size: 20,
                     ),
                   ),
@@ -66,18 +66,18 @@ class DialogosArchivosAgendaBloom {
                       children: <Widget>[
                         Text(
                           titulo,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           subtitulo,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -97,16 +97,16 @@ class DialogosArchivosAgendaBloom {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondo,
+                  color: context.paleta.colorFondo,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: TemaPsicobloom.colorBorde),
+                  border: Border.all(color: context.paleta.colorBorde),
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(
+                    Icon(
                       Icons.sync_rounded,
                       size: 16,
-                      color: TemaPsicobloom.colorExito,
+                      color: context.paleta.colorExito,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -114,10 +114,10 @@ class DialogosArchivosAgendaBloom {
                         totalRegistros == 1
                             ? 'Sincronizado en tiempo real · 1 registro listo para exportar'
                             : 'Sincronizado en tiempo real · $totalRegistros registros listos para exportar',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                       ),
                     ),
@@ -128,8 +128,8 @@ class DialogosArchivosAgendaBloom {
               _TarjetaOpcionFormato(
                 clave: Key('${prefijoClaveOpcion}_excel'),
                 icono: Icons.table_view_rounded,
-                colorIcono: TemaPsicobloom.colorExito,
-                colorFondoIcono: TemaPsicobloom.colorFondoExito,
+                colorIcono: context.paleta.colorExito,
+                colorFondoIcono: context.paleta.colorFondoExito,
                 titulo: 'Excel (.xlsx)',
                 descripcion:
                     'Hoja de cálculo estructurada con columnas ajustadas.',
@@ -141,8 +141,8 @@ class DialogosArchivosAgendaBloom {
               _TarjetaOpcionFormato(
                 clave: Key('${prefijoClaveOpcion}_csv'),
                 icono: Icons.description_outlined,
-                colorIcono: TemaPsicobloom.colorInformacion,
-                colorFondoIcono: TemaPsicobloom.colorFondoInformacion,
+                colorIcono: context.paleta.colorInformacion,
+                colorFondoIcono: context.paleta.colorFondoInformacion,
                 titulo: 'CSV (.csv)',
                 descripcion: 'Valores separados por comas compatibles con cualquier sistema.',
                 alSeleccionar: () =>
@@ -153,8 +153,8 @@ class DialogosArchivosAgendaBloom {
               _TarjetaOpcionFormato(
                 clave: Key('${prefijoClaveOpcion}_pdf'),
                 icono: Icons.picture_as_pdf_outlined,
-                colorIcono: TemaPsicobloom.colorPrincipalOscuro,
-                colorFondoIcono: TemaPsicobloom.colorLavanda,
+                colorIcono: context.paleta.colorPrincipalOscuro,
+                colorFondoIcono: context.paleta.colorLavanda,
                 titulo: 'Documento PDF (.pdf)',
                 descripcion:
                     'Reporte imprimible listo para compartir o archivar.',
@@ -177,7 +177,7 @@ class DialogosArchivosAgendaBloom {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -194,7 +194,7 @@ class DialogosArchivosAgendaBloom {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorBorde,
+                    color: context.paleta.colorBorde,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -206,17 +206,17 @@ class DialogosArchivosAgendaBloom {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorMenta,
+                      color: context.paleta.colorMenta,
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.file_present_outlined,
-                      color: TemaPsicobloom.colorSecundario,
+                      color: context.paleta.colorSecundario,
                       size: 20,
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
@@ -225,7 +225,7 @@ class DialogosArchivosAgendaBloom {
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         SizedBox(height: 2),
@@ -233,7 +233,7 @@ class DialogosArchivosAgendaBloom {
                           'Incluye las columnas exactas y ejemplos listos para completar.',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -250,8 +250,8 @@ class DialogosArchivosAgendaBloom {
               _TarjetaOpcionFormato(
                 clave: const Key('opcionPlantilla_csv'),
                 icono: Icons.description_outlined,
-                colorIcono: TemaPsicobloom.colorInformacion,
-                colorFondoIcono: TemaPsicobloom.colorFondoInformacion,
+                colorIcono: context.paleta.colorInformacion,
+                colorFondoIcono: context.paleta.colorFondoInformacion,
                 titulo: 'Plantilla CSV (.csv)',
                 descripcion: 'Formato ligero de texto con columnas: fecha, hora_inicio, hora_fin, duracion_minutos, descanso_minutos.',
                 alSeleccionar: () =>
@@ -262,8 +262,8 @@ class DialogosArchivosAgendaBloom {
               _TarjetaOpcionFormato(
                 clave: const Key('opcionPlantilla_excel'),
                 icono: Icons.table_view_rounded,
-                colorIcono: TemaPsicobloom.colorExito,
-                colorFondoIcono: TemaPsicobloom.colorFondoExito,
+                colorIcono: context.paleta.colorExito,
+                colorFondoIcono: context.paleta.colorFondoExito,
                 titulo: 'Plantilla Excel (.xlsx)',
                 descripcion: 'Libro de Excel con hoja de horarios e instrucciones paso a paso.',
                 alSeleccionar: () =>
@@ -289,7 +289,7 @@ class DialogosArchivosAgendaBloom {
       builder: (contextoDialogo) {
         return AlertDialog(
           key: const Key('dialogoResumenImportacionHorarios'),
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
@@ -300,8 +300,8 @@ class DialogosArchivosAgendaBloom {
                     ? Icons.check_circle_outline_rounded
                     : Icons.info_outline_rounded,
                 color: tuvoExito
-                    ? TemaPsicobloom.colorExito
-                    : TemaPsicobloom.colorAdvertencia,
+                    ? context.paleta.colorExito
+                    : context.paleta.colorAdvertencia,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -309,10 +309,10 @@ class DialogosArchivosAgendaBloom {
                   tuvoExito
                       ? 'Horarios integrados al calendario'
                       : 'Revisión de archivos importados',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                 ),
               ),
@@ -327,10 +327,10 @@ class DialogosArchivosAgendaBloom {
                 children: <Widget>[
                   Text(
                     resultado.mensajeResumen,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       height: 1.35,
                     ),
                   ),
@@ -338,9 +338,9 @@ class DialogosArchivosAgendaBloom {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondo,
+                      color: context.paleta.colorFondo,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: TemaPsicobloom.colorBorde),
+                      border: Border.all(color: context.paleta.colorBorde),
                     ),
                     child: Wrap(
                       spacing: 12,
@@ -348,26 +348,26 @@ class DialogosArchivosAgendaBloom {
                       children: <Widget>[
                         Text(
                           'Archivos: ${resultado.archivosProcesados}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: TemaPsicobloom.colorPrincipalOscuro,
+                            color: context.paleta.colorPrincipalOscuro,
                           ),
                         ),
                         Text(
                           'Creados: ${resultado.horariosCreados}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: TemaPsicobloom.colorExito,
+                            color: context.paleta.colorExito,
                           ),
                         ),
                         Text(
                           'Omitidos: ${resultado.horariosOmitidos}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: TemaPsicobloom.colorAdvertencia,
+                            color: context.paleta.colorAdvertencia,
                           ),
                         ),
                       ],
@@ -375,12 +375,12 @@ class DialogosArchivosAgendaBloom {
                   ),
                   if (resultado.tieneIncidencias) ...<Widget>[
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Observaciones detectadas:',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -389,9 +389,9 @@ class DialogosArchivosAgendaBloom {
                         padding: const EdgeInsets.only(bottom: 5),
                         child: Text(
                           '• ${incidencia.descripcionCompleta}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                             height: 1.3,
                           ),
                         ),
@@ -400,10 +400,10 @@ class DialogosArchivosAgendaBloom {
                     if (resultado.incidencias.length > 12)
                       Text(
                         '… y ${resultado.incidencias.length - 12} observación(es) adicional(es).',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontStyle: FontStyle.italic,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                   ],
@@ -457,7 +457,7 @@ class _TarjetaOpcionFormato extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: TemaPsicobloom.colorFondo,
+      color: context.paleta.colorFondo,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: clave,
@@ -467,7 +467,7 @@ class _TarjetaOpcionFormato extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: TemaPsicobloom.colorBorde),
+            border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Row(
             children: <Widget>[
@@ -487,18 +487,18 @@ class _TarjetaOpcionFormato extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       titulo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
+                        color: context.paleta.colorTexto,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       descripcion,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         height: 1.3,
                       ),
                     ),
@@ -506,9 +506,9 @@ class _TarjetaOpcionFormato extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
             ],
           ),
