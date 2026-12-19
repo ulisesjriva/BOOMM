@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 
 /// Conserva la bienvenida; permite entregar la navegacion al coordinador de enlaces.
@@ -100,7 +101,10 @@ class _PantallaCargaState extends State<PantallaCarga> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Tu camino hacia el bienestar\ncomienza con una\nconexión',
+                    context.tr(
+                      'Tu camino hacia el bienestar\ncomienza con una\nconexión',
+                      'Your path to well-being\nbegins with a\nconnection',
+                    ),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
@@ -123,7 +127,7 @@ class _PantallaCargaState extends State<PantallaCarga> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Cargando...',
+                    context.tr('Cargando...', 'Loading...'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,

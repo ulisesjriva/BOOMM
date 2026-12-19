@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
@@ -96,14 +97,19 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
             color: context.paleta.colorExito,
             size: 42,
           ),
-          title: const Text('Contraseña actualizada'),
-          content: const Text(
-            'Tu contraseña se actualizó correctamente. Inicia sesión para continuar.',
+          title: Text(
+            contextoDialogo.tr('Contraseña actualizada', 'Password updated'),
+          ),
+          content: Text(
+            contextoDialogo.tr(
+              'Tu contraseña se actualizó correctamente. Inicia sesión para continuar.',
+              'Your password was updated successfully. Sign in to continue.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(contextoDialogo),
-              child: const Text('Iniciar sesión'),
+              child: Text(contextoDialogo.tr('Iniciar sesión', 'Sign in')),
             ),
           ],
         ),
@@ -137,7 +143,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                       icon: const Icon(Icons.arrow_back_rounded),
                       color: context.paleta.colorTexto,
                       onPressed: _ocupado ? null : _irAlLogin,
-                      tooltip: 'Regresar',
+                      tooltip: context.tr('Regresar', 'Back'),
                     ),
                   ),
                 ),
@@ -188,7 +194,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
 
                           // Titulo y subtitulo
                           Text(
-                            'Nueva contraseña',
+                            context.tr('Nueva contraseña', 'New password'),
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -198,7 +204,10 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Valida el enlace de tu correo y crea una contraseña nueva.',
+                            context.tr(
+                              'Valida el enlace de tu correo y crea una contraseña nueva.',
+                              'Validate the link from your email and create a new password.',
+                            ),
                             style: TextStyle(
                               fontSize: 14.5,
                               color: context.paleta.colorTextoSecundario,
@@ -217,8 +226,11 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                               onPressed: _ocupado ? null : _validarEnlace,
                               child: Text(
                                 _estaValidando
-                                    ? 'Validando…'
-                                    : 'Validar enlace de recuperación',
+                                    ? context.tr('Validando…', 'Validating…')
+                                    : context.tr(
+                                        'Validar enlace de recuperación',
+                                        'Validate recovery link',
+                                      ),
                               ),
                             ),
                             const SizedBox(height: 18),
@@ -226,7 +238,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
 
                           // Campo Nueva contrasena
                           Text(
-                            'Nueva contraseña',
+                            context.tr('Nueva contraseña', 'New password'),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -255,17 +267,26 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                   });
                                 },
                                 tooltip: _mostrarNuevaClave
-                                    ? 'Ocultar contraseña'
-                                    : 'Mostrar contraseña',
+                                    ? context.tr(
+                                        'Ocultar contraseña',
+                                        'Hide password',
+                                      )
+                                    : context.tr(
+                                        'Mostrar contraseña',
+                                        'Show password',
+                                      ),
                               ),
                             ),
                             validator: ControladorNuevaClave.validarClave,
                           ),
                           const SizedBox(height: 4),
                           Padding(
-                            padding: EdgeInsets.only(left: 4.0),
+                            padding: const EdgeInsets.only(left: 4.0),
                             child: Text(
-                              'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
+                              context.tr(
+                                'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
+                                'At least 11 characters: uppercase, lowercase, number, and symbol',
+                              ),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: context.paleta.colorTextoSecundario,
@@ -276,7 +297,10 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
 
                           // Campo Confirmar contrasena
                           Text(
-                            'Confirmar contraseña',
+                            context.tr(
+                              'Confirmar contraseña',
+                              'Confirm password',
+                            ),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -306,8 +330,14 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                   });
                                 },
                                 tooltip: _mostrarConfirmarClave
-                                    ? 'Ocultar contraseña'
-                                    : 'Mostrar contraseña',
+                                    ? context.tr(
+                                        'Ocultar contraseña',
+                                        'Hide password',
+                                      )
+                                    : context.tr(
+                                        'Mostrar contraseña',
+                                        'Show password',
+                                      ),
                               ),
                             ),
                             validator: (valor) =>
@@ -332,12 +362,17 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text('Guardar contraseña'),
-                                      SizedBox(width: 8),
-                                      Icon(
+                                      Text(
+                                        context.tr(
+                                          'Guardar contraseña',
+                                          'Save password',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
                                         Icons.arrow_forward_rounded,
                                         size: 20,
                                       ),

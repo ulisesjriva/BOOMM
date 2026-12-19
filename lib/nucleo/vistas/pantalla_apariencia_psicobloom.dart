@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
@@ -18,7 +19,11 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
     return Scaffold(
       key: const Key('pantallaAparienciaPsicobloom'),
       backgroundColor: paleta.colorFondo,
-      appBar: AppBar(title: const Text('Colores y tema visual')),
+      appBar: AppBar(
+        title: Text(
+          context.tr('Colores y tema visual', 'Colors & visual theme'),
+        ),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -26,7 +31,7 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             children: [
-              _construirTarjetaVistaPrevia(paleta),
+              _construirTarjetaVistaPrevia(context, paleta),
               const SizedBox(height: 16),
               const TarjetaSelectorAparienciaBloom(
                 key: Key('tarjetaSelectorApariencia'),
@@ -50,7 +55,10 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Tu tema se guarda solo para tu cuenta. Al cerrar sesión, la pantalla de acceso vuelve automáticamente al tema Clásico de PsicoBloom.',
+                        context.tr(
+                          'Tu tema se guarda solo para tu cuenta. Al cerrar sesión, la pantalla de acceso vuelve automáticamente al tema Clásico de PsicoBloom.',
+                          'Your theme is saved only for your account. When you log out, the welcome screen automatically returns to the Classic PsicoBloom theme.',
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.35,
@@ -68,7 +76,10 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaVistaPrevia(PaletaPsicobloom paleta) {
+  Widget _construirTarjetaVistaPrevia(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
     return ValueListenableBuilder<TemaAparienciaPsicobloom>(
       valueListenable: ControladorTemaPsicobloom.instancia,
       builder: (_, apariencia, _) {
@@ -104,7 +115,10 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        'Vista previa · $etiqueta',
+                        context.tr(
+                          'Vista previa · $etiqueta',
+                          'Preview · $etiqueta',
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -136,7 +150,10 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Elige la paleta con la que te sientas más cómodo',
+                context.tr(
+                  'Elige la paleta con la que te sientas más cómodo',
+                  'Choose the color palette you feel most comfortable with',
+                ),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -145,7 +162,10 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Los cuatro temas claros mantienen alto contraste para una lectura serena y descansada.',
+                context.tr(
+                  'Los cuatro temas claros mantienen alto contraste para una lectura serena y descansada.',
+                  'All four light themes maintain high contrast for calm, comfortable reading.',
+                ),
                 style: TextStyle(
                   fontSize: 12.8,
                   height: 1.35,

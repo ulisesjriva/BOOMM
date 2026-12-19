@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Dialogo de baja segura de cuenta.
@@ -53,8 +54,10 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
 
   bool get _esSoloOAuth => widget.servicio.esCuentaSoloProveedorExterno();
 
-  bool get _palabraValida =>
-      _ctrlConfirmacion.text.trim().toUpperCase() == 'ELIMINAR';
+  bool get _palabraValida {
+    final texto = _ctrlConfirmacion.text.trim().toUpperCase();
+    return texto == 'ELIMINAR' || texto == 'DELETE';
+  }
 
   bool get _puedeConfirmar {
     if (_verificando || _procesando) return false;
@@ -164,7 +167,7 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Eliminar mi cuenta',
+              context.tr('Eliminar mi cuenta', 'Delete my account'),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -182,7 +185,7 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
               ? null
               : () => Navigator.of(context).pop(false),
           style: TextButton.styleFrom(minimumSize: const Size(88, 44)),
-          child: const Text('Cancelar'),
+          child: Text(context.tr('Cancelar', 'Cancel')),
         ),
         if (!_verificando && _elegibilidad?.puedeEliminar == true)
           ElevatedButton.icon(
@@ -203,7 +206,11 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
                     ),
                   )
                 : const Icon(Icons.delete_outline_rounded, size: 18),
-            label: Text(_procesando ? 'Eliminando...' : 'Eliminar cuenta'),
+            label: Text(
+              _procesando
+                  ? context.tr('Eliminando...', 'Deleting...')
+                  : context.tr('Eliminar cuenta', 'Delete account'),
+            ),
           ),
       ],
     );
@@ -219,7 +226,10 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
             CircularProgressIndicator(color: paleta.colorPrincipal),
             const SizedBox(height: 14),
             Text(
-              'Verificando citas activas, adelantos y devoluciones pendientes...',
+              context.tr(
+                'Verificando citas activas, adelantos y devoluciones pendientes...',
+                'Checking active appointments, deposits, and pending refunds...',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.2,
@@ -251,7 +261,7 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
           OutlinedButton.icon(
             onPressed: _cargarElegibilidad,
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Reintentar verificación'),
+            label: Text(context.tr('Reintentar verificación', 'Retry check')),
           ),
         ],
       );

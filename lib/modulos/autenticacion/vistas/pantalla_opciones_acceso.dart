@@ -5,6 +5,8 @@ import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/icono_google.dart';
+import 'package:boom/nucleo/componentes/selector_idioma_acceso.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_registro_paso_uno.dart';
 
@@ -109,7 +111,10 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 8),
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: SelectorIdiomaAcceso(),
+                  ),
 
                   // Cabecera con la identidad y mascota
                   Column(
@@ -152,7 +157,10 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Tu camino hacia el bienestar comienza con una conexión',
+                        context.tr(
+                          'Tu camino hacia el bienestar comienza con una conexión',
+                          'Your path to well-being begins with a connection',
+                        ),
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w500,
@@ -189,7 +197,10 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'Bienvenido a PsicoBloom',
+                          context.tr(
+                            'Bienvenido a PsicoBloom',
+                            'Welcome to PsicoBloom',
+                          ),
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.bold,
@@ -199,7 +210,10 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Selecciona cómo deseas acceder a la plataforma',
+                          context.tr(
+                            'Selecciona cómo deseas acceder a la plataforma',
+                            'Choose how you would like to access the platform',
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             color: context.paleta.colorTextoSecundario,
@@ -219,12 +233,18 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                               ),
                             );
                           },
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.login_rounded, size: 20),
-                              SizedBox(width: 8),
-                              Text('Iniciar sesión'),
+                              const Icon(Icons.login_rounded, size: 20),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  context.tr('Iniciar sesión', 'Log in'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -241,12 +261,21 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                               ),
                             );
                           },
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.person_add_outlined, size: 20),
-                              SizedBox(width: 8),
-                              Text('Crear una cuenta'),
+                              const Icon(Icons.person_add_outlined, size: 20),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  context.tr(
+                                    'Crear una cuenta',
+                                    'Create an account',
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -266,7 +295,7 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                                 horizontal: 14,
                               ),
                               child: Text(
-                                'o',
+                                context.tr('o', 'or'),
                                 style: TextStyle(
                                   color: context.paleta.colorTextoSecundario,
                                   fontSize: 13,
@@ -300,14 +329,24 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                             children: [
                               const IconoGoogle(tamano: 20),
                               const SizedBox(width: 10),
-                              Text(
-                                _controlador.estaCargando
-                                    ? 'Conectando con Google…'
-                                    : 'Continuar con Google',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.paleta.colorTexto,
+                              Flexible(
+                                child: Text(
+                                  _controlador.estaCargando
+                                      ? context.tr(
+                                          'Conectando con Google…',
+                                          'Connecting with Google…',
+                                        )
+                                      : context.tr(
+                                          'Continuar con Google',
+                                          'Continue with Google',
+                                        ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.paleta.colorTexto,
+                                  ),
                                 ),
                               ),
                             ],
@@ -319,9 +358,12 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
 
                   // Mensaje informativo inferior
                   Padding(
-                    padding: EdgeInsets.only(bottom: 8.0),
+                    padding: const EdgeInsets.only(bottom: 8.0),
                     child: Text(
-                      'Atención psicológica accesible y profesional en Riobamba.',
+                      context.tr(
+                        'Atención psicológica accesible y profesional en Riobamba.',
+                        'Accessible, professional psychological care in Riobamba.',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.paleta.colorTextoSecundario,

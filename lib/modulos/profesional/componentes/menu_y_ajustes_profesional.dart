@@ -4,11 +4,14 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/perfil_profesional.dart';
+import 'package:boom/nucleo/idioma/controlador_idioma_psicobloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 
 /// Secciones navegables dentro de la pantalla de Perfil del profesional.
 enum SeccionPerfilProfesional {
@@ -38,6 +41,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
     required this.notificacionesNoLeidas,
     required this.alIrASeccionPerfil,
     required this.alAbrirApariencia,
+    this.alAbrirIdioma,
     required this.alCambiarContrasena,
     required this.alAbrirAjustes,
     required this.alAbrirNotificaciones,
@@ -56,6 +60,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
   final int notificacionesNoLeidas;
   final ValueChanged<SeccionPerfilProfesional> alIrASeccionPerfil;
   final VoidCallback alAbrirApariencia;
+  final VoidCallback? alAbrirIdioma;
   final VoidCallback alCambiarContrasena;
   final VoidCallback alAbrirAjustes;
   final VoidCallback alAbrirNotificaciones;
@@ -102,12 +107,18 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                 children: [
-                  _construirTituloGrupo(paleta, 'Mi perfil y cuenta'),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Mi perfil y cuenta', 'My profile & account'),
+                  ),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_datos'),
                     icono: Icons.badge_outlined,
-                    titulo: 'Datos de mi perfil',
-                    subtitulo: 'Edita tu nombre, foto, registro y enfoque',
+                    titulo: context.tr('Datos de mi perfil', 'My profile info'),
+                    subtitulo: context.tr(
+                      'Edita tu nombre, foto, registro y enfoque',
+                      'Edit your name, photo, license, and approach',
+                    ),
                     seleccionado: indicePestanaActual == 3,
                     alTocar: () {
                       Navigator.of(context).pop();
@@ -119,8 +130,14 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_vistaPrevia'),
                     icono: Icons.visibility_outlined,
-                    titulo: 'Ver cómo me ven los pacientes',
-                    subtitulo: 'Vista previa de tu ficha en el directorio',
+                    titulo: context.tr(
+                      'Ver cómo me ven los pacientes',
+                      'View public profile',
+                    ),
+                    subtitulo: context.tr(
+                      'Vista previa de tu ficha en el directorio',
+                      'Preview how patients see your listing',
+                    ),
                     alTocar: () {
                       Navigator.of(context).pop();
                       alPrevisualizarPerfil();
@@ -129,12 +146,21 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                   ValueListenableBuilder<TemaAparienciaPsicobloom>(
                     valueListenable: ControladorTemaPsicobloom.instancia,
                     builder: (_, apariencia, _) {
+                      final etiquetaTema =
+                          ControladorTemaPsicobloom.etiquetaApariencia(
+                            apariencia,
+                          );
                       return _ElementoMenuProfesional(
                         key: const Key('menuProf_apariencia'),
                         icono: Icons.palette_outlined,
-                        titulo: 'Colores y tema visual',
-                        subtitulo:
-                            'Tema actual: ${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)}',
+                        titulo: context.tr(
+                          'Colores y tema visual',
+                          'Colors & visual theme',
+                        ),
+                        subtitulo: context.tr(
+                          'Tema actual: $etiquetaTema',
+                          'Current theme: $etiquetaTema',
+                        ),
                         alTocar: () {
                           Navigator.of(context).pop();
                           alAbrirApariencia();
@@ -142,25 +168,62 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                       );
                     },
                   ),
+                  ValueListenableBuilder<IdiomaPsicobloom>(
+                    valueListenable: ControladorIdiomaPsicobloom.instancia,
+                    builder: (_, idioma, _) {
+                      return _ElementoMenuProfesional(
+                        key: const Key('menuProf_idioma'),
+                        icono: Icons.language_rounded,
+                        titulo: context.tr('Idioma', 'Language'),
+                        subtitulo: ControladorIdiomaPsicobloom.obtenerEndonimo(
+                          idioma,
+                        ),
+                        alTocar: () {
+                          Navigator.of(context).pop();
+                          if (alAbrirIdioma != null) {
+                            alAbrirIdioma!();
+                          } else {
+                            Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const PantallaIdiomaPsicobloom(),
+                              ),
+                            );
+                          }
+                        },
+                      );
+                    },
+                  ),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_cambiarClave'),
                     icono: Icons.lock_reset_rounded,
-                    titulo: 'Cambiar contraseña',
-                    subtitulo: 'Actualiza tu clave de acceso de forma segura',
+                    titulo: context.tr('Cambiar contraseña', 'Change password'),
+                    subtitulo: context.tr(
+                      'Actualiza tu clave de acceso de forma segura',
+                      'Update your password securely',
+                    ),
                     alTocar: () {
                       Navigator.of(context).pop();
                       alCambiarContrasena();
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Mi actividad'),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Mi actividad', 'My activity'),
+                  ),
                   if (alAbrirHistorialCitas != null)
                     _ElementoMenuProfesional(
                       key: const Key('menuProf_historialCitas'),
                       icono: Icons.history_rounded,
-                      titulo: 'Historial de citas',
-                      subtitulo:
-                          'Revisa sesiones pasadas, canceladas y adelantos',
+                      titulo: context.tr(
+                        'Historial de citas',
+                        'Appointment history',
+                      ),
+                      subtitulo: context.tr(
+                        'Revisa sesiones pasadas, canceladas y adelantos',
+                        'Review past sessions, cancellations, and deposits',
+                      ),
                       alTocar: () {
                         Navigator.of(context).pop();
                         alAbrirHistorialCitas!();
@@ -169,8 +232,11 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_notificaciones'),
                     icono: Icons.notifications_none_rounded,
-                    titulo: 'Notificaciones',
-                    subtitulo: 'Avisos recientes de solicitudes y agenda',
+                    titulo: context.tr('Notificaciones', 'Notifications'),
+                    subtitulo: context.tr(
+                      'Avisos recientes de solicitudes y agenda',
+                      'Recent alerts for requests and schedule',
+                    ),
                     insignia: notificacionesNoLeidas > 0
                         ? (notificacionesNoLeidas > 9
                               ? '9+'
@@ -182,12 +248,21 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Ayuda y emergencias'),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Ayuda y emergencias', 'Help & emergencies'),
+                  ),
                   _ElementoMenuProfesional(
                     key: const Key('menuProf_apoyoCrisis'),
                     icono: Icons.health_and_safety_outlined,
-                    titulo: 'Líneas de ayuda y crisis',
-                    subtitulo: 'ECU 911, soporte emocional y confidencialidad',
+                    titulo: context.tr(
+                      'Líneas de ayuda y crisis',
+                      'Crisis & emergency support',
+                    ),
+                    subtitulo: context.tr(
+                      'ECU 911, soporte emocional y confidencialidad',
+                      'ECU 911, emotional support, and confidentiality',
+                    ),
                     colorIconoPersonalizado: paleta.colorSecundario,
                     colorFondoIconoPersonalizado: paleta.colorMenta,
                     alTocar: () {
@@ -224,8 +299,8 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                     ),
                     icon: const Icon(Icons.settings_outlined, size: 20),
-                    label: const Text(
-                      'Ajustes',
+                    label: Text(
+                      context.tr('Ajustes', 'Settings'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -251,8 +326,8 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                     icon: const Icon(Icons.logout_rounded, size: 20),
                     label: Text(
                       estaCerrandoSesion
-                          ? 'Cerrando sesión...'
-                          : 'Cerrar sesión',
+                          ? context.tr('Cerrando sesión...', 'Logging out...')
+                          : context.tr('Cerrar sesión', 'Log out'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -290,10 +365,10 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
         ? Icons.error_outline_rounded
         : Icons.hourglass_top_rounded;
     final String etiquetaEstado = esAprobado
-        ? 'Perfil aprobado'
+        ? context.tr('Perfil aprobado', 'Approved profile')
         : esRechazado
-        ? 'Requiere ajustes'
-        : 'En revisión';
+        ? context.tr('Requiere ajustes', 'Needs updates')
+        : context.tr('En revisión', 'Under review');
 
     return Material(
       color: paleta.colorLavanda.withValues(alpha: 0.48),
@@ -366,12 +441,16 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                                 color: colorTextoEstado,
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                etiquetaEstado,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: colorTextoEstado,
+                              Flexible(
+                                child: Text(
+                                  etiquetaEstado,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: colorTextoEstado,
+                                  ),
                                 ),
                               ),
                             ],
@@ -382,7 +461,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                   ),
                   IconButton(
                     key: const Key('botonCerrarMenuProfesional'),
-                    tooltip: 'Cerrar menú',
+                    tooltip: context.tr('Cerrar menú', 'Close menu'),
                     constraints: const BoxConstraints(
                       minWidth: 48,
                       minHeight: 48,
@@ -400,14 +479,20 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                   _MiniIndicadorMenu(
                     icono: Icons.pending_actions_rounded,
                     texto: totalSolicitudesPendientes == 1
-                        ? '1 pendiente'
-                        : '$totalSolicitudesPendientes pendientes',
+                        ? context.tr('1 pendiente', '1 pending')
+                        : context.tr(
+                            '$totalSolicitudesPendientes pendientes',
+                            '$totalSolicitudesPendientes pending',
+                          ),
                   ),
                   _MiniIndicadorMenu(
                     icono: Icons.event_available_rounded,
                     texto: totalHorariosActivos == 1
-                        ? '1 horario'
-                        : '$totalHorariosActivos horarios',
+                        ? context.tr('1 horario', '1 slot')
+                        : context.tr(
+                            '$totalHorariosActivos horarios',
+                            '$totalHorariosActivos slots',
+                          ),
                   ),
                 ],
               ),
@@ -658,16 +743,19 @@ class HojaAjustesProfesional extends StatelessWidget {
     final aprobacion = perfil.aprobacion.trim().toLowerCase();
     final esAprobado = aprobacion == 'aprobado';
     final modalidadActual = perfilDetallado?.modalidad.trim().isNotEmpty == true
-        ? perfilDetallado!.modalidad.trim()
-        : 'Configurar en perfil';
+        ? TraduccionesPsicobloom.etiquetaModalidad(
+            perfilDetallado!.modalidad.trim(),
+          )
+        : context.tr('Configurar en perfil', 'Set up in profile');
 
     return PantallaAjustesPsicobloom(
       rol: 'profesional',
-      titulo: 'Ajustes del profesional',
+      titulo: context.tr('Ajustes del profesional', 'Professional settings'),
       perfil: perfil,
       servicioNotificaciones: servicioNotificaciones,
       servicioSeguridad: servicioSeguridad,
       seccionSuperiorRol: _construirResumenEntorno(
+        context,
         paleta,
         esAprobado: esAprobado,
       ),
@@ -681,6 +769,7 @@ class HojaAjustesProfesional extends StatelessWidget {
   }
 
   Widget _construirResumenEntorno(
+    BuildContext context,
     PaletaPsicobloom paleta, {
     required bool esAprobado,
   }) {
@@ -707,8 +796,14 @@ class HojaAjustesProfesional extends StatelessWidget {
               Expanded(
                 child: Text(
                   esAprobado
-                      ? 'Cuenta profesional verificada y visible en el directorio'
-                      : 'Cuenta profesional pendiente de aprobación administrativa',
+                      ? context.tr(
+                          'Cuenta profesional verificada y visible en el directorio',
+                          'Verified professional account visible in the directory',
+                        )
+                      : context.tr(
+                          'Cuenta profesional pendiente de aprobación administrativa',
+                          'Professional account pending administrative approval',
+                        ),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -739,7 +834,10 @@ class HojaAjustesProfesional extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'Zona horaria oficial: Ecuador (América/Guayaquil)',
+                    context.tr(
+                      'Zona horaria oficial: Ecuador (América/Guayaquil)',
+                      'Official time zone: Ecuador (America/Guayaquil)',
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -775,7 +873,10 @@ class HojaAjustesProfesional extends StatelessWidget {
             child: Semantics(
               header: true,
               child: Text(
-                'Configuración de tu consulta',
+                context.tr(
+                  'Configuración de tu consulta',
+                  'Practice configuration',
+                ),
                 style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
@@ -787,8 +888,14 @@ class HojaAjustesProfesional extends StatelessWidget {
           _ElementoMenuProfesional(
             key: const Key('ajusteProf_especialidades'),
             icono: Icons.psychology_outlined,
-            titulo: 'Especialidades y servicios',
-            subtitulo: 'Define tus áreas de atención y servicios ofrecidos',
+            titulo: context.tr(
+              'Especialidades y servicios',
+              'Specialties & services',
+            ),
+            subtitulo: context.tr(
+              'Define tus áreas de atención y servicios ofrecidos',
+              'Set your areas of focus and services offered',
+            ),
             alTocar: () {
               Navigator.of(context).pop();
               alIrASeccionPerfil(
@@ -799,8 +906,14 @@ class HojaAjustesProfesional extends StatelessWidget {
           _ElementoMenuProfesional(
             key: const Key('ajusteProf_consultorio'),
             icono: Icons.location_on_outlined,
-            titulo: 'Modalidad y consultorio',
-            subtitulo: 'Modalidad actual: $modalidadActual',
+            titulo: context.tr(
+              'Modalidad y consultorio',
+              'Modality & office location',
+            ),
+            subtitulo: context.tr(
+              'Modalidad actual: $modalidadActual',
+              'Current modality: $modalidadActual',
+            ),
             alTocar: () {
               Navigator.of(context).pop();
               alIrASeccionPerfil(SeccionPerfilProfesional.modalidadConsultorio);
@@ -809,8 +922,14 @@ class HojaAjustesProfesional extends StatelessWidget {
           _ElementoMenuProfesional(
             key: const Key('ajusteProf_cobro'),
             icono: Icons.qr_code_2_rounded,
-            titulo: 'Tarifas, adelanto y QR bancario',
-            subtitulo: 'Configura tarifa USD, adelanto opcional y cuenta',
+            titulo: context.tr(
+              'Tarifas, adelanto y QR bancario',
+              'Fees, deposit & bank QR',
+            ),
+            subtitulo: context.tr(
+              'Configura tarifa USD, adelanto opcional y cuenta',
+              'Configure USD fee, optional deposit, and account',
+            ),
             alTocar: () {
               Navigator.of(context).pop();
               alIrASeccionPerfil(SeccionPerfilProfesional.cobroAdelanto);
@@ -819,8 +938,14 @@ class HojaAjustesProfesional extends StatelessWidget {
           _ElementoMenuProfesional(
             key: const Key('ajusteProf_horarios'),
             icono: Icons.upload_file_rounded,
-            titulo: 'Importar y exportar horarios',
-            subtitulo: 'Gestiona archivos CSV, Excel (.xlsx) y reportes PDF',
+            titulo: context.tr(
+              'Importar y exportar horarios',
+              'Import & export schedule',
+            ),
+            subtitulo: context.tr(
+              'Gestiona archivos CSV, Excel (.xlsx) y reportes PDF',
+              'Manage CSV, Excel (.xlsx), and PDF schedule reports',
+            ),
             alTocar: () {
               Navigator.of(context).pop();
               alIrASeccionPerfil(SeccionPerfilProfesional.archivosHorarios);
@@ -845,8 +970,11 @@ class HojaAjustesProfesional extends StatelessWidget {
       child: _ElementoMenuProfesional(
         key: const Key('ajusteProf_telegram'),
         icono: Icons.send_outlined,
-        titulo: 'Avisos por Telegram',
-        subtitulo: 'Conecta o comprueba tu bot de alertas inmediatas',
+        titulo: context.tr('Avisos por Telegram', 'Telegram alerts'),
+        subtitulo: context.tr(
+          'Conecta o comprueba tu bot de alertas inmediatas',
+          'Connect or verify your instant-alert bot',
+        ),
         alTocar: () {
           Navigator.of(context).pop();
           alIrASeccionPerfil(SeccionPerfilProfesional.telegram);

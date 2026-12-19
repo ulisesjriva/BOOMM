@@ -7,6 +7,7 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.d
 import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -52,7 +53,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     return Scaffold(
       key: const Key('pantallaAjustesPsicobloom'),
       backgroundColor: paleta.colorFondo,
-      appBar: AppBar(title: Text(titulo)),
+      appBar: AppBar(title: Text(context.t(titulo))),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -105,7 +106,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              'Información legal y aplicación',
+              context.tr(
+                'Información legal y aplicación',
+                'Legal information & app',
+              ),
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
@@ -118,8 +122,14 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
             key: const Key('ajuste_documentosLegales'),
             paleta: paleta,
             icono: Icons.description_outlined,
-            titulo: 'Términos, privacidad y aviso IA',
-            subtitulo: 'Condiciones de uso, confidencialidad y Acerca de',
+            titulo: context.tr(
+              'Términos, privacidad y aviso IA',
+              'Terms, privacy & AI notice',
+            ),
+            subtitulo: context.tr(
+              'Condiciones de uso, confidencialidad y Acerca de',
+              'Terms of use, confidentiality, and About',
+            ),
             alTocar: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => const PantallaDocumentosLegales(),
@@ -150,7 +160,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Versión de PsicoBloom',
+                        context.tr(
+                          'Versión de PsicoBloom',
+                          'PsicoBloom version',
+                        ),
                         style: TextStyle(
                           fontSize: 14.2,
                           fontWeight: FontWeight.w600,
@@ -193,7 +206,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              'Zona de cuenta',
+              context.tr('Zona de cuenta', 'Account zone'),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
@@ -204,7 +217,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
           if (perfil?.correo.trim().isNotEmpty == true) ...[
             const SizedBox(height: 4),
             Text(
-              'Cuenta activa: ${perfil!.correo.trim()}',
+              context.tr(
+                'Cuenta activa: ${perfil!.correo.trim()}',
+                'Active account: ${perfil!.correo.trim()}',
+              ),
               style: TextStyle(
                 fontSize: 12.5,
                 color: paleta.colorTextoSecundario,
@@ -213,7 +229,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
           ],
           const SizedBox(height: 6),
           Text(
-            'Antes de eliminar tu cuenta verificamos que no tengas citas activas ni adelantos o devoluciones pendientes.',
+            context.tr(
+              'Antes de eliminar tu cuenta verificamos que no tengas citas activas ni adelantos o devoluciones pendientes.',
+              'Before deleting your account we verify that you have no active appointments, deposits, or pending refunds.',
+            ),
             style: TextStyle(
               fontSize: 12.5,
               height: 1.35,
@@ -241,9 +260,9 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
               ),
             ),
             icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            label: const Text(
-              'Eliminar mi cuenta',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            label: Text(
+              context.tr('Eliminar mi cuenta', 'Delete my account'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -295,7 +314,7 @@ class TarjetaSelectorAparienciaBloom extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Apariencia',
+                          context.tr('Apariencia', 'Appearance'),
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,

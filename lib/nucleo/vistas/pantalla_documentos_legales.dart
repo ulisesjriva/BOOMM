@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Pantalla de Documentos legales y Acerca de PsicoBloom.
@@ -20,7 +21,14 @@ class PantallaDocumentosLegales extends StatelessWidget {
     return Scaffold(
       key: const Key('pantallaDocumentosLegales'),
       backgroundColor: paleta.colorFondo,
-      appBar: AppBar(title: const Text('Documentos legales y Acerca de')),
+      appBar: AppBar(
+        title: Text(
+          context.tr(
+            'Documentos legales y Acerca de',
+            'Legal documents & About',
+          ),
+        ),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -28,46 +36,78 @@ class PantallaDocumentosLegales extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: [
-              _construirTarjetaMarca(paleta),
+              _construirTarjetaMarca(context, paleta),
               const SizedBox(height: 18),
-              _construirAvisoOrientacionIa(paleta),
+              _construirAvisoOrientacionIa(context, paleta),
               const SizedBox(height: 14),
               _construirSeccionLegal(
                 paleta: paleta,
                 clave: const Key('seccionLegal_terminos'),
                 icono: Icons.description_outlined,
-                titulo: 'Términos y condiciones de uso',
-                resumen: 'Uso responsable de la plataforma por rol',
-                contenido:
-                    'PsicoBloom es una plataforma digital que conecta a pacientes con profesionales de la psicología registrados y revisados administrativamente.\n\n'
-                    '• Cada usuario es responsable de la veracidad de los datos registrados y del resguardo de sus credenciales.\n'
-                    '• Las citas solicitadas quedan sujetas a disponibilidad publicada, verificación del profesional y cumplimiento de los plazos informados.\n'
-                    '• El uso indebido, suplantación de identidad o incumplimiento reiterado puede motivar la suspensión de la cuenta.',
+                titulo: context.tr(
+                  'Términos y condiciones de uso',
+                  'Terms & conditions of use',
+                ),
+                resumen: context.tr(
+                  'Uso responsable de la plataforma por rol',
+                  'Responsible use of the platform by role',
+                ),
+                contenido: context.tr(
+                  'PsicoBloom es una plataforma digital que conecta a pacientes con profesionales de la psicología registrados y revisados administrativamente.\n\n'
+                      '• Cada usuario es responsable de la veracidad de los datos registrados y del resguardo de sus credenciales.\n'
+                      '• Las citas solicitadas quedan sujetas a disponibilidad publicada, verificación del profesional y cumplimiento de los plazos informados.\n'
+                      '• El uso indebido, suplantación de identidad o incumplimiento reiterado puede motivar la suspensión de la cuenta.',
+                  'PsicoBloom is a digital platform that connects patients with registered, administratively reviewed psychology professionals.\n\n'
+                      '• Each user is responsible for the accuracy of their registered information and safeguarding their credentials.\n'
+                      '• Requested appointments depend on published availability, professional verification, and compliance with stated timelines.\n'
+                      '• Misuse, impersonation, or repeated non-compliance may result in account suspension.',
+                ),
               ),
               const SizedBox(height: 12),
               _construirSeccionLegal(
                 paleta: paleta,
                 clave: const Key('seccionLegal_privacidad'),
                 icono: Icons.privacy_tip_outlined,
-                titulo: 'Política de privacidad y datos',
-                resumen: 'Resguardo de información personal y sesiones',
-                contenido:
-                    'Tratamos tus datos únicamente para gestionar tu cuenta, conectar tus citas y enviarte avisos operativos autorizados.\n\n'
-                    '• El acceso a información de citas, perfiles y comprobantes se controla mediante políticas de seguridad por rol en el servidor.\n'
-                    '• No vendemos ni compartimos tus datos personales con terceros con fines publicitarios.\n'
-                    '• Puedes actualizar tus datos, ajustar notificaciones push o solicitar la eliminación de tu cuenta desde Ajustes siempre que no mantengas citas ni gestiones económicas activas.',
+                titulo: context.tr(
+                  'Política de privacidad y datos',
+                  'Privacy & data policy',
+                ),
+                resumen: context.tr(
+                  'Resguardo de información personal y sesiones',
+                  'Protection of personal information and sessions',
+                ),
+                contenido: context.tr(
+                  'Tratamos tus datos únicamente para gestionar tu cuenta, conectar tus citas y enviarte avisos operativos autorizados.\n\n'
+                      '• El acceso a información de citas, perfiles y comprobantes se controla mediante políticas de seguridad por rol en el servidor.\n'
+                      '• No vendemos ni compartimos tus datos personales con terceros con fines publicitarios.\n'
+                      '• Puedes actualizar tus datos, ajustar notificaciones push o solicitar la eliminación de tu cuenta desde Ajustes siempre que no mantengas citas ni gestiones económicas activas.',
+                  'We process your data solely to manage your account, coordinate appointments, and send authorized operational alerts.\n\n'
+                      '• Access to appointment details, profiles, and receipts is enforced by role-based security policies on the server.\n'
+                      '• We never sell or share your personal data with third parties for advertising.\n'
+                      '• You can update your profile, adjust push alerts, or request account deletion from Settings whenever you have no active appointments or pending payments.',
+                ),
               ),
               const SizedBox(height: 12),
               _construirSeccionLegal(
                 paleta: paleta,
                 clave: const Key('seccionLegal_citas'),
                 icono: Icons.event_note_outlined,
-                titulo: 'Política de citas, adelantos y cancelaciones',
-                resumen: 'Transparencia antes de reservar una consulta',
-                contenido:
-                    'Cuando un profesional solicita adelanto para confirmar una cita, las condiciones, tarifa y monto del adelanto se muestran antes de enviar la solicitud.\n\n'
-                    '• Las cancelaciones realizadas con anticipación o por iniciativa del profesional siguen las reglas de devolución registradas en la plataforma.\n'
-                    '• Los comprobantes de pago y devolución se almacenan en espacios privados visibles solo para las partes autorizadas.',
+                titulo: context.tr(
+                  'Política de citas, adelantos y cancelaciones',
+                  'Appointments, deposits & cancellation policy',
+                ),
+                resumen: context.tr(
+                  'Transparencia antes de reservar una consulta',
+                  'Transparency before booking a session',
+                ),
+                contenido: context.tr(
+                  'Cuando un profesional solicita adelanto para confirmar una cita, las condiciones, tarifa y monto del adelanto se muestran antes de enviar la solicitud.\n\n'
+                      '• Las cancelaciones realizadas con anticipación o por iniciativa del profesional siguen las reglas de devolución registradas en la plataforma.\n'
+                      '• Los comprobantes de pago y devolución se almacenan en espacios privados visibles solo para las partes autorizadas.',
+                  'When a professional requests a deposit to confirm an appointment, the conditions, consultation fee, and deposit amount are displayed before you submit the request.\n\n'
+                      '• Cancellations made in advance or initiated by the professional follow the refund rules registered on the platform.\n'
+                      '• Payment and refund receipts are stored in private buckets visible only to authorized parties.',
+                ),
               ),
             ],
           ),
@@ -76,7 +116,7 @@ class PantallaDocumentosLegales extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaMarca(PaletaPsicobloom paleta) {
+  Widget _construirTarjetaMarca(BuildContext context, PaletaPsicobloom paleta) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -120,7 +160,10 @@ class PantallaDocumentosLegales extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            lemaOficial,
+            context.tr(
+              lemaOficial,
+              'Your path to well-being begins with a connection.',
+            ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -137,7 +180,10 @@ class PantallaDocumentosLegales extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
-              'Versión $versionAplicacion',
+              context.tr(
+                'Versión $versionAplicacion',
+                'Version $versionAplicacion',
+              ),
               key: const Key('etiquetaVersionPsicoBloom'),
               style: TextStyle(
                 fontSize: 12.5,
@@ -151,7 +197,10 @@ class PantallaDocumentosLegales extends StatelessWidget {
     );
   }
 
-  Widget _construirAvisoOrientacionIa(PaletaPsicobloom paleta) {
+  Widget _construirAvisoOrientacionIa(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
     return Container(
       key: const Key('avisoOrientacionIaLegal'),
       padding: const EdgeInsets.all(16),
@@ -176,7 +225,10 @@ class PantallaDocumentosLegales extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Aviso sobre la orientación inteligente (IA)',
+                  context.tr(
+                    'Aviso sobre la orientación inteligente (IA)',
+                    'AI Guidance Notice',
+                  ),
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
@@ -185,7 +237,10 @@ class PantallaDocumentosLegales extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'El cuestionario de orientación asistido por inteligencia artificial tiene un fin exclusivamente informativo para sugerir áreas de especialidad. No sustituye un diagnóstico clínico, evaluación psicológica profesional ni atención médica de emergencia.',
+                  context.tr(
+                    'El cuestionario de orientación asistido por inteligencia artificial tiene un fin exclusivamente informativo para sugerir áreas de especialidad. No sustituye un diagnóstico clínico, evaluación psicológica profesional ni atención médica de emergencia.',
+                    'The AI-assisted guidance questionnaire is strictly informational to suggest psychology specialties. It does not replace a clinical diagnosis, professional psychological evaluation, or emergency medical care.',
+                  ),
                   style: TextStyle(
                     fontSize: 13.2,
                     height: 1.42,

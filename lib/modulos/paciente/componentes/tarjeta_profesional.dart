@@ -4,6 +4,7 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Alterna el favorito de [profesional], persiste si hay backend y muestra aviso temporal.
@@ -24,8 +25,14 @@ Future<void> alternarFavoritoConAviso(
     AvisoTemporalBloom.mostrarInformacion(
       context,
       mensaje: resultado.esFavorito == true
-          ? 'Guardado en tus profesionales favoritos'
-          : 'Eliminado de tus profesionales favoritos',
+          ? context.tr(
+              'Guardado en tus profesionales favoritos',
+              'Saved to your favorite professionals',
+            )
+          : context.tr(
+              'Eliminado de tus profesionales favoritos',
+              'Removed from your favorite professionals',
+            ),
     );
   } else if (resultado.mensajeError != null) {
     AvisoTemporalBloom.mostrarError(context, mensaje: resultado.mensajeError!);
@@ -151,8 +158,14 @@ class BotonFavoritoProfesional extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final etiqueta = esFavorito
-        ? 'Quitar a ${profesional.nombre} de favoritos'
-        : 'Agregar a ${profesional.nombre} a favoritos';
+        ? context.tr(
+            'Quitar a ${profesional.nombre} de favoritos',
+            'Remove ${profesional.nombre} from favorites',
+          )
+        : context.tr(
+            'Agregar a ${profesional.nombre} a favoritos',
+            'Add ${profesional.nombre} to favorites',
+          );
     return Semantics(
       button: true,
       toggled: esFavorito,
@@ -183,7 +196,9 @@ class BotonFavoritoProfesional extends StatelessWidget {
                     : context.paleta.colorTextoSecundario,
                 size: tamanoIcono,
               ),
-        tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
+        tooltip: esFavorito
+            ? context.tr('Quitar de favoritos', 'Remove from favorites')
+            : context.tr('Agregar a favoritos', 'Add to favorites'),
         onPressed: estaProcesando ? null : alAlternar,
       ),
     );
@@ -248,9 +263,12 @@ class TarjetaProfesional extends StatelessWidget {
         return direccion;
       }
       if (profesional.modalidad.trim().toLowerCase() == 'virtual') {
-        return 'Modalidad virtual';
+        return TraduccionesPsicobloom.tr('Modalidad virtual', 'Online format');
       }
-      return 'Dirección por confirmar en Riobamba';
+      return TraduccionesPsicobloom.tr(
+        'Dirección por confirmar en Riobamba',
+        'Address to be confirmed in Riobamba',
+      );
     }
     return profesional.distanciaTexto;
   }
@@ -374,7 +392,9 @@ class TarjetaProfesional extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          profesional.modalidad,
+                          TraduccionesPsicobloom.etiquetaModalidad(
+                            profesional.modalidad,
+                          ),
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -410,15 +430,15 @@ class TarjetaProfesional extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         elevation: 0,
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Ver perfil',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            context.tr('Ver perfil', 'View profile'),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
-          SizedBox(width: 4),
-          Icon(Icons.arrow_forward_rounded, size: 13),
+          const SizedBox(width: 4),
+          const Icon(Icons.arrow_forward_rounded, size: 13),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Destino de navegacion asociado a una notificacion del profesional.
@@ -67,12 +68,24 @@ List<ElementoNotificacionProfesional> construirNotificacionesProfesional({
         id: 'cuenta_$aprobacion',
         tipo: TipoNotificacionProfesional.estadoCuenta,
         titulo: aprobacion == 'rechazado'
-            ? 'Tu perfil profesional requiere ajustes'
-            : 'Tu cuenta profesional está en revisión',
+            ? TraduccionesPsicobloom.tr(
+                'Tu perfil profesional requiere ajustes',
+                'Your professional profile needs updates',
+              )
+            : TraduccionesPsicobloom.tr(
+                'Tu cuenta profesional está en revisión',
+                'Your professional account is under review',
+              ),
         descripcion: aprobacion == 'rechazado'
-            ? 'Revisa tus datos profesionales en Perfil para completar la verificación.'
-            : 'Mientras se valida tu perfil, puedes revisar tus datos y preparar tu agenda.',
-        etiquetaTiempo: 'Cuenta',
+            ? TraduccionesPsicobloom.tr(
+                'Revisa tus datos profesionales en Perfil para completar la verificación.',
+                'Review your professional details in Profile to complete verification.',
+              )
+            : TraduccionesPsicobloom.tr(
+                'Mientras se valida tu perfil, puedes revisar tus datos y preparar tu agenda.',
+                'While your profile is being verified, you can review your info and prepare your schedule.',
+              ),
+        etiquetaTiempo: TraduccionesPsicobloom.tr('Cuenta', 'Account'),
         destino: DestinoNotificacionProfesional.perfil,
       ),
     );
@@ -98,14 +111,24 @@ List<ElementoNotificacionProfesional> construirNotificacionesProfesional({
         });
 
   for (final cita in pendientesVigentes) {
+    final modalidad = TraduccionesPsicobloom.etiquetaModalidad(
+      cita.modalidadProfesional,
+    );
     elementos.add(
       ElementoNotificacionProfesional(
         id: 'pendiente_${cita.idCita}',
         tipo: TipoNotificacionProfesional.solicitudPendiente,
-        titulo: 'Nueva solicitud de ${cita.nombrePaciente}',
-        descripcion:
-            '${cita.fechaLegible} · ${cita.rangoHorarioTexto} (${cita.modalidadProfesional}). Toca para aceptar o rechazar.',
-        etiquetaTiempo: cita.fechaIso == hoyIso ? 'Hoy' : cita.fechaLegible,
+        titulo: TraduccionesPsicobloom.tr(
+          'Nueva solicitud de ${cita.nombrePaciente}',
+          'New request from ${cita.nombrePaciente}',
+        ),
+        descripcion: TraduccionesPsicobloom.tr(
+          '${cita.fechaLegible} · ${cita.rangoHorarioTexto} ($modalidad). Toca para aceptar o rechazar.',
+          '${cita.fechaLegible} · ${cita.rangoHorarioTexto} ($modalidad). Tap to accept or decline.',
+        ),
+        etiquetaTiempo: cita.fechaIso == hoyIso
+            ? TraduccionesPsicobloom.tr('Hoy', 'Today')
+            : cita.fechaLegible,
         destino: DestinoNotificacionProfesional.solicitudesPendientes,
       ),
     );
@@ -131,14 +154,22 @@ List<ElementoNotificacionProfesional> construirNotificacionesProfesional({
         });
 
   for (final cita in confirmadasProximas.take(5)) {
+    final modalidad = TraduccionesPsicobloom.etiquetaModalidad(
+      cita.modalidadProfesional,
+    );
     elementos.add(
       ElementoNotificacionProfesional(
         id: 'confirmada_${cita.idCita}',
         tipo: TipoNotificacionProfesional.citaConfirmada,
-        titulo: 'Cita confirmada con ${cita.nombrePaciente}',
+        titulo: TraduccionesPsicobloom.tr(
+          'Cita confirmada con ${cita.nombrePaciente}',
+          'Confirmed appointment with ${cita.nombrePaciente}',
+        ),
         descripcion:
-            '${cita.fechaLegible} · ${cita.rangoHorarioTexto} · ${cita.modalidadProfesional}.',
-        etiquetaTiempo: cita.fechaIso == hoyIso ? 'Hoy' : cita.fechaLegible,
+            '${cita.fechaLegible} · ${cita.rangoHorarioTexto} · $modalidad.',
+        etiquetaTiempo: cita.fechaIso == hoyIso
+            ? TraduccionesPsicobloom.tr('Hoy', 'Today')
+            : cita.fechaLegible,
         destino: DestinoNotificacionProfesional.calendarioInicioFecha,
         fechaDestino: HorarioDisponibilidad.normalizarFechaSoloDia(cita.fecha),
       ),
@@ -207,12 +238,18 @@ List<ElementoNotificacionProfesional> construirNotificacionesProfesional({
   );
   if (aprobacion == 'aprobado' && !tieneHorariosFuturos) {
     elementos.add(
-      const ElementoNotificacionProfesional(
+      ElementoNotificacionProfesional(
         id: 'agenda_sin_turnos_futuros',
         tipo: TipoNotificacionProfesional.recordatorioAgenda,
-        titulo: 'Publica tus próximos horarios',
-        descripcion: 'Aún no tienes turnos libres próximos en tu agenda. Agrégalos manualmente o sube un archivo CSV/Excel.',
-        etiquetaTiempo: 'Agenda',
+        titulo: TraduccionesPsicobloom.tr(
+          'Publica tus próximos horarios',
+          'Publish your upcoming availability',
+        ),
+        descripcion: TraduccionesPsicobloom.tr(
+          'Aún no tienes turnos libres próximos en tu agenda. Agrégalos manualmente o sube un archivo CSV/Excel.',
+          'You have no upcoming open slots in your schedule yet. Add them manually or upload a CSV/Excel file.',
+        ),
+        etiquetaTiempo: TraduccionesPsicobloom.tr('Agenda', 'Schedule'),
         destino: DestinoNotificacionProfesional.agenda,
       ),
     );
@@ -325,7 +362,7 @@ class _HojaNotificacionesProfesionalState
                         Semantics(
                           header: true,
                           child: Text(
-                            'Notificaciones',
+                            context.tr('Notificaciones', 'Notifications'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -337,10 +374,19 @@ class _HojaNotificacionesProfesionalState
                           liveRegion: true,
                           child: Text(
                             _noLeidas == 0
-                                ? 'Estás al día con tus avisos'
+                                ? context.tr(
+                                    'Estás al día con tus avisos',
+                                    'You are all caught up',
+                                  )
                                 : _noLeidas == 1
-                                ? '1 aviso pendiente de revisar'
-                                : '$_noLeidas avisos pendientes de revisar',
+                                ? context.tr(
+                                    '1 aviso pendiente de revisar',
+                                    '1 unread alert to review',
+                                  )
+                                : context.tr(
+                                    '$_noLeidas avisos pendientes de revisar',
+                                    '$_noLeidas unread alerts to review',
+                                  ),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: context.paleta.colorTextoSecundario,
@@ -359,9 +405,9 @@ class _HojaNotificacionesProfesionalState
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
                       icon: const Icon(Icons.check_rounded, size: 16),
-                      label: const Text(
-                        'Marcar leídas',
-                        style: TextStyle(
+                      label: Text(
+                        context.tr('Marcar leídas', 'Mark read'),
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -369,7 +415,10 @@ class _HojaNotificacionesProfesionalState
                     ),
                   IconButton(
                     key: const Key('botonCerrarHojaNotificacionesProfesional'),
-                    tooltip: 'Cerrar notificaciones',
+                    tooltip: context.tr(
+                      'Cerrar notificaciones',
+                      'Close notifications',
+                    ),
                     constraints: const BoxConstraints(
                       minWidth: 44,
                       minHeight: 44,
@@ -410,7 +459,7 @@ class _HojaNotificacionesProfesionalState
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Todo está al día',
+                      context.tr('Todo está al día', 'All caught up'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -419,7 +468,10 @@ class _HojaNotificacionesProfesionalState
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Cuando recibas nuevas solicitudes o tengas próximas sesiones confirmadas aparecerán aquí.',
+                      context.tr(
+                        'Cuando recibas nuevas solicitudes o tengas próximas sesiones confirmadas aparecerán aquí.',
+                        'When you receive new requests or have upcoming confirmed sessions, they will appear here.',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,

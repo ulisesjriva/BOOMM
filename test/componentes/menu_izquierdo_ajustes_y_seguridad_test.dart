@@ -212,6 +212,7 @@ void main() {
         );
         expect(find.byKey(const Key('menuPac_miCuenta')), findsOneWidget);
         expect(find.byKey(const Key('menuPac_apariencia')), findsOneWidget);
+        expect(find.byKey(const Key('menuPac_idioma')), findsOneWidget);
         expect(find.byKey(const Key('menuPac_cambiarClave')), findsOneWidget);
         expect(find.byKey(const Key('menuPac_favoritos')), findsOneWidget);
         expect(
@@ -223,6 +224,16 @@ void main() {
         );
         expect(find.byKey(const Key('menuPac_historialCitas')), findsOneWidget);
         expect(find.byKey(const Key('menuPac_notificaciones')), findsOneWidget);
+        final listaMenuPac = find.descendant(
+          of: find.byKey(const Key('panelMenuDesplegablePaciente')),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuPac_apoyoCrisis')),
+          120,
+          scrollable: listaMenuPac,
+        );
+        await tester.pumpAndSettle();
         expect(find.byKey(const Key('menuPac_apoyoCrisis')), findsOneWidget);
         expect(find.byKey(const Key('menuPac_ajustes')), findsOneWidget);
         expect(find.byKey(const Key('menuPac_cerrarSesion')), findsOneWidget);
@@ -236,6 +247,7 @@ void main() {
         await tester.ensureVisible(
           find.byKey(const Key('menuPac_apoyoCrisis')),
         );
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('menuPac_apoyoCrisis')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('pantallaApoyoCrisis')), findsOneWidget);

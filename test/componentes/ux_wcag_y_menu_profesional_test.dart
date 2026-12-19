@@ -354,11 +354,22 @@ void main() {
         expect(find.byKey(const Key('menuProf_datos')), findsOneWidget);
         expect(find.byKey(const Key('menuProf_vistaPrevia')), findsOneWidget);
         expect(find.byKey(const Key('menuProf_apariencia')), findsOneWidget);
+        expect(find.byKey(const Key('menuProf_idioma')), findsOneWidget);
         expect(find.byKey(const Key('menuProf_cambiarClave')), findsOneWidget);
         expect(
           find.byKey(const Key('menuProf_historialCitas')),
           findsOneWidget,
         );
+        final listaMenuProf = find.descendant(
+          of: panelMenu,
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuProf_apoyoCrisis')),
+          120,
+          scrollable: listaMenuProf,
+        );
+        await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('menuProf_notificaciones')),
           findsOneWidget,
@@ -374,6 +385,14 @@ void main() {
         );
         expect(find.textContaining('Ajustes ('), findsNothing);
         expect(find.byKey(const Key('menuProf_cerrarSesion')), findsOneWidget);
+
+        // Regresa arriba del menu para verificar cero duplicados y abrir Apariencia
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuProf_apariencia')),
+          -120,
+          scrollable: listaMenuProf,
+        );
+        await tester.pumpAndSettle();
 
         // Cero duplicados en el Drawer: consulta, barra inferior y legal ya no se repiten aqui
         expect(find.byKey(const Key('menuProf_especialidades')), findsNothing);

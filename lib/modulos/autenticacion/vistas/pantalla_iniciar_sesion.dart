@@ -5,6 +5,8 @@ import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/icono_google.dart';
+import 'package:boom/nucleo/componentes/selector_idioma_acceso.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_recuperar_clave.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_registro_paso_uno.dart';
@@ -151,19 +153,22 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
           child: SafeArea(
             child: Column(
               children: [
-                // Barra superior transparente con boton de regreso
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 8.0, top: 4.0),
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      color: context.paleta.colorTexto,
-                      onPressed: _estaCargando
-                          ? null
-                          : () => Navigator.pop(context),
-                      tooltip: 'Regresar',
-                    ),
+                // Barra superior transparente con boton de regreso y selector ES|EN
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8.0, 4.0, 16.0, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        color: context.paleta.colorTexto,
+                        onPressed: _estaCargando
+                            ? null
+                            : () => Navigator.pop(context),
+                        tooltip: context.tr('Regresar', 'Back'),
+                      ),
+                      const SelectorIdiomaAcceso(),
+                    ],
                   ),
                 ),
 
@@ -222,7 +227,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Encuentra atención psicológica\ncerca de ti.',
+                            context.tr(
+                              'Encuentra atención psicológica\ncerca de ti.',
+                              'Find psychological care\nnear you.',
+                            ),
                             style: TextStyle(
                               fontSize: 13.5,
                               color: context.paleta.colorTextoSecundario,
@@ -234,7 +242,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
 
                           // Titulo Iniciar sesion y saludo
                           Text(
-                            'Iniciar sesión',
+                            context.tr('Iniciar sesión', 'Log in'),
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -244,7 +252,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Qué gusto verte de nuevo',
+                            context.tr(
+                              'Qué gusto verte de nuevo',
+                              'Great to see you again',
+                            ),
                             style: TextStyle(
                               fontSize: 14,
                               color: context.paleta.colorTextoSecundario,
@@ -255,7 +266,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
 
                           // Campo Correo electronico
                           Text(
-                            'Correo electrónico',
+                            context.tr('Correo electrónico', 'Email address'),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -268,9 +279,14 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                             enabled: !_estaCargando,
                             keyboardType: TextInputType.emailAddress,
                             autocorrect: false,
-                            decoration: const InputDecoration(
-                              hintText: 'tu@correo.com',
-                              prefixIcon: Icon(Icons.mail_outline_rounded),
+                            decoration: InputDecoration(
+                              hintText: context.tr(
+                                'tu@correo.com',
+                                'you@email.com',
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.mail_outline_rounded,
+                              ),
                             ),
                             validator: TraductorErroresSupabase.validarCorreo,
                           ),
@@ -278,7 +294,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
 
                           // Campo Contrasena
                           Text(
-                            'Contraseña',
+                            context.tr('Contraseña', 'Password'),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -307,16 +323,28 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                   });
                                 },
                                 tooltip: _mostrarClave
-                                    ? 'Ocultar contraseña'
-                                    : 'Mostrar contraseña',
+                                    ? context.tr(
+                                        'Ocultar contraseña',
+                                        'Hide password',
+                                      )
+                                    : context.tr(
+                                        'Mostrar contraseña',
+                                        'Show password',
+                                      ),
                               ),
                             ),
                             validator: (valor) {
                               if (valor == null || valor.isEmpty) {
-                                return 'Ingresa tu contraseña para continuar.';
+                                return context.tr(
+                                  'Ingresa tu contraseña para continuar.',
+                                  'Enter your password to continue.',
+                                );
                               }
                               if (valor.length < 6) {
-                                return 'La contraseña debe tener al menos 6 caracteres.';
+                                return context.tr(
+                                  'La contraseña debe tener al menos 6 caracteres.',
+                                  'Password must be at least 6 characters long.',
+                                );
                               }
                               return null;
                             },
@@ -342,7 +370,12 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                   vertical: 6,
                                 ),
                               ),
-                              child: const Text('¿Olvidaste tu contraseña?'),
+                              child: Text(
+                                context.tr(
+                                  '¿Olvidaste tu contraseña?',
+                                  'Forgot your password?',
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -361,12 +394,14 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text('Iniciar sesión'),
-                                      SizedBox(width: 8),
-                                      Icon(
+                                      Text(
+                                        context.tr('Iniciar sesión', 'Log in'),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
                                         Icons.arrow_forward_rounded,
                                         size: 20,
                                       ),
@@ -385,9 +420,11 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                 ),
                               ),
                               Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
                                 child: Text(
-                                  'o',
+                                  context.tr('o', 'or'),
                                   style: TextStyle(
                                     color: context.paleta.colorTextoSecundario,
                                     fontSize: 13,
@@ -421,14 +458,24 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                               children: [
                                 const IconoGoogle(tamano: 20),
                                 const SizedBox(width: 10),
-                                Text(
-                                  _estaCargando
-                                      ? 'Conectando con Google…'
-                                      : 'Continuar con Google',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.paleta.colorTexto,
+                                Flexible(
+                                  child: Text(
+                                    _estaCargando
+                                        ? context.tr(
+                                            'Conectando con Google…',
+                                            'Connecting with Google…',
+                                          )
+                                        : context.tr(
+                                            'Continuar con Google',
+                                            'Continue with Google',
+                                          ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: context.paleta.colorTexto,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -437,11 +484,15 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                           const SizedBox(height: 20),
 
                           // Enlace a registro
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                '¿No tienes una cuenta? ',
+                                context.tr(
+                                  '¿No tienes una cuenta? ',
+                                  'Don\'t have an account? ',
+                                ),
                                 style: TextStyle(
                                   color: context.paleta.colorTextoSecundario,
                                   fontSize: 13.5,
@@ -460,7 +511,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                                         );
                                       },
                                 child: Text(
-                                  'Regístrate',
+                                  context.tr('Regístrate', 'Sign up'),
                                   style: TextStyle(
                                     color: context.paleta.colorPrincipal,
                                     fontWeight: FontWeight.bold,

@@ -10,6 +10,7 @@ import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import '../controladores/controlador_citas_profesional.dart';
@@ -426,9 +427,11 @@ class _PantallaDisponibilidadProfesionalState
     final formato =
         await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
           context: context,
-          titulo: 'Descargar mis horarios',
-          subtitulo:
-              'Exporta tus horarios y citas vinculadas siempre actualizados.',
+          titulo: context.tr('Descargar mis horarios', 'Download my schedule'),
+          subtitulo: context.tr(
+            'Exporta tus horarios y citas vinculadas siempre actualizados.',
+            'Export your up-to-date time slots and linked appointments.',
+          ),
           totalRegistros: totalRegistros,
           prefijoClaveOpcion: 'opcionExportarAgenda',
         );
@@ -2086,7 +2089,7 @@ class _PantallaDisponibilidadProfesionalState
                     ],
                     Expanded(
                       child: Text(
-                        'Agenda',
+                        context.tr('Agenda', 'Schedule'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -2142,7 +2145,7 @@ class _PantallaDisponibilidadProfesionalState
 
     return Scaffold(
       backgroundColor: context.paleta.colorFondo,
-      appBar: AppBar(title: const Text('Mis horarios')),
+      appBar: AppBar(title: Text(context.tr('Mis horarios', 'My schedule'))),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         child: SafeArea(child: cuerpo),
@@ -2226,24 +2229,33 @@ class _PantallaDisponibilidadProfesionalState
                   IndicadorDiaCalendario(
                     color: context.paleta.colorExito,
                     etiquetaSemantica: libres == 1
-                        ? '1 horario disponible'
-                        : '$libres horarios disponibles',
+                        ? context.tr('1 horario disponible', '1 available slot')
+                        : context.tr(
+                            '$libres horarios disponibles',
+                            '$libres available slots',
+                          ),
                     cantidad: libres,
                   ),
                 if (reservados > 0)
                   IndicadorDiaCalendario(
                     color: context.paleta.colorInformacion,
                     etiquetaSemantica: reservados == 1
-                        ? '1 horario reservado'
-                        : '$reservados horarios reservados',
+                        ? context.tr('1 horario reservado', '1 booked slot')
+                        : context.tr(
+                            '$reservados horarios reservados',
+                            '$reservados booked slots',
+                          ),
                     cantidad: reservados,
                   ),
                 if (bloqueados > 0 && !esNoLab)
                   IndicadorDiaCalendario(
                     color: context.paleta.colorAdvertencia,
                     etiquetaSemantica: bloqueados == 1
-                        ? '1 horario bloqueado'
-                        : '$bloqueados horarios bloqueados',
+                        ? context.tr('1 horario bloqueado', '1 blocked slot')
+                        : context.tr(
+                            '$bloqueados horarios bloqueados',
+                            '$bloqueados blocked slots',
+                          ),
                     cantidad: bloqueados,
                   ),
               ];
@@ -2257,15 +2269,15 @@ class _PantallaDisponibilidadProfesionalState
             itemsLeyenda: <ItemLeyendaCalendario>[
               ItemLeyendaCalendario(
                 color: context.paleta.colorExito,
-                etiqueta: 'Disponible',
+                etiqueta: context.tr('Disponible', 'Available'),
               ),
               ItemLeyendaCalendario(
                 color: context.paleta.colorInformacion,
-                etiqueta: 'Reservado',
+                etiqueta: context.tr('Reservado', 'Booked'),
               ),
               ItemLeyendaCalendario(
                 color: context.paleta.colorAdvertencia,
-                etiqueta: 'Descanso / Pausado',
+                etiqueta: context.tr('Descanso / Pausado', 'Off / Paused'),
               ),
             ],
           ),
@@ -2304,7 +2316,10 @@ class _PantallaDisponibilidadProfesionalState
               SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Carga masiva y descarga de horarios',
+                  context.tr(
+                    'Carga masiva y descarga de horarios',
+                    'Bulk upload & download schedule',
+                  ),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -2337,7 +2352,9 @@ class _PantallaDisponibilidadProfesionalState
                     ? null
                     : _importarArchivosHorariosEnAgenda,
                 icon: const Icon(Icons.file_upload_outlined, size: 17),
-                label: const Text('Importar CSV/Excel'),
+                label: Text(
+                  context.tr('Importar CSV/Excel', 'Import CSV/Excel'),
+                ),
               ),
               OutlinedButton.icon(
                 key: const Key('botonDescargarPlantillaAgenda'),
@@ -2357,7 +2374,7 @@ class _PantallaDisponibilidadProfesionalState
                     ? null
                     : _descargarPlantillaDesdeAgenda,
                 icon: const Icon(Icons.file_present_outlined, size: 17),
-                label: const Text('Plantilla'),
+                label: Text(context.tr('Plantilla', 'Template')),
               ),
               OutlinedButton.icon(
                 key: const Key('botonExportarHorariosAgenda'),
@@ -2375,7 +2392,7 @@ class _PantallaDisponibilidadProfesionalState
                 ),
                 onPressed: deshabilitado ? null : _exportarHorariosDesdeAgenda,
                 icon: const Icon(Icons.download_rounded, size: 17),
-                label: const Text('Descargar'),
+                label: Text(context.tr('Descargar', 'Download')),
               ),
             ],
           ),
@@ -2413,8 +2430,8 @@ class _PantallaDisponibilidadProfesionalState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Mis horarios',
-                key: Key('tituloMisHorariosAgenda'),
+                context.tr('Mis horarios', 'My schedule'),
+                key: const Key('tituloMisHorariosAgenda'),
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.bold,
@@ -2470,7 +2487,7 @@ class _PantallaDisponibilidadProfesionalState
                   _abrirModalFormularioHorario();
                 },
           icon: const Icon(Icons.add_rounded, size: 19),
-          label: const Text('Nuevo horario'),
+          label: Text(context.tr('Nuevo horario', 'New slot')),
         ),
       ],
     );
@@ -2496,7 +2513,9 @@ class _PantallaDisponibilidadProfesionalState
           Expanded(
             child: _construirItemMetricaSemanal(
               valor: disponibles,
-              etiqueta: disponibles == 1 ? 'Disponible' : 'Disponibles',
+              etiqueta: disponibles == 1
+                  ? context.tr('Disponible', 'Available')
+                  : context.tr('Disponibles', 'Available'),
               colorTexto: context.paleta.colorExito,
               colorPunto: context.paleta.colorExito,
             ),
@@ -2505,7 +2524,9 @@ class _PantallaDisponibilidadProfesionalState
           Expanded(
             child: _construirItemMetricaSemanal(
               valor: reservados,
-              etiqueta: reservados == 1 ? 'Reservado' : 'Reservados',
+              etiqueta: reservados == 1
+                  ? context.tr('Reservado', 'Booked')
+                  : context.tr('Reservados', 'Booked'),
               colorTexto: context.paleta.colorInformacion,
               colorPunto: context.paleta.colorInformacion,
             ),
@@ -2514,7 +2535,7 @@ class _PantallaDisponibilidadProfesionalState
           Expanded(
             child: _construirItemMetricaSemanal(
               valor: bloqueadosONoLab,
-              etiqueta: 'Pausados',
+              etiqueta: context.tr('Pausados', 'Paused'),
               colorTexto: context.paleta.colorAdvertencia,
               colorPunto: context.paleta.colorAdvertencia,
             ),
@@ -2601,7 +2622,10 @@ class _PantallaDisponibilidadProfesionalState
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Tu perfil está pendiente de aprobación. Tus horarios serán visibles para pacientes cuando sea aprobado.',
+              context.tr(
+                'Tu perfil está pendiente de aprobación. Tus horarios serán visibles para pacientes cuando sea aprobado.',
+                'Your profile is pending approval. Your time slots will become visible to patients once approved.',
+              ),
               style: TextStyle(
                 fontSize: 13,
                 color: context.paleta.colorAdvertencia,

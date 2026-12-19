@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
+import 'package:boom/nucleo/idioma/controlador_idioma_psicobloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 
 /// Menu lateral izquierdo (Drawer) para el rol paciente en PsicoBloom.
 /// Concentra cuenta personal, apariencia, cambio de contraseña, actividad
@@ -19,6 +22,7 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
     required this.notificacionesNoLeidas,
     required this.alAbrirMiCuenta,
     required this.alAbrirApariencia,
+    this.alAbrirIdioma,
     required this.alCambiarContrasena,
     required this.alAbrirHistorialCitas,
     required this.alAbrirFavoritos,
@@ -36,6 +40,7 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
   final int notificacionesNoLeidas;
   final VoidCallback alAbrirMiCuenta;
   final VoidCallback alAbrirApariencia;
+  final VoidCallback? alAbrirIdioma;
   final VoidCallback alCambiarContrasena;
   final VoidCallback alAbrirHistorialCitas;
   final VoidCallback alAbrirFavoritos;
@@ -77,13 +82,19 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                 children: [
-                  _construirTituloGrupo(paleta, 'Mi perfil y cuenta'),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Mi perfil y cuenta', 'My profile & account'),
+                  ),
                   _ElementoMenuPaciente(
                     key: const Key('menuPac_miCuenta'),
                     paleta: paleta,
                     icono: Icons.person_outline_rounded,
-                    titulo: 'Datos de mi perfil',
-                    subtitulo: 'Edita tu nombre, apellido y foto',
+                    titulo: context.tr('Datos de mi perfil', 'My profile info'),
+                    subtitulo: context.tr(
+                      'Edita tu nombre, apellido y foto',
+                      'Edit your name and profile photo',
+                    ),
                     alTocar: () {
                       Navigator.of(context).pop();
                       alAbrirMiCuenta();
@@ -92,16 +103,52 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                   ValueListenableBuilder<TemaAparienciaPsicobloom>(
                     valueListenable: ControladorTemaPsicobloom.instancia,
                     builder: (_, apariencia, _) {
+                      final etiquetaTema =
+                          ControladorTemaPsicobloom.etiquetaApariencia(
+                            apariencia,
+                          );
                       return _ElementoMenuPaciente(
                         key: const Key('menuPac_apariencia'),
                         paleta: paleta,
                         icono: Icons.palette_outlined,
-                        titulo: 'Colores y tema visual',
-                        subtitulo:
-                            'Tema actual: ${ControladorTemaPsicobloom.etiquetaApariencia(apariencia)}',
+                        titulo: context.tr(
+                          'Colores y tema visual',
+                          'Colors & visual theme',
+                        ),
+                        subtitulo: context.tr(
+                          'Tema actual: $etiquetaTema',
+                          'Current theme: $etiquetaTema',
+                        ),
                         alTocar: () {
                           Navigator.of(context).pop();
                           alAbrirApariencia();
+                        },
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<IdiomaPsicobloom>(
+                    valueListenable: ControladorIdiomaPsicobloom.instancia,
+                    builder: (_, idioma, _) {
+                      return _ElementoMenuPaciente(
+                        key: const Key('menuPac_idioma'),
+                        paleta: paleta,
+                        icono: Icons.language_rounded,
+                        titulo: context.tr('Idioma', 'Language'),
+                        subtitulo: ControladorIdiomaPsicobloom.obtenerEndonimo(
+                          idioma,
+                        ),
+                        alTocar: () {
+                          Navigator.of(context).pop();
+                          if (alAbrirIdioma != null) {
+                            alAbrirIdioma!();
+                          } else {
+                            Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const PantallaIdiomaPsicobloom(),
+                              ),
+                            );
+                          }
                         },
                       );
                     },
@@ -110,15 +157,21 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     key: const Key('menuPac_cambiarClave'),
                     paleta: paleta,
                     icono: Icons.lock_reset_rounded,
-                    titulo: 'Cambiar contraseña',
-                    subtitulo: 'Actualiza tu clave de acceso de forma segura',
+                    titulo: context.tr('Cambiar contraseña', 'Change password'),
+                    subtitulo: context.tr(
+                      'Actualiza tu clave de acceso de forma segura',
+                      'Update your password securely',
+                    ),
                     alTocar: () {
                       Navigator.of(context).pop();
                       alCambiarContrasena();
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Mi actividad'),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Mi actividad', 'My activity'),
+                  ),
                   ValueListenableBuilder<Set<String>>(
                     valueListenable: GestorFavoritos.instancia.favoritos,
                     builder: (_, favoritos, _) {
@@ -126,8 +179,14 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                         key: const Key('menuPac_favoritos'),
                         paleta: paleta,
                         icono: Icons.favorite_border_rounded,
-                        titulo: 'Profesionales favoritos',
-                        subtitulo: 'Especialistas que guardaste',
+                        titulo: context.tr(
+                          'Profesionales favoritos',
+                          'Favorite professionals',
+                        ),
+                        subtitulo: context.tr(
+                          'Especialistas que guardaste',
+                          'Specialists you saved',
+                        ),
                         insignia: favoritos.isNotEmpty
                             ? (favoritos.length > 99
                                   ? '99+'
@@ -144,8 +203,14 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     key: const Key('menuPac_historialCitas'),
                     paleta: paleta,
                     icono: Icons.history_rounded,
-                    titulo: 'Historial de citas',
-                    subtitulo: 'Sesiones realizadas, canceladas y adelantos',
+                    titulo: context.tr(
+                      'Historial de citas',
+                      'Appointment history',
+                    ),
+                    subtitulo: context.tr(
+                      'Sesiones realizadas, canceladas y adelantos',
+                      'Completed sessions, cancellations, and deposits',
+                    ),
                     alTocar: () {
                       Navigator.of(context).pop();
                       alAbrirHistorialCitas();
@@ -155,8 +220,11 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     key: const Key('menuPac_notificaciones'),
                     paleta: paleta,
                     icono: Icons.notifications_none_rounded,
-                    titulo: 'Notificaciones',
-                    subtitulo: 'Avisos recientes de tus citas',
+                    titulo: context.tr('Notificaciones', 'Notifications'),
+                    subtitulo: context.tr(
+                      'Avisos recientes de tus citas',
+                      'Recent alerts for your appointments',
+                    ),
                     insignia: notificacionesNoLeidas > 0
                         ? (notificacionesNoLeidas > 9
                               ? '9+'
@@ -168,13 +236,22 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 12),
-                  _construirTituloGrupo(paleta, 'Ayuda y emergencias'),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Ayuda y emergencias', 'Help & emergencies'),
+                  ),
                   _ElementoMenuPaciente(
                     key: const Key('menuPac_apoyoCrisis'),
                     paleta: paleta,
                     icono: Icons.health_and_safety_outlined,
-                    titulo: 'Líneas de ayuda y crisis',
-                    subtitulo: 'ECU 911, soporte emocional y confidencialidad',
+                    titulo: context.tr(
+                      'Líneas de ayuda y crisis',
+                      'Crisis & emergency support',
+                    ),
+                    subtitulo: context.tr(
+                      'ECU 911, soporte emocional y confidencialidad',
+                      'ECU 911, emotional support, and confidentiality',
+                    ),
                     colorIconoPersonalizado: paleta.colorSecundario,
                     colorFondoIconoPersonalizado: paleta.colorMenta,
                     alTocar: () {
@@ -203,8 +280,8 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                     ),
                     icon: const Icon(Icons.settings_outlined, size: 20),
-                    label: const Text(
-                      'Ajustes',
+                    label: Text(
+                      context.tr('Ajustes', 'Settings'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -230,8 +307,8 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     icon: const Icon(Icons.logout_rounded, size: 20),
                     label: Text(
                       estaCerrandoSesion
-                          ? 'Cerrando sesión...'
-                          : 'Cerrar sesión',
+                          ? context.tr('Cerrando sesión...', 'Logging out...')
+                          : context.tr('Cerrar sesión', 'Log out'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -300,12 +377,16 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Ver mi perfil',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: paleta.colorPrincipalOscuro,
+                        Flexible(
+                          child: Text(
+                            context.tr('Ver mi perfil', 'View my profile'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: paleta.colorPrincipalOscuro,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 2),
@@ -321,7 +402,7 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
               ),
               IconButton(
                 key: const Key('botonCerrarMenuPaciente'),
-                tooltip: 'Cerrar menú',
+                tooltip: context.tr('Cerrar menú', 'Close menu'),
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => Navigator.of(context).pop(),
                 icon: Icon(Icons.close_rounded, color: paleta.colorTexto),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Pantalla completa y accesible (WCAG 2.2 AA) para cambiar o crear la
@@ -244,7 +245,9 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
   @override
   Widget build(BuildContext context) {
     final paleta = TemaPsicobloom.paleta(context);
-    final titulo = _esSoloGoogle ? 'Crear contraseña' : 'Cambiar contraseña';
+    final titulo = _esSoloGoogle
+        ? context.tr('Crear contraseña', 'Create password')
+        : context.tr('Cambiar contraseña', 'Change password');
 
     return Scaffold(
       key: const Key('pantallaCambiarClave'),
@@ -262,7 +265,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                       CircularProgressIndicator(color: paleta.colorPrincipal),
                       const SizedBox(height: 12),
                       Text(
-                        'Comprobando estado de seguridad...',
+                        context.tr(
+                          'Comprobando estado de seguridad...',
+                          'Checking security status...',
+                        ),
                         style: TextStyle(
                           fontSize: 13.5,
                           color: paleta.colorTextoSecundario,
@@ -294,19 +300,34 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
     final IconData iconoAcceso;
 
     if (_esSoloGoogle) {
-      etiquetaAcceso = 'Acceso con Google';
+      etiquetaAcceso = context.tr('Acceso con Google', 'Google sign-in');
       iconoAcceso = Icons.verified_user_outlined;
-      descripcionAcceso = 'Ingresaste con Google y aún no tienes una contraseña local en PsicoBloom. Aquí puedes crear una para entrar también con tu correo. Tu acceso con Google seguirá funcionando y esto no modifica la clave de tu cuenta de Google.';
+      descripcionAcceso = context.tr(
+        'Ingresaste con Google y aún no tienes una contraseña local en PsicoBloom. Aquí puedes crear una para entrar también con tu correo. Tu acceso con Google seguirá funcionando y esto no modifica la clave de tu cuenta de Google.',
+        'You signed in with Google and do not have a local PsicoBloom password yet. You can create one here to also log in with your email. Your Google sign-in will keep working and your Google account password will not change.',
+      );
     } else if (_estado.esHibridaGoogleYClave) {
-      etiquetaAcceso = 'Google + correo y contraseña';
+      etiquetaAcceso = context.tr(
+        'Google + correo y contraseña',
+        'Google + email & password',
+      );
       iconoAcceso = Icons.shield_outlined;
-      descripcionAcceso = 'Este cambio actualiza únicamente tu contraseña local de PsicoBloom. La clave de tu cuenta de Google se administra directamente desde Google.';
+      descripcionAcceso = context.tr(
+        'Este cambio actualiza únicamente tu contraseña local de PsicoBloom. La clave de tu cuenta de Google se administra directamente desde Google.',
+        'This updates only your local PsicoBloom password. Your Google account password is managed directly in Google.',
+      );
     } else {
-      etiquetaAcceso = 'Acceso con correo y contraseña';
+      etiquetaAcceso = context.tr(
+        'Acceso con correo y contraseña',
+        'Email & password sign-in',
+      );
       iconoAcceso = Icons.lock_outline_rounded;
       descripcionAcceso = correo.isNotEmpty
-          ? 'Cuenta activa: $correo'
-          : 'Actualiza tu clave de acceso de forma segura.';
+          ? context.tr('Cuenta activa: $correo', 'Active account: $correo')
+          : context.tr(
+              'Actualiza tu clave de acceso de forma segura.',
+              'Update your password securely.',
+            );
     }
 
     final colorCupo = _bloqueadoPorCuota
@@ -387,7 +408,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        '${_estado.cambiosRestantes} de ${_estado.limiteSemanal} cambios disponibles (7 días)',
+                        context.tr(
+                          '${_estado.cambiosRestantes} de ${_estado.limiteSemanal} cambios disponibles (7 días)',
+                          '${_estado.cambiosRestantes} of ${_estado.limiteSemanal} changes available (7 days)',
+                        ),
                         style: TextStyle(
                           fontSize: 11.8,
                           fontWeight: FontWeight.w700,
@@ -562,8 +586,14 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                 header: true,
                 child: Text(
                   _esSoloGoogle
-                      ? 'Define tu nueva contraseña'
-                      : 'Actualiza tu contraseña',
+                      ? context.tr(
+                          'Define tu nueva contraseña',
+                          'Set your new password',
+                        )
+                      : context.tr(
+                          'Actualiza tu contraseña',
+                          'Update your password',
+                        ),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -581,7 +611,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                   autofillHints: const [AutofillHints.password],
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
-                    labelText: 'Contraseña actual',
+                    labelText: context.tr(
+                      'Contraseña actual',
+                      'Current password',
+                    ),
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
                     suffixIcon: IconButton(
                       constraints: const BoxConstraints(
@@ -589,8 +622,14 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                         minHeight: 44,
                       ),
                       tooltip: _ocultarActual
-                          ? 'Mostrar contraseña actual'
-                          : 'Ocultar contraseña actual',
+                          ? context.tr(
+                              'Mostrar contraseña actual',
+                              'Show current password',
+                            )
+                          : context.tr(
+                              'Ocultar contraseña actual',
+                              'Hide current password',
+                            ),
                       onPressed: () =>
                           setState(() => _ocultarActual = !_ocultarActual),
                       icon: Icon(
@@ -602,7 +641,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                   ),
                   validator: (valor) {
                     if (valor == null || valor.isEmpty) {
-                      return 'Ingresa tu contraseña actual.';
+                      return context.tr(
+                        'Ingresa tu contraseña actual.',
+                        'Enter your current password.',
+                      );
                     }
                     return null;
                   },
@@ -618,7 +660,7 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: 'Nueva contraseña',
+                  labelText: context.tr('Nueva contraseña', 'New password'),
                   prefixIcon: const Icon(Icons.vpn_key_outlined),
                   suffixIcon: IconButton(
                     constraints: const BoxConstraints(
@@ -626,8 +668,14 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                       minHeight: 44,
                     ),
                     tooltip: _ocultarNueva
-                        ? 'Mostrar nueva contraseña'
-                        : 'Ocultar nueva contraseña',
+                        ? context.tr(
+                            'Mostrar nueva contraseña',
+                            'Show new password',
+                          )
+                        : context.tr(
+                            'Ocultar nueva contraseña',
+                            'Hide new password',
+                          ),
                     onPressed: () =>
                         setState(() => _ocultarNueva = !_ocultarNueva),
                     icon: Icon(
@@ -643,7 +691,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                   );
                   if (error != null) return error;
                   if (!_esSoloGoogle && valor == _ctrlActual.text) {
-                    return 'Debe ser diferente a tu contraseña actual.';
+                    return context.tr(
+                      'Debe ser diferente a tu contraseña actual.',
+                      'Must be different from your current password.',
+                    );
                   }
                   return null;
                 },
@@ -661,7 +712,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Requisitos de seguridad',
+                      context.tr(
+                        'Requisitos de seguridad',
+                        'Security requirements',
+                      ),
                       style: TextStyle(
                         fontSize: 12.2,
                         fontWeight: FontWeight.w700,
@@ -672,27 +726,42 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     _RequisitoClaveItem(
                       paleta: paleta,
                       cumplido: cumpleLargo,
-                      etiqueta: 'Mínimo 11 caracteres',
+                      etiqueta: context.tr(
+                        'Mínimo 11 caracteres',
+                        'At least 11 characters',
+                      ),
                     ),
                     _RequisitoClaveItem(
                       paleta: paleta,
                       cumplido: cumpleMayus,
-                      etiqueta: 'Al menos una letra mayúscula (A-Z)',
+                      etiqueta: context.tr(
+                        'Al menos una letra mayúscula (A-Z)',
+                        'At least one uppercase letter (A-Z)',
+                      ),
                     ),
                     _RequisitoClaveItem(
                       paleta: paleta,
                       cumplido: cumpleMinus,
-                      etiqueta: 'Al menos una letra minúscula (a-z)',
+                      etiqueta: context.tr(
+                        'Al menos una letra minúscula (a-z)',
+                        'At least one lowercase letter (a-z)',
+                      ),
                     ),
                     _RequisitoClaveItem(
                       paleta: paleta,
                       cumplido: cumpleNumero,
-                      etiqueta: 'Al menos un número (0-9)',
+                      etiqueta: context.tr(
+                        'Al menos un número (0-9)',
+                        'At least one number (0-9)',
+                      ),
                     ),
                     _RequisitoClaveItem(
                       paleta: paleta,
                       cumplido: cumpleSimbolo,
-                      etiqueta: 'Al menos un símbolo especial (!@#\$%...)',
+                      etiqueta: context.tr(
+                        'Al menos un símbolo especial (!@#\$%...)',
+                        'At least one special symbol (!@#\$%...)',
+                      ),
                     ),
                   ],
                 ),
@@ -708,7 +777,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     ? TextInputAction.next
                     : TextInputAction.done,
                 decoration: InputDecoration(
-                  labelText: 'Confirmar nueva contraseña',
+                  labelText: context.tr(
+                    'Confirmar nueva contraseña',
+                    'Confirm new password',
+                  ),
                   prefixIcon: const Icon(Icons.check_circle_outline_rounded),
                   suffixIcon: IconButton(
                     constraints: const BoxConstraints(
@@ -716,8 +788,14 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                       minHeight: 44,
                     ),
                     tooltip: _ocultarConfirmar
-                        ? 'Mostrar confirmación'
-                        : 'Ocultar confirmación',
+                        ? context.tr(
+                            'Mostrar confirmación',
+                            'Show confirmation',
+                          )
+                        : context.tr(
+                            'Ocultar confirmación',
+                            'Hide confirmation',
+                          ),
                     onPressed: () =>
                         setState(() => _ocultarConfirmar = !_ocultarConfirmar),
                     icon: Icon(
@@ -729,10 +807,16 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                 ),
                 validator: (valor) {
                   if (valor == null || valor.isEmpty) {
-                    return 'Confirma tu nueva contraseña.';
+                    return context.tr(
+                      'Confirma tu nueva contraseña.',
+                      'Confirm your new password.',
+                    );
                   }
                   if (valor != _ctrlNueva.text) {
-                    return 'Las contraseñas no coinciden.';
+                    return context.tr(
+                      'Las contraseñas no coinciden.',
+                      'Passwords do not match.',
+                    );
                   }
                   return null;
                 },
@@ -840,7 +924,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     vertical: 2,
                   ),
                   title: Text(
-                    'Cerrar sesión en otros dispositivos',
+                    context.tr(
+                      'Cerrar sesión en otros dispositivos',
+                      'Sign out of other devices',
+                    ),
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -848,7 +935,10 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     ),
                   ),
                   subtitle: Text(
-                    'Recomendado por seguridad. Tu sesión actual seguirá activa.',
+                    context.tr(
+                      'Recomendado por seguridad. Tu sesión actual seguirá activa.',
+                      'Recommended for security. Your current session will stay active.',
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: paleta.colorTextoSecundario,
@@ -892,10 +982,19 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     : const Icon(Icons.lock_reset_rounded, size: 20),
                 label: Text(
                   _requiereCodigoOtp
-                      ? 'Confirmar código y guardar'
+                      ? context.tr(
+                          'Confirmar código y guardar',
+                          'Confirm code & save',
+                        )
                       : (_esSoloGoogle
-                            ? 'Crear contraseña de acceso'
-                            : 'Guardar nueva contraseña'),
+                            ? context.tr(
+                                'Crear contraseña de acceso',
+                                'Create access password',
+                              )
+                            : context.tr(
+                                'Guardar nueva contraseña',
+                                'Save new password',
+                              )),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -911,7 +1010,12 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                   ),
                   icon: const Icon(Icons.mail_outline_rounded, size: 18),
                   label: Text(
-                    _estaEnviandoEmergencia ? 'Enviando enlace...' : '¿Olvidaste tu contraseña actual? Enviar enlace al correo',
+                    _estaEnviandoEmergencia
+                        ? context.tr('Enviando enlace...', 'Sending link...')
+                        : context.tr(
+                            '¿Olvidaste tu contraseña actual? Enviar enlace al correo',
+                            'Forgot your current password? Email reset link',
+                          ),
                   ),
                 ),
               ],

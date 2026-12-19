@@ -5,6 +5,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_enlace_autenticacion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_recuperacion_clave.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 
 class ErrorSeguridadCuenta implements Exception {
@@ -414,11 +415,19 @@ class ServicioSeguridadCuenta {
 
     if (!esSoloGoogle) {
       if (claveActual.isEmpty) {
-        throw const ErrorSeguridadCuenta('Ingresa tu contraseña actual.');
+        throw ErrorSeguridadCuenta(
+          TraduccionesPsicobloom.tr(
+            'Ingresa tu contraseña actual.',
+            'Enter your current password.',
+          ),
+        );
       }
       if (claveActual == nuevaClave) {
-        throw const ErrorSeguridadCuenta(
-          'La nueva contraseña debe ser diferente a la actual.',
+        throw ErrorSeguridadCuenta(
+          TraduccionesPsicobloom.tr(
+            'La nueva contraseña debe ser diferente a la actual.',
+            'The new password must be different from the current one.',
+          ),
           codigo: ErrorSeguridadCuenta.codigoMismaClave,
         );
       }
@@ -487,10 +496,19 @@ class ServicioSeguridadCuenta {
     );
 
     final mensajeExito = esSoloGoogle
-        ? 'Contraseña de acceso configurada correctamente. Ahora puedes ingresar con Google o con tu correo.'
+        ? TraduccionesPsicobloom.tr(
+            'Contraseña de acceso configurada correctamente. Ahora puedes ingresar con Google o con tu correo.',
+            'Password created successfully. You can now sign in with Google or your email.',
+          )
         : (otrasSesionesCerradas
-              ? 'Contraseña actualizada correctamente y se cerraron las sesiones en otros dispositivos.'
-              : 'Contraseña actualizada correctamente.');
+              ? TraduccionesPsicobloom.tr(
+                  'Contraseña actualizada correctamente y se cerraron las sesiones en otros dispositivos.',
+                  'Password updated successfully and sessions on other devices were signed out.',
+                )
+              : TraduccionesPsicobloom.tr(
+                  'Contraseña actualizada correctamente.',
+                  'Password updated successfully.',
+                ));
 
     return ResultadoCambioClave(
       estadoActualizado: estadoActualizado,
@@ -553,8 +571,11 @@ class ServicioSeguridadCuenta {
     if (codigo == 'reauthentication_needed' ||
         mensaje.contains('password update requires reauthentication') ||
         mensaje.contains('reauthentication needed')) {
-      return const ErrorSeguridadCuenta(
-        'Por tu seguridad, confirma tu identidad con el código de 6 dígitos que enviaremos a tu correo.',
+      return ErrorSeguridadCuenta(
+        TraduccionesPsicobloom.tr(
+          'Por tu seguridad, confirma tu identidad con el código de 6 dígitos que enviaremos a tu correo.',
+          'For your security, verify your identity with the 6-digit code sent to your email.',
+        ),
         codigo: ErrorSeguridadCuenta.codigoReautenticacionRequerida,
       );
     }
@@ -562,8 +583,11 @@ class ServicioSeguridadCuenta {
     if (codigo == 'reauthentication_not_valid' ||
         mensaje.contains('invalid nonce') ||
         mensaje.contains('reauthentication nonce')) {
-      return const ErrorSeguridadCuenta(
-        'El código de verificación no es válido o expiró. Solicita uno nuevo e inténtalo otra vez.',
+      return ErrorSeguridadCuenta(
+        TraduccionesPsicobloom.tr(
+          'El código de verificación no es válido o expiró. Solicita uno nuevo e inténtalo otra vez.',
+          'The verification code is invalid or expired. Request a new one and try again.',
+        ),
         codigo: ErrorSeguridadCuenta.codigoCodigoInvalido,
       );
     }
@@ -571,8 +595,11 @@ class ServicioSeguridadCuenta {
     if (codigo == 'same_password' ||
         mensaje.contains('same password') ||
         mensaje.contains('different from the old password')) {
-      return const ErrorSeguridadCuenta(
-        'Elige una contraseña diferente de la actual.',
+      return ErrorSeguridadCuenta(
+        TraduccionesPsicobloom.tr(
+          'Elige una contraseña diferente de la actual.',
+          'Choose a password different from your current one.',
+        ),
         codigo: ErrorSeguridadCuenta.codigoMismaClave,
       );
     }
@@ -581,8 +608,11 @@ class ServicioSeguridadCuenta {
         codigo.contains('rate_limit') ||
         mensaje.contains('rate limit') ||
         mensaje.contains('too many requests')) {
-      return const ErrorSeguridadCuenta(
-        'Has realizado varios intentos. Espera un momento antes de volver a intentarlo.',
+      return ErrorSeguridadCuenta(
+        TraduccionesPsicobloom.tr(
+          'Has realizado varios intentos. Espera un momento antes de volver a intentarlo.',
+          'Too many attempts. Please wait a moment before trying again.',
+        ),
         codigo: ErrorSeguridadCuenta.codigoRateLimit,
       );
     }
@@ -622,8 +652,11 @@ class ServicioSeguridadCuenta {
       if (codigo == 'invalid_credentials' ||
           mensaje.contains('invalid login credentials') ||
           mensaje.contains('invalid credentials')) {
-        throw const ErrorSeguridadCuenta(
-          'La contraseña actual ingresada es incorrecta.',
+        throw ErrorSeguridadCuenta(
+          TraduccionesPsicobloom.tr(
+            'La contraseña actual ingresada es incorrecta.',
+            'The current password you entered is incorrect.',
+          ),
           codigo: ErrorSeguridadCuenta.codigoClaveActualIncorrecta,
         );
       }
@@ -683,8 +716,11 @@ class ServicioSeguridadCuenta {
       if (codigo == 'invalid_credentials' ||
           mensaje.contains('invalid login credentials') ||
           mensaje.contains('invalid credentials')) {
-        throw const ErrorSeguridadCuenta(
-          'La contraseña actual ingresada es incorrecta.',
+        throw ErrorSeguridadCuenta(
+          TraduccionesPsicobloom.tr(
+            'La contraseña actual ingresada es incorrecta.',
+            'The current password you entered is incorrect.',
+          ),
           codigo: ErrorSeguridadCuenta.codigoClaveActualIncorrecta,
         );
       }

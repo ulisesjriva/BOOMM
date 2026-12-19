@@ -13,6 +13,8 @@ import 'modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'modulos/autenticacion/vistas/navegador_roles.dart';
 import 'modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'nucleo/idioma/controlador_idioma_psicobloom.dart';
+import 'nucleo/idioma/traducciones_psicobloom.dart';
 import 'nucleo/modelos/notificacion_sistema.dart';
 import 'nucleo/servicios/servicio_notificaciones_push.dart';
 import 'nucleo/tema/controlador_tema_psicobloom.dart';
@@ -84,6 +86,7 @@ Future<void> main() async {
   await ControladorTemaPsicobloom.instancia.inicializar(
     usuarioId: usuarioInicialId,
   );
+  await ControladorIdiomaPsicobloom.instancia.inicializar();
   await ServicioNotificacionesPush.instancia.inicializarFirebaseSiCorresponde();
   runApp(const AplicacionPsicoBloom());
 }
@@ -350,21 +353,27 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     return ValueListenableBuilder<TemaAparienciaPsicobloom>(
       valueListenable: ControladorTemaPsicobloom.instancia,
       builder: (context, apariencia, _) {
-        return MaterialApp(
-          title: 'PsicoBloom',
-          debugShowCheckedModeBanner: false,
-          locale: const Locale('es', 'EC'),
-          supportedLocales: const [Locale('es', 'EC'), Locale('es')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          scrollBehavior: const ComportamientoDesplazamientoBloom(),
-          navigatorKey: _navegador,
-          scaffoldMessengerKey: _mensajero,
-          theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
-          home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
+        return ValueListenableBuilder<IdiomaPsicobloom>(
+          valueListenable: ControladorIdiomaPsicobloom.instancia,
+          builder: (context, idioma, _) {
+            return MaterialApp(
+              title: 'PsicoBloom',
+              debugShowCheckedModeBanner: false,
+              locale: ControladorIdiomaPsicobloom.obtenerLocale(idioma),
+              supportedLocales: ControladorIdiomaPsicobloom.localesSoportados,
+              localizationsDelegates: const [
+                DelegadoTraduccionesPsicobloom.instancia,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              scrollBehavior: const ComportamientoDesplazamientoBloom(),
+              navigatorKey: _navegador,
+              scaffoldMessengerKey: _mensajero,
+              theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+              home: PantallaCarga(alFinalizarCarga: _finalizarArranque),
+            );
+          },
         );
       },
     );

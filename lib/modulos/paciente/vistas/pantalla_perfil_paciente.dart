@@ -17,6 +17,7 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
@@ -128,7 +129,11 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       _controladorApellido.text = perfilActualizado.apellido;
       widget.alActualizarPerfil?.call(perfilActualizado);
       _mostrarMensaje(
-        _controlador.mensajeExito ?? 'Perfil actualizado correctamente.',
+        _controlador.mensajeExito ??
+            context.tr(
+              'Perfil actualizado correctamente.',
+              'Profile updated successfully.',
+            ),
         esError: false,
       );
     } else if (_controlador.mensajeError != null) {
@@ -169,9 +174,9 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                 ),
                 const SizedBox(height: 14),
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    'Cambiar foto',
+                    contextoHoja.tr('Cambiar foto', 'Change photo'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
@@ -199,7 +204,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                     ),
                   ),
                   title: Text(
-                    'Elegir de la galería',
+                    contextoHoja.tr(
+                      'Elegir de la galería',
+                      'Choose from gallery',
+                    ),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -230,7 +238,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                     ),
                   ),
                   title: Text(
-                    'Tomar foto',
+                    contextoHoja.tr('Tomar foto', 'Take photo'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -263,7 +271,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                       ),
                     ),
                     title: Text(
-                      'Eliminar foto',
+                      contextoHoja.tr('Eliminar foto', 'Remove photo'),
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -306,10 +314,17 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       if (perfilActualizado != null) {
         widget.alActualizarPerfil?.call(perfilActualizado);
       }
-      _mostrarMensaje(resultado.mensaje ?? 'Foto actualizada', esError: false);
+      _mostrarMensaje(
+        resultado.mensaje ?? context.tr('Foto actualizada', 'Photo updated'),
+        esError: false,
+      );
     } else if (resultado.esError) {
       _mostrarMensaje(
-        resultado.mensaje ?? 'No se pudo actualizar la foto',
+        resultado.mensaje ??
+            context.tr(
+              'No se pudo actualizar la foto',
+              'Could not update the photo',
+            ),
         esError: true,
       );
     }
@@ -323,15 +338,23 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('¿Eliminar tu foto de perfil?'),
-        content: const Text(
-          'Se quitará tu fotografía guardada y se mostrará tu foto de Google o tus iniciales.',
+        title: Text(
+          contextoDialogo.tr(
+            '¿Eliminar tu foto de perfil?',
+            'Remove your profile photo?',
+          ),
+        ),
+        content: Text(
+          contextoDialogo.tr(
+            'Se quitará tu fotografía guardada y se mostrará tu foto de Google o tus iniciales.',
+            'Your saved photo will be removed and your Google photo or initials will be shown.',
+          ),
         ),
         actions: [
           TextButton(
             key: const Key('botonCancelarEliminarFoto'),
             onPressed: () => Navigator.pop(contextoDialogo, false),
-            child: const Text('Cancelar'),
+            child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
           ),
           ElevatedButton(
             key: const Key('botonConfirmarEliminarFoto'),
@@ -340,7 +363,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               minimumSize: const Size(110, 42),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
-            child: const Text('Eliminar'),
+            child: Text(contextoDialogo.tr('Eliminar', 'Remove')),
           ),
         ],
       ),
@@ -356,10 +379,17 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       if (perfilActualizado != null) {
         widget.alActualizarPerfil?.call(perfilActualizado);
       }
-      _mostrarMensaje(resultado.mensaje ?? 'Foto eliminada', esError: false);
+      _mostrarMensaje(
+        resultado.mensaje ?? context.tr('Foto eliminada', 'Photo removed'),
+        esError: false,
+      );
     } else if (resultado.esError) {
       _mostrarMensaje(
-        resultado.mensaje ?? 'No se pudo eliminar la foto',
+        resultado.mensaje ??
+            context.tr(
+              'No se pudo eliminar la foto',
+              'Could not remove the photo',
+            ),
         esError: true,
       );
     }
@@ -374,12 +404,17 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Cerrar sesión'),
-        content: const Text('¿Deseas cerrar tu sesión actual en PsicoBloom?'),
+        title: Text(contextoDialogo.tr('Cerrar sesión', 'Sign out')),
+        content: Text(
+          contextoDialogo.tr(
+            '¿Deseas cerrar tu sesión actual en PsicoBloom?',
+            'Do you want to sign out of your current PsicoBloom session?',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contextoDialogo, false),
-            child: const Text('Cancelar'),
+            child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -388,7 +423,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               minimumSize: const Size(120, 44),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
-            child: const Text('Cerrar sesión'),
+            child: Text(contextoDialogo.tr('Cerrar sesión', 'Sign out')),
           ),
         ],
       ),
@@ -437,7 +472,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     final perfil = _controlador.perfil ?? widget.perfilInicial;
     final correoMostrado = (perfil?.correo.isNotEmpty ?? false)
         ? perfil!.correo
-        : 'Sincronizado con tu cuenta de acceso';
+        : context.tr(
+            'Sincronizado con tu cuenta de acceso',
+            'Synced with your sign-in account',
+          );
 
     return Scaffold(
       key: _claveScaffold,
@@ -480,7 +518,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                       child: Semantics(
                         header: true,
                         child: Text(
-                          'Mi perfil',
+                          context.tr('Mi perfil', 'My profile'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -504,7 +542,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                       ),
                       onPressed: _controlador.ocupado ? null : _guardarCambios,
                       icon: const Icon(Icons.save_outlined, size: 18),
-                      label: const Text('Guardar'),
+                      label: Text(context.tr('Guardar', 'Save')),
                     ),
                     ValueListenableBuilder<int>(
                       valueListenable:
@@ -586,13 +624,25 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
 
     String? pendiente;
     if (!tieneNombre) {
-      pendiente = 'Completa tu nombre para personalizar tu cuenta.';
+      pendiente = context.tr(
+        'Completa tu nombre para personalizar tu cuenta.',
+        'Add your first name to personalize your account.',
+      );
     } else if (!tieneApellido) {
-      pendiente = 'Agrega tu apellido en Datos personales.';
+      pendiente = context.tr(
+        'Agrega tu apellido en Datos personales.',
+        'Add your last name under Personal details.',
+      );
     } else if (!tieneFoto) {
-      pendiente = 'Agrega una foto de perfil para alcanzar el 100%.';
+      pendiente = context.tr(
+        'Agrega una foto de perfil para alcanzar el 100%.',
+        'Add a profile photo to reach 100%.',
+      );
     } else if (!tieneCorreo) {
-      pendiente = 'Tu correo se sincronizará al confirmar la sesión.';
+      pendiente = context.tr(
+        'Tu correo se sincronizará al confirmar la sesión.',
+        'Your email will sync once your session is confirmed.',
+      );
     }
 
     return (
@@ -608,7 +658,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
     final paleta = TemaPsicobloom.paleta(context);
     final nombre = perfil?.nombreCompleto.isNotEmpty == true
         ? perfil!.nombreCompleto
-        : 'Paciente PsicoBloom';
+        : context.tr('Paciente PsicoBloom', 'PsicoBloom Patient');
     final fotoActual = _resolverFotoActual(perfil);
     final completitud = _calcularCompletitudPerfil(perfil, fotoActual);
     final estaCompleto = completitud.porcentaje == 100;
@@ -632,7 +682,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               children: [
                 Semantics(
                   image: true,
-                  label: 'Fotografía de perfil de $nombre',
+                  label: context.tr(
+                    'Fotografía de perfil de $nombre',
+                    'Profile photo of $nombre',
+                  ),
                   child: AvatarPaciente(
                     key: const Key('avatarPacientePerfil'),
                     nombreCompleto: nombre,
@@ -649,9 +702,12 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   bottom: -2,
                   child: Semantics(
                     button: true,
-                    label: 'Cambiar foto de perfil',
+                    label: context.tr(
+                      'Cambiar foto de perfil',
+                      'Change profile photo',
+                    ),
                     child: Tooltip(
-                      message: 'Cambiar foto',
+                      message: context.tr('Cambiar foto', 'Change photo'),
                       child: Material(
                         color: paleta.colorSuperficie,
                         shape: CircleBorder(
@@ -710,8 +766,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           ),
           const SizedBox(height: 16),
           Semantics(
-            label:
-                'Completitud de tu perfil: ${completitud.porcentaje} por ciento',
+            label: context.tr(
+              'Completitud de tu perfil: ${completitud.porcentaje} por ciento',
+              'Profile completion: ${completitud.porcentaje} percent',
+            ),
             child: Container(
               key: const Key('indicadorCompletitudPerfilPaciente'),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -737,7 +795,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Completitud de tu perfil',
+                          context.tr(
+                            'Completitud de tu perfil',
+                            'Profile completion',
+                          ),
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
@@ -775,9 +836,15 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   const SizedBox(height: 7),
                   Text(
                     estaCompleto
-                        ? 'Tu perfil cuenta con todos los datos completos.'
+                        ? context.tr(
+                            'Tu perfil cuenta con todos los datos completos.',
+                            'Your profile is complete.',
+                          )
                         : (completitud.siguientePaso ??
-                              'Completa tus datos para una mejor atención.'),
+                              context.tr(
+                                'Completa tus datos para una mejor atención.',
+                                'Complete your details for a better experience.',
+                              )),
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.32,
@@ -808,7 +875,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Datos personales',
+              context.tr('Datos personales', 'Personal details'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
@@ -817,7 +884,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Actualiza tu nombre y apellido',
+              context.tr(
+                'Actualiza tu nombre y apellido',
+                'Update your first and last name',
+              ),
               style: TextStyle(
                 fontSize: 13,
                 color: paleta.colorTextoSecundario,
@@ -825,7 +895,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             ),
             const SizedBox(height: 18),
             Text(
-              'Nombre',
+              context.tr('Nombre', 'First name'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -841,9 +911,12 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               textInputAction: TextInputAction.next,
               autofillHints: const <String>[AutofillHints.givenName],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Ingresa tu nombre',
-                prefixIcon: Icon(Icons.person_outline_rounded),
+              decoration: InputDecoration(
+                hintText: context.tr(
+                  'Ingresa tu nombre',
+                  'Enter your first name',
+                ),
+                prefixIcon: const Icon(Icons.person_outline_rounded),
               ),
               validator: (valor) =>
                   ControladorPerfilPaciente.validarNombreOApellido(
@@ -853,7 +926,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Apellido',
+              context.tr('Apellido', 'Last name'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -870,9 +943,12 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
               autofillHints: const <String>[AutofillHints.familyName],
               onChanged: (_) => setState(() {}),
               onFieldSubmitted: (_) => unawaited(_guardarCambios()),
-              decoration: const InputDecoration(
-                hintText: 'Ingresa tu apellido',
-                prefixIcon: Icon(Icons.badge_outlined),
+              decoration: InputDecoration(
+                hintText: context.tr(
+                  'Ingresa tu apellido',
+                  'Enter your last name',
+                ),
+                prefixIcon: const Icon(Icons.badge_outlined),
               ),
               validator: (valor) =>
                   ControladorPerfilPaciente.validarNombreOApellido(
@@ -882,7 +958,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Correo electrónico',
+              context.tr('Correo electrónico', 'Email address'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -962,8 +1038,8 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                   : const Icon(Icons.save_outlined),
               label: Text(
                 _controlador.estaGuardando
-                    ? 'Guardando cambios...'
-                    : 'Guardar cambios',
+                    ? context.tr('Guardando cambios...', 'Saving changes...')
+                    : context.tr('Guardar cambios', 'Save changes'),
               ),
             ),
           ],
@@ -987,7 +1063,7 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           Semantics(
             header: true,
             child: Text(
-              'Sesión de la cuenta',
+              context.tr('Sesión de la cuenta', 'Account session'),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -997,7 +1073,10 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Puedes administrar tu contraseña, notificaciones y cuenta desde Ajustes en el menú lateral.',
+            context.tr(
+              'Puedes administrar tu contraseña, notificaciones y cuenta desde Ajustes en el menú lateral.',
+              'You can manage your password, notifications, and account from Settings in the side menu.',
+            ),
             style: TextStyle(
               fontSize: 12.4,
               height: 1.35,
@@ -1016,8 +1095,8 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
             icon: const Icon(Icons.logout_rounded),
             label: Text(
               _controlador.estaCerrandoSesion
-                  ? 'Cerrando sesión...'
-                  : 'Cerrar sesión',
+                  ? context.tr('Cerrando sesión...', 'Signing out...')
+                  : context.tr('Cerrar sesión', 'Sign out'),
             ),
           ),
         ],

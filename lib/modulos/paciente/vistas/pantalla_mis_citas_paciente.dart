@@ -25,6 +25,7 @@ import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -194,12 +195,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   ResumenCitaParaHistorial _construirResumenCita(CitaPaciente cita) {
     return ResumenCitaParaHistorial(
       nombrePersona: cita.nombreProfesional,
-      rolPersona: 'Profesional',
+      rolPersona: context.tr('Profesional', 'Professional'),
       fechaLegible: cita.fechaLegible,
       rangoHorario: cita.duracionMinutos > 0
           ? '${cita.rangoHorarioTexto} (${cita.duracionMinutos} min)'
           : cita.rangoHorarioTexto,
-      modalidad: cita.modalidadProfesional,
+      modalidad: TraduccionesPsicobloom.etiquetaModalidad(
+        cita.modalidadProfesional,
+      ),
       fechaSolicitudUtc: cita.fechaSolicitud,
     );
   }
@@ -293,9 +296,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     final formato =
         await DialogosArchivosAgendaBloom.mostrarSelectorFormatoExportacion(
           context: context,
-          titulo: 'Descargar mis citas',
-          subtitulo:
-              'Guarda tus horarios agendados actualizados en Excel, CSV o PDF.',
+          titulo: context.tr('Descargar mis citas', 'Download my appointments'),
+          subtitulo: context.tr(
+            'Guarda tus horarios agendados actualizados en Excel, CSV o PDF.',
+            'Save your updated scheduled appointments as Excel, CSV, or PDF.',
+          ),
           totalRegistros: _controlador.citasPropias.length,
           prefijoClaveOpcion: 'opcionExportarPaciente',
         );
@@ -307,28 +312,36 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         formato: formato,
         citas: _controlador.citasPropias,
         nombrePaciente:
-            widget.perfilInicial?.nombreCompleto ?? 'Paciente PsicoBloom',
+            widget.perfilInicial?.nombreCompleto ??
+            context.tr('Paciente PsicoBloom', 'PsicoBloom Patient'),
         referenciaUtc: _controlador.obtenerAhoraUtc(),
       );
       final ruta = await widget.guardadorArchivo(
         nombreArchivo: archivo.nombreArchivo,
         bytes: archivo.bytes,
         tipoMime: archivo.formato.tipoMime,
-        tituloDialogo: 'Guardar mis citas agendadas',
+        tituloDialogo: context.tr(
+          'Guardar mis citas agendadas',
+          'Save my scheduled appointments',
+        ),
       );
       if (!mounted || ruta == null) return;
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje:
-            'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+        mensaje: context.tr(
+          'Citas descargadas en ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+          'Appointments downloaded as ${archivo.formato.nombreCorto} (${archivo.nombreArchivo}).',
+        ),
         tipo: TipoNotificacionFlotante.exito,
       );
     } catch (_) {
       if (!mounted) return;
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje:
-            'No se pudo guardar el archivo de tus citas. Inténtalo nuevamente.',
+        mensaje: context.tr(
+          'No se pudo guardar el archivo de tus citas. Inténtalo nuevamente.',
+          'Could not save your appointments file. Please try again.',
+        ),
         tipo: TipoNotificacionFlotante.error,
       );
     } finally {
@@ -409,7 +422,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               child: Semantics(
                 header: true,
                 child: Text(
-                  'Mis citas',
+                  context.tr('Mis citas', 'My appointments'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -423,7 +436,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
             IconButton(
               key: const Key('botonDescargarCitasPaciente'),
-              tooltip: 'Descargar mis citas (Excel, CSV o PDF)',
+              tooltip: context.tr(
+                'Descargar mis citas (Excel, CSV o PDF)',
+                'Download my appointments (Excel, CSV, or PDF)',
+              ),
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed:
                   (_estaExportando || _controlador.estaCargandoCitasPropias)
@@ -453,7 +469,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         ),
         const SizedBox(height: 4),
         Text(
-          'Consulta y organiza tus solicitudes.',
+          context.tr(
+            'Consulta y organiza tus solicitudes.',
+            'Review and organize your appointment requests.',
+          ),
           style: TextStyle(fontSize: 13.5, color: paleta.colorTextoSecundario),
         ),
         const SizedBox(height: 8),
@@ -471,7 +490,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  'Horario de Ecuador (América/Guayaquil)',
+                  context.tr(
+                    'Horario de Ecuador (América/Guayaquil)',
+                    'Ecuador time (America/Guayaquil)',
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -515,7 +537,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Calendario mensual',
+                  context.tr('Calendario mensual', 'Monthly calendar'),
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
@@ -537,16 +559,16 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   onPressed: () =>
                       setState(() => _fechaFiltroCalendario = null),
                   icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                  label: const Text(
-                    'Ver todas',
-                    style: TextStyle(fontSize: 12.5),
+                  label: Text(
+                    context.tr('Ver todas', 'View all'),
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
               IconButton(
                 key: const Key('botonAlternarCalendarioMisCitas'),
                 tooltip: _mostrarCalendarioMensual
-                    ? 'Ocultar calendario'
-                    : 'Mostrar calendario',
+                    ? context.tr('Ocultar calendario', 'Hide calendar')
+                    : context.tr('Mostrar calendario', 'Show calendar'),
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: () => setState(
                   () => _mostrarCalendarioMensual = !_mostrarCalendarioMensual,
@@ -636,24 +658,42 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       IndicadorDiaCalendario(
                         color: context.paleta.colorExito,
                         etiquetaSemantica: proximas == 1
-                            ? '1 cita próxima'
-                            : '$proximas citas próximas',
+                            ? context.tr(
+                                '1 cita próxima',
+                                '1 upcoming appointment',
+                              )
+                            : context.tr(
+                                '$proximas citas próximas',
+                                '$proximas upcoming appointments',
+                              ),
                         cantidad: proximas,
                       ),
                     if (pendientes > 0)
                       IndicadorDiaCalendario(
                         color: context.paleta.colorAdvertencia,
                         etiquetaSemantica: pendientes == 1
-                            ? '1 solicitud pendiente'
-                            : '$pendientes solicitudes pendientes',
+                            ? context.tr(
+                                '1 solicitud pendiente',
+                                '1 pending request',
+                              )
+                            : context.tr(
+                                '$pendientes solicitudes pendientes',
+                                '$pendientes pending requests',
+                              ),
                         cantidad: pendientes,
                       ),
                     if (historial > 0)
                       IndicadorDiaCalendario(
                         color: context.paleta.colorTextoSecundario,
                         etiquetaSemantica: historial == 1
-                            ? '1 registro en historial'
-                            : '$historial registros en historial',
+                            ? context.tr(
+                                '1 registro en historial',
+                                '1 history entry',
+                              )
+                            : context.tr(
+                                '$historial registros en historial',
+                                '$historial history entries',
+                              ),
                         cantidad: historial,
                       ),
                   ],
@@ -662,15 +702,15 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               itemsLeyenda: <ItemLeyendaCalendario>[
                 ItemLeyendaCalendario(
                   color: context.paleta.colorExito,
-                  etiqueta: 'Próximas',
+                  etiqueta: context.tr('Próximas', 'Upcoming'),
                 ),
                 ItemLeyendaCalendario(
                   color: context.paleta.colorAdvertencia,
-                  etiqueta: 'Pendientes',
+                  etiqueta: context.tr('Pendientes', 'Pending'),
                 ),
                 ItemLeyendaCalendario(
                   color: context.paleta.colorTextoSecundario,
-                  etiqueta: 'Historial',
+                  etiqueta: context.tr('Historial', 'History'),
                 ),
               ],
             ),
@@ -698,19 +738,19 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           _construirOpcionSeccion(
             key: const Key('pestanaCitasProximas'),
             seccion: SeccionMisCitas.proximas,
-            etiqueta: 'Próximas',
+            etiqueta: context.tr('Próximas', 'Upcoming'),
             cantidad: totalProximas,
           ),
           _construirOpcionSeccion(
             key: const Key('pestanaCitasPendientes'),
             seccion: SeccionMisCitas.pendientes,
-            etiqueta: 'Pendientes',
+            etiqueta: context.tr('Pendientes', 'Pending'),
             cantidad: totalPendientes,
           ),
           _construirOpcionSeccion(
             key: const Key('pestanaCitasHistorial'),
             seccion: SeccionMisCitas.historial,
-            etiqueta: 'Historial',
+            etiqueta: context.tr('Historial', 'History'),
             cantidad: totalHistorial,
           ),
         ],
@@ -870,7 +910,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               key: const Key('botonReintentarMisCitasPaciente'),
               onPressed: () => unawaited(_recargarTodo()),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reintentar'),
+              label: Text(context.tr('Reintentar', 'Retry')),
             ),
           ],
         ),
@@ -904,7 +944,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               ),
               const SizedBox(height: 10),
               Text(
-                'No tienes citas el ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}.',
+                context.tr(
+                  'No tienes citas el ${HorarioDisponibilidad.formatearFechaLegible(_fechaFiltroCalendario!)}.',
+                  'You have no appointments on ${TraduccionesPsicobloom.formatearFechaCortaConAnio(_fechaFiltroCalendario!, enIngles: true)}.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
@@ -914,7 +957,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               ),
               const SizedBox(height: 4),
               Text(
-                'Elige otra fecha en el calendario o revisa todas tus reservas.',
+                context.tr(
+                  'Elige otra fecha en el calendario o revisa todas tus reservas.',
+                  'Pick another date on the calendar or view all your bookings.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -926,7 +972,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 onPressed: () => setState(() => _fechaFiltroCalendario = null),
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                 icon: const Icon(Icons.calendar_view_month_rounded, size: 18),
-                label: const Text('Mostrar todas mis citas'),
+                label: Text(
+                  context.tr(
+                    'Mostrar todas mis citas',
+                    'Show all my appointments',
+                  ),
+                ),
               ),
             ],
           ),
@@ -948,7 +999,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                'Mostrando citas del ${HorarioDisponibilidad.formatearFechaCompletaDia(_fechaFiltroCalendario!)}',
+                context.tr(
+                  'Mostrando citas del ${HorarioDisponibilidad.formatearFechaCompletaDia(_fechaFiltroCalendario!)}',
+                  'Showing appointments for ${TraduccionesPsicobloom.formatearFechaCortaConAnio(_fechaFiltroCalendario!, enIngles: true)}',
+                ),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -1015,18 +1069,33 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         rutaIlustracion = null;
         tipoVectorial = TipoIlustracionAdaptativa.pacienteProximasVacio;
         claveIlustracion = const Key('ilustracionPacienteProximasVacio');
-        mensaje = 'No tienes citas próximas';
-        descripcion = 'Tu agenda está libre. Encuentra un profesional ideal para ti y agenda tu próxima sesión.';
-        textoBoton = 'Buscar profesional';
+        mensaje = context.tr(
+          'No tienes citas próximas',
+          'You have no upcoming appointments',
+        );
+        descripcion = context.tr(
+          'Tu agenda está libre. Encuentra un profesional ideal para ti y agenda tu próxima sesión.',
+          'Your schedule is open. Find the right professional for you and book your next session.',
+        );
+        textoBoton = context.tr('Buscar profesional', 'Find a specialist');
         claveEstado = const Key('estadoVacioCitas_proximas');
         break;
       case SeccionMisCitas.pendientes:
         rutaIlustracion = null;
         tipoVectorial = TipoIlustracionAdaptativa.pacientePendientesVacio;
         claveIlustracion = const Key('ilustracionPacientePendientesVacio');
-        mensaje = 'No tienes solicitudes pendientes';
-        descripcion = 'Estás al día. Cuando envíes una nueva solicitud de cita podrás seguir su confirmación aquí.';
-        textoBoton = 'Explorar profesionales';
+        mensaje = context.tr(
+          'No tienes solicitudes pendientes',
+          'You have no pending requests',
+        );
+        descripcion = context.tr(
+          'Estás al día. Cuando envíes una nueva solicitud de cita podrás seguir su confirmación aquí.',
+          'You are all caught up. When you send a new appointment request, you can track its confirmation here.',
+        );
+        textoBoton = context.tr(
+          'Explorar profesionales',
+          'Explore professionals',
+        );
         claveEstado = const Key('estadoVacioCitas_pendientes');
         break;
       case SeccionMisCitas.historial:
@@ -1034,9 +1103,15 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             'assets/imagenes/ilustracion_paciente_historial_vacio.png';
         tipoVectorial = null;
         claveIlustracion = const Key('ilustracionPacienteHistorialVacio');
-        mensaje = 'Todavía no tienes historial de citas';
-        descripcion = 'Aquí guardaremos el resumen de tus sesiones pasadas, canceladas o rechazadas.';
-        textoBoton = 'Comenzar ahora';
+        mensaje = context.tr(
+          'Todavía no tienes historial de citas',
+          'You have no appointment history yet',
+        );
+        descripcion = context.tr(
+          'Aquí guardaremos el resumen de tus sesiones pasadas, canceladas o rechazadas.',
+          'We will keep a summary of your past, cancelled, or declined sessions here.',
+        );
+        textoBoton = context.tr('Comenzar ahora', 'Get started');
         claveEstado = const Key('estadoVacioCitas_historial');
         break;
     }
@@ -1239,7 +1314,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Semantics(
-                    label: 'Estado de la cita: $etiquetaEstado',
+                    label: context.tr(
+                      'Estado de la cita: $etiquetaEstado',
+                      'Appointment status: $etiquetaEstado',
+                    ),
                     child: Container(
                       key: Key('chipEstadoCita_${cita.idCita}'),
                       padding: const EdgeInsets.symmetric(
@@ -1287,9 +1365,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             size: 7,
                             color: context.paleta.colorSecundario,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'En curso',
+                            context.tr('En curso', 'In progress'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -1333,7 +1411,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 ),
                 _construirDatoCompacto(
                   icono: iconoModalidad,
-                  texto: cita.modalidadProfesional,
+                  texto: TraduccionesPsicobloom.etiquetaModalidad(
+                    cita.modalidadProfesional,
+                  ),
                 ),
               ],
             ),
@@ -1355,7 +1435,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 Expanded(
                   child: Text(
                     cita.esModalidadHibrida
-                        ? 'Consultorio (si es presencial): ${cita.direccionConsultorio}'
+                        ? context.tr(
+                            'Consultorio (si es presencial): ${cita.direccionConsultorio}',
+                            'Office (if in-person): ${cita.direccionConsultorio}',
+                          )
                         : cita.direccionConsultorio,
                     style: TextStyle(
                       fontSize: 12.5,
@@ -1380,7 +1463,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 children: [
                   Expanded(
                     child: Text(
-                      'No se pudo comprobar el estado de adelanto de esta cita.',
+                      context.tr(
+                        'No se pudo comprobar el estado de adelanto de esta cita.',
+                        'Could not check the deposit status for this appointment.',
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: context.paleta.colorAdvertencia,
@@ -1397,7 +1483,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.refresh_rounded, size: 17),
-                    label: const Text('Reintentar'),
+                    label: Text(context.tr('Reintentar', 'Retry')),
                   ),
                 ],
               ),
@@ -1426,7 +1512,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           if (esVencida) ...[
             const SizedBox(height: 8),
             Text(
-              'El horario venció sin confirmación.',
+              context.tr(
+                'El horario venció sin confirmación.',
+                'This time slot expired without confirmation.',
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: context.paleta.colorTextoSecundario,
@@ -1466,7 +1555,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Adelanto: ${adelanto.textoMontoAdelanto} • ${adelanto.etiquetaEstado}',
+                  context.tr(
+                    'Adelanto: ${adelanto.textoMontoAdelanto} • ${adelanto.etiquetaEstado}',
+                    'Deposit: ${adelanto.textoMontoAdelanto} • ${adelanto.etiquetaEstado}',
+                  ),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
@@ -1480,7 +1572,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               adelanto.estadoAdelanto == 'pendiente_adelanto') ...[
             const SizedBox(height: 4),
             Text(
-              'Límite de pago: ${adelanto.textoLimitePagoEcuador}',
+              context.tr(
+                'Límite de pago: ${adelanto.textoLimitePagoEcuador}',
+                'Payment deadline: ${adelanto.textoLimitePagoEcuador}',
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: context.paleta.colorTextoSecundario,
@@ -1503,8 +1598,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             icon: const Icon(Icons.qr_code_2_rounded, size: 18),
             label: Text(
               adelanto.requiereAccionPaciente
-                  ? 'Ver QR y enviar comprobante'
-                  : 'Ver estado del adelanto',
+                  ? context.tr(
+                      'Ver QR y enviar comprobante',
+                      'View QR & send receipt',
+                    )
+                  : context.tr(
+                      'Ver estado del adelanto',
+                      'View deposit status',
+                    ),
             ),
           ),
         ],

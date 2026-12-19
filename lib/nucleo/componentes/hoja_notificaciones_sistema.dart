@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -126,8 +127,10 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
         widget.alCambiarNoLeidas?.call(_totalNoLeidas);
       } else {
         setState(() {
-          _mensajeError =
-              'No se pudieron cargar tus notificaciones en este momento.';
+          _mensajeError = context.tr(
+            'No se pudieron cargar tus notificaciones en este momento.',
+            'Could not load your notifications right now.',
+          );
         });
       }
     } finally {
@@ -156,7 +159,10 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
     if (!mounted) return;
     NotificacionFlotanteBloom.mostrar(
       context,
-      mensaje: 'Todas las notificaciones fueron marcadas como leídas.',
+      mensaje: context.tr(
+        'Todas las notificaciones fueron marcadas como leídas.',
+        'All notifications were marked as read.',
+      ),
       tipo: TipoNotificacionFlotante.exito,
     );
   }
@@ -181,7 +187,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
   }
 
   String _formatearFechaCorta(DateTime? fecha) {
-    if (fecha == null) return 'Reciente';
+    if (fecha == null) return context.tr('Reciente', 'Recent');
     final dia = fecha.day.toString().padLeft(2, '0');
     final mes = fecha.month.toString().padLeft(2, '0');
     final hora = fecha.hour.toString().padLeft(2, '0');
@@ -245,7 +251,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                         Semantics(
                           header: true,
                           child: Text(
-                            'Notificaciones',
+                            context.tr('Notificaciones', 'Notifications'),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -257,10 +263,22 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                           liveRegion: true,
                           child: Text(
                             _totalNoLeidas == 0
-                                ? widget.subtituloSinPendientes
+                                ? (widget.subtituloSinPendientes ==
+                                          'Estás al día con tus avisos'
+                                      ? context.tr(
+                                          'Estás al día con tus avisos',
+                                          'You are all caught up',
+                                        )
+                                      : widget.subtituloSinPendientes)
                                 : _totalNoLeidas == 1
-                                ? '1 aviso sin leer'
-                                : '$_totalNoLeidas avisos sin leer',
+                                ? context.tr(
+                                    '1 aviso sin leer',
+                                    '1 unread alert',
+                                  )
+                                : context.tr(
+                                    '$_totalNoLeidas avisos sin leer',
+                                    '$_totalNoLeidas unread alerts',
+                                  ),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: context.paleta.colorTextoSecundario,
@@ -281,9 +299,9 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
                       icon: const Icon(Icons.check_rounded, size: 16),
-                      label: const Text(
-                        'Marcar leídas',
-                        style: TextStyle(
+                      label: Text(
+                        context.tr('Marcar leídas', 'Mark read'),
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -291,7 +309,10 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                     ),
                   IconButton(
                     key: const Key('botonCerrarHojaNotificacionesSistema'),
-                    tooltip: 'Cerrar notificaciones',
+                    tooltip: context.tr(
+                      'Cerrar notificaciones',
+                      'Close notifications',
+                    ),
                     constraints: const BoxConstraints(
                       minWidth: 44,
                       minHeight: 44,
@@ -328,7 +349,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                     OutlinedButton.icon(
                       onPressed: _cargarNotificaciones,
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Reintentar'),
+                      label: Text(context.tr('Reintentar', 'Retry')),
                     ),
                   ],
                 ),
@@ -362,7 +383,10 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'No tienes notificaciones nuevas',
+                      context.tr(
+                        'No tienes notificaciones nuevas',
+                        'No new notifications',
+                      ),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -371,7 +395,12 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      widget.descripcionSinNotificaciones,
+                      widget.descripcionSinNotificaciones == 'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.'
+                          ? context.tr(
+                              'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.',
+                              'Updates about your appointments or account will appear here.',
+                            )
+                          : widget.descripcionSinNotificaciones,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Pantalla sobria y accesible de apoyo en crisis, lineas de emergencia en
@@ -26,16 +27,20 @@ class PantallaApoyoCrisis extends StatelessWidget {
       if (!lanzado && context.mounted) {
         AvisoTemporalBloom.mostrarInformacion(
           context,
-          mensaje:
-              'Marca $numero desde tu teléfono para contactar a $etiqueta.',
+          mensaje: context.tr(
+            'Marca $numero desde tu teléfono para contactar a $etiqueta.',
+            'Dial $numero from your phone to contact $etiqueta.',
+          ),
         );
       }
     } catch (_) {
       if (context.mounted) {
         AvisoTemporalBloom.mostrarInformacion(
           context,
-          mensaje:
-              'Marca $numero desde tu teléfono para contactar a $etiqueta.',
+          mensaje: context.tr(
+            'Marca $numero desde tu teléfono para contactar a $etiqueta.',
+            'Dial $numero from your phone to contact $etiqueta.',
+          ),
         );
       }
     }
@@ -48,7 +53,14 @@ class PantallaApoyoCrisis extends StatelessWidget {
     return Scaffold(
       key: const Key('pantallaApoyoCrisis'),
       backgroundColor: paleta.colorFondo,
-      appBar: AppBar(title: const Text('Apoyo en crisis y seguridad')),
+      appBar: AppBar(
+        title: Text(
+          context.tr(
+            'Apoyo en crisis y seguridad',
+            'Crisis & emergency support',
+          ),
+        ),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -59,7 +71,10 @@ class PantallaApoyoCrisis extends StatelessWidget {
               _construirTarjetaUrgencia(context, paleta),
               const SizedBox(height: 16),
               Text(
-                'Líneas de ayuda inmediata (Ecuador)',
+                context.tr(
+                  'Líneas de ayuda inmediata (Ecuador)',
+                  'Immediate helplines (Ecuador)',
+                ),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
@@ -74,10 +89,16 @@ class PantallaApoyoCrisis extends StatelessWidget {
                 icono: Icons.emergency_outlined,
                 colorAcento: paleta.colorError,
                 colorFondoIcono: paleta.colorFondoError,
-                titulo: 'ECU 911 — Emergencias',
+                titulo: context.tr(
+                  'ECU 911 — Emergencias',
+                  'ECU 911 — Emergencies',
+                ),
                 numero: '911',
-                descripcion: 'Atención inmediata las 24 horas ante riesgo físico, urgencia médica o crisis aguda.',
-                etiquetaBoton: 'Llamar al 911',
+                descripcion: context.tr(
+                  'Atención inmediata las 24 horas ante riesgo físico, urgencia médica o crisis aguda.',
+                  'Immediate 24/7 response for physical danger, medical urgency, or acute crisis.',
+                ),
+                etiquetaBoton: context.tr('Llamar al 911', 'Call 911'),
               ),
               const SizedBox(height: 12),
               _construirTarjetaLinea(
@@ -87,10 +108,16 @@ class PantallaApoyoCrisis extends StatelessWidget {
                 icono: Icons.support_agent_rounded,
                 colorAcento: paleta.colorSecundario,
                 colorFondoIcono: paleta.colorMenta,
-                titulo: 'Línea 171 (MSP — Opción 6)',
+                titulo: context.tr(
+                  'Línea 171 (MSP — Opción 6)',
+                  'Helpline 171 (MSP — Option 6)',
+                ),
                 numero: '171',
-                descripcion: 'Servicio gratuito del Ministerio de Salud Pública del Ecuador con orientación y primeros auxilios psicológicos.',
-                etiquetaBoton: 'Llamar al 171',
+                descripcion: context.tr(
+                  'Servicio gratuito del Ministerio de Salud Pública del Ecuador con orientación y primeros auxilios psicológicos.',
+                  'Free service by Ecuador\'s Ministry of Public Health offering guidance and psychological first aid.',
+                ),
+                etiquetaBoton: context.tr('Llamar al 171', 'Call 171'),
               ),
               const SizedBox(height: 12),
               _construirTarjetaLinea(
@@ -100,15 +127,24 @@ class PantallaApoyoCrisis extends StatelessWidget {
                 icono: Icons.volunteer_activism_outlined,
                 colorAcento: paleta.colorPrincipal,
                 colorFondoIcono: paleta.colorLavanda,
-                titulo: 'Atención a niños y adolescentes (1800 020 020)',
+                titulo: context.tr(
+                  'Atención a niños y adolescentes (1800 020 020)',
+                  'Child & teen support (1800 020 020)',
+                ),
                 numero: '1800020020',
-                descripcion: 'Línea gratuita de orientación y protección en situaciones de vulnerabilidad o violencia intrafamiliar.',
-                etiquetaBoton: 'Llamar al 1800 020 020',
+                descripcion: context.tr(
+                  'Línea gratuita de orientación y protección en situaciones de vulnerabilidad o violencia intrafamiliar.',
+                  'Free guidance and protection line for vulnerability or domestic violence situations.',
+                ),
+                etiquetaBoton: context.tr(
+                  'Llamar al 1800 020 020',
+                  'Call 1800 020 020',
+                ),
               ),
               const SizedBox(height: 20),
-              _construirTarjetaConfidencialidad(paleta),
+              _construirTarjetaConfidencialidad(context, paleta),
               const SizedBox(height: 14),
-              _construirTarjetaAlcance(paleta),
+              _construirTarjetaAlcance(context, paleta),
             ],
           ),
         ),
@@ -149,7 +185,10 @@ class PantallaApoyoCrisis extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'No estás solo, hay ayuda disponible ahora',
+                  context.tr(
+                    'No estás solo, hay ayuda disponible ahora',
+                    'You are not alone — help is available right now',
+                  ),
                   style: TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
@@ -158,7 +197,10 @@ class PantallaApoyoCrisis extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Si tú o alguien cercano corre peligro inmediato o atraviesa una crisis emocional intensa, comunícate de inmediato con el ECU 911 o acude al centro de salud más cercano.',
+                  context.tr(
+                    'Si tú o alguien cercano corre peligro inmediato o atraviesa una crisis emocional intensa, comunícate de inmediato con el ECU 911 o acude al centro de salud más cercano.',
+                    'If you or someone close to you is in immediate danger or facing an intense emotional crisis, contact ECU 911 right away or go to the nearest health center.',
+                  ),
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.4,
@@ -246,7 +288,10 @@ class PantallaApoyoCrisis extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaConfidencialidad(PaletaPsicobloom paleta) {
+  Widget _construirTarjetaConfidencialidad(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -267,7 +312,10 @@ class PantallaApoyoCrisis extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Confidencialidad y protección en PsicoBloom',
+                  context.tr(
+                    'Confidencialidad y protección en PsicoBloom',
+                    'Confidentiality & safety in PsicoBloom',
+                  ),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -280,22 +328,34 @@ class PantallaApoyoCrisis extends StatelessWidget {
           const SizedBox(height: 10),
           _ElementoSeguridad(
             paleta: paleta,
-            texto: 'Los profesionales visibles en el directorio pasan por una revisión administrativa previa.',
+            texto: context.tr(
+              'Los profesionales visibles en el directorio pasan por una revisión administrativa previa.',
+              'Professionals listed in the directory undergo an administrative verification review.',
+            ),
           ),
           _ElementoSeguridad(
             paleta: paleta,
-            texto: 'Tus datos de cuenta y comprobantes se gestionan con permisos privados por rol.',
+            texto: context.tr(
+              'Tus datos de cuenta y comprobantes se gestionan con permisos privados por rol.',
+              'Your account data and receipts are protected by role-based privacy policies.',
+            ),
           ),
           _ElementoSeguridad(
             paleta: paleta,
-            texto: 'Puedes actualizar tu contraseña o solicitar la baja de tu cuenta en cualquier momento desde Ajustes.',
+            texto: context.tr(
+              'Puedes actualizar tu contraseña desde el menú lateral o solicitar la baja de tu cuenta desde Ajustes.',
+              'You can update your password from the side menu or request account deletion from Settings.',
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _construirTarjetaAlcance(PaletaPsicobloom paleta) {
+  Widget _construirTarjetaAlcance(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -316,7 +376,10 @@ class PantallaApoyoCrisis extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'PsicoBloom facilita la búsqueda y reserva de citas psicológicas, pero no es un servicio de atención de emergencias ni reemplaza la intervención médica urgente.',
+              context.tr(
+                'PsicoBloom facilita la búsqueda y reserva de citas psicológicas, pero no es un servicio de atención de emergencias ni reemplaza la intervención médica urgente.',
+                'PsicoBloom helps you find and book psychological appointments, but it is not an emergency service and does not replace urgent medical care.',
+              ),
               style: TextStyle(
                 fontSize: 12.8,
                 height: 1.4,

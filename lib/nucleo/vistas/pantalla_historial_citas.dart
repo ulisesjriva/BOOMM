@@ -5,6 +5,7 @@ import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Categorias de filtro para el historial cronologico de citas en ambos roles.
@@ -20,6 +21,24 @@ enum FiltroHistorialCitas {
 
   final String etiqueta;
   final IconData icono;
+
+  String etiquetaLocalizada(BuildContext context) {
+    if (!context.esIngles) return etiqueta;
+    switch (this) {
+      case FiltroHistorialCitas.todas:
+        return 'All';
+      case FiltroHistorialCitas.finalizadas:
+        return 'Completed';
+      case FiltroHistorialCitas.proximas:
+        return 'Confirmed';
+      case FiltroHistorialCitas.pendientes:
+        return 'Pending';
+      case FiltroHistorialCitas.canceladas:
+        return 'Cancelled';
+      case FiltroHistorialCitas.rechazadas:
+        return 'Declined';
+    }
+  }
 }
 
 /// Elemento unificado para representar una cita en el historial cronologico,
@@ -77,14 +96,17 @@ class ElementoHistorialCita {
   }) {
     final finalizada = cita.haFinalizadoEnEcuador(referenciaUtc: referenciaUtc);
     final estadoVisible = cita.esConfirmada && finalizada
-        ? 'Realizada'
+        ? TraduccionesPsicobloom.tr('Realizada', 'Completed')
         : cita.etiquetaEstadoEnEcuador(referenciaUtc: referenciaUtc);
+    final modalidadVisible = TraduccionesPsicobloom.etiquetaModalidad(
+      cita.modalidadProfesional,
+    );
     return ElementoHistorialCita(
       idCita: cita.idCita,
       tituloPersona: cita.nombreProfesional,
       subtituloDetalle: cita.especialidadProfesional.trim().isNotEmpty
-          ? '${cita.especialidadProfesional} · ${cita.modalidadProfesional}'
-          : cita.modalidadProfesional,
+          ? '${cita.especialidadProfesional} · $modalidadVisible'
+          : modalidadVisible,
       modalidad: cita.modalidadProfesional,
       fecha: cita.fecha,
       rangoHorario: cita.rangoHorarioTexto,
@@ -108,12 +130,18 @@ class ElementoHistorialCita {
   }) {
     final finalizada = !cita.esFuturoEnEcuador(referenciaUtc: referenciaUtc);
     final estadoVisible = cita.esConfirmada && finalizada
-        ? 'Realizada'
+        ? TraduccionesPsicobloom.tr('Realizada', 'Completed')
         : cita.etiquetaEstado;
+    final modalidadVisible = TraduccionesPsicobloom.etiquetaModalidad(
+      cita.modalidadProfesional,
+    );
     return ElementoHistorialCita(
       idCita: cita.idCita,
       tituloPersona: cita.nombrePaciente,
-      subtituloDetalle: 'Sesión ${cita.modalidadProfesional.toLowerCase()}',
+      subtituloDetalle: TraduccionesPsicobloom.tr(
+        'Sesión ${cita.modalidadProfesional.toLowerCase()}',
+        '$modalidadVisible session',
+      ),
       modalidad: cita.modalidadProfesional,
       fecha: cita.fecha,
       rangoHorario: cita.rangoHorarioTexto,
@@ -224,21 +252,10 @@ class _PantallaHistorialCitasState extends State<PantallaHistorialCitas> {
   }
 
   String _formatearEncabezadoFecha(DateTime fecha) {
-    const meses = <String>[
-      'ene',
-      'feb',
-      'mar',
-      'abr',
-      'may',
-      'jun',
-      'jul',
-      'ago',
-      'sep',
-      'oct',
-      'nov',
-      'dic',
-    ];
-    return '${fecha.day} ${meses[fecha.month - 1]} ${fecha.year}';
+    return TraduccionesPsicobloom.formatearFechaCortaConAnio(
+      fecha,
+      enIngles: context.esIngles,
+    );
   }
 
   @override
@@ -255,7 +272,9 @@ class _PantallaHistorialCitasState extends State<PantallaHistorialCitas> {
     return Scaffold(
       key: const Key('pantallaHistorialCitas'),
       backgroundColor: paleta.colorFondo,
-      appBar: AppBar(title: const Text('Historial de citas')),
+      appBar: AppBar(
+        title: Text(context.tr('Historial de citas', 'Appointment history')),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -350,7 +369,9 @@ class _PantallaHistorialCitasState extends State<PantallaHistorialCitas> {
                           ? paleta.colorSobrePrincipal
                           : paleta.colorPrincipalOscuro,
                     ),
-                    label: Text('${filtro.etiqueta} ($conteo)'),
+                    label: Text(
+                      '${filtro.etiquetaLocalizada(context)} ($conteo)',
+                    ),
                     labelStyle: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -391,7 +412,7 @@ class _PantallaHistorialCitasState extends State<PantallaHistorialCitas> {
             key: Key('chipModalidadHistorial_$modalidad'),
             selected: activa,
             showCheckmark: false,
-            label: Text(modalidad),
+            label: Text(TraduccionesPsicobloom.etiquetaModalidad(modalidad)),
             labelStyle: TextStyle(
               fontSize: 12,
               fontWeight: activa ? FontWeight.w700 : FontWeight.w500,
@@ -626,7 +647,10 @@ class _PantallaHistorialCitasState extends State<PantallaHistorialCitas> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Sin registros en este filtro',
+            context.tr(
+              'Sin registros en este filtro',
+              'No records in this filter',
+            ),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -636,8 +660,14 @@ class _PantallaHistorialCitasState extends State<PantallaHistorialCitas> {
           const SizedBox(height: 6),
           Text(
             widget.esProfesional
-                ? 'Cuando recibas o completes sesiones con tus pacientes aparecerán agrupadas por fecha aquí.'
-                : 'Tus citas realizadas, confirmadas, canceladas o rechazadas se mostrarán ordenadas por fecha aquí.',
+                ? context.tr(
+                    'Cuando recibas o completes sesiones con tus pacientes aparecerán agrupadas por fecha aquí.',
+                    'When you receive or complete sessions with your patients, they will appear grouped by date here.',
+                  )
+                : context.tr(
+                    'Tus citas realizadas, confirmadas, canceladas o rechazadas se mostrarán ordenadas por fecha aquí.',
+                    'Your completed, confirmed, cancelled, or declined appointments will appear sorted by date here.',
+                  ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.2,

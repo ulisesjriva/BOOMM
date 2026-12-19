@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+
 /// Temas visuales claros disponibles en PsicoBloom (todos con contraste WCAG AA).
 enum TemaAparienciaPsicobloom {
   clasico,
@@ -151,28 +153,38 @@ class ControladorTemaPsicobloom
   }
 
   static String etiquetaApariencia(TemaAparienciaPsicobloom apariencia) {
+    final en = TraduccionesPsicobloom.esInglesActivo;
     switch (apariencia) {
       case TemaAparienciaPsicobloom.clasico:
-        return 'Clásico';
+        return en ? 'Classic' : 'Clásico';
       case TemaAparienciaPsicobloom.verdePastel:
-        return 'Verde pastel';
+        return en ? 'Pastel Green' : 'Verde pastel';
       case TemaAparienciaPsicobloom.azulBlanco:
-        return 'Azul y blanco';
+        return en ? 'Blue & White' : 'Azul y blanco';
       case TemaAparienciaPsicobloom.blancoNaranja:
-        return 'Blanco y naranja';
+        return en ? 'White & Orange' : 'Blanco y naranja';
     }
   }
 
   static String descripcionApariencia(TemaAparienciaPsicobloom apariencia) {
+    final en = TraduccionesPsicobloom.esInglesActivo;
     switch (apariencia) {
       case TemaAparienciaPsicobloom.clasico:
-        return 'Paleta original de PsicoBloom en tonos lavanda y menta suave.';
+        return en
+            ? 'Original PsicoBloom palette in soft lavender and mint tones.'
+            : 'Paleta original de PsicoBloom en tonos lavanda y menta suave.';
       case TemaAparienciaPsicobloom.verdePastel:
-        return 'Estilo menta, salvia y oliva sobre fondos crema luminosos.';
+        return en
+            ? 'Mint, sage, and olive tones over warm luminous cream surfaces.'
+            : 'Estilo menta, salvia y oliva sobre fondos crema luminosos.';
       case TemaAparienciaPsicobloom.azulBlanco:
-        return 'Fondo blanco limpio con tonos azules serenos de alta legibilidad.';
+        return en
+            ? 'Clean white background with calm, high-legibility blue accents.'
+            : 'Fondo blanco limpio con tonos azules serenos de alta legibilidad.';
       case TemaAparienciaPsicobloom.blancoNaranja:
-        return 'Fondo blanco cálido con acentos naranja terracota y durazno suave.';
+        return en
+            ? 'Warm white surfaces with terracotta orange and soft peach accents.'
+            : 'Fondo blanco cálido con acentos naranja terracota y durazno suave.';
     }
   }
 }
