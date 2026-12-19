@@ -131,6 +131,18 @@ class TraductorErroresSupabase {
         return 'Este correo electrónico ya está registrado. Intenta iniciar sesión o recupera tu contraseña.';
       }
 
+      if (codigo == 'reauthentication_needed' ||
+          mensaje.contains('password update requires reauthentication') ||
+          mensaje.contains('reauthentication needed')) {
+        return 'Por tu seguridad, confirma tu identidad con el código de verificación enviado a tu correo.';
+      }
+
+      if (codigo == 'reauthentication_not_valid' ||
+          mensaje.contains('invalid nonce') ||
+          mensaje.contains('reauthentication nonce')) {
+        return 'El código de verificación no es válido o ya expiró. Solicita uno nuevo e inténtalo otra vez.';
+      }
+
       if (codigo == 'same_password' ||
           mensaje.contains('same password') ||
           mensaje.contains('different from the old password') ||
@@ -138,13 +150,25 @@ class TraductorErroresSupabase {
         return 'Elige una contraseña diferente de la anterior.';
       }
 
+      if (mensaje.contains('pwned') ||
+          mensaje.contains('leaked') ||
+          mensaje.contains('data breach') ||
+          mensaje.contains('password is known to be weak')) {
+        return 'Esta contraseña aparece en filtraciones de seguridad conocidas. Elige una contraseña única y más segura.';
+      }
+
       if (codigo == 'weak_password' ||
           mensaje.contains('password should') ||
           mensaje.contains('password must') ||
           mensaje.contains('weak password') ||
-          mensaje.contains('at least one character') ||
-          mensaje.contains('password is known to be weak')) {
+          mensaje.contains('at least one character')) {
         return 'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.';
+      }
+
+      if (codigo == 'session_not_found' ||
+          codigo == 'refresh_token_not_found' ||
+          codigo == 'session_expired') {
+        return 'Tu sesión ha expirado. Vuelve a iniciar sesión para continuar.';
       }
 
       if (codigo == 'otp_expired' ||

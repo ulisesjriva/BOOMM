@@ -15,7 +15,6 @@ import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
-import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
@@ -25,6 +24,7 @@ import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
@@ -610,7 +610,7 @@ class NavegacionLateralPaciente {
           },
           alCambiarContrasena: () {
             if (!contextoPagina.mounted) return;
-            unawaited(DialogoCambiarClave.mostrar(contextoPagina));
+            unawaited(PantallaCambiarClave.abrir(contextoPagina));
           },
           alAbrirHistorialCitas: () => unawaited(
             abrirHistorialCitasDesdeMenu(

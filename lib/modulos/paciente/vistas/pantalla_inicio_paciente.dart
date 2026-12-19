@@ -8,7 +8,6 @@ import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart'
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
-import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
@@ -20,6 +19,7 @@ import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
@@ -608,7 +608,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   void _abrirCambioClavePaciente() {
     NotificacionFlotanteBloom.cerrarActual(context);
-    unawaited(DialogoCambiarClave.mostrar(context));
+    unawaited(PantallaCambiarClave.abrir(context));
   }
 
   void _abrirAjustesPaciente() {

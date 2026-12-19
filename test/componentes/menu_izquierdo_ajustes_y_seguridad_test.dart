@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
@@ -20,9 +21,11 @@ import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 
@@ -36,16 +39,34 @@ class _ServicioSesionStub extends ServicioSesion {
 class _ServicioSeguridadStub extends ServicioSeguridadCuenta {
   _ServicioSeguridadStub({
     this.soloExterno = false,
+    EstadoCambioClave? estadoCambioClave,
     this.elegibilidad = const ElegibilidadEliminacionCuenta(
       puedeEliminar: true,
     ),
     this.alCambiarClave,
+    this.alSolicitarCodigo,
+    this.alEnviarEmergencia,
     this.alEliminarCuenta,
-  });
+  }) : estadoCambioClave =
+           estadoCambioClave ??
+           EstadoCambioClave(
+             tieneClaveLocal: !soloExterno,
+             usaGoogle: soloExterno,
+             controlServidorActivo: true,
+           );
 
   final bool soloExterno;
+  final EstadoCambioClave estadoCambioClave;
   final ElegibilidadEliminacionCuenta elegibilidad;
-  final Future<void> Function(String actual, String nueva)? alCambiarClave;
+  final Future<void> Function(
+    String actual,
+    String nueva,
+    String? codigo,
+    bool cerrarOtras,
+  )?
+  alCambiarClave;
+  final Future<void> Function()? alSolicitarCodigo;
+  final Future<void> Function()? alEnviarEmergencia;
   final Future<ResultadoEliminacionCuenta> Function(
     String? clave,
     String? motivo,
@@ -53,16 +74,53 @@ class _ServicioSeguridadStub extends ServicioSeguridadCuenta {
   alEliminarCuenta;
 
   @override
+  String obtenerCorreoUsuarioActual() => 'usuario@correo.ec';
+
+  @override
   bool esCuentaSoloProveedorExterno() => soloExterno;
 
   @override
-  Future<void> cambiarContrasena({
+  Future<EstadoCambioClave> consultarEstadoCambioClave() async =>
+      estadoCambioClave;
+
+  @override
+  Future<void> solicitarCodigoReautenticacion() async {
+    if (alSolicitarCodigo != null) {
+      await alSolicitarCodigo!();
+    }
+  }
+
+  @override
+  Future<void> enviarEnlaceEmergenciaRecuperacion() async {
+    if (alEnviarEmergencia != null) {
+      await alEnviarEmergencia!();
+    }
+  }
+
+  @override
+  Future<ResultadoCambioClave> cambiarContrasena({
     required String claveActual,
     required String nuevaClave,
+    String? codigoReautenticacion,
+    bool cerrarOtrasSesiones = true,
+    EstadoCambioClave? estadoPrevio,
   }) async {
     if (alCambiarClave != null) {
-      await alCambiarClave!(claveActual, nuevaClave);
+      await alCambiarClave!(
+        claveActual,
+        nuevaClave,
+        codigoReautenticacion,
+        cerrarOtrasSesiones,
+      );
     }
+    return ResultadoCambioClave(
+      estadoActualizado: estadoCambioClave,
+      fueCreacionInicial: estadoCambioClave.esSoloGoogle,
+      cerroOtrasSesiones: cerrarOtrasSesiones,
+      mensaje: estadoCambioClave.esSoloGoogle
+          ? 'Contraseña de acceso configurada correctamente.'
+          : 'Contraseña actualizada correctamente.',
+    );
   }
 
   @override
@@ -329,14 +387,23 @@ void main() {
 
   group('Etapa 3 — Seguridad de cuenta (Cambiar clave y Eliminar cuenta)', () {
     testWidgets(
-      'DialogoCambiarClave valida requisitos y ejecuta cambio con exito',
+      'PantallaCambiarClave abre en pantalla completa, valida requisitos y ejecuta cambio con cierre de otras sesiones',
       (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
         String? actualEnviada;
         String? nuevaEnviada;
+        bool? cerrarOtrasEnviado;
         final servicio = _ServicioSeguridadStub(
-          alCambiarClave: (actual, nueva) async {
+          alCambiarClave: (actual, nueva, codigo, cerrarOtras) async {
             actualEnviada = actual;
             nuevaEnviada = nueva;
+            cerrarOtrasEnviado = cerrarOtras;
           },
         );
 
@@ -358,6 +425,21 @@ void main() {
         await tester.tap(find.text('Abrir clave'));
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const Key('pantallaCambiarClave')), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          find.byKey(const Key('checklistRequisitosClave')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('insigniaCuotaSemanalClave')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('2 de 2 cambios disponibles'),
+          findsOneWidget,
+        );
+
         await tester.enterText(
           find.byKey(const Key('campoClaveActualCambio')),
           'ClaveAnterior1!',
@@ -370,14 +452,247 @@ void main() {
           find.byKey(const Key('campoConfirmarClaveCambio')),
           'NuevaClaveSegura2026!',
         );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('botonConfirmarCambiarClave')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('botonConfirmarCambiarClave')));
         await tester.pumpAndSettle();
 
         expect(actualEnviada, 'ClaveAnterior1!');
         expect(nuevaEnviada, 'NuevaClaveSegura2026!');
-        expect(find.byKey(const Key('dialogoCambiarClave')), findsNothing);
+        expect(cerrarOtrasEnviado, isTrue);
+        expect(find.byKey(const Key('pantallaCambiarClave')), findsNothing);
       },
     );
+
+    testWidgets(
+      'PantallaCambiarClave activa flujo OTP automatico ante reauthentication_needed y completa con nonce',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        var codigoSolicitado = false;
+        String? codigoRecibido;
+        final servicio = _ServicioSeguridadStub(
+          alSolicitarCodigo: () async {
+            codigoSolicitado = true;
+          },
+          alCambiarClave: (actual, nueva, codigo, cerrarOtras) async {
+            if (codigo == null || codigo.isEmpty) {
+              throw const ErrorSeguridadCuenta(
+                'Confirma tu identidad con el código de 6 dígitos.',
+                codigo: ErrorSeguridadCuenta.codigoReautenticacionRequerida,
+              );
+            }
+            codigoRecibido = codigo;
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () =>
+                      PantallaCambiarClave.abrir(context, servicio: servicio),
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Abrir'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('campoClaveActualCambio')),
+          'ClaveAnterior1!',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoClaveNuevaCambio')),
+          'NuevaClaveSegura2026!',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoConfirmarClaveCambio')),
+          'NuevaClaveSegura2026!',
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('botonConfirmarCambiarClave')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonConfirmarCambiarClave')));
+        await tester.pumpAndSettle();
+
+        expect(codigoSolicitado, isTrue);
+        expect(
+          find.byKey(const Key('seccionCodigoReautenticacion')),
+          findsOneWidget,
+        );
+
+        await tester.enterText(
+          find.byKey(const Key('campoCodigoReautenticacion')),
+          '482910',
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('botonConfirmarCambiarClave')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonConfirmarCambiarClave')));
+        await tester.pumpAndSettle();
+
+        expect(codigoRecibido, '482910');
+        expect(find.byKey(const Key('pantallaCambiarClave')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'PantallaCambiarClave adapta vista para cuenta solo Google sin pedir contraseña actual',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        String? nuevaGuardada;
+        final servicioGoogle = _ServicioSeguridadStub(
+          soloExterno: true,
+          estadoCambioClave: const EstadoCambioClave(
+            puedeCambiar: true,
+            cambiosUltimaSemana: 0,
+            limiteSemanal: 2,
+            cambiosRestantes: 2,
+            tieneClaveLocal: false,
+            usaGoogle: true,
+            proveedores: ['google'],
+            controlServidorActivo: true,
+          ),
+          alCambiarClave: (actual, nueva, codigo, cerrarOtras) async {
+            nuevaGuardada = nueva;
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCambiarClave(servicio: servicioGoogle),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Crear contraseña'), findsOneWidget);
+        expect(find.text('Acceso con Google'), findsOneWidget);
+        expect(find.byKey(const Key('campoClaveActualCambio')), findsNothing);
+
+        await tester.enterText(
+          find.byKey(const Key('campoClaveNuevaCambio')),
+          'ClaveGoogleNueva2026!',
+        );
+        await tester.enterText(
+          find.byKey(const Key('campoConfirmarClaveCambio')),
+          'ClaveGoogleNueva2026!',
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('botonConfirmarCambiarClave')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonConfirmarCambiarClave')));
+        await tester.pumpAndSettle();
+
+        expect(nuevaGuardada, 'ClaveGoogleNueva2026!');
+      },
+    );
+
+    testWidgets(
+      'PantallaCambiarClave bloquea cambios voluntarios al llegar a 2 en 7 dias y permite recuperacion de emergencia',
+      (tester) async {
+        var emergenciaEnviada = false;
+        final servicioLimite = _ServicioSeguridadStub(
+          estadoCambioClave: EstadoCambioClave(
+            puedeCambiar: false,
+            cambiosUltimaSemana: 2,
+            limiteSemanal: 2,
+            cambiosRestantes: 0,
+            ultimoCambioEn: DateTime(2026, 12, 18, 10, 30),
+            proximoDisponibleEn: DateTime(2026, 12, 23, 14, 0),
+            tieneClaveLocal: true,
+            usaGoogle: false,
+            controlServidorActivo: true,
+          ),
+          alEnviarEmergencia: () async {
+            emergenciaEnviada = true;
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCambiarClave(servicio: servicioLimite),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('bloqueoLimiteSemanalClave')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('campoClaveNuevaCambio')), findsNothing);
+        expect(
+          find.textContaining('0 de 2 cambios disponibles'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('botonEmergenciaOlvideClave')));
+        await tester.pumpAndSettle();
+
+        expect(emergenciaEnviada, isTrue);
+      },
+    );
+
+    test('TraductorErroresSupabase traduce reauthentication_needed, nonce invalido y contraseña filtrada', () {
+      final msgReauth = TraductorErroresSupabase.traducirErrorAutenticacion(
+        const AuthException(
+          'Password update requires reauthentication',
+          code: 'reauthentication_needed',
+          statusCode: '400',
+        ),
+      );
+      expect(msgReauth, contains('código de verificación'));
+
+      final msgNonce = TraductorErroresSupabase.traducirErrorAutenticacion(
+        const AuthException(
+          'Invalid reauthentication nonce',
+          code: 'reauthentication_not_valid',
+          statusCode: '400',
+        ),
+      );
+      expect(msgNonce, contains('código de verificación no es válido'));
+
+      final msgPwned = TraductorErroresSupabase.traducirErrorAutenticacion(
+        const AuthException(
+          'Password is known to be weak and easy to guess (pwned)',
+          code: 'weak_password',
+          statusCode: '422',
+        ),
+      );
+      expect(msgPwned, contains('filtraciones de seguridad'));
+    });
 
     testWidgets(
       'DialogoEliminarCuenta bloquea baja si hay citas activas o devoluciones pendientes',

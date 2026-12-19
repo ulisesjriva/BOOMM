@@ -27,7 +27,6 @@ import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
-import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -37,6 +36,7 @@ import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
@@ -644,7 +644,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
   void _abrirCambioClaveProfesional() {
     NotificacionFlotanteBloom.cerrarActual(context);
-    unawaited(DialogoCambiarClave.mostrar(context));
+    unawaited(PantallaCambiarClave.abrir(context));
   }
 
   Future<void> _abrirAjustesProfesional() async {
