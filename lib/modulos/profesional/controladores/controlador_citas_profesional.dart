@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+
 import '../modelos/cita_profesional.dart';
 import '../modelos/horario_disponibilidad.dart';
 import '../servicios/servicio_citas_profesional.dart';
@@ -366,8 +368,10 @@ class ControladorCitasProfesional extends ChangeNotifier {
     } on ErrorCitasProfesional catch (error) {
       _mensajeErrorCarga = error.mensaje;
     } catch (_) {
-      _mensajeErrorCarga =
-          'No se pudieron cargar las solicitudes de citas. Inténtalo de nuevo.';
+      _mensajeErrorCarga = TraduccionesPsicobloom.tr(
+        'No se pudieron cargar las solicitudes de citas. Inténtalo de nuevo.',
+        'Could not load appointment requests. Please try again.',
+      );
     } finally {
       _estaCargando = false;
       notifyListeners();
@@ -400,21 +404,28 @@ class ControladorCitasProfesional extends ChangeNotifier {
     final idLimpio = idCita.trim();
     final indice = _citas.indexWhere((c) => c.idCita == idLimpio);
     if (indice < 0) {
-      _mensajeErrorOperacion = 'No se encontró la cita seleccionada.';
+      _mensajeErrorOperacion = TraduccionesPsicobloom.tr(
+        'No se encontró la cita seleccionada.',
+        'The selected appointment was not found.',
+      );
       notifyListeners();
       return false;
     }
 
     final citaActual = _citas[indice];
     if (citaActual.esFinalizada) {
-      _mensajeErrorOperacion =
-          'Esta cita ya fue registrada como atención realizada.';
+      _mensajeErrorOperacion = TraduccionesPsicobloom.tr(
+        'Esta cita ya fue registrada como atención realizada.',
+        'This appointment was already marked as completed care.',
+      );
       notifyListeners();
       return false;
     }
     if (!citaActual.esConfirmada) {
-      _mensajeErrorOperacion =
-          'Solo puedes confirmar la atención de citas que estén confirmadas.';
+      _mensajeErrorOperacion = TraduccionesPsicobloom.tr(
+        'Solo puedes confirmar la atención de citas que estén confirmadas.',
+        'You can only confirm care for confirmed appointments.',
+      );
       notifyListeners();
       return false;
     }
@@ -441,8 +452,14 @@ class ControladorCitasProfesional extends ChangeNotifier {
       }
       _citas = List<CitaProfesional>.unmodifiable(nuevaLista);
       _mensajeExito = resultado.yaFinalizada
-          ? 'Atención realizada confirmada anteriormente.'
-          : 'Atención realizada registrada. El paciente ya puede calificar su atención.';
+          ? TraduccionesPsicobloom.tr(
+              'Atención realizada confirmada anteriormente.',
+              'Completed care was already confirmed earlier.',
+            )
+          : TraduccionesPsicobloom.tr(
+              'Atención realizada registrada. El paciente ya puede calificar su atención.',
+              'Completed care recorded. The patient can now rate their care.',
+            );
       _estaProcesandoRespuesta = false;
       _idCitaEnProceso = null;
       notifyListeners();
@@ -456,8 +473,10 @@ class ControladorCitasProfesional extends ChangeNotifier {
       notifyListeners();
       return false;
     } catch (_) {
-      _mensajeErrorOperacion =
-          'No se pudo confirmar la atención realizada. Inténtalo nuevamente.';
+      _mensajeErrorOperacion = TraduccionesPsicobloom.tr(
+        'No se pudo confirmar la atención realizada. Inténtalo nuevamente.',
+        'Could not confirm completed care. Please try again.',
+      );
       _estaProcesandoRespuesta = false;
       _idCitaEnProceso = null;
       notifyListeners();
@@ -476,8 +495,14 @@ class ControladorCitasProfesional extends ChangeNotifier {
     if (!puedeEliminarCita(citaObjetivo)) {
       _mensajeErrorOperacion =
           citaObjetivo.estaEnCursoEnEcuador(referenciaUtc: obtenerAhoraUtc())
-          ? 'No puedes eliminar una cita mientras se encuentra en curso.'
-          : 'Solo puedes eliminar citas vencidas, canceladas, rechazadas o ya atendidas.';
+          ? TraduccionesPsicobloom.tr(
+              'No puedes eliminar una cita mientras se encuentra en curso.',
+              'You cannot hide an appointment while it is in progress.',
+            )
+          : TraduccionesPsicobloom.tr(
+              'Solo puedes eliminar citas vencidas, canceladas, rechazadas o ya atendidas.',
+              'You can only hide expired, cancelled, declined, or completed appointments.',
+            );
       notifyListeners();
       return false;
     }

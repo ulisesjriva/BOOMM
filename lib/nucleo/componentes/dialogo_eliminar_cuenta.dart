@@ -406,9 +406,12 @@ class _DialogoEliminarCuentaState extends State<DialogoEliminarCuenta> {
           enabled: !_procesando,
           maxLines: 2,
           maxLength: 200,
-          decoration: const InputDecoration(
-            labelText: 'Motivo (opcional)',
-            hintText: 'Cuéntanos brevemente cómo podemos mejorar',
+          decoration: InputDecoration(
+            labelText: context.tr('Motivo (opcional)', 'Reason (optional)'),
+            hintText: context.tr(
+              'Cuéntanos brevemente cómo podemos mejorar',
+              'Tell us briefly how we can improve',
+            ),
           ),
         ),
         if (_mensajeError != null) ...[

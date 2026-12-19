@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -431,7 +432,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                         _clienteTeselas.aviso.value = null;
                                         _reinicio.add(null);
                                       },
-                                      child: const Text('Reintentar'),
+                                      child: Text(
+                                        context.tr('Reintentar', 'Retry'),
+                                      ),
                                     ),
                                   ],
                                 ),

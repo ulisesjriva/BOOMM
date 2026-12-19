@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 import '../modelos/calificacion_profesional.dart';
@@ -79,7 +80,10 @@ class ControladorCalificacionesPaciente extends ChangeNotifier {
     }
 
     if (usuarioInicio == null) {
-      _errorCarga = 'Debes iniciar sesión como paciente para consultar tus calificaciones.';
+      _errorCarga = TraduccionesPsicobloom.tr(
+        'Debes iniciar sesión como paciente para consultar tus calificaciones.',
+        'You must sign in as a patient to view your ratings.',
+      );
       _estaCargando = false;
       notifyListeners();
       return;
@@ -109,8 +113,10 @@ class ControladorCalificacionesPaciente extends ChangeNotifier {
           _servicio.obtenerIdUsuarioActual() != usuarioInicio) {
         return;
       }
-      _errorCarga =
-          'No se pudo consultar tus calificaciones. Inténtalo nuevamente.';
+      _errorCarga = TraduccionesPsicobloom.tr(
+        'No se pudo consultar tus calificaciones. Inténtalo nuevamente.',
+        'Could not load your ratings. Please try again.',
+      );
     } finally {
       if (_epoca == epocaCaptura &&
           _servicio.obtenerIdUsuarioActual() == usuarioInicio) {
@@ -134,8 +140,10 @@ class ControladorCalificacionesPaciente extends ChangeNotifier {
       notifyListeners();
     }
     if (usuarioInicio == null) {
-      _errorEnvio =
-          'Debes iniciar sesión como paciente para enviar una calificación.';
+      _errorEnvio = TraduccionesPsicobloom.tr(
+        'Debes iniciar sesión como paciente para enviar una calificación.',
+        'You must sign in as a patient to submit a rating.',
+      );
       notifyListeners();
       return null;
     }
@@ -185,7 +193,10 @@ class ControladorCalificacionesPaciente extends ChangeNotifier {
       }
       _estaEnviando = false;
       _idCitaEnEnvio = null;
-      _errorEnvio = 'No se pudo guardar tu calificación. Inténtalo nuevamente.';
+      _errorEnvio = TraduccionesPsicobloom.tr(
+        'No se pudo guardar tu calificación. Inténtalo nuevamente.',
+        'Could not save your rating. Please try again.',
+      );
       notifyListeners();
       return null;
     }

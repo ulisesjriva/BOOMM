@@ -8,6 +8,7 @@ import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesion
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/modelos/area_mapa_profesionales.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Panel inferior deslizable que muestra todos los profesionales de un area
@@ -262,7 +263,7 @@ class _PanelProfesionalesAreaMapaState
                 ),
                 IconButton(
                   key: const Key('botonCerrarPanelAreaMapa'),
-                  tooltip: 'Cerrar',
+                  tooltip: context.tr('Cerrar', 'Close'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(
@@ -290,9 +291,12 @@ class _PanelProfesionalesAreaMapaState
                     ),
                   ),
                   icon: const Icon(Icons.zoom_in_rounded, size: 17),
-                  label: const Text(
-                    'Acercar para ver ubicaciones separadas',
-                    style: TextStyle(fontSize: 12.5),
+                  label: Text(
+                    context.tr(
+                      'Acercar para ver ubicaciones separadas',
+                      'Zoom in to see separate locations',
+                    ),
+                    style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
               ),
@@ -309,7 +313,10 @@ class _PanelProfesionalesAreaMapaState
                   color: context.paleta.colorTexto,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Buscar por nombre o especialidad',
+                  hintText: context.tr(
+                    'Buscar por nombre o especialidad',
+                    'Search by name or specialty',
+                  ),
                   hintStyle: TextStyle(
                     fontSize: 13,
                     color: context.paleta.colorTextoSecundario,
@@ -329,7 +336,10 @@ class _PanelProfesionalesAreaMapaState
                   suffixIcon: _consultaBusqueda.isNotEmpty
                       ? IconButton(
                           key: const Key('limpiarBusquedaPanelAreaMapa'),
-                          tooltip: 'Limpiar búsqueda',
+                          tooltip: context.tr(
+                            'Limpiar búsqueda',
+                            'Clear search',
+                          ),
                           onPressed: _limpiarBusqueda,
                           icon: Icon(
                             Icons.close_rounded,
@@ -362,7 +372,10 @@ class _PanelProfesionalesAreaMapaState
                 children: [
                   Expanded(
                     child: Text(
-                      'Mostrando ${profesionalesVisibles.length} de ${profesionales.length} profesionales',
+                      context.tr(
+                        'Mostrando ${profesionalesVisibles.length} de ${profesionales.length} profesionales',
+                        'Showing ${profesionalesVisibles.length} of ${profesionales.length} specialists',
+                      ),
                       key: const Key('conteoFiltradoPanelAreaMapa'),
                       style: TextStyle(
                         fontSize: 12,
@@ -384,7 +397,10 @@ class _PanelProfesionalesAreaMapaState
             ] else if (profesionales.length > 1 && !pantallaCompacta) ...[
               const SizedBox(height: 8),
               Text(
-                'Ordenados alfabéticamente (A–Z)',
+                context.tr(
+                  'Ordenados alfabéticamente (A–Z)',
+                  'Sorted alphabetically (A–Z)',
+                ),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: context.paleta.colorTextoSecundario,
@@ -419,7 +435,10 @@ class _PanelProfesionalesAreaMapaState
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'No encontramos coincidencias. Prueba con otro nombre o especialidad.',
+                              context.tr(
+                                'No encontramos coincidencias. Prueba con otro nombre o especialidad.',
+                                'No matches found. Try another name or specialty.',
+                              ),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 14,
@@ -429,7 +448,10 @@ class _PanelProfesionalesAreaMapaState
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Ningún profesional de esta ${area.agrupaMultiplesUbicaciones ? 'área' : 'ubicación'} coincide con "${_consultaBusqueda.trim()}".',
+                              context.tr(
+                                'Ningún profesional de esta ${area.agrupaMultiplesUbicaciones ? 'área' : 'ubicación'} coincide con "${_consultaBusqueda.trim()}".',
+                                'No specialist in this ${area.agrupaMultiplesUbicaciones ? 'area' : 'location'} matches "${_consultaBusqueda.trim()}".',
+                              ),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12.5,
@@ -440,7 +462,9 @@ class _PanelProfesionalesAreaMapaState
                             OutlinedButton.icon(
                               onPressed: _limpiarBusqueda,
                               icon: const Icon(Icons.clear_rounded, size: 16),
-                              label: const Text('Limpiar búsqueda'),
+                              label: Text(
+                                context.tr('Limpiar búsqueda', 'Clear search'),
+                              ),
                             ),
                           ],
                         ),

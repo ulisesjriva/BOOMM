@@ -290,7 +290,12 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                               onPressed: _estaEnviando
                                   ? null
                                   : () => Navigator.pop(context),
-                              child: const Text('Volver a iniciar sesión'),
+                              child: Text(
+                                context.tr(
+                                  'Volver a iniciar sesión',
+                                  'Back to log in',
+                                ),
+                              ),
                             ),
                           ),
                         ],

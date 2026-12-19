@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/modulos/paciente/controladores/controlador_info_economica_profesional.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Tarjeta compacta de informacion economica para el paciente.
@@ -130,7 +131,7 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
             icon: const Icon(Icons.refresh_rounded, size: 17),
-            label: const Text('Reintentar'),
+            label: Text(context.tr('Reintentar', 'Retry')),
           ),
         ],
       );
@@ -139,7 +140,10 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
     final info = controlador.info;
     if (info == null || !info.profesionalVisible) {
       return Text(
-        'Información económica no disponible para este profesional.',
+        context.tr(
+          'Información económica no disponible para este profesional.',
+          'Pricing information is not available for this specialist.',
+        ),
         key: Key('estadoNoDisponibleInfoEconomica'),
         style: TextStyle(
           fontSize: 13,

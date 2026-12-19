@@ -1159,7 +1159,7 @@ class _PantallaDisponibilidadProfesionalState
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Cerrar',
+                          tooltip: context.tr('Cerrar', 'Close'),
                           onPressed: deshabilitado
                               ? null
                               : () => Navigator.of(contextoModal).pop(),
@@ -1234,7 +1234,12 @@ class _PantallaDisponibilidadProfesionalState
                             widget.alIrASolicitudes?.call();
                           },
                           icon: const Icon(Icons.assignment_outlined, size: 18),
-                          label: const Text('Gestionar cita en Solicitudes'),
+                          label: Text(
+                            context.tr(
+                              'Gestionar cita en Solicitudes',
+                              'Manage appointment in Requests',
+                            ),
+                          ),
                         ),
                       ],
                     ] else if (horarioActual.tieneCitaVinculada) ...<Widget>[
@@ -1243,8 +1248,14 @@ class _PantallaDisponibilidadProfesionalState
                         icono: Icons.lock_outline_rounded,
                         color: context.paleta.colorInformacion,
                         texto: horarioActual.esDisponible && puedeCambiarBloqueo
-                            ? 'Tiene historial de citas vinculadas (rechazadas o canceladas) y se conserva por trazabilidad. Puedes bloquearlo para retirarlo de la vista de pacientes.'
-                            : 'Tiene historial de citas vinculado y se conserva por trazabilidad.',
+                            ? context.tr(
+                                'Tiene historial de citas vinculadas (rechazadas o canceladas) y se conserva por trazabilidad. Puedes bloquearlo para retirarlo de la vista de pacientes.',
+                                'This slot has linked appointment history (declined or cancelled) and is kept for traceability. You can block it to hide it from patients.',
+                              )
+                            : context.tr(
+                                'Tiene historial de citas vinculado y se conserva por trazabilidad.',
+                                'This slot has linked appointment history and is kept for traceability.',
+                              ),
                       ),
                     ] else if (!esFuturo) ...<Widget>[
                       const SizedBox(height: 12),
@@ -1252,8 +1263,14 @@ class _PantallaDisponibilidadProfesionalState
                         icono: Icons.history_rounded,
                         color: context.paleta.colorTextoSecundario,
                         texto: horarioActual.puedeEliminar
-                            ? 'Horario pasado sin citas vinculadas. Puedes eliminarlo para mantener limpia tu agenda.'
-                            : 'Horario pasado (solo lectura).',
+                            ? context.tr(
+                                'Horario pasado sin citas vinculadas. Puedes eliminarlo para mantener limpia tu agenda.',
+                                'Past slot with no linked appointments. You can delete it to keep your schedule clean.',
+                              )
+                            : context.tr(
+                                'Horario pasado (solo lectura).',
+                                'Past slot (read-only).',
+                              ),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -1268,7 +1285,7 @@ class _PantallaDisponibilidadProfesionalState
                                   Navigator.of(contextoModal)
                                       .pop(_AccionDetalleHorario.editar),
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Editar horario'),
+                        label: Text(context.tr('Editar horario', 'Edit slot')),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -1294,10 +1311,19 @@ class _PantallaDisponibilidadProfesionalState
                         ),
                         label: Text(
                           horarioActual.esBloqueada
-                              ? 'Desbloquear horario'
+                              ? context.tr(
+                                  'Desbloquear horario',
+                                  'Unblock slot',
+                                )
                               : (horarioActual.tieneCitaVinculada
-                                    ? 'Retirar de disponibles (bloquear)'
-                                    : 'Bloquear horario'),
+                                    ? context.tr(
+                                        'Retirar de disponibles (bloquear)',
+                                        'Remove from available (block)',
+                                      )
+                                    : context.tr(
+                                        'Bloquear horario',
+                                        'Block slot',
+                                      )),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1319,7 +1345,9 @@ class _PantallaDisponibilidadProfesionalState
                           Icons.delete_outline_rounded,
                           size: 18,
                         ),
-                        label: const Text('Eliminar horario'),
+                        label: Text(
+                          context.tr('Eliminar horario', 'Delete slot'),
+                        ),
                       ),
                   ],
                 ),
@@ -1420,7 +1448,7 @@ class _PantallaDisponibilidadProfesionalState
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Cerrar',
+                            tooltip: context.tr('Cerrar', 'Close'),
                             onPressed: deshabilitado
                                 ? null
                                 : () => Navigator.of(contextoModal).pop(),
@@ -1519,9 +1547,12 @@ class _PantallaDisponibilidadProfesionalState
                         key: const Key('campoMotivoDiaNoLaborable'),
                         controller: _controladorMotivoDiaNoLaborable,
                         enabled: !deshabilitado,
-                        decoration: const InputDecoration(
-                          hintText: 'Ej. Congreso, feriado o descanso personal',
-                          prefixIcon: Icon(Icons.notes_rounded),
+                        decoration: InputDecoration(
+                          hintText: context.tr(
+                            'Ej. Congreso, feriado o descanso personal',
+                            'E.g. Conference, holiday, or personal day off',
+                          ),
+                          prefixIcon: const Icon(Icons.notes_rounded),
                         ),
                       ),
                       if (_controlador.mensajeError != null) ...<Widget>[
@@ -1548,7 +1579,12 @@ class _PantallaDisponibilidadProfesionalState
                                 }
                               },
                         icon: const Icon(Icons.event_busy_rounded, size: 18),
-                        label: const Text('Confirmar día no laborable'),
+                        label: Text(
+                          context.tr(
+                            'Confirmar día no laborable',
+                            'Confirm non-working day',
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 6),
                       TextButton(
@@ -1556,7 +1592,7 @@ class _PantallaDisponibilidadProfesionalState
                         onPressed: deshabilitado
                             ? null
                             : () => Navigator.of(contextoModal).pop(),
-                        child: const Text('Cancelar'),
+                        child: Text(context.tr('Cancelar', 'Cancel')),
                       ),
                     ],
                   ),
@@ -1599,7 +1635,10 @@ class _PantallaDisponibilidadProfesionalState
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Retirar día no laborable',
+                  contextoDialogo.tr(
+                    'Retirar día no laborable',
+                    'Remove non-working day',
+                  ),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -1610,9 +1649,14 @@ class _PantallaDisponibilidadProfesionalState
             ],
           ),
           content: Text(
-            '¿Retirar día no laborable del '
-            '${HorarioDisponibilidad.formatearFechaCompletaDia(fechaDia)}?\n\n'
-            'Los horarios bloqueados seguirán bloqueados hasta que los habilites.',
+            contextoDialogo.tr(
+              '¿Retirar día no laborable del '
+                  '${HorarioDisponibilidad.formatearFechaCompletaDia(fechaDia)}?\n\n'
+                  'Los horarios bloqueados seguirán bloqueados hasta que los habilites.',
+              'Remove non-working day on '
+                  '${HorarioDisponibilidad.formatearFechaCompletaDia(fechaDia)}?\n\n'
+                  'Blocked slots will remain blocked until you re-enable them.',
+            ),
             style: TextStyle(
               fontSize: 14,
               color: context.paleta.colorTexto,
@@ -1623,12 +1667,14 @@ class _PantallaDisponibilidadProfesionalState
             TextButton(
               key: const Key('botonCancelarRetiroDiaNoLaborable'),
               onPressed: () => Navigator.of(contextoDialogo).pop(false),
-              child: const Text('Cancelar'),
+              child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
             ),
             ElevatedButton(
               key: const Key('botonConfirmarRetiroDiaNoLaborable'),
               onPressed: () => Navigator.of(contextoDialogo).pop(true),
-              child: const Text('Retirar excepción'),
+              child: Text(
+                contextoDialogo.tr('Retirar excepción', 'Remove exception'),
+              ),
             ),
           ],
         );
@@ -1735,7 +1781,7 @@ class _PantallaDisponibilidadProfesionalState
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Cerrar',
+                                tooltip: context.tr('Cerrar', 'Close'),
                                 onPressed: _controlador.estaProcesandoAccion
                                     ? null
                                     : () => Navigator.of(contextoModal).pop(),
@@ -2740,7 +2786,7 @@ class _PantallaDisponibilidadProfesionalState
               ),
             ),
             IconButton(
-              tooltip: 'Cerrar',
+              tooltip: context.tr('Cerrar', 'Close'),
               onPressed: deshabilitado
                   ? null
                   : () => Navigator.of(contextoModal).pop(),
@@ -3362,7 +3408,7 @@ class _PantallaDisponibilidadProfesionalState
               key: const Key('botonReintentarCargaHorarios'),
               onPressed: () => _controlador.cargarHorarios(),
               icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
+              label: Text(context.tr('Reintentar', 'Retry')),
             ),
           ],
         ),

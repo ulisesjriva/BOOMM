@@ -5,6 +5,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 
@@ -92,8 +93,11 @@ class ServicioSesion {
       final datos = await cliente.rpc('perfil_del_usuario_actual');
       if (datos is! List || datos.length != 1 || datos.first is! Map) {
         await cerrarSesionLocalSilencioso(cliente);
-        return const ResultadoResolucionSesion.sinSesion(
-          mensaje: 'No se encontró un perfil válido para la sesión actual.',
+        return ResultadoResolucionSesion.sinSesion(
+          mensaje: TraduccionesPsicobloom.tr(
+            'No se encontró un perfil válido para la sesión actual.',
+            'No valid profile was found for the current session.',
+          ),
         );
       }
 
@@ -133,8 +137,11 @@ class ServicioSesion {
           : perfilBase;
       if (perfil.id != usuario.id) {
         await cerrarSesionLocalSilencioso(cliente);
-        return const ResultadoResolucionSesion.sinSesion(
-          mensaje: 'El perfil recibido no coincide con la sesión autenticada.',
+        return ResultadoResolucionSesion.sinSesion(
+          mensaje: TraduccionesPsicobloom.tr(
+            'El perfil recibido no coincide con la sesión autenticada.',
+            'The profile received does not match the authenticated session.',
+          ),
         );
       }
 
@@ -153,14 +160,20 @@ class ServicioSesion {
     } on AuthException catch (error) {
       if (_esSesionExpiradaOInvalida(error)) {
         await cerrarSesionLocalSilencioso(cliente);
-        return const ResultadoResolucionSesion.sinSesion(
-          mensaje: 'Tu sesión expiró. Vuelve a iniciar sesión para continuar.',
+        return ResultadoResolucionSesion.sinSesion(
+          mensaje: TraduccionesPsicobloom.tr(
+            'Tu sesión expiró. Vuelve a iniciar sesión para continuar.',
+            'Your session expired. Log in again to continue.',
+          ),
         );
       }
       return const ResultadoResolucionSesion.errorConexion();
     } on PostgrestException catch (_) {
-      return const ResultadoResolucionSesion.errorConexion(
-        mensaje: 'No se pudo consultar el perfil en el servidor. Comprueba tu conexión e inténtalo nuevamente.',
+      return ResultadoResolucionSesion.errorConexion(
+        mensaje: TraduccionesPsicobloom.tr(
+          'No se pudo consultar el perfil en el servidor. Comprueba tu conexión e inténtalo nuevamente.',
+          'Could not check your profile on the server. Check your connection and try again.',
+        ),
       );
     } on FormatException catch (error) {
       return ResultadoResolucionSesion.errorConexion(mensaje: error.message);

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 
 import '../modelos/calificacion_profesional.dart';
 
@@ -99,8 +100,11 @@ class ServicioCalificacionesPaciente {
     if (id != null && id.isNotEmpty) {
       return id;
     }
-    throw const ErrorCalificacionesPaciente(
-      'Debes iniciar sesión como paciente para consultar o enviar calificaciones.',
+    throw ErrorCalificacionesPaciente(
+      TraduccionesPsicobloom.tr(
+        'Debes iniciar sesión como paciente para consultar o enviar calificaciones.',
+        'You must sign in as a patient to view or submit ratings.',
+      ),
       codigo: '42501',
     );
   }
@@ -123,12 +127,18 @@ class ServicioCalificacionesPaciente {
       if (texto.contains('socketexception') ||
           texto.contains('failed host lookup') ||
           texto.contains('network')) {
-        throw const ErrorCalificacionesPaciente(
-          'No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.',
+        throw ErrorCalificacionesPaciente(
+          TraduccionesPsicobloom.tr(
+            'No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.',
+            'Could not connect to the server. Check your internet connection and try again.',
+          ),
         );
       }
-      throw const ErrorCalificacionesPaciente(
-        'No se pudo procesar la calificación en este momento. Inténtalo nuevamente.',
+      throw ErrorCalificacionesPaciente(
+        TraduccionesPsicobloom.tr(
+          'No se pudo procesar la calificación en este momento. Inténtalo nuevamente.',
+          'Could not process your rating right now. Please try again.',
+        ),
       );
     }
   }
@@ -156,8 +166,11 @@ class ServicioCalificacionesPaciente {
         minusculas.contains('atencion posterior');
 
     if (yaCalificada) {
-      return const ErrorCalificacionesPaciente(
-        'Esta cita ya fue calificada anteriormente (posiblemente desde otro dispositivo). Actualizamos tu estado.',
+      return ErrorCalificacionesPaciente(
+        TraduccionesPsicobloom.tr(
+          'Esta cita ya fue calificada anteriormente (posiblemente desde otro dispositivo). Actualizamos tu estado.',
+          'This appointment was already rated (possibly from another device). We refreshed your status.',
+        ),
         codigo: '42501',
         esCitaYaCalificada: true,
       );
@@ -167,7 +180,10 @@ class ServicioCalificacionesPaciente {
       return ErrorCalificacionesPaciente(
         mensajeOriginal.isNotEmpty
             ? mensajeOriginal
-            : 'No tienes permiso para calificar esta atención.',
+            : TraduccionesPsicobloom.tr(
+                'No tienes permiso para calificar esta atención.',
+                'You do not have permission to rate this appointment.',
+              ),
         codigo: codigo,
       );
     }
@@ -176,7 +192,10 @@ class ServicioCalificacionesPaciente {
       return ErrorCalificacionesPaciente(
         mensajeOriginal.isNotEmpty
             ? mensajeOriginal
-            : 'Esta cita no cumple las condiciones para ser calificada.',
+            : TraduccionesPsicobloom.tr(
+                'Esta cita no cumple las condiciones para ser calificada.',
+                'This appointment does not meet the requirements to be rated.',
+              ),
         codigo: codigo,
       );
     }
@@ -184,7 +203,10 @@ class ServicioCalificacionesPaciente {
     return ErrorCalificacionesPaciente(
       mensajeOriginal.isNotEmpty
           ? mensajeOriginal
-          : 'No se pudo guardar tu calificación. Inténtalo nuevamente.',
+          : TraduccionesPsicobloom.tr(
+              'No se pudo guardar tu calificación. Inténtalo nuevamente.',
+              'Could not save your rating. Please try again.',
+            ),
       codigo: codigo.isEmpty ? null : codigo,
     );
   }

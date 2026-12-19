@@ -388,7 +388,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         alActualizarDialogo?.call();
         AvisoTemporalBloom.mostrarInformacion(
           context,
-          mensaje: 'Buscando tu ubicación…',
+          mensaje: context.tr(
+            'Buscando tu ubicación…',
+            'Finding your location…',
+          ),
         );
         return;
       }
@@ -400,9 +403,18 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       alActualizarDialogo?.call();
       final mensaje = switch (_estadoPermisoUbicacion) {
         EstadoUbicacionDispositivo.permisoRechazado ||
-        EstadoUbicacionDispositivo.permisoRechazadoPermanente => 'No tenemos permiso de ubicación. Busca por dirección o elige una zona en el mapa.',
-        EstadoUbicacionDispositivo.servicioDesactivado => 'El GPS está desactivado. Puedes buscar por dirección o elegir una zona en el mapa.',
-        _ => 'No pudimos obtener tu ubicación actual. Busca por dirección o elige una zona en el mapa.',
+        EstadoUbicacionDispositivo.permisoRechazadoPermanente => context.tr(
+          'No tenemos permiso de ubicación. Busca por dirección o elige una zona en el mapa.',
+          'Location permission is not granted. Search by address or pick an area on the map.',
+        ),
+        EstadoUbicacionDispositivo.servicioDesactivado => context.tr(
+          'El GPS está desactivado. Puedes buscar por dirección o elegir una zona en el mapa.',
+          'GPS is turned off. You can search by address or pick an area on the map.',
+        ),
+        _ => context.tr(
+          'No pudimos obtener tu ubicación actual. Busca por dirección o elige una zona en el mapa.',
+          'We couldn\'t get your current location. Search by address or pick an area on the map.',
+        ),
       };
       AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
       return;
@@ -1621,7 +1633,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                       Icons.restart_alt_rounded,
                                       size: 16,
                                     ),
-                                    label: const Text('Ver todos'),
+                                    label: Text(
+                                      context.tr('Ver todos', 'View all'),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2035,13 +2049,16 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               key: const Key('botonBuscarEnEstaZona'),
               onPressed: _aplicarBusquedaEnZonaVisible,
               icon: const Icon(Icons.manage_search_rounded, size: 18),
-              label: const Text('Buscar aquí'),
+              label: Text(context.tr('Buscar aquí', 'Search here')),
             ),
           ],
           if (_etiquetaPuntoBusqueda != null && !_elegirPuntoEnMapa) ...[
             const SizedBox(height: 6),
             Text(
-              'Referencia de búsqueda: $_etiquetaPuntoBusqueda',
+              context.tr(
+                'Referencia de búsqueda: $_etiquetaPuntoBusqueda',
+                'Search reference: $_etiquetaPuntoBusqueda',
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -2329,7 +2346,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                 : _controladorDireccion.text.isNotEmpty
                 ? IconButton(
                     key: const Key('botonLimpiarDireccionMapa'),
-                    tooltip: 'Limpiar dirección',
+                    tooltip: context.tr('Limpiar dirección', 'Clear address'),
                     onPressed: _limpiarCampoDireccion,
                     icon: Icon(
                       Icons.close_rounded,
@@ -2616,7 +2633,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             OutlinedButton.icon(
               onPressed: _cargarProfesionalesDisponibles,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Volver a intentar'),
+              label: Text(context.tr('Volver a intentar', 'Try again')),
             ),
           ],
         ),
@@ -2728,7 +2745,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               key: const Key('botonLimpiarZonaVaciaMapa'),
               onPressed: _limpiarBusquedaZona,
               icon: const Icon(Icons.restart_alt_rounded, size: 17),
-              label: const Text('Ver todos'),
+              label: Text(context.tr('Ver todos', 'View all')),
             ),
           ],
         ),
@@ -3206,7 +3223,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                   alActualizarDialogo: alActualizarDialogo,
                 ),
                 icon: const Icon(Icons.public_rounded, size: 16),
-                label: const Text('Ver todos'),
+                label: Text(context.tr('Ver todos', 'View all')),
               ),
             ],
           ),

@@ -131,17 +131,23 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
       await widget.servicio.solicitarCodigoReautenticacion();
       if (!mounted) return;
       final correo = widget.servicio.obtenerCorreoUsuarioActual();
-      final destino = correo.isNotEmpty ? ' a $correo' : ' a tu correo';
+      final destinoEs = correo.isNotEmpty ? ' a $correo' : ' a tu correo';
+      final destinoEn = correo.isNotEmpty ? ' to $correo' : ' to your email';
       setState(() {
         _requiereCodigoOtp = true;
         _estaEnviandoCodigo = false;
-        _mensajeInformativo =
-            'Enviamos un código de verificación de 6 dígitos$destino. Ingrésalo abajo para completar el cambio.';
+        _mensajeInformativo = context.tr(
+          'Enviamos un código de verificación de 6 dígitos$destinoEs. Ingrésalo abajo para completar el cambio.',
+          'We sent a 6-digit verification code$destinoEn. Enter it below to complete the change.',
+        );
       });
       if (!silenciosoSiExito) {
         AvisoTemporalBloom.mostrarInformacion(
           context,
-          mensaje: 'Código de verificación enviado$destino.',
+          mensaje: context.tr(
+            'Código de verificación enviado$destinoEs.',
+            'Verification code sent$destinoEn.',
+          ),
         );
       }
     } catch (error) {
@@ -166,12 +172,21 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
       setState(() {
         _estaEnviandoEmergencia = false;
         _mensajeInformativo = correo.isNotEmpty
-            ? 'Enviamos un enlace de recuperación a $correo. Revisa tu bandeja de entrada o correo no deseado.'
-            : 'Enviamos un enlace de recuperación a tu correo electrónico.';
+            ? context.tr(
+                'Enviamos un enlace de recuperación a $correo. Revisa tu bandeja de entrada o correo no deseado.',
+                'We sent a recovery link to $correo. Check your inbox or spam folder.',
+              )
+            : context.tr(
+                'Enviamos un enlace de recuperación a tu correo electrónico.',
+                'We sent a recovery link to your email address.',
+              );
       });
       AvisoTemporalBloom.mostrarExito(
         context,
-        mensaje: 'Enlace de recuperación enviado a tu correo.',
+        mensaje: context.tr(
+          'Enlace de recuperación enviado a tu correo.',
+          'Recovery link sent to your email.',
+        ),
       );
     } catch (error) {
       if (!mounted) return;
@@ -554,7 +569,12 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                     ),
                   )
                 : const Icon(Icons.mark_email_read_outlined, size: 20),
-            label: const Text('Enviar enlace de recuperación por correo'),
+            label: Text(
+              context.tr(
+                'Enviar enlace de recuperación por correo',
+                'Send recovery link by email',
+              ),
+            ),
           ),
         ],
       ),
@@ -895,7 +915,9 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
                                   ),
                                 )
                               : const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Reenviar código'),
+                          label: Text(
+                            context.tr('Reenviar código', 'Resend code'),
+                          ),
                         ),
                       ),
                     ],
