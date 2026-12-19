@@ -4,7 +4,8 @@ enum FiltroEstadoCitaProfesional {
   pendientes('pendiente', 'Pendientes'),
   confirmadas('confirmada', 'Confirmadas'),
   rechazadas('rechazada', 'Rechazadas'),
-  canceladas('cancelada', 'Canceladas');
+  canceladas('cancelada', 'Canceladas'),
+  finalizadas('finalizada', 'Finalizadas');
 
   const FiltroEstadoCitaProfesional(this.valorEstado, this.etiqueta);
 
@@ -151,6 +152,8 @@ class CitaProfesional {
     required this.estado,
     this.estadoDisponibilidad = 'reservada',
     this.fechaSolicitud,
+    this.finalizadaEn,
+    this.finalizadaPor,
   });
 
   final String idCita;
@@ -166,6 +169,8 @@ class CitaProfesional {
   final String estado;
   final String estadoDisponibilidad;
   final DateTime? fechaSolicitud;
+  final DateTime? finalizadaEn;
+  final String? finalizadaPor;
 
   bool get tieneFotoPaciente =>
       fotoPacienteUrl != null && fotoPacienteUrl!.trim().isNotEmpty;
@@ -206,12 +211,17 @@ class CitaProfesional {
 
   bool get esCancelada => estado.trim().toLowerCase() == 'cancelada';
 
+  bool get esFinalizada => estado.trim().toLowerCase() == 'finalizada';
+
   String get etiquetaEstado {
     if (esPendiente) {
       return 'Pendiente';
     }
     if (esConfirmada) {
       return 'Confirmada';
+    }
+    if (esFinalizada) {
+      return 'Atención realizada';
     }
     if (esRechazada) {
       return 'Rechazada';
@@ -263,6 +273,36 @@ class CitaProfesional {
     return esPendiente && esFuturoEnEcuador(referenciaUtc: referenciaUtc);
   }
 
+  /// Indica si la cita confirmada ya concluyó su horario en Ecuador y puede
+  /// ofrecer la acción de confirmar atención realizada.
+  bool puedeConfirmarAtencion({DateTime? referenciaUtc}) {
+    return esConfirmada && yaConcluyoEnEcuador(referenciaUtc: referenciaUtc);
+  }
+
+  CitaProfesional copiarCon({
+    String? estado,
+    DateTime? finalizadaEn,
+    String? finalizadaPor,
+  }) {
+    return CitaProfesional(
+      idCita: idCita,
+      idPaciente: idPaciente,
+      idProfesional: idProfesional,
+      idDisponibilidad: idDisponibilidad,
+      nombrePaciente: nombrePaciente,
+      fotoPacienteUrl: fotoPacienteUrl,
+      modalidadProfesional: modalidadProfesional,
+      fecha: fecha,
+      horaInicio: horaInicio,
+      horaFin: horaFin,
+      estado: estado ?? this.estado,
+      estadoDisponibilidad: estadoDisponibilidad,
+      fechaSolicitud: fechaSolicitud,
+      finalizadaEn: finalizadaEn ?? this.finalizadaEn,
+      finalizadaPor: finalizadaPor ?? this.finalizadaPor,
+    );
+  }
+
   /// Determina si el profesional puede retirar esta cita de su bandeja para evitar
   /// acumulados: solo solicitudes vencidas sin confirmar, citas canceladas/rechazadas
   /// o citas confirmadas que ya concluyeron. Nunca mientras una cita este en curso
@@ -277,8 +317,7 @@ class CitaProfesional {
     if (esConfirmada) {
       return yaConcluyoEnEcuador(referenciaUtc: referenciaUtc);
     }
-    final estadoLimpio = estado.trim().toLowerCase();
-    return esCancelada || esRechazada || estadoLimpio == 'finalizada';
+    return esCancelada || esRechazada || esFinalizada;
   }
 
   factory CitaProfesional.desdeMapa(Map<String, dynamic> mapa) {
@@ -301,6 +340,12 @@ class CitaProfesional {
     final fechaSolicitudParseada = fechaSolicitudCruda.isNotEmpty
         ? DateTime.tryParse(fechaSolicitudCruda)
         : null;
+
+    final finalizadaEnCruda = (mapa['finalizada_en'] ?? '').toString().trim();
+    final finalizadaEnParseada = finalizadaEnCruda.isNotEmpty
+        ? DateTime.tryParse(finalizadaEnCruda)
+        : null;
+    final finalizadaPorCruda = (mapa['finalizada_por'] ?? '').toString().trim();
 
     final nombre = (mapa['nombre_paciente'] ?? '').toString().trim();
     final fotoBruta =
@@ -334,6 +379,8 @@ class CitaProfesional {
       estado: (mapa['estado'] ?? 'pendiente').toString().trim().toLowerCase(),
       estadoDisponibilidad: estadoDisp.isNotEmpty ? estadoDisp : 'reservada',
       fechaSolicitud: fechaSolicitudParseada,
+      finalizadaEn: finalizadaEnParseada,
+      finalizadaPor: finalizadaPorCruda.isNotEmpty ? finalizadaPorCruda : null,
     );
   }
 }

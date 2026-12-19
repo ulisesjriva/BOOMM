@@ -18,6 +18,7 @@ class CitaPaciente {
     required this.horaFin,
     required this.estado,
     this.fechaSolicitud,
+    this.finalizadaEn,
   });
 
   final String idCita;
@@ -33,6 +34,7 @@ class CitaPaciente {
   final String horaFin;
   final String estado;
   final DateTime? fechaSolicitud;
+  final DateTime? finalizadaEn;
 
   String get fechaIso => HorarioDisponibilidad.formatearFechaIso(fecha);
 
@@ -90,6 +92,8 @@ class CitaPaciente {
   bool get esRechazada => estado.trim().toLowerCase() == 'rechazada';
 
   bool get esCancelada => estado.trim().toLowerCase() == 'cancelada';
+
+  bool get esFinalizada => estado.trim().toLowerCase() == 'finalizada';
 
   bool get esModalidadVirtual =>
       modalidadProfesional.trim().toLowerCase() == 'virtual';
@@ -160,6 +164,9 @@ class CitaPaciente {
     if (esConfirmada) {
       return 'Confirmada';
     }
+    if (esFinalizada) {
+      return 'Atención realizada';
+    }
     if (esRechazada) {
       return 'Rechazada';
     }
@@ -175,6 +182,9 @@ class CitaPaciente {
     }
     if (esConfirmada) {
       return 'Cita confirmada por el profesional.';
+    }
+    if (esFinalizada) {
+      return 'El profesional confirmó que la atención se realizó.';
     }
     if (esRechazada) {
       return 'Esta solicitud no pudo ser atendida por el profesional.';
@@ -206,6 +216,11 @@ class CitaPaciente {
         ? DateTime.tryParse(fechaSolicitudCruda)
         : null;
 
+    final finalizadaEnCruda = (mapa['finalizada_en'] ?? '').toString().trim();
+    final finalizadaEnParseada = finalizadaEnCruda.isNotEmpty
+        ? DateTime.tryParse(finalizadaEnCruda)
+        : null;
+
     final nombre = (mapa['nombre_profesional'] ?? '').toString().trim();
     final especialidad = (mapa['especialidad_profesional'] ?? '')
         .toString()
@@ -233,6 +248,7 @@ class CitaPaciente {
       ),
       estado: (mapa['estado'] ?? 'pendiente').toString().trim().toLowerCase(),
       fechaSolicitud: fechaSolicitudParseada,
+      finalizadaEn: finalizadaEnParseada,
     );
   }
 }

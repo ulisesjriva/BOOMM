@@ -12,6 +12,7 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
@@ -1793,6 +1794,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                             color: TemaPsicobloom.colorTextoSecundario,
                           ),
                         ),
+                        const SizedBox(height: 3),
+                        ResumenCalificacionProfesional(
+                          promedio: seleccionado.calificacion,
+                          cantidad: seleccionado.cantidadCalificaciones,
+                          compacto: true,
+                        ),
                       ],
                     ),
                   ),
@@ -2851,6 +2858,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                             fontSize: 13,
                             color: TemaPsicobloom.colorTextoSecundario,
                           ),
+                        ),
+                        const SizedBox(height: 4),
+                        ResumenCalificacionProfesional(
+                          promedio: seleccionado.calificacion,
+                          cantidad: seleccionado.cantidadCalificaciones,
+                          compacto: true,
                         ),
                         if (seleccionado.direccionConsultorio
                             .trim()

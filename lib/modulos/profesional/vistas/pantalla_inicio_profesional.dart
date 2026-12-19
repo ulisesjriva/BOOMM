@@ -682,7 +682,11 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   List<CitaProfesional> _obtenerCitasConfirmadasPorFecha(DateTime fecha) {
     final fechaIso = HorarioDisponibilidad.formatearFechaIso(fecha);
     final confirmadas = _controladorCitas.citas
-        .where((cita) => cita.esConfirmada && cita.fechaIso == fechaIso)
+        .where(
+          (cita) =>
+              (cita.esConfirmada || cita.esFinalizada) &&
+              cita.fechaIso == fechaIso,
+        )
         .toList();
     confirmadas.sort((a, b) => a.minutosInicio.compareTo(b.minutosInicio));
     return confirmadas;

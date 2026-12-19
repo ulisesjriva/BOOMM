@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
@@ -214,6 +215,12 @@ class _PantallaPerfilPublicoProfesionalState
               fontWeight: FontWeight.w600,
               color: TemaPsicobloom.colorPrincipal,
             ),
+          ),
+          const SizedBox(height: 8),
+          ResumenCalificacionProfesional(
+            promedio: prof.calificacion,
+            cantidad: prof.cantidadCalificaciones,
+            centrado: true,
           ),
           if (prof.aniosExperiencia != null) ...[
             const SizedBox(height: 8),

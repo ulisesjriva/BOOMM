@@ -9,8 +9,11 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
+import 'package:boom/modulos/paciente/controladores/controlador_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
+import 'package:boom/modulos/paciente/modelos/calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
@@ -18,6 +21,7 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
@@ -31,27 +35,33 @@ import 'pantalla_inicio_paciente.dart';
 import 'pantalla_mapa_profesionales.dart';
 import 'pantalla_perfil_paciente.dart';
 
+enum FiltroHistorialPaciente { todas, porCalificar }
+
 class PantallaMisCitasPaciente extends StatefulWidget {
   const PantallaMisCitasPaciente({
     super.key,
     this.servicioCitas,
     this.servicioAdelantos = const ServicioAdelantosCitas(),
+    this.servicioCalificaciones,
     this.perfilInicial,
     this.servicioSesion = const ServicioSesion(),
     this.repositorio,
     this.seccionInicial,
     this.fechaInicialSeleccionada,
+    this.idCitaCalificarInicial,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
   });
 
   final ServicioCitasPaciente? servicioCitas;
   final ServicioAdelantosCitas servicioAdelantos;
+  final ServicioCalificacionesPaciente? servicioCalificaciones;
   final PerfilUsuario? perfilInicial;
   final ServicioSesion servicioSesion;
   final RepositorioProfesionales? repositorio;
   final SeccionMisCitas? seccionInicial;
   final DateTime? fechaInicialSeleccionada;
+  final String? idCitaCalificarInicial;
   final GuardadorArchivoExportacion guardadorArchivo;
 
   @override
@@ -62,6 +72,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
 class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     with WidgetsBindingObserver {
   late final ControladorCitasPaciente _controlador;
+  late final ControladorCalificacionesPaciente _controladorCalificaciones;
   Timer? _temporizadorCambioEstado;
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
   Map<String, String> _fotosPorProfesional = const {};
@@ -71,6 +82,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   DateTime? _fechaFiltroCalendario;
   bool _mostrarCalendarioMensual = true;
   bool _estaExportando = false;
+  FiltroHistorialPaciente _filtroHistorial = FiltroHistorialPaciente.todas;
+  bool _aperturaNotificacionProcesada = false;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -81,6 +94,11 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   bool get _debeConsultarFotosProfesionales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
 
+  bool get _debeConsultarCalificaciones =>
+      ConfiguracionSupabase.estaConfigurado ||
+      widget.servicioCalificaciones?.ejecutorRpc != null ||
+      widget.servicioCalificaciones?.lectorUsuarioActualId != null;
+
   @override
   void initState() {
     super.initState();
@@ -89,6 +107,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       servicio: widget.servicioCitas,
       seccionInicial: widget.seccionInicial,
     )..addListener(_alCambiarControlador);
+    _controladorCalificaciones = ControladorCalificacionesPaciente(
+      servicio: widget.servicioCalificaciones,
+    )..addListener(_alCambiarCalificaciones);
     final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
       HorarioDisponibilidad.obtenerAhoraEnEcuador(
         referenciaUtc: _controlador.obtenerAhoraUtc(),
@@ -111,7 +132,83 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       _controlador.cargarCitasPropias(),
       _cargarAdelantos(),
       _cargarFotosProfesionales(),
+      if (_debeConsultarCalificaciones)
+        _controladorCalificaciones.cargarCalificacionesPropias(),
     ]);
+    if (mounted &&
+        widget.idCitaCalificarInicial != null &&
+        !_aperturaNotificacionProcesada) {
+      unawaited(
+        _procesarAperturaNotificacionCalificar(widget.idCitaCalificarInicial!),
+      );
+    }
+  }
+
+  Future<void> _procesarAperturaNotificacionCalificar(String idCita) async {
+    if (_aperturaNotificacionProcesada || !mounted) {
+      return;
+    }
+    _aperturaNotificacionProcesada = true;
+
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) {
+      return;
+    }
+
+    if (_controlador.mensajeErrorCitasPropias != null ||
+        (_debeConsultarCalificaciones &&
+            _controladorCalificaciones.errorCarga != null)) {
+      AvisoTemporalBloom.mostrarError(
+        context,
+        mensaje: 'No pudimos verificar esa atención en este momento. Inténtalo de nuevo.',
+      );
+      return;
+    }
+
+    CitaPaciente? citaObjetivo;
+    for (final cita in _controlador.citasPropias) {
+      if (cita.idCita == idLimpio) {
+        citaObjetivo = cita;
+        break;
+      }
+    }
+
+    if (citaObjetivo == null) {
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: 'No encontramos esa atención en tu cuenta.',
+      );
+      return;
+    }
+
+    final califProf = _controladorCalificaciones.calificacionDeProfesional(
+      citaObjetivo.idProfesional,
+    );
+    if (_controladorCalificaciones.esCitaCalificable(citaObjetivo)) {
+      await _abrirDialogoCalificacion(
+        citaObjetivo,
+        tieneValoracionPrevia: califProf?.tieneValoracion == true,
+      );
+      return;
+    }
+
+    if (califProf != null && califProf.idUltimaCita == citaObjetivo.idCita) {
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: 'Esta atención ya fue calificada',
+      );
+    } else {
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: 'Esta atención ya no está disponible para calificar porque ya existe una valoración posterior o no cumple las condiciones.',
+      );
+    }
+  }
+
+  void _alCambiarCalificaciones() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _cargarFotosProfesionales() async {
@@ -252,6 +349,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _controladorCalificaciones.sincronizarSesion();
       final huboCambio = _controlador.recalcularClasificacionTemporal();
       if (!huboCambio) {
         _programarProximoCambioTemporal();
@@ -265,6 +363,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     _temporizadorCambioEstado?.cancel();
     _controlador.removeListener(_alCambiarControlador);
     _controlador.dispose();
+    _controladorCalificaciones.removeListener(_alCambiarCalificaciones);
+    _controladorCalificaciones.dispose();
     super.dispose();
   }
 
@@ -900,13 +1000,201 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     final fechaFiltroIso = _fechaFiltroCalendario != null
         ? HorarioDisponibilidad.formatearFechaIso(_fechaFiltroCalendario!)
         : null;
-    final citasVisibles = fechaFiltroIso == null
-        ? _controlador.citasVisiblesSeccionActual
-        : _controlador.citasPropias
-              .where((cita) => cita.fechaIso == fechaFiltroIso)
-              .toList(growable: false);
+    final esHistorialSinFecha =
+        _controlador.seccionSeleccionada == SeccionMisCitas.historial &&
+        fechaFiltroIso == null;
+    final filtroPorCalificarActivo =
+        esHistorialSinFecha &&
+        _debeConsultarCalificaciones &&
+        _filtroHistorial == FiltroHistorialPaciente.porCalificar;
+
+    final List<CitaPaciente> citasVisibles;
+    if (fechaFiltroIso != null) {
+      citasVisibles = _controlador.citasPropias
+          .where((cita) => cita.fechaIso == fechaFiltroIso)
+          .toList(growable: false);
+    } else if (filtroPorCalificarActivo) {
+      final elegibles = _controlador.citasHistorial
+          .where(_controladorCalificaciones.esCitaCalificable)
+          .toList();
+      elegibles.sort((a, b) {
+        final fechaFinA = a.finalizadaEn ?? a.fechaHoraFinEcuador;
+        final fechaFinB = b.finalizadaEn ?? b.fechaHoraFinEcuador;
+        final cmpFin = fechaFinB.compareTo(fechaFinA);
+        if (cmpFin != 0) return cmpFin;
+        final cmpInicio = b.fechaHoraInicioEcuador.compareTo(
+          a.fechaHoraInicioEcuador,
+        );
+        if (cmpInicio != 0) return cmpInicio;
+        return b.idCita.compareTo(a.idCita);
+      });
+      citasVisibles = List<CitaPaciente>.unmodifiable(elegibles);
+    } else {
+      citasVisibles = _controlador.citasVisiblesSeccionActual;
+    }
+
+    Widget? barraFiltroHistorial;
+    if (esHistorialSinFecha && _debeConsultarCalificaciones) {
+      barraFiltroHistorial = Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              key: const Key('filtroHistorialTodas'),
+              label: const Text('Todas'),
+              selected: _filtroHistorial == FiltroHistorialPaciente.todas,
+              selectedColor: TemaPsicobloom.colorPrincipal,
+              labelStyle: TextStyle(
+                color: _filtroHistorial == FiltroHistorialPaciente.todas
+                    ? TemaPsicobloom.colorSobrePrincipal
+                    : TemaPsicobloom.colorTexto,
+                fontWeight: FontWeight.w600,
+              ),
+              onSelected: (_) {
+                if (_filtroHistorial != FiltroHistorialPaciente.todas) {
+                  setState(
+                    () => _filtroHistorial = FiltroHistorialPaciente.todas,
+                  );
+                }
+              },
+            ),
+            ChoiceChip(
+              key: const Key('filtroHistorialPorCalificar'),
+              label: const Text('Por calificar'),
+              selected:
+                  _filtroHistorial == FiltroHistorialPaciente.porCalificar,
+              selectedColor: TemaPsicobloom.colorPrincipal,
+              labelStyle: TextStyle(
+                color: _filtroHistorial == FiltroHistorialPaciente.porCalificar
+                    ? TemaPsicobloom.colorSobrePrincipal
+                    : TemaPsicobloom.colorTexto,
+                fontWeight: FontWeight.w600,
+              ),
+              onSelected: (_) {
+                if (_filtroHistorial != FiltroHistorialPaciente.porCalificar) {
+                  setState(
+                    () =>
+                        _filtroHistorial = FiltroHistorialPaciente.porCalificar,
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (filtroPorCalificarActivo &&
+        _controladorCalificaciones.estaCargando &&
+        _controladorCalificaciones.estado.porProfesional.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?barraFiltroHistorial,
+          const Padding(
+            key: Key('cargandoPorCalificarPaciente'),
+            padding: EdgeInsets.symmetric(vertical: 36),
+            child: Center(
+              child: CircularProgressIndicator(
+                color: TemaPsicobloom.colorPrincipal,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (filtroPorCalificarActivo &&
+        _controladorCalificaciones.errorCarga != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?barraFiltroHistorial,
+          Container(
+            key: const Key('avisoErrorCalificacionesPaciente'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: TemaPsicobloom.colorFondoAdvertencia,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: TemaPsicobloom.colorAdvertencia,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _controladorCalificaciones.errorCarga!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: TemaPsicobloom.colorAdvertencia,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('botonReintentarCalificacionesPaciente'),
+                  onPressed: _controladorCalificaciones.estaCargando
+                      ? null
+                      : () => unawaited(
+                          _controladorCalificaciones
+                              .cargarCalificacionesPropias(),
+                        ),
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     if (citasVisibles.isEmpty) {
+      if (filtroPorCalificarActivo) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?barraFiltroHistorial,
+            Container(
+              key: const Key('estadoVacioPorCalificar'),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorSuperficie,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: TemaPsicobloom.colorBorde),
+              ),
+              child: const Column(
+                children: [
+                  Icon(
+                    Icons.star_outline_rounded,
+                    size: 36,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                  SizedBox(height: 10),
+                  Text(
+                    'No tienes atenciones por calificar',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: TemaPsicobloom.colorTexto,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      }
       if (fechaFiltroIso != null) {
         return Container(
           key: const Key('estadoSinCitasFechaSeleccionadaPaciente'),
@@ -960,6 +1248,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ),
         );
       }
+      if (_controlador.seccionSeleccionada == SeccionMisCitas.historial &&
+          _debeConsultarCalificaciones &&
+          _controladorCalificaciones.errorCarga == null) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?barraFiltroHistorial,
+            _construirEstadoVacio(_controlador.seccionSeleccionada),
+          ],
+        );
+      }
       return _construirEstadoVacio(_controlador.seccionSeleccionada);
     }
 
@@ -972,6 +1271,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ?barraFiltroHistorial,
           if (fechaFiltroIso != null) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -985,6 +1285,59 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               ),
             ),
           ],
+          if (_controlador.seccionSeleccionada == SeccionMisCitas.historial &&
+              _debeConsultarCalificaciones &&
+              _controladorCalificaciones.errorCarga != null) ...[
+            Container(
+              key: const Key('avisoErrorCalificacionesPaciente'),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorFondoAdvertencia,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: TemaPsicobloom.colorAdvertencia.withValues(
+                    alpha: 0.35,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: TemaPsicobloom.colorAdvertencia,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _controladorCalificaciones.errorCarga!,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: TemaPsicobloom.colorAdvertencia,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('botonReintentarCalificacionesPaciente'),
+                    onPressed: _controladorCalificaciones.estaCargando
+                        ? null
+                        : () => unawaited(
+                            _controladorCalificaciones
+                                .cargarCalificacionesPropias(),
+                          ),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+            ),
+          ],
           ...citasVisibles.map(
             (cita) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -992,6 +1345,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
           ),
           if (fechaFiltroIso == null &&
+              !filtroPorCalificarActivo &&
               _controlador.tieneMasCitasEnSeccionActual) ...[
             const SizedBox(height: 4),
             Center(
@@ -1176,6 +1530,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
       colorTextoEstado = TemaPsicobloom.colorAdvertencia;
       iconoEstado = Icons.hourglass_top_rounded;
+    } else if (cita.esFinalizada) {
+      colorFondoEstado = TemaPsicobloom.colorFondoExito;
+      colorTextoEstado = TemaPsicobloom.colorExito;
+      iconoEstado = Icons.task_alt_rounded;
     } else if (cita.esConfirmada) {
       colorFondoEstado = TemaPsicobloom.colorFondoExito;
       colorTextoEstado = TemaPsicobloom.colorExito;
@@ -1431,6 +1789,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ],
           if (cita.esPendiente ||
               cita.esConfirmada ||
+              cita.esFinalizada ||
               cita.esCancelada ||
               cita.esRechazada)
             AccionesHistorialYCancelacion(
@@ -1442,6 +1801,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 if (mounted) unawaited(_recargarTodo());
               },
             ),
+          if (_debeConsultarCalificaciones &&
+              cita.clasificarSeccion(referenciaUtc: referenciaUtc) ==
+                  SeccionMisCitas.historial)
+            _construirBloqueCalificacionHistorial(cita),
           if (esVencida) ...[
             const SizedBox(height: 8),
             const Text(
@@ -1561,6 +1924,285 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         ),
       ],
     );
+  }
+
+  Widget _construirBloqueCalificacionHistorial(CitaPaciente cita) {
+    final calificacionProf = _controladorCalificaciones
+        .calificacionDeProfesional(cita.idProfesional);
+    final tieneValoracion =
+        calificacionProf != null && calificacionProf.tieneValoracion;
+    final esCalificable = _controladorCalificaciones.esCitaCalificable(cita);
+
+    if (!tieneValoracion && !esCalificable) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (tieneValoracion)
+            Container(
+              key: Key('calificacionVigenteProfesional_${cita.idCita}'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    size: 18,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Tu calificación del profesional: ${calificacionProf.estrellas} de 5 (valoración vigente)',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: TemaPsicobloom.colorPrincipalOscuro,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (esCalificable) ...[
+            if (tieneValoracion) const SizedBox(height: 8),
+            ElevatedButton.icon(
+              key: Key('botonCalificarAtencion_${cita.idCita}'),
+              onPressed: _controladorCalificaciones.estaEnviando
+                  ? null
+                  : () => unawaited(
+                      _abrirDialogoCalificacion(
+                        cita,
+                        tieneValoracionPrevia: tieneValoracion,
+                      ),
+                    ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: TemaPsicobloom.colorPrincipal,
+                foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              icon: const Icon(Icons.star_outline_rounded, size: 18),
+              label: Text(
+                tieneValoracion
+                    ? 'Actualizar calificación'
+                    : 'Calificar atención',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _abrirDialogoCalificacion(
+    CitaPaciente cita, {
+    required bool tieneValoracionPrevia,
+  }) async {
+    int? estrellasSeleccionadas;
+    String? errorLocal;
+    bool enviandoLocal = false;
+
+    final resultado = await showDialog<ResultadoEnvioCalificacion>(
+      context: context,
+      barrierDismissible: false,
+      builder: (contextoDialogo) {
+        return StatefulBuilder(
+          builder: (contextoEstado, setStateDialogo) {
+            return AlertDialog(
+              key: const Key('dialogoCalificarAtencion'),
+              backgroundColor: TemaPsicobloom.colorSuperficie,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              title: const Text('¿Cómo fue tu atención?'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tieneValoracionPrevia
+                          ? 'Elige tu nueva puntuación vigente para ${cita.nombreProfesional}.'
+                          : 'Evalúa tu atención con ${cita.nombreProfesional}.',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 2,
+                      children: List<Widget>.generate(5, (indice) {
+                        final valor = indice + 1;
+                        final seleccionada =
+                            estrellasSeleccionadas != null &&
+                            valor <= estrellasSeleccionadas!;
+                        return Semantics(
+                          button: true,
+                          selected: estrellasSeleccionadas == valor,
+                          label: '$valor de 5 estrellas',
+                          child: IconButton(
+                            key: Key('estrellaCalificacion_$valor'),
+                            tooltip: '$valor de 5 estrellas',
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                            onPressed: enviandoLocal
+                                ? null
+                                : () {
+                                    setStateDialogo(() {
+                                      estrellasSeleccionadas = valor;
+                                      errorLocal = null;
+                                    });
+                                  },
+                            icon: Icon(
+                              seleccionada
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              size: 32,
+                              color: seleccionada
+                                  ? TemaPsicobloom.colorPrincipal
+                                  : TemaPsicobloom.colorTextoSecundario,
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      estrellasSeleccionadas == null
+                          ? 'Selecciona de 1 a 5 estrellas.'
+                          : 'Selecciona de 1 a 5 estrellas. Elegiste $estrellasSeleccionadas de 5.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: TemaPsicobloom.colorTextoSecundario,
+                      ),
+                    ),
+                    if (errorLocal != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        errorLocal!,
+                        key: const Key('errorDialogoCalificacion'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: TemaPsicobloom.colorError,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  key: const Key('botonCancelarCalificacion'),
+                  onPressed: enviandoLocal
+                      ? null
+                      : () => Navigator.of(contextoDialogo).pop(null),
+                  child: const Text('Ahora no'),
+                ),
+                ElevatedButton(
+                  key: const Key('botonEnviarCalificacion'),
+                  onPressed: (estrellasSeleccionadas == null || enviandoLocal)
+                      ? null
+                      : () async {
+                          final puntuacion = estrellasSeleccionadas!;
+                          setStateDialogo(() {
+                            enviandoLocal = true;
+                            errorLocal = null;
+                          });
+
+                          final enviado = await _controladorCalificaciones
+                              .enviarCalificacion(
+                                idCita: cita.idCita,
+                                estrellas: puntuacion,
+                              );
+
+                          if (!contextoDialogo.mounted) {
+                            return;
+                          }
+                          if (enviado != null) {
+                            Navigator.of(contextoDialogo).pop(enviado);
+                            return;
+                          }
+
+                          final mensajeError =
+                              _controladorCalificaciones.errorEnvio ??
+                              'No se pudo guardar tu calificación. Inténtalo nuevamente.';
+                          final yaNoCalificable =
+                              !_controladorCalificaciones.esCitaCalificable(
+                                cita,
+                              ) &&
+                              mensajeError.toLowerCase().contains(
+                                'otro dispositivo',
+                              );
+                          if (yaNoCalificable) {
+                            Navigator.of(contextoDialogo).pop(null);
+                            if (mounted) {
+                              NotificacionFlotanteBloom.mostrar(
+                                context,
+                                clave: const Key(
+                                  'avisoCitaYaCalificadaOtroDispositivo',
+                                ),
+                                mensaje: mensajeError,
+                                tipo: TipoNotificacionFlotante.advertencia,
+                              );
+                            }
+                            return;
+                          }
+
+                          setStateDialogo(() {
+                            enviandoLocal = false;
+                            errorLocal = mensajeError;
+                          });
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: TemaPsicobloom.colorPrincipal,
+                    foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+                  ),
+                  child: enviandoLocal
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Enviar calificación'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (resultado != null && mounted) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoCalificacionGuardadaPaciente'),
+        mensaje:
+            'Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
+        tipo: TipoNotificacionFlotante.exito,
+        icono: Icons.star_rounded,
+      );
+    }
   }
 }
 

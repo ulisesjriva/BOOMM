@@ -349,24 +349,79 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     }
   }
 
-  Future<void> _confirmarYEliminarCitaDeBandeja(CitaProfesional cita) async {
+  Future<void> _confirmarAtencionRealizada(CitaProfesional cita) async {
     if (_controlador.estaProcesandoRespuesta) {
       return;
     }
 
-    final String descripcionContexto;
-    if (cita.esPendiente) {
-      descripcionContexto =
-          'Se quitará de tu bandeja la solicitud vencida de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}) para mantener tu lista limpia.';
-    } else if (cita.esCancelada) {
-      descripcionContexto =
-          'Se quitará de tu bandeja la cita cancelada de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
-    } else if (cita.esConfirmada) {
-      descripcionContexto =
-          'Se quitará de tu bandeja la sesión ya atendida con ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
-    } else {
-      descripcionContexto =
-          'Se quitará de tu bandeja el registro de ${cita.nombrePaciente} (${cita.fechaLegible} · ${cita.rangoHorarioTexto}).';
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) {
+        return AlertDialog(
+          key: const Key('dialogoConfirmarAtencionRealizada'),
+          backgroundColor: TemaPsicobloom.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Text('¿La atención se realizó?'),
+          content: const Text(
+            'Confirma que atendiste esta cita. Después, el paciente podrá calificar su atención.',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('botonVolverConfirmarAtencion'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(false),
+              child: const Text('Volver'),
+            ),
+            ElevatedButton(
+              key: const Key('botonConfirmarAtencion'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: TemaPsicobloom.colorExito,
+              ),
+              child: const Text('Confirmar atención'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmado != true || !mounted) {
+      return;
+    }
+
+    final exito = await _controlador.finalizarCita(cita.idCita);
+    if (exito) {
+      widget.alCambiarCitas?.call();
+      await _cargarAdelantos();
+    }
+    if (!mounted) {
+      return;
+    }
+
+    if (exito) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoAtencionRealizadaProfesional'),
+        mensaje:
+            _controlador.mensajeExito ??
+            'Atención realizada registrada para ${cita.nombrePaciente}.',
+        tipo: TipoNotificacionFlotante.exito,
+        icono: Icons.task_alt_rounded,
+      );
+    } else if (_controlador.mensajeErrorOperacion != null) {
+      NotificacionFlotanteBloom.mostrar(
+        context,
+        clave: const Key('avisoErrorAtencionRealizadaProfesional'),
+        mensaje: _controlador.mensajeErrorOperacion!,
+        tipo: TipoNotificacionFlotante.error,
+      );
+    }
+  }
+
+  Future<void> _confirmarYEliminarCitaDeBandeja(CitaProfesional cita) async {
+    if (_controlador.estaProcesandoRespuesta) {
+      return;
     }
 
     final confirmado = await showDialog<bool>(
@@ -378,10 +433,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Text('¿Eliminar cita de tu lista?'),
-          content: Text(
-            descripcionContexto,
-            style: const TextStyle(height: 1.35),
+          title: const Text('¿Ocultar esta cita de tu lista?'),
+          content: const Text(
+            'La cita seguirá guardada en el historial del paciente y conservará sus datos.',
+            style: TextStyle(height: 1.35),
           ),
           actions: [
             TextButton(
@@ -392,12 +447,12 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
             ElevatedButton.icon(
               key: const Key('botonConfirmarEliminarCitaProfesional'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: TemaPsicobloom.colorError,
+                backgroundColor: TemaPsicobloom.colorPrincipal,
                 minimumSize: const Size(124, 42),
               ),
               onPressed: () => Navigator.of(contextoDialogo).pop(true),
-              icon: const Icon(Icons.delete_outline_rounded, size: 18),
-              label: const Text('Eliminar'),
+              icon: const Icon(Icons.visibility_off_outlined, size: 18),
+              label: const Text('Ocultar'),
             ),
           ],
         );
@@ -416,7 +471,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     NotificacionFlotanteBloom.mostrar(
       context,
       clave: const Key('avisoCitaEliminadaLista'),
-      mensaje: 'Cita eliminada de tu lista',
+      mensaje: 'Cita ocultada de tu lista',
       tipo: TipoNotificacionFlotante.informacion,
       duracion: const Duration(milliseconds: 2200),
       icono: Icons.check_circle_outline_rounded,
@@ -779,6 +834,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         break;
       case FiltroEstadoCitaProfesional.confirmadas:
         iconoFiltro = Icons.check_circle_outline_rounded;
+        break;
+      case FiltroEstadoCitaProfesional.finalizadas:
+        iconoFiltro = Icons.task_alt_rounded;
         break;
       case FiltroEstadoCitaProfesional.rechazadas:
         iconoFiltro = Icons.cancel_outlined;
@@ -1355,6 +1413,12 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         tituloEstado = 'Sin sesiones confirmadas aún';
         descripcionEstado = 'Cuando aceptes una solicitud de tus pacientes, tus próximas sesiones aparecerán organizadas aquí.';
         break;
+      case FiltroEstadoCitaProfesional.finalizadas:
+        rutaIlustracion = 'assets/imagenes/ilustracion_confirmadas_vacio.png';
+        claveIlustracion = const Key('ilustracionFinalizadasVacio');
+        tituloEstado = 'Sin atenciones finalizadas';
+        descripcionEstado = 'Cuando confirmes que una sesión se realizó, quedará registrada aquí para tu historial.';
+        break;
       case FiltroEstadoCitaProfesional.rechazadas:
         rutaIlustracion = 'assets/imagenes/ilustracion_rechazadas_vacio.png';
         claveIlustracion = const Key('ilustracionRechazadasVacio');
@@ -1447,6 +1511,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       colorFondoEstado = TemaPsicobloom.colorFondoAdvertencia;
       colorTextoEstado = TemaPsicobloom.colorAdvertencia;
       iconoEstado = Icons.hourglass_top_rounded;
+      etiquetaVisibleEstado = cita.etiquetaEstado;
+    } else if (cita.esFinalizada) {
+      colorFondoEstado = TemaPsicobloom.colorFondoExito;
+      colorTextoEstado = TemaPsicobloom.colorExito;
+      iconoEstado = Icons.task_alt_rounded;
       etiquetaVisibleEstado = cita.etiquetaEstado;
     } else if (cita.esConfirmada) {
       colorFondoEstado = TemaPsicobloom.colorMenta;
@@ -1752,6 +1821,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
           ],
           if (cita.esPendiente ||
               cita.esConfirmada ||
+              cita.esFinalizada ||
               cita.esCancelada ||
               cita.esRechazada)
             _construirFilaInferiorHistorialYEliminar(
@@ -1759,6 +1829,35 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               etiquetaBotonGestion: etiquetaBotonGestion,
               permiteCancelarAun: permiteCancelarAun,
             ),
+          if (cita.puedeConfirmarAtencion(referenciaUtc: ahoraUtc)) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                key: Key('botonAtencionRealizada_${cita.idCita}'),
+                onPressed: _controlador.estaProcesandoRespuesta
+                    ? null
+                    : () => unawaited(_confirmarAtencionRealizada(cita)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: TemaPsicobloom.colorExito,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(44, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                icon: estaEnProceso
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.task_alt_rounded, size: 18),
+                label: const Text('Atención realizada'),
+              ),
+            ),
+          ],
           if (puedeResponder &&
               _errorAdelantos == null &&
               !_cargandoAdelantos &&
@@ -1832,7 +1931,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final mostrarBotonEliminar =
         _controlador.puedeEliminarCita(cita) && !tieneRevisionAdelantoPendiente;
     final mostrarBotonHistorial =
-        cita.esPendiente || cita.esConfirmada || cita.esCancelada;
+        cita.esPendiente ||
+        cita.esConfirmada ||
+        cita.esFinalizada ||
+        cita.esCancelada;
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -1861,38 +1963,36 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               ),
             ),
           if (mostrarBotonHistorial && mostrarBotonEliminar)
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
           if (mostrarBotonEliminar)
             Semantics(
               button: true,
-              label: 'Eliminar cita de ${cita.nombrePaciente} de la lista',
+              label: 'Ocultar cita de ${cita.nombrePaciente} de mi lista',
               child: TextButton.icon(
                 key: Key('botonEliminarCitaProfesional_${cita.idCita}'),
                 onPressed: _controlador.estaProcesandoRespuesta
                     ? null
                     : () => unawaited(_confirmarYEliminarCitaDeBandeja(cita)),
                 style: TextButton.styleFrom(
-                  foregroundColor: TemaPsicobloom.colorError,
-                  backgroundColor: TemaPsicobloom.colorFondoError.withValues(
-                    alpha: 0.55,
+                  foregroundColor: TemaPsicobloom.colorTextoSecundario,
+                  backgroundColor: TemaPsicobloom.colorLavanda.withValues(
+                    alpha: 0.45,
                   ),
                   minimumSize: const Size(44, 44),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                    horizontal: 8,
+                    vertical: 8,
                   ),
                   tapTargetSize: MaterialTapTargetSize.padded,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: TemaPsicobloom.colorError.withValues(alpha: 0.28),
-                    ),
+                    side: const BorderSide(color: TemaPsicobloom.colorBorde),
                   ),
                 ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                icon: const Icon(Icons.visibility_off_outlined, size: 15),
                 label: const Text(
-                  'Eliminar',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  'Ocultar de mi lista',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

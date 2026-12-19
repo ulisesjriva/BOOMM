@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/filtro_profesional.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -20,18 +22,37 @@ class ErrorDirectorioProfesionales implements Exception {
 /// (con respaldo a `directorio_profesionales`) y el catalogo real `public."Especialidades"`.
 /// No cae silenciosamente a datos simulados.
 class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
+  static final ValueNotifier<int> versionResumenesCalificaciones =
+      ValueNotifier<int>(0);
+
+  static void notificarActualizacionCalificaciones() {
+    versionResumenesCalificaciones.value++;
+  }
+
   final RepositorioEspecialidades repositorioEspecialidades;
+  final ServicioCalificacionesPaciente servicioCalificaciones;
   final Future<List<Map<String, dynamic>>> Function()? proveedorFilasDirectorio;
+  final bool consultarResumenCalificaciones;
   List<Profesional>? _cacheProfesionales;
+  String? _idUsuarioCache;
+  String? _ultimoErrorResumenCalificaciones;
+  int _epocaConsulta = 0;
 
   RepositorioProfesionalesSupabase({
     this.repositorioEspecialidades = const RepositorioEspecialidadesSupabase(),
+    this.servicioCalificaciones = const ServicioCalificacionesPaciente(),
     this.proveedorFilasDirectorio,
+    this.consultarResumenCalificaciones = true,
   });
+
+  String? get ultimoErrorResumenCalificaciones =>
+      _ultimoErrorResumenCalificaciones;
 
   /// Limpia la cache en memoria para forzar una nueva consulta al servidor.
   void limpiarCache() {
+    _epocaConsulta++;
     _cacheProfesionales = null;
+    _ultimoErrorResumenCalificaciones = null;
   }
 
   SupabaseClient get _cliente {
@@ -45,6 +66,14 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
 
   @override
   Future<List<Profesional>> obtenerProfesionales() async {
+    final usuarioInicio = servicioCalificaciones.obtenerIdUsuarioActual();
+    if (usuarioInicio != _idUsuarioCache) {
+      _idUsuarioCache = usuarioInicio;
+      _cacheProfesionales = null;
+    }
+    final epocaCaptura = ++_epocaConsulta;
+    _ultimoErrorResumenCalificaciones = null;
+
     try {
       dynamic respuesta;
       if (proveedorFilasDirectorio != null) {
@@ -66,12 +95,54 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
         _cacheProfesionales = const [];
         return const [];
       }
-      final lista = respuesta
+      var lista = respuesta
           .whereType<Map>()
           .map((fila) => Profesional.desdeMapa(Map<String, dynamic>.from(fila)))
           .toList();
-      _cacheProfesionales = List.unmodifiable(lista);
-      return _cacheProfesionales!;
+
+      final debeConsultarResumen =
+          consultarResumenCalificaciones &&
+          (proveedorFilasDirectorio == null ||
+              servicioCalificaciones.ejecutorRpc != null ||
+              servicioCalificaciones.lectorUsuarioActualId != null);
+
+      if (debeConsultarResumen && lista.isNotEmpty) {
+        try {
+          final resumenes = await servicioCalificaciones
+              .obtenerResumenesCalificaciones();
+          if (_epocaConsulta == epocaCaptura &&
+              servicioCalificaciones.obtenerIdUsuarioActual() ==
+                  usuarioInicio) {
+            lista = lista.map((prof) {
+              final resumen = resumenes[prof.idProfesionalEfectivo];
+              if (resumen == null) {
+                return prof;
+              }
+              return prof.copiarCon(
+                calificacion: resumen.promedioCalificacion,
+                limpiarCalificacion: resumen.promedioCalificacion == null,
+                cantidadCalificaciones: resumen.cantidadCalificaciones,
+              );
+            }).toList();
+          }
+        } on ErrorCalificacionesPaciente catch (error) {
+          if (_epocaConsulta == epocaCaptura) {
+            _ultimoErrorResumenCalificaciones = error.mensaje;
+          }
+        } catch (_) {
+          if (_epocaConsulta == epocaCaptura) {
+            _ultimoErrorResumenCalificaciones =
+                'No pudimos cargar las calificaciones en este momento.';
+          }
+        }
+      }
+
+      if (_epocaConsulta == epocaCaptura &&
+          servicioCalificaciones.obtenerIdUsuarioActual() == usuarioInicio) {
+        _cacheProfesionales = List.unmodifiable(lista);
+        return _cacheProfesionales!;
+      }
+      return List<Profesional>.unmodifiable(lista);
     } on PostgrestException catch (error) {
       if (error.code == '42501') {
         throw const ErrorDirectorioProfesionales(
@@ -152,7 +223,27 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
         );
         break;
       case CriterioOrdenamiento.calificacionDescendente:
-        resultados.sort((a, b) => b.calificacion.compareTo(a.calificacion));
+        resultados.sort((a, b) {
+          final aTiene = a.tieneCalificaciones;
+          final bTiene = b.tieneCalificaciones;
+          if (aTiene != bTiene) {
+            return aTiene ? -1 : 1;
+          }
+          if (aTiene && bTiene) {
+            final compProm = b.calificacion!.compareTo(a.calificacion!);
+            if (compProm != 0) return compProm;
+            final compCant = (b.cantidadCalificaciones ?? 0).compareTo(
+              a.cantidadCalificaciones ?? 0,
+            );
+            if (compCant != 0) return compCant;
+          }
+          final compNombre = _compararNombresAlfabeticamente(
+            a.nombre,
+            b.nombre,
+          );
+          if (compNombre != 0) return compNombre;
+          return a.id.compareTo(b.id);
+        });
         break;
       case CriterioOrdenamiento.especialidadAscendente:
         resultados.sort((a, b) {

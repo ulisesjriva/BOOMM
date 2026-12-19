@@ -204,6 +204,11 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     if (resultado.estado != EstadoResolucionSesion.autenticado ||
         resultado.perfil == null ||
         !resultado.perfil!.cuentaActiva) {
+      if (resultado.estado == EstadoResolucionSesion.sinSesion) {
+        ServicioNotificacionesPush.instancia.guardarDestinoPendienteInicio(
+          destino,
+        );
+      }
       return;
     }
     final perfil = resultado.perfil!;

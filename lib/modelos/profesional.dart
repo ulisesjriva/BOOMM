@@ -18,7 +18,8 @@ class Profesional {
   final double latitud;
   final double longitud;
   final bool tieneUbicacion;
-  final double calificacion;
+  final double? calificacion;
+  final int? cantidadCalificaciones;
   final bool estaDisponible;
   final bool esDestacado;
 
@@ -39,10 +40,48 @@ class Profesional {
     required this.latitud,
     required this.longitud,
     this.tieneUbicacion = true,
-    this.calificacion = 5.0,
+    this.calificacion,
+    this.cantidadCalificaciones,
     this.estaDisponible = true,
     this.esDestacado = false,
   });
+
+  bool get tieneCalificaciones =>
+      calificacion != null && (cantidadCalificaciones ?? 0) > 0;
+
+  Profesional copiarCon({
+    double? calificacion,
+    bool limpiarCalificacion = false,
+    int? cantidadCalificaciones,
+    bool limpiarCantidadCalificaciones = false,
+  }) {
+    return Profesional(
+      id: id,
+      idProfesional: idProfesional,
+      nombre: nombre,
+      especialidad: especialidad,
+      especialidades: especialidades,
+      modalidad: modalidad,
+      descripcion: descripcion,
+      servicios: servicios,
+      aniosExperiencia: aniosExperiencia,
+      fotoUrl: fotoUrl,
+      disponibilidadTexto: disponibilidadTexto,
+      distanciaTexto: distanciaTexto,
+      direccionConsultorio: direccionConsultorio,
+      latitud: latitud,
+      longitud: longitud,
+      tieneUbicacion: tieneUbicacion,
+      calificacion: limpiarCalificacion
+          ? null
+          : (calificacion ?? this.calificacion),
+      cantidadCalificaciones: limpiarCantidadCalificaciones
+          ? null
+          : (cantidadCalificaciones ?? this.cantidadCalificaciones),
+      estaDisponible: estaDisponible,
+      esDestacado: esDestacado,
+    );
+  }
 
   /// Identificador de la tabla `public."Profesionales"` cuando difiere de `id_usuario`.
   String get idProfesionalEfectivo {
@@ -136,7 +175,9 @@ class Profesional {
       latitud: latitudNum ?? 0.0,
       longitud: longitudNum ?? 0.0,
       tieneUbicacion: tieneCoordenadas,
-      calificacion: (mapa['calificacion'] as num?)?.toDouble() ?? 5.0,
+      calificacion: (mapa['calificacion'] as num?)?.toDouble(),
+      cantidadCalificaciones: (mapa['cantidad_calificaciones'] as num?)
+          ?.toInt(),
       estaDisponible: mapa['esta_disponible'] as bool? ?? true,
       esDestacado: mapa['es_destacado'] as bool? ?? false,
     );
@@ -162,6 +203,7 @@ class Profesional {
       'longitud': longitud,
       'tiene_ubicacion': tieneUbicacion,
       'calificacion': calificacion,
+      'cantidad_calificaciones': cantidadCalificaciones,
       'esta_disponible': estaDisponible,
       'es_destacado': esDestacado,
     };

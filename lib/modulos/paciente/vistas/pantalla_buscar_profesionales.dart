@@ -954,11 +954,8 @@ class _PantallaBuscarProfesionalesState
                 const SizedBox(width: 4),
               ],
               PopupMenuButton<CriterioOrdenamiento>(
-                initialValue:
-                    filtro.ordenamiento ==
-                        CriterioOrdenamiento.especialidadAscendente
-                    ? CriterioOrdenamiento.especialidadAscendente
-                    : CriterioOrdenamiento.nombreAscendente,
+                key: const Key('botonOrdenarResultados'),
+                initialValue: filtro.ordenamiento,
                 tooltip: 'Ordenar resultados',
                 onSelected: _cambiarOrdenamiento,
                 color: TemaPsicobloom.colorSuperficie,
@@ -974,9 +971,15 @@ class _PantallaBuscarProfesionalesState
                   decoration: BoxDecoration(
                     color: TemaPsicobloom.colorSuperficie,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(
+                      color:
+                          filtro.ordenamiento !=
+                              CriterioOrdenamiento.nombreAscendente
+                          ? TemaPsicobloom.colorPrincipal
+                          : TemaPsicobloom.colorBorde,
+                    ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
@@ -984,14 +987,22 @@ class _PantallaBuscarProfesionalesState
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: TemaPsicobloom.colorTexto,
+                          color:
+                              filtro.ordenamiento !=
+                                  CriterioOrdenamiento.nombreAscendente
+                              ? TemaPsicobloom.colorPrincipal
+                              : TemaPsicobloom.colorTexto,
                         ),
                       ),
-                      SizedBox(width: 2),
+                      const SizedBox(width: 2),
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 16,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color:
+                            filtro.ordenamiento !=
+                                CriterioOrdenamiento.nombreAscendente
+                            ? TemaPsicobloom.colorPrincipal
+                            : TemaPsicobloom.colorTextoSecundario,
                       ),
                     ],
                   ),
@@ -999,21 +1010,44 @@ class _PantallaBuscarProfesionalesState
                 itemBuilder: (context) {
                   const criteriosVisibles = <CriterioOrdenamiento>[
                     CriterioOrdenamiento.nombreAscendente,
+                    CriterioOrdenamiento.calificacionDescendente,
                     CriterioOrdenamiento.especialidadAscendente,
                   ];
                   return criteriosVisibles.map((criterio) {
+                    final estaSeleccionado = criterio == filtro.ordenamiento;
                     return PopupMenuItem<CriterioOrdenamiento>(
                       value: criterio,
-                      child: Text(
-                        criterio.etiqueta,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: criterio == filtro.ordenamiento
-                              ? FontWeight.bold
-                              : FontWeight.w500,
-                          color: criterio == filtro.ordenamiento
-                              ? TemaPsicobloom.colorPrincipal
-                              : TemaPsicobloom.colorTexto,
+                      child: Semantics(
+                        selected: estaSeleccionado,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 18,
+                              child: estaSeleccionado
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: TemaPsicobloom.colorPrincipal,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                criterio.etiqueta,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: estaSeleccionado
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: estaSeleccionado
+                                      ? TemaPsicobloom.colorPrincipal
+                                      : TemaPsicobloom.colorTexto,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -1079,45 +1113,91 @@ class _PantallaBuscarProfesionalesState
       return _construirEstadoVacio();
     }
 
-    return Column(
-      children: profesionalesMostrados.map((profesional) {
-        final bool esFavorito = GestorFavoritos.instancia.esFavoritoProfesional(
-          profesional,
-        );
-        final bool estaProcesando = GestorFavoritos.instancia.estaProcesando(
-          profesional.id,
-          idAlterno: profesional.idProfesionalEfectivo,
-        );
+    final errorCalificaciones = _controlador.errorResumenCalificaciones;
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12.0),
-          child: TarjetaProfesional(
-            profesional: profesional,
-            esFavorito: esFavorito,
-            estaProcesandoFavorito: estaProcesando,
-            mostrarEtiquetaDisponibilidad: false,
-            disenoCompactoInicio: true,
-            textoUbicacionPersonalizado: _controlador.obtenerResumenCercania(
-              profesional.id,
+    return Column(
+      children: [
+        if (errorCalificaciones != null)
+          Container(
+            key: const Key('avisoErrorResumenCalificaciones'),
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: TemaPsicobloom.colorFondoAdvertencia,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.35),
+              ),
             ),
-            alAlternarFavorito: () => _alternarFavorito(profesional),
-            alVerPerfil: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => PantallaPerfilPublicoProfesional(
-                    profesional: profesional,
-                    mostrarMapaInteractivo:
-                        ConfiguracionSupabase.estaConfigurado,
-                    servicioUbicacion: widget.servicioUbicacion,
-                    servicioRutas: widget.servicioRutas,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: TemaPsicobloom.colorAdvertencia,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    errorCalificaciones,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: TemaPsicobloom.colorAdvertencia,
+                    ),
                   ),
                 ),
-              );
-            },
+                TextButton.icon(
+                  key: const Key('botonReintentarResumenCalificaciones'),
+                  onPressed: () =>
+                      unawaited(_controlador.reintentarResumenCalificaciones()),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Reintentar'),
+                ),
+              ],
+            ),
           ),
-        );
-      }).toList(),
+        ...profesionalesMostrados.map((profesional) {
+          final bool esFavorito = GestorFavoritos.instancia
+              .esFavoritoProfesional(profesional);
+          final bool estaProcesando = GestorFavoritos.instancia.estaProcesando(
+            profesional.id,
+            idAlterno: profesional.idProfesionalEfectivo,
+          );
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12.0),
+            child: TarjetaProfesional(
+              profesional: profesional,
+              esFavorito: esFavorito,
+              estaProcesandoFavorito: estaProcesando,
+              mostrarEtiquetaDisponibilidad: false,
+              mostrarDireccionConsultorio: true,
+              disenoCompactoInicio: false,
+              errorCargaCalificaciones:
+                  _controlador.errorResumenCalificaciones != null,
+              textoUbicacionPersonalizado: _controlador.obtenerResumenCercania(
+                profesional.id,
+              ),
+              alAlternarFavorito: () => _alternarFavorito(profesional),
+              alVerPerfil: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PantallaPerfilPublicoProfesional(
+                      profesional: profesional,
+                      mostrarMapaInteractivo:
+                          ConfiguracionSupabase.estaConfigurado,
+                      servicioUbicacion: widget.servicioUbicacion,
+                      servicioRutas: widget.servicioRutas,
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        }),
+      ],
     );
   }
 

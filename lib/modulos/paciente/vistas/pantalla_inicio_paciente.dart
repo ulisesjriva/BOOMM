@@ -133,6 +133,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       unawaited(_sincronizarPerfilDesdeServidor());
     }
     if (_usaDatosReales) {
+      RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+          .addListener(_alActualizarResumenesCalificaciones);
       _cargarProfesionalesReales();
     }
     unawaited(GestorFavoritos.instancia.cargarFavoritos());
@@ -204,12 +206,23 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   @override
   void dispose() {
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarResumenesCalificaciones);
     ServicioSesion.perfilPacienteSincronizado.removeListener(
       _alCambiarPerfilSincronizado,
     );
     _controladorCitas?.removeListener(_alCambiarCitasInicio);
     _controladorCitas?.dispose();
     super.dispose();
+  }
+
+  void _alActualizarResumenesCalificaciones() {
+    if (!mounted) return;
+    final repositorio = widget.repositorio;
+    if (repositorio is RepositorioProfesionalesSupabase) {
+      repositorio.limpiarCache();
+    }
+    unawaited(_cargarProfesionalesReales());
   }
 
   Future<void> _cargarProfesionalesReales() async {
@@ -290,6 +303,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   Future<void> _abrirMisCitas({
     SeccionMisCitas? seccionInicial,
     DateTime? fechaSeleccionada,
+    String? idCitaCalificarInicial,
   }) async {
     await Navigator.push(
       context,
@@ -301,6 +315,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           repositorio: widget.repositorio,
           seccionInicial: seccionInicial,
           fechaInicialSeleccionada: fechaSeleccionada,
+          idCitaCalificarInicial: idCitaCalificarInicial,
           guardadorArchivo: widget.guardadorArchivo,
         ),
       ),
@@ -371,6 +386,15 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
             servicioSesion: widget.servicioSesion,
           ),
         ),
+      );
+      return;
+    }
+
+    if (destino.ruta == 'calificar_atencion' ||
+        destino.tipoEvento == 'cita_finalizada_calificar') {
+      await _abrirMisCitas(
+        seccionInicial: SeccionMisCitas.historial,
+        idCitaCalificarInicial: destino.idCita,
       );
       return;
     }
@@ -1399,6 +1423,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                 esFavorito: esFavorito,
                 estaProcesandoFavorito: estaProcesando,
                 mostrarEtiquetaDisponibilidad: false,
+                mostrarDireccionConsultorio: true,
                 disenoCompactoInicio: true,
                 alAlternarFavorito: () => _alternarFavorito(profesional),
                 alVerPerfil: () async {
@@ -1414,6 +1439,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
                     );
                     if (mounted && _controladorCitas != null) {
                       unawaited(_controladorCitas!.cargarCitasPropias());
+                    }
+                    if (mounted && _usaDatosReales) {
+                      unawaited(_cargarProfesionalesReales());
                     }
                   } else {
                     _mostrarMensajeInformativo(

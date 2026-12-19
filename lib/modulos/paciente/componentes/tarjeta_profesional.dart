@@ -6,6 +6,8 @@ import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
+import 'resumen_calificacion_profesional.dart';
+
 /// Alterna el favorito de [profesional], persiste si hay backend y muestra aviso temporal.
 Future<void> alternarFavoritoConAviso(
   BuildContext context, {
@@ -153,38 +155,52 @@ class BotonFavoritoProfesional extends StatelessWidget {
     final etiqueta = esFavorito
         ? 'Quitar a ${profesional.nombre} de favoritos'
         : 'Agregar a ${profesional.nombre} a favoritos';
+    final colorFondo = esFavorito
+        ? const Color(0xFFFCE7F3)
+        : TemaPsicobloom.colorFondo;
+    final colorBorde = esFavorito
+        ? const Color(0xFFFBCFE8)
+        : TemaPsicobloom.colorBorde;
+
     return Semantics(
       button: true,
       toggled: esFavorito,
       enabled: !estaProcesando,
       label: etiqueta,
-      child: IconButton(
-        key: claveBoton ?? Key('botonFavorito_${profesional.id}'),
-        padding: compacto ? EdgeInsets.zero : const EdgeInsets.all(8),
-        constraints: compacto
-            ? const BoxConstraints(minWidth: 34, minHeight: 34)
-            : null,
-        visualDensity: compacto ? VisualDensity.compact : null,
-        icon: estaProcesando
-            ? SizedBox(
-                width: tamanoIcono - 4,
-                height: tamanoIcono - 4,
-                child: const CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: TemaPsicobloom.colorPrincipal,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colorFondo,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colorBorde, width: 1),
+        ),
+        child: IconButton(
+          key: claveBoton ?? Key('botonFavorito_${profesional.id}'),
+          padding: compacto
+              ? const EdgeInsets.all(6)
+              : const EdgeInsets.all(10),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          visualDensity: compacto ? VisualDensity.compact : null,
+          icon: estaProcesando
+              ? SizedBox(
+                  width: tamanoIcono - 4,
+                  height: tamanoIcono - 4,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: TemaPsicobloom.colorPrincipal,
+                  ),
+                )
+              : Icon(
+                  esFavorito
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_outline_rounded,
+                  color: esFavorito
+                      ? const Color(0xFFE11D48)
+                      : TemaPsicobloom.colorTextoSecundario,
+                  size: tamanoIcono,
                 ),
-              )
-            : Icon(
-                esFavorito
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_outline_rounded,
-                color: esFavorito
-                    ? TemaPsicobloom.colorPrincipal
-                    : TemaPsicobloom.colorTextoSecundario,
-                size: tamanoIcono,
-              ),
-        tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
-        onPressed: estaProcesando ? null : alAlternar,
+          tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
+          onPressed: estaProcesando ? null : alAlternar,
+        ),
       ),
     );
   }
@@ -202,6 +218,7 @@ class TarjetaProfesional extends StatelessWidget {
   final String? textoUbicacionPersonalizado;
   final bool mostrarEtiquetaDisponibilidad;
   final bool disenoCompactoInicio;
+  final bool errorCargaCalificaciones;
 
   const TarjetaProfesional({
     super.key,
@@ -214,6 +231,7 @@ class TarjetaProfesional extends StatelessWidget {
     this.textoUbicacionPersonalizado,
     this.mostrarEtiquetaDisponibilidad = true,
     this.disenoCompactoInicio = false,
+    this.errorCargaCalificaciones = false,
   });
 
   Widget _construirBotonFavorito({
@@ -230,11 +248,19 @@ class TarjetaProfesional extends StatelessWidget {
     );
   }
 
-  String get _textoEspecialidades {
-    if (mostrarDireccionConsultorio && profesional.especialidades.isNotEmpty) {
-      return profesional.especialidades.join(', ');
+  List<String> get _listaEspecialidades {
+    final filtradas = profesional.especialidades
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
+    if (filtradas.isNotEmpty) {
+      return filtradas;
     }
-    return profesional.especialidad;
+    final principal = profesional.especialidad.trim();
+    if (principal.isNotEmpty) {
+      return <String>[principal];
+    }
+    return const <String>['Especialidad por confirmar'];
   }
 
   String get _textoUbicacion {
@@ -242,17 +268,22 @@ class TarjetaProfesional extends StatelessWidget {
     if (personalizado != null && personalizado.isNotEmpty) {
       return personalizado;
     }
+    final direccion = profesional.direccionConsultorio.trim();
     if (mostrarDireccionConsultorio) {
-      final direccion = profesional.direccionConsultorio.trim();
       if (direccion.isNotEmpty) {
         return direccion;
       }
       if (profesional.modalidad.trim().toLowerCase() == 'virtual') {
         return 'Modalidad virtual';
       }
-      return 'Dirección por confirmar en Riobamba';
+      return 'Ubicación de consultorio por confirmar';
     }
-    return profesional.distanciaTexto;
+    if (direccion.isNotEmpty) {
+      return direccion;
+    }
+    return profesional.distanciaTexto.trim().isNotEmpty
+        ? profesional.distanciaTexto
+        : 'Ubicación de consultorio por confirmar';
   }
 
   Widget _construirAvatar({required double tamano, required double radio}) {
@@ -261,177 +292,19 @@ class TarjetaProfesional extends StatelessWidget {
       fotoUrl: profesional.fotoUrl,
       tamano: tamano,
       radio: radio,
-      mostrarIndicadorDisponible: profesional.estaDisponible,
+      mostrarIndicadorDisponible: false,
     );
   }
 
   Widget _construirTarjetaCompactaInicio(Widget botonVerPerfil) {
     return Container(
-      padding: const EdgeInsets.all(12.0),
+      padding: const EdgeInsets.all(14.0),
       decoration: BoxDecoration(
         color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _construirAvatar(tamano: 82, radio: 16),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Primera fila: nombre del profesional e icono de favoritos
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          profesional.nombre,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    _construirBotonFavorito(tamanoIcono: 21, compacto: true),
-                  ],
-                ),
-                // Segunda fila: especialidades
-                Text(
-                  _textoEspecialidades,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: TemaPsicobloom.colorTextoSecundario,
-                    fontWeight: FontWeight.w500,
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                // Tercera fila: icono de ubicacion y direccion del consultorio
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 14,
-                      color: TemaPsicobloom.colorTextoSecundario,
-                    ),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(
-                        _textoUbicacion,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: TemaPsicobloom.colorTextoSecundario,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // Cuarta fila: modalidad a la izquierda y boton Ver perfil a la derecha
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondo,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: TemaPsicobloom.colorBorde,
-                            width: 0.9,
-                          ),
-                        ),
-                        child: Text(
-                          profesional.modalidad,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTextoSecundario,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    botonVerPerfil,
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final botonVerPerfil = ElevatedButton(
-      onPressed: alVerPerfil,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: TemaPsicobloom.colorPrincipal,
-        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
-        minimumSize: const Size(98, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        elevation: 0,
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Ver perfil',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
-          SizedBox(width: 4),
-          Icon(Icons.arrow_forward_rounded, size: 13),
-        ],
-      ),
-    );
-
-    if (disenoCompactoInicio) {
-      return _construirTarjetaCompactaInicio(botonVerPerfil);
-    }
-
-    return Container(
-      padding: mostrarEtiquetaDisponibilidad
-          ? const EdgeInsets.all(14.0)
-          : const EdgeInsets.fromLTRB(14.0, 12.0, 14.0, 10.0),
-      decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
-          width: 1.2,
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.9),
+          width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
@@ -442,223 +315,373 @@ class TarjetaProfesional extends StatelessWidget {
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Avatar con iniciales y punto de disponibilidad
-              Stack(
-                children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: TemaPsicobloom.colorBorde,
-                        width: 1.0,
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(13),
-                      child:
-                          (profesional.fotoUrl != null &&
-                              profesional.fotoUrl!.trim().isNotEmpty)
-                          ? Image.network(
-                              profesional.fotoUrl!.trim(),
-                              width: 58,
-                              height: 58,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Center(
-                                child: Text(
-                                  _obtenerIniciales(profesional.nombre),
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: TemaPsicobloom.colorPrincipal,
-                                  ),
-                                ),
-                              ),
-                            )
-                          : Center(
-                              child: Text(
-                                _obtenerIniciales(profesional.nombre),
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: TemaPsicobloom.colorPrincipal,
-                                ),
-                              ),
-                            ),
+              _construirAvatar(tamano: 60, radio: 14),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    profesional.nombre,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: TemaPsicobloom.colorTexto,
+                      height: 1.2,
                     ),
                   ),
-                  if (profesional.estaDisponible)
-                    Positioned(
-                      right: 2,
-                      bottom: 2,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorExito,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: TemaPsicobloom.colorSuperficie,
-                            width: 2.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              // Informacion del profesional
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profesional.nombre,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: TemaPsicobloom.colorTexto,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _textoEspecialidades,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: TemaPsicobloom.colorTextoSecundario,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 14,
-                          color: TemaPsicobloom.colorTextoSecundario,
-                        ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            _textoUbicacion,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: TemaPsicobloom.colorTextoSecundario,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorFondo,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Text(
-                            profesional.modalidad,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: TemaPsicobloom.colorTextoSecundario,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ),
               ),
-              // Boton de favorito
-              _construirBotonFavorito(tamanoIcono: 22),
+              const SizedBox(width: 8),
+              _construirBotonFavorito(tamanoIcono: 20, compacto: true),
             ],
           ),
-          if (mostrarEtiquetaDisponibilidad) ...[
-            const SizedBox(height: 12),
-            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
-            const SizedBox(height: 10),
-            // Fila inferior: Disponibilidad y boton Ver perfil
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 10),
+          _construirInsigniasEspecialidad(),
+          const SizedBox(height: 6),
+          _construirInsigniaUbicacion(),
+          const SizedBox(height: 6),
+          _construirInsigniaModalidad(),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: profesional.estaDisponible
-                          ? TemaPsicobloom.colorFondoExito
-                          : TemaPsicobloom.colorFondoAdvertencia,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.calendar_today_outlined,
-                          size: 13,
-                          color: profesional.estaDisponible
-                              ? TemaPsicobloom.colorExito
-                              : TemaPsicobloom.colorAdvertencia,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            profesional.disponibilidadTexto,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: profesional.estaDisponible
-                                  ? TemaPsicobloom.colorExito
-                                  : TemaPsicobloom.colorAdvertencia,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                ResumenCalificacionProfesional(
+                  promedio: profesional.calificacion,
+                  cantidad: profesional.cantidadCalificaciones,
+                  compacto: true,
+                  errorCarga: errorCargaCalificaciones,
                 ),
-                const SizedBox(width: 8),
                 botonVerPerfil,
               ],
             ),
-          ] else ...[
-            const SizedBox(height: 8),
-            Align(alignment: Alignment.centerRight, child: botonVerPerfil),
-          ],
+          ),
         ],
       ),
     );
   }
 
-  String _obtenerIniciales(String nombreCompleto) {
-    final partes = nombreCompleto
-        .replaceAll('Dra. ', '')
-        .replaceAll('Dr. ', '')
-        .replaceAll('Lic. ', '')
-        .trim()
-        .split(' ');
-    if (partes.length >= 2) {
-      return '${partes[0][0]}${partes[1][0]}';
-    } else if (partes.isNotEmpty && partes[0].isNotEmpty) {
-      return partes[0][0];
+  Widget _construirInsigniasEspecialidad() {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: _listaEspecialidades.map((especialidad) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE0F2FE),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.psychology_outlined,
+                size: 14,
+                color: Color(0xFF0369A1),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  especialidad,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0369A1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _construirInsigniaUbicacion() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorFondo,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.location_on_outlined,
+            size: 14,
+            color: TemaPsicobloom.colorPrincipal,
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              _textoUbicacion,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: TemaPsicobloom.colorTextoSecundario,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirInsigniaModalidad() {
+    final modalidadNormalizada = profesional.modalidad.trim().toLowerCase();
+    final bool esVirtual = modalidadNormalizada == 'virtual';
+    final bool esHibrida =
+        modalidadNormalizada == 'híbrida' || modalidadNormalizada == 'hibrida';
+
+    final Color colorFondo;
+    final Color colorTexto;
+    final IconData icono;
+    final String etiqueta;
+
+    if (esVirtual) {
+      colorFondo = TemaPsicobloom.colorFondoExito;
+      colorTexto = TemaPsicobloom.colorExito;
+      icono = Icons.videocam_outlined;
+      etiqueta = 'Virtual';
+    } else if (esHibrida) {
+      colorFondo = const Color(0xFFEEF2FF);
+      colorTexto = const Color(0xFF4338CA);
+      icono = Icons.devices_outlined;
+      etiqueta = 'Híbrida';
+    } else {
+      colorFondo = TemaPsicobloom.colorLavanda;
+      colorTexto = TemaPsicobloom.colorPrincipal;
+      icono = Icons.apartment_outlined;
+      etiqueta = profesional.modalidad.trim().isNotEmpty
+          ? profesional.modalidad.trim()
+          : 'Presencial';
     }
-    return 'PB';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: colorFondo,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 14, color: colorTexto),
+          const SizedBox(width: 4),
+          Text(
+            etiqueta,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colorTexto,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final botonVerPerfilCompacto = ElevatedButton(
+      onPressed: alVerPerfil,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: TemaPsicobloom.colorPrincipal,
+        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+        minimumSize: const Size(98, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        shape: const StadiumBorder(),
+        elevation: 0,
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Ver perfil',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          SizedBox(width: 4),
+          Icon(Icons.arrow_forward_rounded, size: 14),
+        ],
+      ),
+    );
+
+    if (disenoCompactoInicio) {
+      return _construirTarjetaCompactaInicio(botonVerPerfilCompacto);
+    }
+
+    final botonVerPerfil = ElevatedButton(
+      onPressed: alVerPerfil,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: TemaPsicobloom.colorPrincipal,
+        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+        minimumSize: const Size(112, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        shape: const StadiumBorder(),
+        elevation: 0,
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Ver perfil',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          SizedBox(width: 6),
+          Icon(Icons.arrow_forward_rounded, size: 15),
+        ],
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(14.0),
+      decoration: BoxDecoration(
+        color: TemaPsicobloom.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.9),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final esPantallaAncha = constraints.maxWidth >= 520;
+          if (esPantallaAncha) {
+            return _construirTarjetaCompletaAncha(botonVerPerfil);
+          }
+          return _construirTarjetaCompletaMovil(botonVerPerfil);
+        },
+      ),
+    );
+  }
+
+  Widget _construirTarjetaCompletaAncha(Widget botonVerPerfil) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _construirAvatar(tamano: 68, radio: 14),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                profesional.nombre,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: TemaPsicobloom.colorTexto,
+                ),
+              ),
+              const SizedBox(height: 6),
+              _construirInsigniasEspecialidad(),
+              const SizedBox(height: 6),
+              _construirInsigniaUbicacion(),
+              const SizedBox(height: 6),
+              _construirInsigniaModalidad(),
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _construirBotonFavorito(tamanoIcono: 20),
+            const SizedBox(height: 12),
+            ResumenCalificacionProfesional(
+              promedio: profesional.calificacion,
+              cantidad: profesional.cantidadCalificaciones,
+              errorCarga: errorCargaCalificaciones,
+            ),
+            const SizedBox(height: 12),
+            botonVerPerfil,
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _construirTarjetaCompletaMovil(Widget botonVerPerfil) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _construirAvatar(tamano: 56, radio: 14),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  profesional.nombre,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: TemaPsicobloom.colorTexto,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _construirBotonFavorito(tamanoIcono: 20),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _construirInsigniasEspecialidad(),
+        const SizedBox(height: 6),
+        _construirInsigniaUbicacion(),
+        const SizedBox(height: 6),
+        _construirInsigniaModalidad(),
+        const SizedBox(height: 12),
+        const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ResumenCalificacionProfesional(
+                promedio: profesional.calificacion,
+                cantidad: profesional.cantidadCalificaciones,
+                errorCarga: errorCargaCalificaciones,
+              ),
+              botonVerPerfil,
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
