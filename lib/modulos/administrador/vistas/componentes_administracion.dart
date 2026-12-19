@@ -27,7 +27,7 @@ class TarjetaKpiAdministracion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: TemaPsicobloom.colorSuperficie,
+      color: context.paleta.colorSuperficie,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: alTocar,
@@ -36,7 +36,7 @@ class TarjetaKpiAdministracion extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: TemaPsicobloom.colorBorde),
+            border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,18 +55,18 @@ class TarjetaKpiAdministracion extends StatelessWidget {
                 etiqueta,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 '$valor',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
             ],
@@ -89,7 +89,7 @@ class GraficoDonutCitas extends StatelessWidget {
       _SegmentoDonut(
         etiqueta: 'Confirmadas',
         cantidad: resumen.citasConfirmadas,
-        color: TemaPsicobloom.colorExito,
+        color: context.paleta.colorExito,
       ),
       _SegmentoDonut(
         etiqueta: 'Pendientes',
@@ -99,7 +99,7 @@ class GraficoDonutCitas extends StatelessWidget {
       _SegmentoDonut(
         etiqueta: 'Rechazadas',
         cantidad: resumen.citasRechazadas,
-        color: TemaPsicobloom.colorError,
+        color: context.paleta.colorError,
       ),
       _SegmentoDonut(
         etiqueta: 'Canceladas',
@@ -109,7 +109,7 @@ class GraficoDonutCitas extends StatelessWidget {
       _SegmentoDonut(
         etiqueta: 'Finalizadas',
         cantidad: resumen.citasFinalizadas,
-        color: TemaPsicobloom.colorInformacion,
+        color: context.paleta.colorInformacion,
       ),
     ];
 
@@ -117,19 +117,19 @@ class GraficoDonutCitas extends StatelessWidget {
       key: const Key('tarjetaDonutCitasAdmin'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Citas por estado',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 14),
@@ -147,6 +147,7 @@ class GraficoDonutCitas extends StatelessWidget {
                       painter: _DonutPainter(
                         segmentos: segmentos,
                         total: resumen.totalCitas,
+                        colorVacio: context.paleta.colorBorde,
                       ),
                     ),
                     Column(
@@ -154,17 +155,17 @@ class GraficoDonutCitas extends StatelessWidget {
                       children: [
                         Text(
                           '${resumen.totalCitas}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'citas',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                       ],
@@ -192,18 +193,18 @@ class GraficoDonutCitas extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 s.etiqueta,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                             ),
                             Text(
                               '${s.cantidad}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                               ),
                             ),
                           ],
@@ -248,8 +249,13 @@ class _SegmentoDonut {
 class _DonutPainter extends CustomPainter {
   final List<_SegmentoDonut> segmentos;
   final int total;
+  final Color colorVacio;
 
-  const _DonutPainter({required this.segmentos, required this.total});
+  const _DonutPainter({
+    required this.segmentos,
+    required this.total,
+    required this.colorVacio,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -265,7 +271,7 @@ class _DonutPainter extends CustomPainter {
         2 * math.pi,
         false,
         Paint()
-          ..color = TemaPsicobloom.colorBorde
+          ..color = colorVacio
           ..style = PaintingStyle.stroke
           ..strokeWidth = grosor,
       );
@@ -293,21 +299,39 @@ class _DonutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
-      oldDelegate.total != total || oldDelegate.segmentos != segmentos;
+      oldDelegate.total != total ||
+      oldDelegate.segmentos != segmentos ||
+      oldDelegate.colorVacio != colorVacio;
+}
+
+enum _TipoEtiquetaAdministracion {
+  exito,
+  advertencia,
+  error,
+  informacion,
+  neutro,
 }
 
 /// Etiqueta de estado reutilizable en tarjetas administrativas.
 class EtiquetaEstadoAdministracion extends StatelessWidget {
   final String texto;
-  final Color colorTexto;
-  final Color colorFondo;
+  final Color? colorTexto;
+  final Color? colorFondo;
+  final _TipoEtiquetaAdministracion? _tipoSemantico;
 
   const EtiquetaEstadoAdministracion({
     super.key,
     required this.texto,
-    required this.colorTexto,
-    required this.colorFondo,
-  });
+    required Color this.colorTexto,
+    required Color this.colorFondo,
+  }) : _tipoSemantico = null;
+
+  const EtiquetaEstadoAdministracion._semantica({
+    required this.texto,
+    required _TipoEtiquetaAdministracion tipo,
+  }) : colorTexto = null,
+       colorFondo = null,
+       _tipoSemantico = tipo;
 
   factory EtiquetaEstadoAdministracion.desdeCuenta({
     required bool activa,
@@ -315,80 +339,94 @@ class EtiquetaEstadoAdministracion extends StatelessWidget {
     String? aprobacion,
   }) {
     if (!activa) {
-      return const EtiquetaEstadoAdministracion(
+      return const EtiquetaEstadoAdministracion._semantica(
         texto: 'Inactivo',
-        colorTexto: TemaPsicobloom.colorError,
-        colorFondo: TemaPsicobloom.colorFondoError,
+        tipo: _TipoEtiquetaAdministracion.error,
       );
     }
     if (rol == 'profesional' && aprobacion == 'pendiente') {
-      return const EtiquetaEstadoAdministracion(
+      return const EtiquetaEstadoAdministracion._semantica(
         texto: 'Pendiente',
-        colorTexto: TemaPsicobloom.colorAdvertencia,
-        colorFondo: TemaPsicobloom.colorFondoAdvertencia,
+        tipo: _TipoEtiquetaAdministracion.advertencia,
       );
     }
     if (rol == 'profesional' && aprobacion == 'rechazado') {
-      return const EtiquetaEstadoAdministracion(
+      return const EtiquetaEstadoAdministracion._semantica(
         texto: 'Rechazado',
-        colorTexto: TemaPsicobloom.colorError,
-        colorFondo: TemaPsicobloom.colorFondoError,
+        tipo: _TipoEtiquetaAdministracion.error,
       );
     }
-    return const EtiquetaEstadoAdministracion(
+    return const EtiquetaEstadoAdministracion._semantica(
       texto: 'Activo',
-      colorTexto: TemaPsicobloom.colorExito,
-      colorFondo: TemaPsicobloom.colorFondoExito,
+      tipo: _TipoEtiquetaAdministracion.exito,
     );
   }
 
   factory EtiquetaEstadoAdministracion.desdeCita(String estado) {
     switch (estado) {
       case 'confirmada':
-        return const EtiquetaEstadoAdministracion(
+        return const EtiquetaEstadoAdministracion._semantica(
           texto: 'Confirmada',
-          colorTexto: TemaPsicobloom.colorExito,
-          colorFondo: TemaPsicobloom.colorFondoExito,
+          tipo: _TipoEtiquetaAdministracion.exito,
         );
       case 'pendiente':
-        return const EtiquetaEstadoAdministracion(
+        return const EtiquetaEstadoAdministracion._semantica(
           texto: 'Pendiente',
-          colorTexto: TemaPsicobloom.colorAdvertencia,
-          colorFondo: TemaPsicobloom.colorFondoAdvertencia,
+          tipo: _TipoEtiquetaAdministracion.advertencia,
         );
       case 'finalizada':
-        return const EtiquetaEstadoAdministracion(
+        return const EtiquetaEstadoAdministracion._semantica(
           texto: 'Finalizada',
-          colorTexto: TemaPsicobloom.colorInformacion,
-          colorFondo: TemaPsicobloom.colorFondoInformacion,
+          tipo: _TipoEtiquetaAdministracion.informacion,
         );
       case 'cancelada':
-        return const EtiquetaEstadoAdministracion(
+        return const EtiquetaEstadoAdministracion._semantica(
           texto: 'Cancelada',
-          colorTexto: TemaPsicobloom.colorError,
-          colorFondo: TemaPsicobloom.colorFondoError,
+          tipo: _TipoEtiquetaAdministracion.error,
         );
       case 'rechazada':
-        return const EtiquetaEstadoAdministracion(
+        return const EtiquetaEstadoAdministracion._semantica(
           texto: 'Rechazada',
-          colorTexto: TemaPsicobloom.colorError,
-          colorFondo: TemaPsicobloom.colorFondoError,
+          tipo: _TipoEtiquetaAdministracion.error,
         );
       default:
-        return EtiquetaEstadoAdministracion(
+        return EtiquetaEstadoAdministracion._semantica(
           texto: estado,
-          colorTexto: TemaPsicobloom.colorTextoSecundario,
-          colorFondo: TemaPsicobloom.colorFondo,
+          tipo: _TipoEtiquetaAdministracion.neutro,
         );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final paleta = context.paleta;
+    final Color textoEfectivo;
+    final Color fondoEfectivo;
+    switch (_tipoSemantico) {
+      case _TipoEtiquetaAdministracion.exito:
+        textoEfectivo = paleta.colorExito;
+        fondoEfectivo = paleta.colorFondoExito;
+      case _TipoEtiquetaAdministracion.advertencia:
+        textoEfectivo = paleta.colorAdvertencia;
+        fondoEfectivo = paleta.colorFondoAdvertencia;
+      case _TipoEtiquetaAdministracion.error:
+        textoEfectivo = paleta.colorError;
+        fondoEfectivo = paleta.colorFondoError;
+      case _TipoEtiquetaAdministracion.informacion:
+        textoEfectivo = paleta.colorInformacion;
+        fondoEfectivo = paleta.colorFondoInformacion;
+      case _TipoEtiquetaAdministracion.neutro:
+        textoEfectivo = paleta.colorTextoSecundario;
+        fondoEfectivo = paleta.colorFondo;
+      case null:
+        textoEfectivo = colorTexto ?? paleta.colorTexto;
+        fondoEfectivo = colorFondo ?? paleta.colorFondo;
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: colorFondo,
+        color: fondoEfectivo,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -396,7 +434,7 @@ class EtiquetaEstadoAdministracion extends StatelessWidget {
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: colorTexto,
+          color: textoEfectivo,
         ),
       ),
     );
@@ -431,14 +469,14 @@ class AvatarInicialesOFotoAdmin extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = fotoUrl?.trim() ?? '';
     Widget respaldo() => Container(
-      color: TemaPsicobloom.colorLavanda,
+      color: context.paleta.colorLavanda,
       alignment: Alignment.center,
       child: Text(
         _iniciales(),
         style: TextStyle(
           fontSize: diametro * 0.35,
           fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipalOscuro,
+          color: context.paleta.colorPrincipalOscuro,
         ),
       ),
     );
@@ -448,7 +486,7 @@ class AvatarInicialesOFotoAdmin extends StatelessWidget {
       height: diametro,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: ClipOval(
         child: url.isNotEmpty

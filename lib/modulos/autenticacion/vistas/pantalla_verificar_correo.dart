@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:boom/modulos/autenticacion/controladores/controlador_verificar_correo.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
@@ -75,7 +76,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+        backgroundColor: context.paleta.colorPrincipalOscuro,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         content: Text(
@@ -100,29 +101,47 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
       return;
     }
     final mensaje = perfil == null
-        ? 'Todavía no hay una sesión confirmada para este correo en esta aplicación. '
-              'Si confirmaste desde la página web, vuelve a iniciar sesión con tu correo y contraseña. '
-              'La confirmación externa no inicia una sesión en este dispositivo.'
-        : 'Tu correo electrónico fue confirmado y tu perfil está listo.\n\n'
-              'Nombre: ${perfil.nombre} ${perfil.apellido}\n'
-              'Rol: ${perfil.rol}\n'
-              'Estado de la cuenta: ${perfil.cuentaActiva ? "activa" : "desactivada"}\n'
-              'Aprobación: ${perfil.aprobacion}';
+        ? context.tr(
+            'Todavía no hay una sesión confirmada para este correo en esta aplicación. '
+                'Si confirmaste desde la página web, vuelve a iniciar sesión con tu correo y contraseña. '
+                'La confirmación externa no inicia una sesión en este dispositivo.',
+            'There is no confirmed session for this email in this app yet. '
+                'If you confirmed from the web, sign in again with your email and password. '
+                'External confirmation does not automatically sign in on this device.',
+          )
+        : context.tr(
+            'Tu correo electrónico fue confirmado y tu perfil está listo.\n\n'
+                'Nombre: ${perfil.nombre} ${perfil.apellido}\n'
+                'Rol: ${perfil.rol}\n'
+                'Estado de la cuenta: ${perfil.cuentaActiva ? "activa" : "desactivada"}\n'
+                'Aprobación: ${perfil.aprobacion}',
+            'Your email has been confirmed and your profile is ready.\n\n'
+                'Name: ${perfil.nombre} ${perfil.apellido}\n'
+                'Role: ${perfil.rol}\n'
+                'Account status: ${perfil.cuentaActiva ? "active" : "deactivated"}\n'
+                'Approval: ${perfil.aprobacion}',
+          );
     await showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           perfil == null
-              ? 'Confirmación pendiente en esta aplicación'
-              : 'Correo y perfil comprobados',
+              ? contextoDialogo.tr(
+                  'Confirmación pendiente en esta aplicación',
+                  'Confirmation pending in this app',
+                )
+              : contextoDialogo.tr(
+                  'Correo y perfil comprobados',
+                  'Email and profile verified',
+                ),
         ),
         content: Text(mensaje),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contextoDialogo),
-            child: const Text('Entendido'),
+            child: Text(contextoDialogo.tr('Entendido', 'Got it')),
           ),
         ],
       ),
@@ -141,14 +160,17 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          backgroundColor: context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          content: const Text(
-            'Solicitud de reenvío aceptada. Revisa tu bandeja principal y la carpeta de spam.',
-            style: TextStyle(color: Colors.white, fontSize: 13),
+          content: Text(
+            context.tr(
+              'Solicitud de reenvío aceptada. Revisa tu bandeja principal y la carpeta de spam.',
+              'Resend request accepted. Check your inbox and spam folder.',
+            ),
+            style: const TextStyle(color: Colors.white, fontSize: 13),
           ),
         ),
       );
@@ -193,34 +215,37 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                     width: 90,
                     height: 90,
                     padding: const EdgeInsets.all(16),
-                    decoration: const BoxDecoration(
-                      color: TemaPsicobloom.colorLavanda,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorLavanda,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.mark_email_unread_outlined,
                       size: 46,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                   ),
                 ),
                 const SizedBox(height: 28),
 
-                const Text(
-                  'Revisa tu correo',
+                Text(
+                  context.tr('Revisa tu correo', 'Check your email'),
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Revisa el mensaje de confirmación enviado al correo indicado. Si la dirección ya tenía una cuenta, es posible que no recibas un mensaje nuevo:',
-                  style: const TextStyle(
+                  context.tr(
+                    'Revisa el mensaje de confirmación enviado al correo indicado. Si la dirección ya tenía una cuenta, es posible que no recibas un mensaje nuevo:',
+                    'Check the confirmation message sent to the email below. If this address already had an account, you may not receive a new email:',
+                  ),
+                  style: TextStyle(
                     fontSize: 15,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     height: 1.35,
                   ),
                   textAlign: TextAlign.center,
@@ -228,10 +253,10 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                 const SizedBox(height: 6),
                 Text(
                   widget.correo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -241,27 +266,30 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorSuperficie,
+                    color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
                   child: Column(
                     children: [
-                      const Row(
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
                             Icons.touch_app_outlined,
-                            color: TemaPsicobloom.colorPrincipal,
+                            color: context.paleta.colorPrincipal,
                             size: 20,
                           ),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Haz clic en el enlace del mensaje para activar tu cuenta antes de iniciar sesión.',
+                              context.tr(
+                                'Haz clic en el enlace del mensaje para activar tu cuenta antes de iniciar sesión.',
+                                'Click the link in the email to activate your account before signing in.',
+                              ),
                               style: TextStyle(
                                 fontSize: 13.5,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                                 height: 1.35,
                               ),
                             ),
@@ -269,25 +297,25 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                         ],
                       ),
                       if (widget.esProfesional) ...[
-                        const Divider(
-                          height: 20,
-                          color: TemaPsicobloom.colorBorde,
-                        ),
-                        const Row(
+                        Divider(height: 20, color: context.paleta.colorBorde),
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.admin_panel_settings_outlined,
-                              color: TemaPsicobloom.colorAdvertencia,
+                              color: context.paleta.colorAdvertencia,
                               size: 20,
                             ),
-                            SizedBox(width: 10),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Aviso: Tu cuenta profesional requerirá validación de credenciales por el administrador antes de recibir citas.',
+                                context.tr(
+                                  'Aviso: Tu cuenta profesional requerirá validación de credenciales por el administrador antes de recibir citas.',
+                                  'Notice: Your professional account requires credential verification by an administrator before receiving appointments.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                   height: 1.35,
                                 ),
                               ),
@@ -314,7 +342,12 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Ya verifiqué mi correo'),
+                      : Text(
+                          context.tr(
+                            'Ya verifiqué mi correo',
+                            'I verified my email',
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 14),
 
@@ -328,10 +361,16 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                       : _reenviarEnlace,
                   child: Text(
                     _estaReenviando
-                        ? 'Solicitando reenvío...'
+                        ? context.tr(
+                            'Solicitando reenvío...',
+                            'Requesting resend...',
+                          )
                         : _segundosReenvio > 0
-                        ? 'Reenviar en ${_segundosReenvio}s'
-                        : 'Reenviar enlace',
+                        ? context.tr(
+                            'Reenviar en ${_segundosReenvio}s',
+                            'Resend in ${_segundosReenvio}s',
+                          )
+                        : context.tr('Reenviar enlace', 'Resend link'),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -340,7 +379,9 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                 Center(
                   child: TextButton(
                     onPressed: _irAIniciarSesion,
-                    child: const Text('Volver a iniciar sesión'),
+                    child: Text(
+                      context.tr('Volver a iniciar sesión', 'Back to sign in'),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -362,7 +403,7 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: TemaPsicobloom.colorFondo,
+        backgroundColor: context.paleta.colorFondo,
         body: FondoDecorativoBloom(
           mostrarHojas: true,
           child: SafeArea(
@@ -377,15 +418,21 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                           ? Icons.mark_email_read_outlined
                           : Icons.mark_email_unread_outlined,
                       size: 70,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: context.paleta.colorPrincipal,
                     ),
                     const SizedBox(height: 24),
                     Text(
                       _confirmadoDesdeEnlace
-                          ? 'Tu correo está confirmado'
+                          ? context.tr(
+                              'Tu correo está confirmado',
+                              'Your email is confirmed',
+                            )
                           : esValido
-                          ? 'Confirma tu correo'
-                          : 'Enlace no válido',
+                          ? context.tr(
+                              'Confirma tu correo',
+                              'Confirm your email',
+                            )
+                          : context.tr('Enlace no válido', 'Invalid link'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 26,
@@ -396,8 +443,14 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                     Text(
                       _mensajeEnlace ??
                           (esValido
-                              ? 'Pulsa el botón para confirmar tu correo electrónico. Después podrás iniciar sesión.'
-                              : 'Abre el enlace más reciente del correo o solicita uno nuevo desde la aplicación.'),
+                              ? context.tr(
+                                  'Pulsa el botón para confirmar tu correo electrónico. Después podrás iniciar sesión.',
+                                  'Tap the button to confirm your email address. Then you will be able to sign in.',
+                                )
+                              : context.tr(
+                                  'Abre el enlace más reciente del correo o solicita uno nuevo desde la aplicación.',
+                                  'Open the latest link from your email or request a new one from the app.',
+                                )),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),
@@ -408,14 +461,22 @@ class _PantallaVerificarCorreoState extends State<PantallaVerificarCorreo> {
                             : _confirmarDesdeEnlace,
                         child: Text(
                           _estaComprobando
-                              ? 'Confirmando…'
-                              : 'Confirmar mi correo',
+                              ? context.tr('Confirmando…', 'Confirming…')
+                              : context.tr(
+                                  'Confirmar mi correo',
+                                  'Confirm my email',
+                                ),
                         ),
                       ),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: _estaComprobando ? null : _irAIniciarSesion,
-                      child: const Text('Volver a iniciar sesión'),
+                      child: Text(
+                        context.tr(
+                          'Volver a iniciar sesión',
+                          'Back to sign in',
+                        ),
+                      ),
                     ),
                   ],
                 ),

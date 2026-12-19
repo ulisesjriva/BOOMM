@@ -14,6 +14,7 @@ import 'package:boom/modulos/paciente/controladores/controlador_buscar_profesion
 import 'package:boom/modulos/paciente/modelos/area_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -627,6 +628,74 @@ void main() {
           expect(find.byIcon(Icons.psychology_outlined), findsNWidgets(3));
           expect(find.byIcon(Icons.arrow_forward_rounded), findsNWidgets(2));
           expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets(
+        'ResumenCalificacionProfesional reacciona a los 4 temas conservando estrella amarilla',
+        (tester) async {
+          addTearDown(() {
+            ControladorTemaPsicobloom.instancia.value =
+                TemaAparienciaPsicobloom.clasico;
+          });
+
+          await tester.pumpWidget(
+            ValueListenableBuilder<TemaAparienciaPsicobloom>(
+              valueListenable: ControladorTemaPsicobloom.instancia,
+              builder: (context, apariencia, _) {
+                return MaterialApp(
+                  theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+                  home: const Scaffold(
+                    body: Column(
+                      children: [
+                        ResumenCalificacionProfesional(
+                          promedio: 5.0,
+                          cantidad: 1,
+                        ),
+                        ResumenCalificacionProfesional(
+                          promedio: null,
+                          cantidad: 0,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+
+          for (final apariencia in TemaAparienciaPsicobloom.values) {
+            ControladorTemaPsicobloom.instancia.value = apariencia;
+            await tester.pumpAndSettle();
+
+            final paletaEsperada = PaletaPsicobloom.porApariencia(apariencia);
+            final textoValorado = tester.widget<Text>(
+              find.text('5,0 · 1 calificación'),
+            );
+            final textoSinCalif = tester.widget<Text>(
+              find.text('Aún sin calificaciones'),
+            );
+            final estrella = tester.widget<Icon>(
+              find.byIcon(Icons.star_rounded),
+            );
+            final estrellaContorno = tester.widget<Icon>(
+              find.byIcon(Icons.star_outline_rounded),
+            );
+
+            expect(
+              textoValorado.style?.color,
+              equals(paletaEsperada.colorTexto),
+            );
+            expect(
+              textoSinCalif.style?.color,
+              equals(paletaEsperada.colorTextoSecundario),
+            );
+            expect(estrella.color, equals(const Color(0xFFFACC15)));
+            expect(
+              estrellaContorno.color,
+              equals(paletaEsperada.colorTextoSecundario),
+            );
+          }
         },
       );
     });

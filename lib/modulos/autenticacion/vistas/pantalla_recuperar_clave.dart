@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_recuperacion_clave.dart';
 import 'package:boom/modulos/autenticacion/controladores/controlador_recuperar_clave.dart';
@@ -64,7 +65,7 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: TemaPsicobloom.colorPrincipalOscuro,
+          backgroundColor: context.paleta.colorPrincipalOscuro,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -85,28 +86,34 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
       await showDialog<void>(
         context: context,
         builder: (contextoDialogo) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
+          backgroundColor: context.paleta.colorSuperficie,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          icon: const Icon(
+          icon: Icon(
             Icons.mark_email_read_outlined,
-            color: TemaPsicobloom.colorPrincipal,
+            color: context.paleta.colorPrincipal,
             size: 36,
           ),
-          title: const Text('Solicitud recibida'),
+          title: Text(context.tr('Solicitud recibida', 'Request received')),
           content: Text(
-            'Si existe una cuenta asociada a $correo, recibirás un correo para '
-            'restablecer tu contraseña. Revisa también la carpeta de spam.\n\n'
-            'Abre el mensaje más reciente, valida el enlace en la página de '
-            'PsicoBloom y guarda una contraseña nueva. Después vuelve a la '
-            'aplicación e inicia sesión.',
+            context.tr(
+              'Si existe una cuenta asociada a $correo, recibirás un correo para '
+                  'restablecer tu contraseña. Revisa también la carpeta de spam.\n\n'
+                  'Abre el mensaje más reciente, valida el enlace en la página de '
+                  'PsicoBloom y guarda una contraseña nueva. Después vuelve a la '
+                  'aplicación e inicia sesión.',
+              'If an account is associated with $correo, you will receive an email '
+                  'to reset your password. Check your spam folder as well.\n\n'
+                  'Open the most recent message, validate the link on PsicoBloom\'s '
+                  'page, and save a new password. Then return to the app and log in.',
+            ),
             style: const TextStyle(height: 1.4),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(contextoDialogo),
-              child: const Text('Entendido'),
+              child: Text(context.tr('Entendido', 'Got it')),
             ),
           ],
         ),
@@ -137,11 +144,11 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                     padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       onPressed: _estaEnviando
                           ? null
                           : () => Navigator.pop(context),
-                      tooltip: 'Regresar',
+                      tooltip: context.tr('Regresar', 'Back'),
                     ),
                   ),
                 ),
@@ -169,7 +176,7 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: TemaPsicobloom.colorPrincipal
+                                    color: context.paleta.colorPrincipal
                                         .withValues(alpha: 0.12),
                                     blurRadius: 18,
                                     offset: const Offset(0, 6),
@@ -180,10 +187,10 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                                 'assets/imagenes/icono_psicobloom.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
+                                    Icon(
                                       Icons.local_florist_rounded,
                                       size: 64,
-                                      color: TemaPsicobloom.colorPrincipal,
+                                      color: context.paleta.colorPrincipal,
                                     ),
                               ),
                             ),
@@ -191,21 +198,27 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                           const SizedBox(height: 24),
 
                           // Titulo y descripcion del proceso de recuperacion
-                          const Text(
-                            'Recuperar contraseña',
+                          Text(
+                            context.tr(
+                              'Recuperar contraseña',
+                              'Reset password',
+                            ),
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Escribe tu correo y te enviaremos un enlace para restablecer tu contraseña.',
+                          Text(
+                            context.tr(
+                              'Escribe tu correo y te enviaremos un enlace para restablecer tu contraseña.',
+                              'Enter your email and we will send you a link to reset your password.',
+                            ),
                             style: TextStyle(
                               fontSize: 14.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                               height: 1.35,
                             ),
                             textAlign: TextAlign.center,
@@ -213,12 +226,12 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                           const SizedBox(height: 32),
 
                           // Campo Correo electronico
-                          const Text(
-                            'Correo electrónico',
+                          Text(
+                            context.tr('Correo electrónico', 'Email address'),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -227,9 +240,14 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                             enabled: !_estaEnviando,
                             keyboardType: TextInputType.emailAddress,
                             autocorrect: false,
-                            decoration: const InputDecoration(
-                              hintText: 'tu@correo.com',
-                              prefixIcon: Icon(Icons.mail_outline_rounded),
+                            decoration: InputDecoration(
+                              hintText: context.tr(
+                                'tu@correo.com',
+                                'you@email.com',
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.mail_outline_rounded,
+                              ),
                             ),
                             validator: TraductorErroresSupabase.validarCorreo,
                           ),
@@ -247,12 +265,17 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text('Enviar enlace'),
-                                      SizedBox(width: 8),
-                                      Icon(
+                                      Text(
+                                        context.tr(
+                                          'Enviar enlace',
+                                          'Send reset link',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
                                         Icons.arrow_forward_rounded,
                                         size: 20,
                                       ),

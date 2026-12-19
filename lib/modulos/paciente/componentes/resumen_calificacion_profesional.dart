@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Muestra el resumen agregado de calificaciones reales de un profesional
@@ -28,40 +29,52 @@ class ResumenCalificacionProfesional extends StatelessWidget {
   }
 
   static String formatearCantidad(int total) {
-    return total == 1 ? '1 calificación' : '$total calificaciones';
+    return total == 1
+        ? TraduccionesPsicobloom.tr('1 calificación', '1 rating')
+        : TraduccionesPsicobloom.tr('$total calificaciones', '$total ratings');
   }
 
   @override
   Widget build(BuildContext context) {
+    final paleta = context.paleta;
     final total = cantidad ?? 0;
     final tieneValoraciones = !errorCarga && promedio != null && total > 0;
     final String texto;
     final String etiquetaSemantica;
 
     if (errorCarga) {
-      texto = 'Calificaciones no disponibles';
-      etiquetaSemantica = 'No se pudieron cargar las calificaciones';
+      texto = context.tr(
+        'Calificaciones no disponibles',
+        'Ratings unavailable',
+      );
+      etiquetaSemantica = context.tr(
+        'No se pudieron cargar las calificaciones',
+        'Could not load ratings',
+      );
     } else if (tieneValoraciones) {
       final textoPromedio = formatearPromedio(promedio!);
       final textoCantidad = formatearCantidad(total);
       texto = '$textoPromedio · $textoCantidad';
-      etiquetaSemantica = '$textoPromedio de 5 estrellas, $textoCantidad';
+      etiquetaSemantica = context.tr(
+        '$textoPromedio de 5 estrellas, $textoCantidad',
+        '$textoPromedio out of 5 stars, $textoCantidad',
+      );
     } else {
-      texto = 'Aún sin calificaciones';
-      etiquetaSemantica = 'Aún sin calificaciones';
+      texto = context.tr('Aún sin calificaciones', 'No ratings yet');
+      etiquetaSemantica = texto;
     }
 
     final IconData icono;
     final Color colorIcono;
     if (errorCarga) {
       icono = Icons.error_outline_rounded;
-      colorIcono = TemaPsicobloom.colorTextoSecundario;
+      colorIcono = paleta.colorTextoSecundario;
     } else if (tieneValoraciones) {
       icono = Icons.star_rounded;
       colorIcono = const Color(0xFFFACC15);
     } else {
       icono = Icons.star_outline_rounded;
-      colorIcono = TemaPsicobloom.colorTextoSecundario;
+      colorIcono = paleta.colorTextoSecundario;
     }
 
     return Semantics(
@@ -86,8 +99,8 @@ class ResumenCalificacionProfesional extends StatelessWidget {
                     ? FontWeight.w600
                     : FontWeight.w500,
                 color: tieneValoraciones
-                    ? TemaPsicobloom.colorTexto
-                    : TemaPsicobloom.colorTextoSecundario,
+                    ? paleta.colorTexto
+                    : paleta.colorTextoSecundario,
               ),
             ),
           ),

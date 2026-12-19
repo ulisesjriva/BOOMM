@@ -57,7 +57,7 @@ class NotificacionFlotanteBloom {
       return null;
     }
 
-    final estilo = _estiloPorTipo(tipo, iconoPersonalizado: icono);
+    final estilo = _estiloPorTipo(context, tipo, iconoPersonalizado: icono);
     final duracionEfectiva = duracion ?? duracionPorTipo(tipo);
     final tieneAccion =
         etiquetaAccion != null &&
@@ -121,6 +121,7 @@ class NotificacionFlotanteBloom {
   }
 
   static _EstiloNotificacionFlotante _estiloPorTipo(
+    BuildContext context,
     TipoNotificacionFlotante tipo, {
     IconData? iconoPersonalizado,
   }) {
@@ -128,7 +129,7 @@ class NotificacionFlotanteBloom {
       case TipoNotificacionFlotante.exito:
         return _EstiloNotificacionFlotante(
           colorFondo: const Color(0xFF1F6E4A),
-          colorBorde: TemaPsicobloom.colorMenta.withValues(alpha: 0.45),
+          colorBorde: context.paleta.colorMenta.withValues(alpha: 0.45),
           colorIcono: const Color(0xFFA7F3D0),
           icono: iconoPersonalizado ?? Icons.check_circle_outline_rounded,
           prefijoAccesible: 'Acción completada',
@@ -143,7 +144,7 @@ class NotificacionFlotanteBloom {
         );
       case TipoNotificacionFlotante.error:
         return _EstiloNotificacionFlotante(
-          colorFondo: TemaPsicobloom.colorError,
+          colorFondo: context.paleta.colorError,
           colorBorde: const Color(0xFFFECACA).withValues(alpha: 0.45),
           colorIcono: Colors.white,
           icono: iconoPersonalizado ?? Icons.error_outline_rounded,
@@ -151,9 +152,9 @@ class NotificacionFlotanteBloom {
         );
       case TipoNotificacionFlotante.informacion:
         return _EstiloNotificacionFlotante(
-          colorFondo: TemaPsicobloom.colorPrincipalOscuro,
-          colorBorde: TemaPsicobloom.colorLavanda.withValues(alpha: 0.4),
-          colorIcono: TemaPsicobloom.colorLavanda,
+          colorFondo: context.paleta.colorPrincipalOscuro,
+          colorBorde: context.paleta.colorLavanda.withValues(alpha: 0.4),
+          colorIcono: context.paleta.colorLavanda,
           icono: iconoPersonalizado ?? Icons.notifications_active_outlined,
           prefijoAccesible: 'Información',
         );

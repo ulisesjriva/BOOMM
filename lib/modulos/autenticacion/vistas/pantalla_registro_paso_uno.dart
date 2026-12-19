@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_registro_paso_dos.dart';
@@ -61,9 +62,9 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                   padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                   child: IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                     onPressed: () => Navigator.pop(context),
-                    tooltip: 'Regresar',
+                    tooltip: context.tr('Regresar', 'Back'),
                   ),
                 ),
               ),
@@ -89,15 +90,15 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: TemaPsicobloom.colorLavanda,
+                                color: context.paleta.colorLavanda,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
-                                'Paso 1 de 2',
+                              child: Text(
+                                context.tr('Paso 1 de 2', 'Step 1 of 2'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorPrincipalOscuro,
+                                  color: context.paleta.colorPrincipalOscuro,
                                 ),
                               ),
                             ),
@@ -105,11 +106,11 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                             Expanded(
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(4),
-                                child: const LinearProgressIndicator(
+                                child: LinearProgressIndicator(
                                   value: 0.5,
-                                  backgroundColor: TemaPsicobloom.colorBorde,
+                                  backgroundColor: context.paleta.colorBorde,
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                    TemaPsicobloom.colorPrincipal,
+                                    context.paleta.colorPrincipal,
                                   ),
                                   minHeight: 6,
                                 ),
@@ -119,31 +120,34 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         ),
                         const SizedBox(height: 20),
 
-                        const Text(
-                          'Crear cuenta',
+                        Text(
+                          context.tr('Crear cuenta', 'Create account'),
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Comencemos con tus datos personales.',
+                        Text(
+                          context.tr(
+                            'Comencemos con tus datos personales.',
+                            'Let\'s start with your personal details.',
+                          ),
                           style: TextStyle(
                             fontSize: 15,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         ),
                         const SizedBox(height: 28),
 
                         // Campo Nombre
-                        const Text(
-                          'Nombre',
+                        Text(
+                          context.tr('Nombre', 'First name'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -151,16 +155,27 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                           controller: _controladorNombre,
                           keyboardType: TextInputType.name,
                           textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            hintText: 'Tu nombre',
-                            prefixIcon: Icon(Icons.person_outline_rounded),
+                          decoration: InputDecoration(
+                            hintText: context.tr(
+                              'Tu nombre',
+                              'Your first name',
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.person_outline_rounded,
+                            ),
                           ),
                           validator: (valor) {
                             if (valor == null || valor.trim().isEmpty) {
-                              return 'Ingresa tu nombre para continuar.';
+                              return context.tr(
+                                'Ingresa tu nombre para continuar.',
+                                'Enter your first name to continue.',
+                              );
                             }
                             if (valor.trim().length < 2) {
-                              return 'El nombre debe tener al menos 2 caracteres.';
+                              return context.tr(
+                                'El nombre debe tener al menos 2 caracteres.',
+                                'First name must be at least 2 characters.',
+                              );
                             }
                             return null;
                           },
@@ -168,12 +183,12 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         const SizedBox(height: 20),
 
                         // Campo Apellido
-                        const Text(
-                          'Apellido',
+                        Text(
+                          context.tr('Apellido', 'Last name'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -181,16 +196,27 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                           controller: _controladorApellido,
                           keyboardType: TextInputType.name,
                           textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            hintText: 'Tu apellido',
-                            prefixIcon: Icon(Icons.person_outline_rounded),
+                          decoration: InputDecoration(
+                            hintText: context.tr(
+                              'Tu apellido',
+                              'Your last name',
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.person_outline_rounded,
+                            ),
                           ),
                           validator: (valor) {
                             if (valor == null || valor.trim().isEmpty) {
-                              return 'Ingresa tu apellido para continuar.';
+                              return context.tr(
+                                'Ingresa tu apellido para continuar.',
+                                'Enter your last name to continue.',
+                              );
                             }
                             if (valor.trim().length < 2) {
-                              return 'El apellido debe tener al menos 2 caracteres.';
+                              return context.tr(
+                                'El apellido debe tener al menos 2 caracteres.',
+                                'Last name must be at least 2 characters.',
+                              );
                             }
                             return null;
                           },
@@ -198,12 +224,12 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         const SizedBox(height: 20),
 
                         // Campo Correo electronico
-                        const Text(
-                          'Correo electrónico',
+                        Text(
+                          context.tr('Correo electrónico', 'Email address'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -211,9 +237,12 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                           controller: _controladorCorreo,
                           keyboardType: TextInputType.emailAddress,
                           autocorrect: false,
-                          decoration: const InputDecoration(
-                            hintText: 'tu@correo.com',
-                            prefixIcon: Icon(Icons.mail_outline_rounded),
+                          decoration: InputDecoration(
+                            hintText: context.tr(
+                              'tu@correo.com',
+                              'you@email.com',
+                            ),
+                            prefixIcon: const Icon(Icons.mail_outline_rounded),
                           ),
                           validator: TraductorErroresSupabase.validarCorreo,
                         ),
@@ -222,12 +251,12 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                         // Boton Continuar
                         ElevatedButton(
                           onPressed: _avanzarAlSegundoPaso,
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text('Continuar'),
-                              SizedBox(width: 8),
-                              Icon(Icons.arrow_forward_rounded, size: 20),
+                              Text(context.tr('Continuar', 'Continue')),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_forward_rounded, size: 20),
                             ],
                           ),
                         ),
@@ -238,10 +267,13 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text(
-                              '¿Ya tienes una cuenta? ',
+                            Text(
+                              context.tr(
+                                '¿Ya tienes una cuenta? ',
+                                'Already have an account? ',
+                              ),
                               style: TextStyle(
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                                 fontSize: 14,
                               ),
                             ),
@@ -255,10 +287,10 @@ class _PantallaRegistroPasoUnoState extends State<PantallaRegistroPasoUno> {
                                   ),
                                 );
                               },
-                              child: const Text(
-                                'Inicia sesión',
+                              child: Text(
+                                context.tr('Inicia sesión', 'Log in'),
                                 style: TextStyle(
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 14,
                                 ),

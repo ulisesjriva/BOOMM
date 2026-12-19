@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 import '../../../nucleo/componentes/aviso_temporal_bloom.dart';
+import '../../../nucleo/idioma/traducciones_psicobloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../controladores/controlador_cuestionario_orientacion.dart';
 import '../datos/preguntas_cuestionario.dart';
@@ -60,30 +61,38 @@ class _PantallaCuestionarioOrientacionState
     final respuesta = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
-          '¿Deseas salir del cuestionario?',
+        title: Text(
+          context.tr(
+            '¿Deseas salir del cuestionario?',
+            'Exit the questionnaire?',
+          ),
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
-        content: const Text(
-          'Tus respuestas temporales en memoria se descartarán y no se guardará ningún registro.',
-          style: TextStyle(color: TemaPsicobloom.colorTexto, height: 1.35),
+        content: Text(
+          context.tr(
+            'Tus respuestas temporales en memoria se descartarán y no se guardará ningún registro.',
+            'Your temporary answers in memory will be discarded and no record will be saved.',
+          ),
+          style: TextStyle(color: context.paleta.colorTexto, height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Continuar cuestionario'),
+            child: Text(
+              context.tr('Continuar cuestionario', 'Continue questionnaire'),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: TemaPsicobloom.colorError,
+              backgroundColor: context.paleta.colorError,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Salir'),
+            child: Text(context.tr('Salir', 'Exit')),
           ),
         ],
       ),
@@ -95,32 +104,46 @@ class _PantallaCuestionarioOrientacionState
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: TemaPsicobloom.colorSuperficie,
+        backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Row(
+        title: Row(
           children: [
             Icon(
               Icons.support_agent_rounded,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
-            SizedBox(width: 8),
-            Text(
-              'Líneas de ayuda y apoyo',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr(
+                  'Líneas de ayuda y apoyo',
+                  'Crisis & support helplines',
+                ),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),
-        content: const Text(
-          'En situaciones de crisis o malestar emocional intenso, puedes comunicarte inmediatamente con:\n\n'
-          '• Línea gratuita de contención emocional: 171 (Opción 6)\n'
-          '• Emergencias y auxilio médico: ECU 911\n\n'
-          'Recuerda que este servicio es confidencial y está disponible 24/7 en todo el Ecuador.',
-          style: TextStyle(color: TemaPsicobloom.colorTexto, height: 1.4),
+        content: Text(
+          context.tr(
+            'En situaciones de crisis o malestar emocional intenso, puedes comunicarte inmediatamente con:\n\n'
+                '• Línea gratuita de contención emocional: 171 (Opción 6)\n'
+                '• Emergencias y auxilio médico: ECU 911\n\n'
+                'Recuerda que este servicio es confidencial y está disponible 24/7 en todo el Ecuador.',
+            'In situations of crisis or intense emotional distress, you can contact immediately:\n\n'
+                '• Free emotional support helpline: 171 (Option 6)\n'
+                '• Emergency and medical assistance: ECU 911\n\n'
+                'Remember this service is confidential and available 24/7 across Ecuador.',
+          ),
+          style: TextStyle(color: context.paleta.colorTexto, height: 1.4),
         ),
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Entendido'),
+            child: Text(context.tr('Entendido', 'Got it')),
           ),
         ],
       ),
@@ -131,8 +154,10 @@ class _PantallaCuestionarioOrientacionState
     if (!_controlador.puedeAvanzar()) {
       AvisoTemporalBloom.mostrarAdvertencia(
         context,
-        mensaje:
-            'Por favor responde las preguntas visibles antes de continuar.',
+        mensaje: context.tr(
+          'Por favor responde las preguntas visibles antes de continuar.',
+          'Please answer the visible questions before continuing.',
+        ),
       );
       return;
     }
@@ -168,12 +193,12 @@ class _PantallaCuestionarioOrientacionState
         }
       },
       child: Scaffold(
-        backgroundColor: TemaPsicobloom.colorFondo,
+        backgroundColor: context.paleta.colorFondo,
         appBar: AppBar(
           title: Text(_controlador.etapaActual.titulo),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Atrás',
+            tooltip: context.tr('Atrás', 'Back'),
             onPressed: () async {
               if (_controlador.etapaActual == EtapaCuestionario.introduccion) {
                 Navigator.of(context).pop();
@@ -185,7 +210,7 @@ class _PantallaCuestionarioOrientacionState
           actions: [
             IconButton(
               icon: const Icon(Icons.close_rounded),
-              tooltip: 'Salir',
+              tooltip: context.tr('Salir', 'Exit'),
               onPressed: () async {
                 final navegador = Navigator.of(context);
                 final salir = await _confirmarSalida();
@@ -199,9 +224,9 @@ class _PantallaCuestionarioOrientacionState
             preferredSize: const Size.fromHeight(6.0),
             child: LinearProgressIndicator(
               value: _controlador.progreso,
-              backgroundColor: TemaPsicobloom.colorBorde,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                TemaPsicobloom.colorPrincipal,
+              backgroundColor: context.paleta.colorBorde,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                context.paleta.colorPrincipal,
               ),
               minHeight: 5.0,
             ),
@@ -223,25 +248,29 @@ class _PantallaCuestionarioOrientacionState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const CircularProgressIndicator(
-              color: TemaPsicobloom.colorPrincipal,
-            ),
+            CircularProgressIndicator(color: context.paleta.colorPrincipal),
             const SizedBox(height: 24),
-            const Text(
-              'Analizando tus respuestas...',
+            Text(
+              context.tr(
+                'Analizando tus respuestas...',
+                'Analyzing your answers...',
+              ),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Preparando una guía preliminar de orientación para ayudarte a explorar especialidades y perfiles disponibles en el directorio.',
+              context.tr(
+                'Preparando una guía preliminar de orientación para ayudarte a explorar especialidades y perfiles disponibles en el directorio.',
+                'Preparing a preliminary guidance summary to help you explore specialties and available profiles in the directory.',
+              ),
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
               textAlign: TextAlign.center,
@@ -264,33 +293,39 @@ class _PantallaCuestionarioOrientacionState
               child: Container(
                 width: 90,
                 height: 90,
-                decoration: const BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
+                decoration: BoxDecoration(
+                  color: context.paleta.colorLavanda,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.explore_outlined,
                   size: 48,
-                  color: TemaPsicobloom.colorPrincipal,
+                  color: context.paleta.colorPrincipal,
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Cuestionario de Orientación',
+            Text(
+              context.tr(
+                'Cuestionario de Orientación',
+                'Guidance Questionnaire',
+              ),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: TemaPsicobloom.colorTexto,
+                color: context.paleta.colorTexto,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Un breve recorrido para identificar tus necesidades de salud mental y conectarte con el especialista o centro adecuado en Riobamba.',
+            Text(
+              context.tr(
+                'Un breve recorrido para identificar tus necesidades de salud mental y conectarte con el especialista o centro adecuado en Riobamba.',
+                'A short step-by-step guide to identify your mental health needs and connect you with the right specialist or center in Riobamba.',
+              ),
               style: TextStyle(
                 fontSize: 14.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.35,
               ),
               textAlign: TextAlign.center,
@@ -301,19 +336,19 @@ class _PantallaCuestionarioOrientacionState
             Container(
               padding: const EdgeInsets.all(18.0),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondoAdvertencia,
+                color: context.paleta.colorFondoAdvertencia,
                 borderRadius: BorderRadius.circular(16.0),
                 border: Border.all(
-                  color: TemaPsicobloom.colorAdvertencia.withValues(alpha: 0.4),
+                  color: context.paleta.colorAdvertencia.withValues(alpha: 0.4),
                   width: 1.2,
                 ),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     Icons.shield_outlined,
-                    color: TemaPsicobloom.colorAdvertencia,
+                    color: context.paleta.colorAdvertencia,
                     size: 26,
                   ),
                   SizedBox(width: 12),
@@ -322,20 +357,27 @@ class _PantallaCuestionarioOrientacionState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Aviso importante y descargo ético',
+                          context.tr(
+                            'Aviso importante y descargo ético',
+                            'Important notice & ethical disclaimer',
+                          ),
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorAdvertencia,
+                            color: context.paleta.colorAdvertencia,
                           ),
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text(
-                          'Esta encuesta es exclusivamente una guía informativa de orientación para ayudarte a elegir qué tipo de profesional consultar.\n\n'
-                          'NO constituye una respuesta médica ni un diagnóstico psicológico verídico, ni sustituye una evaluación clínica formal.',
+                          context.tr(
+                            'Esta encuesta es exclusivamente una guía informativa de orientación para ayudarte a elegir qué tipo de profesional consultar.\n\n'
+                                'NO constituye una respuesta médica ni un diagnóstico psicológico verídico, ni sustituye una evaluación clínica formal.',
+                            'This questionnaire is strictly an informative orientation guide to help you choose what type of professional to consult.\n\n'
+                                'It is NOT medical advice or a clinical diagnosis, and does not replace a formal professional evaluation.',
+                          ),
                           style: TextStyle(
                             fontSize: 13,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                             height: 1.4,
                           ),
                         ),
@@ -351,39 +393,45 @@ class _PantallaCuestionarioOrientacionState
             Container(
               padding: const EdgeInsets.all(16.0),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorSuperficie,
+                color: context.paleta.colorSuperficie,
                 borderRadius: BorderRadius.circular(16.0),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       Icon(
                         Icons.lock_outline_rounded,
-                        color: TemaPsicobloom.colorSecundario,
+                        color: context.paleta.colorSecundario,
                         size: 22,
                       ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Uso de tus respuestas y privacidad',
+                          context.tr(
+                            'Uso de tus respuestas y privacidad',
+                            'Use of your answers & privacy',
+                          ),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Text(
-                    'PsicoBloom no guarda tus respuestas en tablas de historial clínico. Si el servicio en línea de orientación está disponible, tus respuestas se envían a nuestro servidor y pueden transmitirse a un proveedor externo de IA para generar la guía; si no está disponible, se aplica orientación local basada en reglas en tu dispositivo.',
+                    context.tr(
+                      'PsicoBloom no guarda tus respuestas en tablas de historial clínico. Si el servicio en línea de orientación está disponible, tus respuestas se envían a nuestro servidor y pueden transmitirse a un proveedor externo de IA para generar la guía; si no está disponible, se aplica orientación local basada en reglas en tu dispositivo.',
+                      'PsicoBloom does not store your answers in clinical record tables. When the online guidance service is available, your answers are sent to our server and may be forwarded to an external AI provider to generate your guide; otherwise, local rule-based guidance runs on your device.',
+                    ),
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                       height: 1.35,
                     ),
                   ),
@@ -395,12 +443,14 @@ class _PantallaCuestionarioOrientacionState
             // Boton para comenzar
             ElevatedButton(
               onPressed: () => _controlador.avanzar(),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Entendido y comenzar'),
-                  SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, size: 20),
+                  Text(
+                    context.tr('Entendido y comenzar', 'Understood, start now'),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_rounded, size: 20),
                 ],
               ),
             ),
@@ -423,7 +473,7 @@ class _PantallaCuestionarioOrientacionState
         // Encabezado de la etapa
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-          color: TemaPsicobloom.colorSuperficie,
+          color: context.paleta.colorSuperficie,
           child: Row(
             children: [
               Container(
@@ -432,15 +482,18 @@ class _PantallaCuestionarioOrientacionState
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
+                  color: context.paleta.colorLavanda,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  'Etapa ${etapa.numero} de 10',
-                  style: const TextStyle(
+                  context.tr(
+                    'Etapa ${etapa.numero} de 10',
+                    'Step ${etapa.numero} of 10',
+                  ),
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
@@ -448,10 +501,10 @@ class _PantallaCuestionarioOrientacionState
               Expanded(
                 child: Text(
                   etapa.titulo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: TemaPsicobloom.colorTexto,
+                    color: context.paleta.colorTexto,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -459,7 +512,7 @@ class _PantallaCuestionarioOrientacionState
             ],
           ),
         ),
-        const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+        Divider(height: 1, color: context.paleta.colorBorde),
 
         // Lista deslizable de preguntas
         Expanded(
@@ -481,10 +534,10 @@ class _PantallaCuestionarioOrientacionState
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorSuperficie,
+            color: context.paleta.colorSuperficie,
             border: Border(
               top: BorderSide(
-                color: TemaPsicobloom.colorBorde.withValues(alpha: 0.8),
+                color: context.paleta.colorBorde.withValues(alpha: 0.8),
               ),
             ),
           ),
@@ -493,7 +546,7 @@ class _PantallaCuestionarioOrientacionState
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _controlador.retroceder(),
-                  child: const Text('Anterior'),
+                  child: Text(context.tr('Anterior', 'Previous')),
                 ),
               ),
               const SizedBox(width: 14),
@@ -502,8 +555,8 @@ class _PantallaCuestionarioOrientacionState
                   onPressed: _avanzarOSometer,
                   child: Text(
                     etapa == EtapaCuestionario.otrasAdicciones
-                        ? 'Analizar con IA'
-                        : 'Siguiente',
+                        ? context.tr('Analizar con IA', 'Analyze with AI')
+                        : context.tr('Siguiente', 'Next'),
                   ),
                 ),
               ),
@@ -523,17 +576,17 @@ class _PantallaCuestionarioOrientacionState
     return Container(
       padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16.0),
         border: Border.all(
           color: respuestaActual != null
-              ? TemaPsicobloom.colorPrincipal.withValues(alpha: 0.35)
-              : TemaPsicobloom.colorBorde,
+              ? context.paleta.colorPrincipal.withValues(alpha: 0.35)
+              : context.paleta.colorBorde,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.03),
+            color: context.paleta.colorTexto.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -545,20 +598,20 @@ class _PantallaCuestionarioOrientacionState
           if (pregunta.contexto != null) ...[
             Text(
               pregunta.contexto!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
             const SizedBox(height: 6),
           ],
           Text(
             '$numeroOrden. ${pregunta.texto}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
               height: 1.35,
             ),
           ),
@@ -566,9 +619,9 @@ class _PantallaCuestionarioOrientacionState
             const SizedBox(height: 6),
             Text(
               pregunta.textoExplicativo!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
                 height: 1.3,
               ),
             ),
@@ -583,24 +636,29 @@ class _PantallaCuestionarioOrientacionState
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorFondoInformacion,
+                  color: context.paleta.colorFondoInformacion,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.phone_in_talk_rounded,
-                      color: TemaPsicobloom.colorInformacion,
+                      color: context.paleta.colorInformacion,
                       size: 16,
                     ),
-                    SizedBox(width: 6),
-                    Text(
-                      'Línea de contención en crisis 171 (Opción 6)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: TemaPsicobloom.colorInformacion,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        context.tr(
+                          'Línea de contención en crisis 171 (Opción 6)',
+                          'Crisis support helpline 171 (Option 6)',
+                        ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.paleta.colorInformacion,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -629,7 +687,7 @@ class _PantallaCuestionarioOrientacionState
       children: [
         Expanded(
           child: _botonAlternable(
-            etiqueta: 'Sí',
+            etiqueta: context.tr('Sí', 'Yes'),
             estaSeleccionado: respuestaActual == 'Sí',
             alPresionar: () => _controlador.responderSiNo(idPregunta, 'Sí'),
           ),
@@ -659,13 +717,13 @@ class _PantallaCuestionarioOrientacionState
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: estaSeleccionado
-              ? TemaPsicobloom.colorPrincipal
-              : TemaPsicobloom.colorFondo,
+              ? context.paleta.colorPrincipal
+              : context.paleta.colorFondo,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: estaSeleccionado
-                ? TemaPsicobloom.colorPrincipal
-                : TemaPsicobloom.colorBorde,
+                ? context.paleta.colorPrincipal
+                : context.paleta.colorBorde,
             width: estaSeleccionado ? 1.5 : 1.0,
           ),
         ),
@@ -675,7 +733,7 @@ class _PantallaCuestionarioOrientacionState
           style: TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.bold,
-            color: estaSeleccionado ? Colors.white : TemaPsicobloom.colorTexto,
+            color: estaSeleccionado ? Colors.white : context.paleta.colorTexto,
           ),
         ),
       ),
@@ -699,12 +757,12 @@ class _PantallaCuestionarioOrientacionState
               fontSize: 13,
               fontWeight: estaMarcada ? FontWeight.w600 : FontWeight.normal,
               color: estaMarcada
-                  ? TemaPsicobloom.colorPrincipalOscuro
-                  : TemaPsicobloom.colorTexto,
+                  ? context.paleta.colorPrincipalOscuro
+                  : context.paleta.colorTexto,
             ),
           ),
           value: estaMarcada,
-          activeColor: TemaPsicobloom.colorPrincipal,
+          activeColor: context.paleta.colorPrincipal,
           controlAffinity: ListTileControlAffinity.leading,
           onChanged: (_) =>
               _controlador.alternarOpcionMultiple(idPregunta, opcion),

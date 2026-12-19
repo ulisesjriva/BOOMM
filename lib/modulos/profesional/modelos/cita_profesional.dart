@@ -1,3 +1,5 @@
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+
 import 'horario_disponibilidad.dart';
 
 enum FiltroEstadoCitaProfesional {
@@ -215,19 +217,19 @@ class CitaProfesional {
 
   String get etiquetaEstado {
     if (esPendiente) {
-      return 'Pendiente';
+      return TraduccionesPsicobloom.tr('Pendiente', 'Pending');
     }
     if (esConfirmada) {
-      return 'Confirmada';
+      return TraduccionesPsicobloom.tr('Confirmada', 'Confirmed');
     }
     if (esFinalizada) {
       return 'Atención realizada';
     }
     if (esRechazada) {
-      return 'Rechazada';
+      return TraduccionesPsicobloom.tr('Rechazada', 'Declined');
     }
     if (esCancelada) {
-      return 'Cancelada';
+      return TraduccionesPsicobloom.tr('Cancelada', 'Cancelled');
     }
     return estado;
   }

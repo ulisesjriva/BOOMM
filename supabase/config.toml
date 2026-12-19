@@ -13,3 +13,6 @@ verify_jwt = true
 
 [functions.gestionar-foto-paciente]
 verify_jwt = true
+
+[functions.eliminar-cuenta]
+verify_jwt = true

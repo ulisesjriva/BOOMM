@@ -11,6 +11,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
+import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 void main() {
@@ -755,6 +756,113 @@ void main() {
           find.text('No encontramos esa atención en tu cuenta.'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'Filtros Todas / Por calificar y recuadro Tu calificacion del profesional reaccionan inmediatamente a los 4 temas',
+      (tester) async {
+        addTearDown(() {
+          ControladorTemaPsicobloom.instancia.value =
+              TemaAparienciaPsicobloom.clasico;
+        });
+
+        final filas = <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id_cita': 'cita-tema-1',
+            'id_paciente': 'pac-1',
+            'id_profesional': 'prof-1',
+            'id_disponibilidad': 'disp-1',
+            'nombre_profesional': 'Dra. Ana Torres',
+            'especialidad_profesional': 'Psicología',
+            'modalidad_profesional': 'Presencial',
+            'direccion_consultorio': 'Consultorio 1',
+            'fecha': '2026-11-15',
+            'hora_inicio': '09:00',
+            'hora_fin': '10:00',
+            'estado': 'finalizada',
+            'finalizada_en': '2026-11-15T15:00:00Z',
+          },
+        ];
+
+        final servicioCalificaciones = ServicioCalificacionesPaciente(
+          lectorUsuarioActualId: () => 'usr-pac-1',
+          ejecutorRpc: (nombre, [parametros]) async {
+            if (nombre == 'listar_calificaciones_paciente_propias') {
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id_profesional': 'prof-1',
+                  'id_ultima_cita': 'cita-tema-0',
+                  'estrellas': 5,
+                  'actualizado_en': '2026-11-10T10:00:00Z',
+                  'citas_calificables': <String>['cita-tema-1'],
+                },
+              ];
+            }
+            return const <dynamic>[];
+          },
+        );
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<TemaAparienciaPsicobloom>(
+            valueListenable: ControladorTemaPsicobloom.instancia,
+            builder: (context, apariencia, _) {
+              return MaterialApp(
+                theme: TemaPsicobloom.obtenerTemaPorApariencia(apariencia),
+                home: PantallaMisCitasPaciente(
+                  key: const Key('misCitas_temas'),
+                  servicioCitas: crearServicioCitas(filas: filas),
+                  servicioCalificaciones: servicioCalificaciones,
+                  seccionInicial: SeccionMisCitas.historial,
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final apariencia in TemaAparienciaPsicobloom.values) {
+          ControladorTemaPsicobloom.instancia.value = apariencia;
+          await tester.pumpAndSettle();
+
+          final paletaEsperada = PaletaPsicobloom.porApariencia(apariencia);
+
+          final chipTodas = tester.widget<ChoiceChip>(
+            find.byKey(const Key('filtroHistorialTodas')),
+          );
+          final chipPorCalificar = tester.widget<ChoiceChip>(
+            find.byKey(const Key('filtroHistorialPorCalificar')),
+          );
+          expect(
+            chipTodas.selectedColor,
+            equals(paletaEsperada.colorPrincipal),
+          );
+          expect(
+            chipPorCalificar.selectedColor,
+            equals(paletaEsperada.colorPrincipal),
+          );
+
+          final recuadroCalif = tester.widget<Container>(
+            find.byKey(const Key('calificacionVigenteProfesional_cita-tema-1')),
+          );
+          final decoracion = recuadroCalif.decoration! as BoxDecoration;
+          expect(
+            decoracion.color,
+            equals(paletaEsperada.colorLavanda.withValues(alpha: 0.5)),
+          );
+          final textoCalif = tester.widget<Text>(
+            find.descendant(
+              of: find.byKey(
+                const Key('calificacionVigenteProfesional_cita-tema-1'),
+              ),
+              matching: find.byType(Text),
+            ),
+          );
+          expect(
+            textoCalif.style?.color,
+            equals(paletaEsperada.colorPrincipalOscuro),
+          );
+        }
       },
     );
   });

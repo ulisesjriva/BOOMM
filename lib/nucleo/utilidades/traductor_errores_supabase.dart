@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+
 /// Traduce excepciones técnicas de autenticación, base de datos, almacenamiento
 /// y red en mensajes claros y naturales en español para las personas usuarias.
 /// Nunca expone nombres internos de tablas, funciones SQL, códigos HTTP ni
@@ -16,14 +18,22 @@ class TraductorErroresSupabase {
   static final RegExp _patronNumero = RegExp(r'[0-9]');
   static final RegExp _patronSimbolo = RegExp(r'[!-/:-@\[-`{-~]');
 
+  static String _t(String es, String en) => TraduccionesPsicobloom.tr(es, en);
+
   /// Valida el formato de un correo electrónico en formularios.
   static String? validarCorreo(String? valor) {
     final correo = valor?.trim() ?? '';
     if (correo.isEmpty) {
-      return 'Ingresa tu correo electrónico para continuar.';
+      return _t(
+        'Ingresa tu correo electrónico para continuar.',
+        'Enter your email address to continue.',
+      );
     }
     if (!_patronCorreo.hasMatch(correo)) {
-      return 'Revisa tu correo electrónico. Parece que tiene un formato incorrecto.';
+      return _t(
+        'Revisa tu correo electrónico. Parece que tiene un formato incorrecto.',
+        'Check your email address. It appears to have an invalid format.',
+      );
     }
     return null;
   }
@@ -41,13 +51,22 @@ class TraductorErroresSupabase {
   /// Valida la contraseña en el formulario de registro.
   static String? validarClaveRegistro(String? valor) {
     if (valor == null || valor.isEmpty) {
-      return 'Ingresa una contraseña para continuar.';
+      return _t(
+        'Ingresa una contraseña para continuar.',
+        'Enter a password to continue.',
+      );
     }
     if (valor.length < 11) {
-      return 'La contraseña debe contener al menos 11 caracteres';
+      return _t(
+        'La contraseña debe contener al menos 11 caracteres',
+        'Password must be at least 11 characters long',
+      );
     }
     if (!cumpleRequisitosClave(valor)) {
-      return 'Tu contraseña aún no cumple los requisitos: incluye mayúscula, minúscula, número y símbolo.';
+      return _t(
+        'Tu contraseña aún no cumple los requisitos: incluye mayúscula, minúscula, número y símbolo.',
+        'Your password does not meet the requirements yet: include uppercase, lowercase, number, and symbol.',
+      );
     }
     return null;
   }
@@ -58,10 +77,16 @@ class TraductorErroresSupabase {
     String claveOriginal,
   ) {
     if (confirmacion == null || confirmacion.isEmpty) {
-      return 'Confirma tu contraseña para continuar.';
+      return _t(
+        'Confirma tu contraseña para continuar.',
+        'Confirm your password to continue.',
+      );
     }
     if (confirmacion != claveOriginal) {
-      return 'Las contraseñas no coinciden. Revísalas e inténtalo nuevamente.';
+      return _t(
+        'Las contraseñas no coinciden. Revísalas e inténtalo nuevamente.',
+        'Passwords do not match. Please review and try again.',
+      );
     }
     return null;
   }
@@ -91,11 +116,17 @@ class TraductorErroresSupabase {
     String accionPorDefecto = 'No pudimos completar tu solicitud en este momento. Inténtalo nuevamente en unos minutos.',
   }) {
     if (esErrorDeConexion(error)) {
-      return 'No pudimos conectarnos. Revisa tu conexión a Internet e inténtalo nuevamente.';
+      return _t(
+        'No pudimos conectarnos. Revisa tu conexión a Internet e inténtalo nuevamente.',
+        'Could not connect. Check your Internet connection and try again.',
+      );
     }
 
     if (error is AuthWeakPasswordException) {
-      return 'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.';
+      return _t(
+        'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.',
+        'Your password does not meet the requirements yet. Use at least 11 characters with uppercase, lowercase, numbers, and a symbol.',
+      );
     }
 
     if (error is AuthException) {
@@ -110,41 +141,95 @@ class TraductorErroresSupabase {
           mensaje.contains('rate limit') ||
           mensaje.contains('too many requests') ||
           mensaje.contains('for security purposes, you can only request')) {
-        return 'Has realizado varios intentos. Espera un momento antes de volver a intentarlo.';
+        return _t(
+          'Has realizado varios intentos. Espera un momento antes de volver a intentarlo.',
+          'Too many attempts. Please wait a moment before trying again.',
+        );
       }
 
       if (codigo == 'invalid_credentials' ||
           mensaje.contains('invalid login credentials') ||
           mensaje.contains('invalid credentials')) {
-        return 'El correo o la contraseña son incorrectos. Revísalos e inténtalo nuevamente.';
+        return _t(
+          'El correo o la contraseña son incorrectos. Revísalos e inténtalo nuevamente.',
+          'Email or password is incorrect. Please check and try again.',
+        );
       }
 
       if (codigo == 'email_not_confirmed' ||
           mensaje.contains('email not confirmed')) {
-        return 'Confirma tu correo electrónico mediante el enlace enviado antes de iniciar sesión.';
+        return _t(
+          'Confirma tu correo electrónico mediante el enlace enviado antes de iniciar sesión.',
+          'Confirm your email address using the link sent before logging in.',
+        );
       }
 
       if (codigo == 'user_already_exists' ||
           codigo == 'email_exists' ||
           mensaje.contains('user already registered') ||
           mensaje.contains('already been registered')) {
-        return 'Este correo electrónico ya está registrado. Intenta iniciar sesión o recupera tu contraseña.';
+        return _t(
+          'Este correo electrónico ya está registrado. Intenta iniciar sesión o recupera tu contraseña.',
+          'This email is already registered. Try logging in or resetting your password.',
+        );
+      }
+
+      if (codigo == 'reauthentication_needed' ||
+          mensaje.contains('password update requires reauthentication') ||
+          mensaje.contains('reauthentication needed')) {
+        return _t(
+          'Por tu seguridad, confirma tu identidad con el código de verificación enviado a tu correo.',
+          'For your security, confirm your identity with the verification code sent to your email.',
+        );
+      }
+
+      if (codigo == 'reauthentication_not_valid' ||
+          mensaje.contains('invalid nonce') ||
+          mensaje.contains('reauthentication nonce')) {
+        return _t(
+          'El código de verificación no es válido o ya expiró. Solicita uno nuevo e inténtalo otra vez.',
+          'The verification code is invalid or expired. Request a new one and try again.',
+        );
       }
 
       if (codigo == 'same_password' ||
           mensaje.contains('same password') ||
           mensaje.contains('different from the old password') ||
           (mensaje.contains('different') && mensaje.contains('password'))) {
-        return 'Elige una contraseña diferente de la anterior.';
+        return _t(
+          'Elige una contraseña diferente de la anterior.',
+          'Choose a password different from the previous one.',
+        );
+      }
+
+      if (mensaje.contains('pwned') ||
+          mensaje.contains('leaked') ||
+          mensaje.contains('data breach') ||
+          mensaje.contains('password is known to be weak')) {
+        return _t(
+          'Esta contraseña aparece en filtraciones de seguridad conocidas. Elige una contraseña única y más segura.',
+          'This password appears in known security breaches. Choose a unique, stronger password.',
+        );
       }
 
       if (codigo == 'weak_password' ||
           mensaje.contains('password should') ||
           mensaje.contains('password must') ||
           mensaje.contains('weak password') ||
-          mensaje.contains('at least one character') ||
-          mensaje.contains('password is known to be weak')) {
-        return 'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.';
+          mensaje.contains('at least one character')) {
+        return _t(
+          'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.',
+          'Your password does not meet the requirements yet. Use at least 11 characters with uppercase, lowercase, numbers, and a symbol.',
+        );
+      }
+
+      if (codigo == 'session_not_found' ||
+          codigo == 'refresh_token_not_found' ||
+          codigo == 'session_expired') {
+        return _t(
+          'Tu sesión ha expirado. Vuelve a iniciar sesión para continuar.',
+          'Your session has expired. Please log in again to continue.',
+        );
       }
 
       if (codigo == 'otp_expired' ||
@@ -154,31 +239,46 @@ class TraductorErroresSupabase {
           mensaje.contains('expired') ||
           mensaje.contains('invalid token') ||
           mensaje.contains('token has expired')) {
-        return 'Este enlace ya no es válido o ha expirado. Solicita uno nuevo para continuar.';
+        return _t(
+          'Este enlace ya no es válido o ha expirado. Solicita uno nuevo para continuar.',
+          'This link is no longer valid or has expired. Request a new one to continue.',
+        );
       }
 
       if (codigo == 'email_address_invalid' ||
           (codigo == 'validation_failed' && mensaje.contains('email')) ||
           mensaje.contains('invalid email') ||
           mensaje.contains('unable to validate email')) {
-        return 'Revisa tu correo electrónico. Parece que tiene un formato incorrecto.';
+        return _t(
+          'Revisa tu correo electrónico. Parece que tiene un formato incorrecto.',
+          'Check your email address. It appears to have an invalid format.',
+        );
       }
 
       if (codigo == 'user_banned' ||
           mensaje.contains('banned') ||
           mensaje.contains('user is disabled')) {
-        return 'Tu cuenta no se encuentra activa en este momento. Si necesitas ayuda, comunícate con soporte.';
+        return _t(
+          'Tu cuenta no se encuentra activa en este momento. Si necesitas ayuda, comunícate con soporte.',
+          'Your account is not active at this time. Contact support if you need help.',
+        );
       }
 
       if (mensaje.contains('password')) {
-        return 'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.';
+        return _t(
+          'Tu contraseña aún no cumple los requisitos. Usa al menos 11 caracteres e incluye mayúsculas, minúsculas, números y un símbolo.',
+          'Your password does not meet the requirements yet. Use at least 11 characters with uppercase, lowercase, numbers, and a symbol.',
+        );
       }
 
       if (mensaje.contains('network') ||
           mensaje.contains('connection') ||
           mensaje.contains('socket') ||
           mensaje.contains('fetch')) {
-        return 'No pudimos conectarnos. Revisa tu conexión a Internet e inténtalo nuevamente.';
+        return _t(
+          'No pudimos conectarnos. Revisa tu conexión a Internet e inténtalo nuevamente.',
+          'Could not connect. Check your Internet connection and try again.',
+        );
       }
 
       return accionPorDefecto;

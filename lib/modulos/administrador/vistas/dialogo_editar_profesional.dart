@@ -184,7 +184,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error al seleccionar foto: $e'),
-          backgroundColor: TemaPsicobloom.colorError,
+          backgroundColor: context.paleta.colorError,
         ),
       );
     }
@@ -211,7 +211,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Foto subida correctamente'),
-            backgroundColor: TemaPsicobloom.colorExito,
+            backgroundColor: context.paleta.colorExito,
           ),
         );
       } else {
@@ -226,7 +226,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error al subir foto: $e'),
-          backgroundColor: TemaPsicobloom.colorError,
+          backgroundColor: context.paleta.colorError,
         ),
       );
     } finally {
@@ -347,12 +347,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            backgroundColor: TemaPsicobloom.colorSuperficie,
+            backgroundColor: context.paleta.colorSuperficie,
             title: Row(
               children: [
                 Icon(
                   Icons.check_circle_rounded,
-                  color: TemaPsicobloom.colorExito,
+                  color: context.paleta.colorExito,
                   size: 28,
                 ),
                 const SizedBox(width: 10),
@@ -367,7 +367,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
               ElevatedButton(
                 onPressed: () => Navigator.pop(ctx),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: TemaPsicobloom.colorPrincipal,
+                  backgroundColor: context.paleta.colorPrincipal,
                   foregroundColor: Colors.white,
                 ),
                 child: const Text('Entendido'),
@@ -399,7 +399,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
         .toList();
 
     return AlertDialog(
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       title: Text('Editar profesional: ${widget.profesional.nombreCompleto}'),
       content: SizedBox(
         width: 560,
@@ -506,8 +506,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                             }
                           });
                         },
-                        selectedColor: TemaPsicobloom.colorLavanda,
-                        checkmarkColor: TemaPsicobloom.colorPrincipal,
+                        selectedColor: context.paleta.colorLavanda,
+                        checkmarkColor: context.paleta.colorPrincipal,
                       );
                     }).toList(),
                   ),
@@ -519,7 +519,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                       'Selecciona al menos una especialidad',
                       style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorError,
+                        color: context.paleta.colorError,
                       ),
                     ),
                   ),
@@ -616,8 +616,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                               : const Icon(Icons.map_outlined, size: 24),
                           tooltip: 'Seleccionar en mapa',
                           style: IconButton.styleFrom(
-                            backgroundColor: TemaPsicobloom.colorLavanda,
-                            foregroundColor: TemaPsicobloom.colorPrincipal,
+                            backgroundColor: context.paleta.colorLavanda,
+                            foregroundColor: context.paleta.colorPrincipal,
                           ),
                         ),
                       ],
@@ -629,12 +629,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: TemaPsicobloom.colorMenta.withValues(
+                            color: context.paleta.colorMenta.withValues(
                               alpha: 0.3,
                             ),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: TemaPsicobloom.colorSecundario,
+                              color: context.paleta.colorSecundario,
                             ),
                           ),
                           child: Row(
@@ -642,7 +642,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                               Icon(
                                 Icons.gps_fixed,
                                 size: 16,
-                                color: TemaPsicobloom.colorSecundario,
+                                color: context.paleta.colorSecundario,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -650,7 +650,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                                   'Coordenadas: ${_latitudSeleccionada!.toStringAsFixed(6)}, ${_longitudSeleccionada!.toStringAsFixed(6)}',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: TemaPsicobloom.colorTexto,
+                                    color: context.paleta.colorTexto,
                                     fontFamily: 'monospace',
                                   ),
                                 ),
@@ -692,21 +692,21 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: TemaPsicobloom.colorFondoError,
+                      color: context.paleta.colorFondoError,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.error_outline_rounded,
-                          color: TemaPsicobloom.colorError,
+                          color: context.paleta.colorError,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _errorLocal!,
-                            style: TextStyle(color: TemaPsicobloom.colorError),
+                            style: TextStyle(color: context.paleta.colorError),
                           ),
                         ),
                       ],
@@ -753,8 +753,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: TemaPsicobloom.colorBorde),
-              color: TemaPsicobloom.colorFondo,
+              border: Border.all(color: context.paleta.colorBorde),
+              color: context.paleta.colorFondo,
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -819,7 +819,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                       : const Icon(Icons.cloud_upload_outlined),
                   label: Text(_subiendoFoto ? 'Subiendo...' : 'Subir'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: TemaPsicobloom.colorPrincipal,
+                    backgroundColor: context.paleta.colorPrincipal,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
@@ -834,8 +834,8 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Eliminar'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaPsicobloom.colorError,
-                    side: BorderSide(color: TemaPsicobloom.colorError),
+                    foregroundColor: context.paleta.colorError,
+                    side: BorderSide(color: context.paleta.colorError),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
@@ -849,7 +849,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
               'Foto actual guardada en Cloudinary',
               style: TextStyle(
                 fontSize: 11.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
           ),
@@ -859,12 +859,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
 
   Widget _buildPlaceholderFoto() {
     return Container(
-      color: TemaPsicobloom.colorLavanda,
+      color: context.paleta.colorLavanda,
       alignment: Alignment.center,
       child: Icon(
         Icons.person_outline_rounded,
         size: 48,
-        color: TemaPsicobloom.colorPrincipalOscuro,
+        color: context.paleta.colorPrincipalOscuro,
       ),
     );
   }
@@ -893,7 +893,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error al tomar foto: $e'),
-          backgroundColor: TemaPsicobloom.colorError,
+          backgroundColor: context.paleta.colorError,
         ),
       );
     }
@@ -902,14 +902,14 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
   Widget _buildSeccionTitulo(String titulo, IconData icono) {
     return Row(
       children: [
-        Icon(icono, size: 18, color: TemaPsicobloom.colorPrincipal),
+        Icon(icono, size: 18, color: context.paleta.colorPrincipal),
         const SizedBox(width: 6),
         Text(
           titulo,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: TemaPsicobloom.colorTexto,
+            color: context.paleta.colorTexto,
           ),
         ),
       ],

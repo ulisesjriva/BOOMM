@@ -13,6 +13,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_info_economica_profesio
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'pantalla_horarios_profesional_paciente.dart';
@@ -125,8 +126,12 @@ class _PantallaPerfilPublicoProfesionalState
               : const <String>[]);
 
     return Scaffold(
-      backgroundColor: TemaPsicobloom.colorFondo,
-      appBar: AppBar(title: const Text('Perfil del profesional')),
+      backgroundColor: context.paleta.colorFondo,
+      appBar: AppBar(
+        title: Text(
+          context.tr('Perfil del profesional', 'Professional profile'),
+        ),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         child: SafeArea(
@@ -162,9 +167,9 @@ class _PantallaPerfilPublicoProfesionalState
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         children: [
@@ -172,10 +177,10 @@ class _PantallaPerfilPublicoProfesionalState
             width: 96,
             height: 96,
             decoration: BoxDecoration(
-              color: TemaPsicobloom.colorLavanda,
+              color: context.paleta.colorLavanda,
               shape: BoxShape.circle,
               border: Border.all(
-                color: TemaPsicobloom.colorPrincipal.withValues(alpha: 0.4),
+                color: context.paleta.colorPrincipal.withValues(alpha: 0.4),
                 width: 2,
               ),
             ),
@@ -196,24 +201,30 @@ class _PantallaPerfilPublicoProfesionalState
           Text(
             prof.nombre.trim().isNotEmpty
                 ? prof.nombre.trim()
-                : 'Profesional de PsicoBloom',
+                : context.tr(
+                    'Profesional de PsicoBloom',
+                    'PsicoBloom Professional',
+                  ),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             prof.especialidad.trim().isNotEmpty
                 ? prof.especialidad.trim()
-                : 'Especialidad en actualización',
+                : context.tr(
+                    'Especialidad en actualización',
+                    'Specialty being updated',
+                  ),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,
-              color: TemaPsicobloom.colorPrincipal,
+              color: context.paleta.colorPrincipal,
             ),
           ),
           const SizedBox(height: 8),
@@ -227,15 +238,18 @@ class _PantallaPerfilPublicoProfesionalState
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorMenta,
+                color: context.paleta.colorMenta,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                '${prof.aniosExperiencia} ${prof.aniosExperiencia == 1 ? "año" : "años"} de experiencia profesional',
-                style: const TextStyle(
+                context.tr(
+                  '${prof.aniosExperiencia} ${prof.aniosExperiencia == 1 ? "año" : "años"} de experiencia profesional',
+                  '${prof.aniosExperiencia} ${prof.aniosExperiencia == 1 ? "year" : "years"} of professional experience',
+                ),
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: TemaPsicobloom.colorSecundario,
+                  color: context.paleta.colorSecundario,
                 ),
               ),
             ),
@@ -247,7 +261,7 @@ class _PantallaPerfilPublicoProfesionalState
               key: const Key('botonConsultarHorariosProfesional'),
               onPressed: () => _abrirHorariosProfesional(prof),
               icon: const Icon(Icons.event_available_outlined, size: 19),
-              label: const Text('Consultar horarios'),
+              label: Text(context.tr('Consultar horarios', 'View schedule')),
             ),
           ),
         ],
@@ -271,10 +285,10 @@ class _PantallaPerfilPublicoProfesionalState
     return Center(
       child: Text(
         iniciales,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipalOscuro,
+          color: context.paleta.colorPrincipalOscuro,
         ),
       ),
     );
@@ -287,9 +301,9 @@ class _PantallaPerfilPublicoProfesionalState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,17 +313,17 @@ class _PantallaPerfilPublicoProfesionalState
             spacing: 8,
             runSpacing: 6,
             children: [
-              const Icon(
+              Icon(
                 Icons.people_outline_rounded,
                 size: 20,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
               ),
-              const Text(
-                'Modalidad de atención:',
+              Text(
+                context.tr('Modalidad de atención:', 'Care format:'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
               Container(
@@ -318,38 +332,43 @@ class _PantallaPerfilPublicoProfesionalState
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorLavanda,
+                  color: context.paleta.colorLavanda,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  prof.modalidad.trim().isNotEmpty
-                      ? prof.modalidad.trim()
-                      : 'Presencial',
-                  style: const TextStyle(
+                  TraduccionesPsicobloom.etiquetaModalidad(
+                    prof.modalidad.trim().isNotEmpty
+                        ? prof.modalidad.trim()
+                        : 'Presencial',
+                  ),
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Especialidades acreditadas',
+          Text(
+            context.tr('Especialidades acreditadas', 'Accredited specialties'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 8),
           if (especialidades.isEmpty)
-            const Text(
-              'El profesional aún no ha detallado especialidades específicas.',
+            Text(
+              context.tr(
+                'El profesional aún no ha detallado especialidades específicas.',
+                'The professional has not listed specific specialties yet.',
+              ),
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             )
           else
@@ -363,16 +382,16 @@ class _PantallaPerfilPublicoProfesionalState
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorFondo,
+                    color: context.paleta.colorFondo,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: TemaPsicobloom.colorBorde),
+                    border: Border.all(color: context.paleta.colorBorde),
                   ),
                   child: Text(
                     esp,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                     ),
                   ),
                 );
@@ -388,29 +407,34 @@ class _PantallaPerfilPublicoProfesionalState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Presentación profesional',
+          Text(
+            context.tr('Presentación profesional', 'Professional summary'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            descripcion.isNotEmpty ? descripcion : 'El profesional aún no ha registrado una descripción detallada de su enfoque terapéutico.',
+            descripcion.isNotEmpty
+                ? descripcion
+                : context.tr(
+                    'El profesional aún no ha registrado una descripción detallada de su enfoque terapéutico.',
+                    'The professional has not added a detailed description of their therapeutic approach yet.',
+                  ),
             style: TextStyle(
               fontSize: 14,
               color: descripcion.isNotEmpty
-                  ? TemaPsicobloom.colorTexto
-                  : TemaPsicobloom.colorTextoSecundario,
+                  ? context.paleta.colorTexto
+                  : context.paleta.colorTextoSecundario,
               height: 1.4,
             ),
           ),
@@ -429,28 +453,34 @@ class _PantallaPerfilPublicoProfesionalState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Servicios psicológicos ofrecidos',
+          Text(
+            context.tr(
+              'Servicios psicológicos ofrecidos',
+              'Psychological services offered',
+            ),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: TemaPsicobloom.colorTexto,
+              color: context.paleta.colorTexto,
             ),
           ),
           const SizedBox(height: 8),
           if (listaServicios.isEmpty)
-            const Text(
-              'Los servicios específicos de consulta aún no han sido detallados por el profesional.',
+            Text(
+              context.tr(
+                'Los servicios específicos de consulta aún no han sido detallados por el profesional.',
+                'Specific consultation services have not been detailed by the professional yet.',
+              ),
               style: TextStyle(
                 fontSize: 13.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             )
           else
@@ -462,18 +492,18 @@ class _PantallaPerfilPublicoProfesionalState
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.check_circle_outline_rounded,
                         size: 18,
-                        color: TemaPsicobloom.colorSecundario,
+                        color: context.paleta.colorSecundario,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           servicio,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                       ),
@@ -494,27 +524,27 @@ class _PantallaPerfilPublicoProfesionalState
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: context.paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaPsicobloom.colorBorde),
+        border: Border.all(color: context.paleta.colorBorde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.location_on_outlined,
-                color: TemaPsicobloom.colorPrincipal,
+                color: context.paleta.colorPrincipal,
                 size: 20,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Ubicación del consultorio',
+                context.tr('Ubicación del consultorio', 'Office location'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
               ),
             ],
@@ -524,21 +554,30 @@ class _PantallaPerfilPublicoProfesionalState
             direccion.isNotEmpty
                 ? direccion
                 : (prof.modalidad == 'Virtual'
-                      ? 'Atención en modalidad virtual (sin consultorio físico registrado).'
-                      : 'Dirección exacta aún no especificada por el profesional.'),
-            style: const TextStyle(
+                      ? context.tr(
+                          'Atención en modalidad virtual (sin consultorio físico registrado).',
+                          'Online care (no physical office registered).',
+                        )
+                      : context.tr(
+                          'Dirección exacta aún no especificada por el profesional.',
+                          'Exact address not yet provided by the professional.',
+                        )),
+            style: TextStyle(
               fontSize: 13.5,
-              color: TemaPsicobloom.colorTextoSecundario,
+              color: context.paleta.colorTextoSecundario,
               height: 1.35,
             ),
           ),
           if (tieneCoords) ...[
             const SizedBox(height: 8),
             Text(
-              'Coordenadas: ${prof.latitud.toStringAsFixed(5)}, ${prof.longitud.toStringAsFixed(5)}',
-              style: const TextStyle(
+              context.tr(
+                'Coordenadas: ${prof.latitud.toStringAsFixed(5)}, ${prof.longitud.toStringAsFixed(5)}',
+                'Coordinates: ${prof.latitud.toStringAsFixed(5)}, ${prof.longitud.toStringAsFixed(5)}',
+              ),
+              style: TextStyle(
                 fontSize: 12,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: context.paleta.colorTextoSecundario,
               ),
             ),
             if (widget.mostrarMapaInteractivo) ...[
@@ -571,24 +610,27 @@ class _PantallaPerfilPublicoProfesionalState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorFondo,
+                color: context.paleta.colorFondo,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: TemaPsicobloom.colorBorde),
+                border: Border.all(color: context.paleta.colorBorde),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(
                     Icons.map_outlined,
                     size: 18,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'El profesional aún no ha registrado coordenadas en el mapa.',
+                      context.tr(
+                        'El profesional aún no ha registrado coordenadas en el mapa.',
+                        'The professional has not registered map coordinates yet.',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ),

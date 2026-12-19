@@ -4,6 +4,7 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'resumen_calificacion_profesional.dart';
@@ -26,8 +27,14 @@ Future<void> alternarFavoritoConAviso(
     AvisoTemporalBloom.mostrarInformacion(
       context,
       mensaje: resultado.esFavorito == true
-          ? 'Guardado en tus profesionales favoritos'
-          : 'Eliminado de tus profesionales favoritos',
+          ? context.tr(
+              'Guardado en tus profesionales favoritos',
+              'Saved to your favorite professionals',
+            )
+          : context.tr(
+              'Eliminado de tus profesionales favoritos',
+              'Removed from your favorite professionals',
+            ),
     );
   } else if (resultado.mensajeError != null) {
     AvisoTemporalBloom.mostrarError(context, mensaje: resultado.mensajeError!);
@@ -79,7 +86,7 @@ class AvatarProfesional extends StatelessWidget {
         style: TextStyle(
           fontSize: tamanoFuente,
           fontWeight: FontWeight.bold,
-          color: TemaPsicobloom.colorPrincipal,
+          color: context.paleta.colorPrincipal,
         ),
       ),
     );
@@ -90,9 +97,9 @@ class AvatarProfesional extends StatelessWidget {
           width: tamano,
           height: tamano,
           decoration: BoxDecoration(
-            color: TemaPsicobloom.colorLavanda,
+            color: context.paleta.colorLavanda,
             borderRadius: BorderRadius.circular(radio),
-            border: Border.all(color: TemaPsicobloom.colorBorde, width: 1.0),
+            border: Border.all(color: context.paleta.colorBorde, width: 1.0),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular((radio - 1).clamp(0, radio)),
@@ -115,10 +122,10 @@ class AvatarProfesional extends StatelessWidget {
               width: tamano >= 80 ? 14 : 12,
               height: tamano >= 80 ? 14 : 12,
               decoration: BoxDecoration(
-                color: TemaPsicobloom.colorExito,
+                color: context.paleta.colorExito,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: TemaPsicobloom.colorSuperficie,
+                  color: context.paleta.colorSuperficie,
                   width: 2.0,
                 ),
               ),
@@ -152,16 +159,18 @@ class BotonFavoritoProfesional extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = context.paleta;
     final etiqueta = esFavorito
-        ? 'Quitar a ${profesional.nombre} de favoritos'
-        : 'Agregar a ${profesional.nombre} a favoritos';
-    final colorFondo = esFavorito
-        ? const Color(0xFFFCE7F3)
-        : TemaPsicobloom.colorFondo;
-    final colorBorde = esFavorito
-        ? const Color(0xFFFBCFE8)
-        : TemaPsicobloom.colorBorde;
-
+        ? context.tr(
+            'Quitar a ${profesional.nombre} de favoritos',
+            'Remove ${profesional.nombre} from favorites',
+          )
+        : context.tr(
+            'Agregar a ${profesional.nombre} a favoritos',
+            'Add ${profesional.nombre} to favorites',
+          );
+    final colorFondo = esFavorito ? const Color(0xFFFCE7F3) : paleta.colorFondo;
+    final colorBorde = esFavorito ? const Color(0xFFFBCFE8) : paleta.colorBorde;
     return Semantics(
       button: true,
       toggled: esFavorito,
@@ -184,9 +193,9 @@ class BotonFavoritoProfesional extends StatelessWidget {
               ? SizedBox(
                   width: tamanoIcono - 4,
                   height: tamanoIcono - 4,
-                  child: const CircularProgressIndicator(
+                  child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: paleta.colorPrincipal,
                   ),
                 )
               : Icon(
@@ -195,10 +204,12 @@ class BotonFavoritoProfesional extends StatelessWidget {
                       : Icons.favorite_outline_rounded,
                   color: esFavorito
                       ? const Color(0xFFE11D48)
-                      : TemaPsicobloom.colorTextoSecundario,
+                      : paleta.colorTextoSecundario,
                   size: tamanoIcono,
                 ),
-          tooltip: esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos',
+          tooltip: esFavorito
+              ? context.tr('Quitar de favoritos', 'Remove from favorites')
+              : context.tr('Agregar a favoritos', 'Add to favorites'),
           onPressed: estaProcesando ? null : alAlternar,
         ),
       ),
@@ -274,9 +285,12 @@ class TarjetaProfesional extends StatelessWidget {
         return direccion;
       }
       if (profesional.modalidad.trim().toLowerCase() == 'virtual') {
-        return 'Modalidad virtual';
+        return TraduccionesPsicobloom.tr('Modalidad virtual', 'Online format');
       }
-      return 'Ubicación de consultorio por confirmar';
+      return TraduccionesPsicobloom.tr(
+        'Ubicación de consultorio por confirmar',
+        'Office location to be confirmed',
+      );
     }
     if (direccion.isNotEmpty) {
       return direccion;
@@ -296,19 +310,23 @@ class TarjetaProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaCompactaInicio(Widget botonVerPerfil) {
+  Widget _construirTarjetaCompactaInicio(
+    BuildContext context,
+    Widget botonVerPerfil,
+  ) {
+    final paleta = TemaPsicobloom.paleta(context);
     return Container(
       padding: const EdgeInsets.all(14.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.9),
+          color: paleta.colorBorde.withValues(alpha: 0.9),
           width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            color: paleta.colorTexto.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -328,10 +346,10 @@ class TarjetaProfesional extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     profesional.nombre,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
-                      color: TemaPsicobloom.colorTexto,
+                      color: paleta.colorTexto,
                       height: 1.2,
                     ),
                   ),
@@ -344,11 +362,11 @@ class TarjetaProfesional extends StatelessWidget {
           const SizedBox(height: 10),
           _construirInsigniasEspecialidad(),
           const SizedBox(height: 6),
-          _construirInsigniaUbicacion(),
+          _construirInsigniaUbicacion(context),
           const SizedBox(height: 6),
-          _construirInsigniaModalidad(),
+          _construirInsigniaModalidad(context),
           const SizedBox(height: 10),
-          const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+          Divider(height: 1, color: paleta.colorBorde),
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
@@ -410,33 +428,34 @@ class TarjetaProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirInsigniaUbicacion() {
+  Widget _construirInsigniaUbicacion(BuildContext context) {
+    final paleta = context.paleta;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorFondo,
+        color: paleta.colorFondo,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.7),
+          color: paleta.colorBorde.withValues(alpha: 0.7),
           width: 0.8,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.location_on_outlined,
             size: 14,
-            color: TemaPsicobloom.colorPrincipal,
+            color: paleta.colorPrincipal,
           ),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               _textoUbicacion,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: paleta.colorTextoSecundario,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -447,7 +466,8 @@ class TarjetaProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirInsigniaModalidad() {
+  Widget _construirInsigniaModalidad(BuildContext context) {
+    final paleta = context.paleta;
     final modalidadNormalizada = profesional.modalidad.trim().toLowerCase();
     final bool esVirtual = modalidadNormalizada == 'virtual';
     final bool esHibrida =
@@ -459,22 +479,24 @@ class TarjetaProfesional extends StatelessWidget {
     final String etiqueta;
 
     if (esVirtual) {
-      colorFondo = TemaPsicobloom.colorFondoExito;
-      colorTexto = TemaPsicobloom.colorExito;
+      colorFondo = paleta.colorFondoExito;
+      colorTexto = paleta.colorExito;
       icono = Icons.videocam_outlined;
-      etiqueta = 'Virtual';
+      etiqueta = TraduccionesPsicobloom.etiquetaModalidad('Virtual');
     } else if (esHibrida) {
       colorFondo = const Color(0xFFEEF2FF);
       colorTexto = const Color(0xFF4338CA);
       icono = Icons.devices_outlined;
-      etiqueta = 'Híbrida';
+      etiqueta = TraduccionesPsicobloom.etiquetaModalidad('Híbrida');
     } else {
-      colorFondo = TemaPsicobloom.colorLavanda;
-      colorTexto = TemaPsicobloom.colorPrincipal;
+      colorFondo = paleta.colorLavanda;
+      colorTexto = paleta.colorPrincipal;
       icono = Icons.apartment_outlined;
-      etiqueta = profesional.modalidad.trim().isNotEmpty
-          ? profesional.modalidad.trim()
-          : 'Presencial';
+      etiqueta = TraduccionesPsicobloom.etiquetaModalidad(
+        profesional.modalidad.trim().isNotEmpty
+            ? profesional.modalidad.trim()
+            : 'Presencial',
+      );
     }
 
     return Container(
@@ -503,52 +525,54 @@ class TarjetaProfesional extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = context.paleta;
+    final textoVerPerfil = context.tr('Ver perfil', 'View profile');
     final botonVerPerfilCompacto = ElevatedButton(
       onPressed: alVerPerfil,
       style: ElevatedButton.styleFrom(
-        backgroundColor: TemaPsicobloom.colorPrincipal,
-        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+        backgroundColor: paleta.colorPrincipal,
+        foregroundColor: paleta.colorSobrePrincipal,
         minimumSize: const Size(98, 36),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         shape: const StadiumBorder(),
         elevation: 0,
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Ver perfil',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            textoVerPerfil,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
-          SizedBox(width: 4),
-          Icon(Icons.arrow_forward_rounded, size: 14),
+          const SizedBox(width: 4),
+          const Icon(Icons.arrow_forward_rounded, size: 14),
         ],
       ),
     );
 
     if (disenoCompactoInicio) {
-      return _construirTarjetaCompactaInicio(botonVerPerfilCompacto);
+      return _construirTarjetaCompactaInicio(context, botonVerPerfilCompacto);
     }
 
     final botonVerPerfil = ElevatedButton(
       onPressed: alVerPerfil,
       style: ElevatedButton.styleFrom(
-        backgroundColor: TemaPsicobloom.colorPrincipal,
-        foregroundColor: TemaPsicobloom.colorSobrePrincipal,
+        backgroundColor: paleta.colorPrincipal,
+        foregroundColor: paleta.colorSobrePrincipal,
         minimumSize: const Size(112, 44),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: const StadiumBorder(),
         elevation: 0,
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Ver perfil',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            textoVerPerfil,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
-          SizedBox(width: 6),
-          Icon(Icons.arrow_forward_rounded, size: 15),
+          const SizedBox(width: 6),
+          const Icon(Icons.arrow_forward_rounded, size: 15),
         ],
       ),
     );
@@ -556,15 +580,15 @@ class TarjetaProfesional extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14.0),
       decoration: BoxDecoration(
-        color: TemaPsicobloom.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: TemaPsicobloom.colorBorde.withValues(alpha: 0.9),
+          color: paleta.colorBorde.withValues(alpha: 0.9),
           width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: TemaPsicobloom.colorTexto.withValues(alpha: 0.04),
+            color: paleta.colorTexto.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -574,15 +598,19 @@ class TarjetaProfesional extends StatelessWidget {
         builder: (context, constraints) {
           final esPantallaAncha = constraints.maxWidth >= 520;
           if (esPantallaAncha) {
-            return _construirTarjetaCompletaAncha(botonVerPerfil);
+            return _construirTarjetaCompletaAncha(context, botonVerPerfil);
           }
-          return _construirTarjetaCompletaMovil(botonVerPerfil);
+          return _construirTarjetaCompletaMovil(context, botonVerPerfil);
         },
       ),
     );
   }
 
-  Widget _construirTarjetaCompletaAncha(Widget botonVerPerfil) {
+  Widget _construirTarjetaCompletaAncha(
+    BuildContext context,
+    Widget botonVerPerfil,
+  ) {
+    final paleta = context.paleta;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -594,18 +622,18 @@ class TarjetaProfesional extends StatelessWidget {
             children: [
               Text(
                 profesional.nombre,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: TemaPsicobloom.colorTexto,
+                  color: paleta.colorTexto,
                 ),
               ),
               const SizedBox(height: 6),
               _construirInsigniasEspecialidad(),
               const SizedBox(height: 6),
-              _construirInsigniaUbicacion(),
+              _construirInsigniaUbicacion(context),
               const SizedBox(height: 6),
-              _construirInsigniaModalidad(),
+              _construirInsigniaModalidad(context),
             ],
           ),
         ),
@@ -629,7 +657,11 @@ class TarjetaProfesional extends StatelessWidget {
     );
   }
 
-  Widget _construirTarjetaCompletaMovil(Widget botonVerPerfil) {
+  Widget _construirTarjetaCompletaMovil(
+    BuildContext context,
+    Widget botonVerPerfil,
+  ) {
+    final paleta = context.paleta;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -643,10 +675,10 @@ class TarjetaProfesional extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   profesional.nombre,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
-                    color: TemaPsicobloom.colorTexto,
+                    color: paleta.colorTexto,
                   ),
                 ),
               ),
@@ -658,11 +690,11 @@ class TarjetaProfesional extends StatelessWidget {
         const SizedBox(height: 10),
         _construirInsigniasEspecialidad(),
         const SizedBox(height: 6),
-        _construirInsigniaUbicacion(),
+        _construirInsigniaUbicacion(context),
         const SizedBox(height: 6),
-        _construirInsigniaModalidad(),
+        _construirInsigniaModalidad(context),
         const SizedBox(height: 12),
-        const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+        Divider(height: 1, color: paleta.colorBorde),
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
@@ -90,20 +91,25 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
         context: context,
         barrierDismissible: false,
         builder: (contextoDialogo) => AlertDialog(
-          backgroundColor: TemaPsicobloom.colorSuperficie,
-          icon: const Icon(
+          backgroundColor: context.paleta.colorSuperficie,
+          icon: Icon(
             Icons.check_circle_outline_rounded,
-            color: TemaPsicobloom.colorExito,
+            color: context.paleta.colorExito,
             size: 42,
           ),
-          title: const Text('Contraseña actualizada'),
-          content: const Text(
-            'Tu contraseña se actualizó correctamente. Inicia sesión para continuar.',
+          title: Text(
+            contextoDialogo.tr('Contraseña actualizada', 'Password updated'),
+          ),
+          content: Text(
+            contextoDialogo.tr(
+              'Tu contraseña se actualizó correctamente. Inicia sesión para continuar.',
+              'Your password was updated successfully. Sign in to continue.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(contextoDialogo),
-              child: const Text('Iniciar sesión'),
+              child: Text(contextoDialogo.tr('Iniciar sesión', 'Sign in')),
             ),
           ],
         ),
@@ -135,9 +141,9 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                     padding: const EdgeInsets.only(left: 8.0, top: 4.0),
                     child: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
-                      color: TemaPsicobloom.colorTexto,
+                      color: context.paleta.colorTexto,
                       onPressed: _ocupado ? null : _irAlLogin,
-                      tooltip: 'Regresar',
+                      tooltip: context.tr('Regresar', 'Back'),
                     ),
                   ),
                 ),
@@ -165,7 +171,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: TemaPsicobloom.colorPrincipal
+                                    color: context.paleta.colorPrincipal
                                         .withValues(alpha: 0.12),
                                     blurRadius: 18,
                                     offset: const Offset(0, 6),
@@ -176,10 +182,10 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                 'assets/imagenes/icono_psicobloom.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
+                                    Icon(
                                       Icons.local_florist_rounded,
                                       size: 64,
-                                      color: TemaPsicobloom.colorPrincipal,
+                                      color: context.paleta.colorPrincipal,
                                     ),
                               ),
                             ),
@@ -187,21 +193,24 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                           const SizedBox(height: 24),
 
                           // Titulo y subtitulo
-                          const Text(
-                            'Nueva contraseña',
+                          Text(
+                            context.tr('Nueva contraseña', 'New password'),
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Valida el enlace de tu correo y crea una contraseña nueva.',
+                          Text(
+                            context.tr(
+                              'Valida el enlace de tu correo y crea una contraseña nueva.',
+                              'Validate the link from your email and create a new password.',
+                            ),
                             style: TextStyle(
                               fontSize: 14.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                               height: 1.35,
                             ),
                             textAlign: TextAlign.center,
@@ -217,20 +226,23 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                               onPressed: _ocupado ? null : _validarEnlace,
                               child: Text(
                                 _estaValidando
-                                    ? 'Validando…'
-                                    : 'Validar enlace de recuperación',
+                                    ? context.tr('Validando…', 'Validating…')
+                                    : context.tr(
+                                        'Validar enlace de recuperación',
+                                        'Validate recovery link',
+                                      ),
                               ),
                             ),
                             const SizedBox(height: 18),
                           ],
 
                           // Campo Nueva contrasena
-                          const Text(
-                            'Nueva contraseña',
+                          Text(
+                            context.tr('Nueva contraseña', 'New password'),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -255,32 +267,44 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                   });
                                 },
                                 tooltip: _mostrarNuevaClave
-                                    ? 'Ocultar contraseña'
-                                    : 'Mostrar contraseña',
+                                    ? context.tr(
+                                        'Ocultar contraseña',
+                                        'Hide password',
+                                      )
+                                    : context.tr(
+                                        'Mostrar contraseña',
+                                        'Show password',
+                                      ),
                               ),
                             ),
                             validator: ControladorNuevaClave.validarClave,
                           ),
                           const SizedBox(height: 4),
-                          const Padding(
-                            padding: EdgeInsets.only(left: 4.0),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4.0),
                             child: Text(
-                              'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
+                              context.tr(
+                                'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
+                                'At least 11 characters: uppercase, lowercase, number, and symbol',
+                              ),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                               ),
                             ),
                           ),
                           const SizedBox(height: 18),
 
                           // Campo Confirmar contrasena
-                          const Text(
-                            'Confirmar contraseña',
+                          Text(
+                            context.tr(
+                              'Confirmar contraseña',
+                              'Confirm password',
+                            ),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: TemaPsicobloom.colorTexto,
+                              color: context.paleta.colorTexto,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -306,8 +330,14 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                   });
                                 },
                                 tooltip: _mostrarConfirmarClave
-                                    ? 'Ocultar contraseña'
-                                    : 'Mostrar contraseña',
+                                    ? context.tr(
+                                        'Ocultar contraseña',
+                                        'Hide password',
+                                      )
+                                    : context.tr(
+                                        'Mostrar contraseña',
+                                        'Show password',
+                                      ),
                               ),
                             ),
                             validator: (valor) =>
@@ -332,12 +362,17 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text('Guardar contraseña'),
-                                      SizedBox(width: 8),
-                                      Icon(
+                                      Text(
+                                        context.tr(
+                                          'Guardar contraseña',
+                                          'Save password',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
                                         Icons.arrow_forward_rounded,
                                         size: 20,
                                       ),

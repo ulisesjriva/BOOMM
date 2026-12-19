@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../configuracion/configuracion_supabase.dart';
 import '../../../modelos/profesional.dart';
+import '../../../nucleo/idioma/controlador_idioma_psicobloom.dart';
 import '../modelos/cuestionario_orientacion.dart';
 
 /// Respuesta cruda devuelta por la invocacion remota de `orientacion-ia`.
@@ -121,7 +122,10 @@ class ServicioOrientacionIa {
   Future<RespuestaFuncionOrientacion> _invocarOrientacionRemota(
     Map<String, dynamic> respuestas,
   ) async {
-    final cuerpo = <String, dynamic>{'respuestas': respuestas};
+    final cuerpo = <String, dynamic>{
+      'respuestas': respuestas,
+      'idioma': ControladorIdiomaPsicobloom.instancia.codigoIso,
+    };
     if (invocadorFuncion != null) {
       return invocadorFuncion!('orientacion-ia', body: cuerpo);
     }

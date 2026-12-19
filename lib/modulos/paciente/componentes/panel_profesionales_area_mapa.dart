@@ -43,7 +43,7 @@ class PanelProfesionalesAreaMapa extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -190,7 +190,7 @@ class _PanelProfesionalesAreaMapaState
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: TemaPsicobloom.colorBorde,
+                  color: context.paleta.colorBorde,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -203,14 +203,14 @@ class _PanelProfesionalesAreaMapaState
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorLavanda,
+                    color: context.paleta.colorLavanda,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     area.agrupaMultiplesUbicaciones
                         ? Icons.hub_outlined
                         : Icons.location_on_outlined,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                     size: 20,
                   ),
                 ),
@@ -223,10 +223,10 @@ class _PanelProfesionalesAreaMapaState
                         area.titulo,
                         maxLines: pantallaCompacta ? 1 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                           height: 1.25,
                         ),
                       ),
@@ -239,20 +239,20 @@ class _PanelProfesionalesAreaMapaState
                             texto: area.cantidadProfesionales == 1
                                 ? '1 profesional'
                                 : '${area.cantidadProfesionales} profesionales',
-                            colorFondo: TemaPsicobloom.colorLavanda,
-                            colorTexto: TemaPsicobloom.colorPrincipalOscuro,
+                            colorFondo: context.paleta.colorLavanda,
+                            colorTexto: context.paleta.colorPrincipalOscuro,
                           ),
                           if (area.agrupaMultiplesUbicaciones)
                             _construirEtiqueta(
                               texto: '${area.cantidadUbicaciones} ubicaciones',
-                              colorFondo: TemaPsicobloom.colorMenta,
-                              colorTexto: TemaPsicobloom.colorSecundario,
+                              colorFondo: context.paleta.colorMenta,
+                              colorTexto: context.paleta.colorSecundario,
                             ),
                           if (textoDistancia != null)
                             _construirEtiqueta(
                               texto: textoDistancia,
-                              colorFondo: TemaPsicobloom.colorFondo,
-                              colorTexto: TemaPsicobloom.colorTextoSecundario,
+                              colorFondo: context.paleta.colorFondo,
+                              colorTexto: context.paleta.colorTextoSecundario,
                               conBorde: true,
                             ),
                         ],
@@ -265,9 +265,9 @@ class _PanelProfesionalesAreaMapaState
                   tooltip: 'Cerrar',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close_rounded,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                     size: 20,
                   ),
                 ),
@@ -304,56 +304,52 @@ class _PanelProfesionalesAreaMapaState
                 controller: _controladorBusqueda,
                 textInputAction: TextInputAction.search,
                 onChanged: _actualizarBusqueda,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
-                  color: TemaPsicobloom.colorTexto,
+                  color: context.paleta.colorTexto,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Buscar por nombre o especialidad',
-                  hintStyle: const TextStyle(
+                  hintStyle: TextStyle(
                     fontSize: 13,
-                    color: TemaPsicobloom.colorTextoSecundario,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                   isDense: true,
                   filled: true,
-                  fillColor: TemaPsicobloom.colorFondo,
+                  fillColor: context.paleta.colorFondo,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 19,
-                    color: TemaPsicobloom.colorPrincipal,
+                    color: context.paleta.colorPrincipal,
                   ),
                   suffixIcon: _consultaBusqueda.isNotEmpty
                       ? IconButton(
                           key: const Key('limpiarBusquedaPanelAreaMapa'),
                           tooltip: 'Limpiar búsqueda',
                           onPressed: _limpiarBusqueda,
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
                             size: 18,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                           ),
                         )
                       : null,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: TemaPsicobloom.colorBorde,
-                    ),
+                    borderSide: BorderSide(color: context.paleta.colorBorde),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: TemaPsicobloom.colorBorde,
-                    ),
+                    borderSide: BorderSide(color: context.paleta.colorBorde),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: TemaPsicobloom.colorPrincipal,
+                    borderSide: BorderSide(
+                      color: context.paleta.colorPrincipal,
                       width: 1.4,
                     ),
                   ),
@@ -368,18 +364,18 @@ class _PanelProfesionalesAreaMapaState
                     child: Text(
                       'Mostrando ${profesionalesVisibles.length} de ${profesionales.length} profesionales',
                       key: const Key('conteoFiltradoPanelAreaMapa'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: TemaPsicobloom.colorPrincipalOscuro,
+                        color: context.paleta.colorPrincipalOscuro,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  const Text(
+                  Text(
                     'A–Z',
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -387,17 +383,17 @@ class _PanelProfesionalesAreaMapaState
               ),
             ] else if (profesionales.length > 1 && !pantallaCompacta) ...[
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Ordenados alfabéticamente (A–Z)',
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: TemaPsicobloom.colorTextoSecundario,
+                  color: context.paleta.colorTextoSecundario,
                   fontWeight: FontWeight.w500,
                 ),
               ),
             ],
             SizedBox(height: pantallaCompacta ? 8 : 10),
-            const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+            Divider(height: 1, color: context.paleta.colorBorde),
             SizedBox(height: pantallaCompacta ? 8 : 10),
             Flexible(
               child: profesionalesVisibles.isEmpty
@@ -409,35 +405,35 @@ class _PanelProfesionalesAreaMapaState
                           vertical: 18,
                         ),
                         decoration: BoxDecoration(
-                          color: TemaPsicobloom.colorFondo,
+                          color: context.paleta.colorFondo,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: TemaPsicobloom.colorBorde),
+                          border: Border.all(color: context.paleta.colorBorde),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.search_off_rounded,
                               size: 28,
-                              color: TemaPsicobloom.colorPrincipal,
+                              color: context.paleta.colorPrincipal,
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'No encontramos coincidencias. Prueba con otro nombre o especialidad.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: TemaPsicobloom.colorTexto,
+                                color: context.paleta.colorTexto,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Ningún profesional de esta ${area.agrupaMultiplesUbicaciones ? 'área' : 'ubicación'} coincide con "${_consultaBusqueda.trim()}".',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
-                                color: TemaPsicobloom.colorTextoSecundario,
+                                color: context.paleta.colorTextoSecundario,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -522,7 +518,7 @@ class _PanelProfesionalesAreaMapaState
       decoration: BoxDecoration(
         color: colorFondo,
         borderRadius: BorderRadius.circular(10),
-        border: conBorde ? Border.all(color: TemaPsicobloom.colorBorde) : null,
+        border: conBorde ? Border.all(color: context.paleta.colorBorde) : null,
       ),
       child: Text(
         texto,
@@ -566,8 +562,8 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
 
     return Material(
       color: seleccionado
-          ? TemaPsicobloom.colorLavanda.withValues(alpha: 0.42)
-          : TemaPsicobloom.colorFondo,
+          ? context.paleta.colorLavanda.withValues(alpha: 0.42)
+          : context.paleta.colorFondo,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         key: Key('itemProfesionalArea_${profesional.id}'),
@@ -579,8 +575,8 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: seleccionado
-                  ? TemaPsicobloom.colorPrincipal
-                  : TemaPsicobloom.colorBorde,
+                  ? context.paleta.colorPrincipal
+                  : context.paleta.colorBorde,
               width: seleccionado ? 1.5 : 1.0,
             ),
           ),
@@ -595,8 +591,8 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
                     fotoUrl: profesional.fotoUrl,
                     diametro: 48,
                     colorBorde: seleccionado
-                        ? TemaPsicobloom.colorPrincipal
-                        : TemaPsicobloom.colorBorde,
+                        ? context.paleta.colorPrincipal
+                        : context.paleta.colorBorde,
                     anchoBorde: seleccionado ? 2.0 : 1.2,
                   ),
                   const SizedBox(width: 10),
@@ -606,18 +602,18 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
                       children: [
                         Text(
                           profesional.nombre,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.bold,
-                            color: TemaPsicobloom.colorTexto,
+                            color: context.paleta.colorTexto,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           especialidadesTexto,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: TemaPsicobloom.colorTextoSecundario,
+                            color: context.paleta.colorTextoSecundario,
                             height: 1.25,
                           ),
                         ),
@@ -632,21 +628,21 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(top: 1.5),
                                 child: Icon(
                                   Icons.location_on_outlined,
                                   size: 13.5,
-                                  color: TemaPsicobloom.colorPrincipal,
+                                  color: context.paleta.colorPrincipal,
                                 ),
                               ),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
                                   direccion,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: TemaPsicobloom.colorTextoSecundario,
+                                    color: context.paleta.colorTextoSecundario,
                                   ),
                                 ),
                               ),

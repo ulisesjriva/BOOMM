@@ -111,6 +111,8 @@ Deno.serve(async (req: Request) => {
   try {
     const cuerpo = await req.json();
     const respuestas = (cuerpo?.respuestas as Record<string, unknown>) ?? {};
+    const idiomaCrudo = String(cuerpo?.idioma ?? 'es').trim().toLowerCase();
+    const idioma: 'es' | 'en' = idiomaCrudo.startsWith('en') ? 'en' : 'es';
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
@@ -138,6 +140,7 @@ Deno.serve(async (req: Request) => {
         respuestas,
         listaProfesionales,
         requiereAtencionPrioritaria,
+        idioma,
       );
       if (resultadoIa) return respuestaJson(200, resultadoIa);
     } else if (openAiKey) {
@@ -146,6 +149,7 @@ Deno.serve(async (req: Request) => {
         respuestas,
         listaProfesionales,
         requiereAtencionPrioritaria,
+        idioma,
       );
       if (resultadoIa) return respuestaJson(200, resultadoIa);
     } else if (groqKey) {
@@ -154,6 +158,7 @@ Deno.serve(async (req: Request) => {
         respuestas,
         listaProfesionales,
         requiereAtencionPrioritaria,
+        idioma,
       );
       if (resultadoIa) return respuestaJson(200, resultadoIa);
     }
@@ -163,6 +168,7 @@ Deno.serve(async (req: Request) => {
       respuestas,
       listaProfesionales,
       requiereAtencionPrioritaria,
+      idioma,
     );
     return respuestaJson(200, resultadoContingencia);
   } catch (error) {
@@ -177,9 +183,17 @@ function construirPromptOrientacion(
   respuestas: Record<string, unknown>,
   profesionales: ProfesionalResumen[],
   requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
 ): string {
+  const instruccionIdioma =
+    idioma === 'en'
+      ? 'LANGUAGE RULE (MANDATORY): Write ALL JSON string values ("especialidad_recomendada", "descripcion", "categorias_detectadas", "profesional_sugerido", "razon_match") in natural, empathetic English. Keep JSON keys in Spanish exactly as specified and keep proper names of people and Riobamba health centers unchanged.'
+      : 'REGLA DE IDIOMA (OBLIGATORIA): Redacta todos los textos del JSON en español natural, empático y con ortografía correcta.';
+
   return `Actúa como PsicoBloom IA, un sistema de triage y orientación psicológica preventiva para la ciudad de Riobamba, Ecuador.
 Tu tarea es analizar las respuestas a un cuestionario de cribado de salud mental y sugerir el camino de apoyo profesional más adecuado.
+
+${instruccionIdioma}
 
 REGLAS OBLIGATORIAS:
 1. NO emitas diagnósticos médicos o psiquiátricos definitivos. Habla de síntomas observados, patrones de afectación y focos de atención prioritarios.
@@ -213,12 +227,14 @@ async function consultarGemini(
   respuestas: Record<string, unknown>,
   profesionales: ProfesionalResumen[],
   requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
 ): Promise<Record<string, unknown> | null> {
   try {
     const prompt = construirPromptOrientacion(
       respuestas,
       profesionales,
       requiereAtencionPrioritaria,
+      idioma,
     );
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
@@ -251,12 +267,14 @@ async function consultarOpenAi(
   respuestas: Record<string, unknown>,
   profesionales: ProfesionalResumen[],
   requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
 ): Promise<Record<string, unknown> | null> {
   try {
     const prompt = construirPromptOrientacion(
       respuestas,
       profesionales,
       requiereAtencionPrioritaria,
+      idioma,
     );
     const respuesta = await fetch(
       'https://api.openai.com/v1/chat/completions',
@@ -297,12 +315,14 @@ async function consultarGroq(
   respuestas: Record<string, unknown>,
   profesionales: ProfesionalResumen[],
   requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
 ): Promise<Record<string, unknown> | null> {
   try {
     const prompt = construirPromptOrientacion(
       respuestas,
       profesionales,
       requiereAtencionPrioritaria,
+      idioma,
     );
     const respuesta = await fetch(
       'https://api.groq.com/openai/v1/chat/completions',
@@ -342,7 +362,9 @@ function generarOrientacionContingencia(
   respuestas: Record<string, unknown>,
   profesionales: ProfesionalResumen[],
   requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
 ): Record<string, unknown> {
+  const en = idioma === 'en';
   const categorias: string[] = [];
   let sintomasAnimo = 0;
   let sintomasAnsiedad = 0;
@@ -362,28 +384,38 @@ function generarOrientacionContingencia(
     if (respuestas[k] === 'Sí') sintomasAtencion++;
   }
 
-  if (sintomasAnimo >= 3) categorias.push('Estado de Ánimo y Afectividad');
-  if (sintomasAnsiedad >= 3) categorias.push('Manejo del Estrés y Ansiedad');
-  if (sintomasTrauma) categorias.push('Abordaje de Experiencias Traumáticas');
-  if (sintomasAtencion >= 3) categorias.push('Concentración y Atención');
+  if (sintomasAnimo >= 3) {
+    categorias.push(en ? 'Mood & Emotional Balance' : 'Estado de Ánimo y Afectividad');
+  }
+  if (sintomasAnsiedad >= 3) {
+    categorias.push(en ? 'Stress & Anxiety Management' : 'Manejo del Estrés y Ansiedad');
+  }
+  if (sintomasTrauma) {
+    categorias.push(en ? 'Trauma Support' : 'Abordaje de Experiencias Traumáticas');
+  }
+  if (sintomasAtencion >= 3) {
+    categorias.push(en ? 'Focus & Attention' : 'Concentración y Atención');
+  }
 
-  let especialidad = 'Psicología Clínica';
+  let especialidad = en ? 'Clinical Psychology' : 'Psicología Clínica';
   let profesionalElegido = profesionales[0];
 
   if (sintomasTrauma) {
-    especialidad = 'Psicoterapia y Trauma';
+    especialidad = en ? 'Psychotherapy & Trauma' : 'Psicoterapia y Trauma';
     profesionalElegido =
       profesionales.find((p) => p.especialidad.toLowerCase().includes('trauma')) ??
       profesionales[0];
   } else if (sintomasAtencion >= 3 && sintomasAnimo < 3) {
-    especialidad = 'Neuropsicología';
+    especialidad = en ? 'Neuropsychology' : 'Neuropsicología';
     profesionalElegido =
       profesionales.find((p) =>
         p.especialidad.toLowerCase().includes('neuro') ||
         p.especialidad.toLowerCase().includes('atención'),
       ) ?? profesionales[0];
   } else if (sintomasAnsiedad > sintomasAnimo) {
-    especialidad = 'Psicología General y Manejo de Estrés';
+    especialidad = en
+      ? 'General Psychology & Stress Management'
+      : 'Psicología General y Manejo de Estrés';
     profesionalElegido =
       profesionales.find((p) => p.especialidad.toLowerCase().includes('general')) ??
       profesionales[0];
@@ -391,12 +423,17 @@ function generarOrientacionContingencia(
 
   return {
     especialidad_recomendada: especialidad,
-    descripcion:
-      'Tus respuestas reflejan una carga emocional que podría beneficiarse de acompañamiento psicológico profesional para el manejo de tus pensamientos y emociones cotidianas.',
+    descripcion: en
+      ? 'Your answers reflect an emotional load that could benefit from professional psychological support to help manage daily thoughts and emotions.'
+      : 'Tus respuestas reflejan una carga emocional que podría beneficiarse de acompañamiento psicológico profesional para el manejo de tus pensamientos y emociones cotidianas.',
     categorias_detectadas:
-      categorias.length > 0 ? categorias : ['Bienestar Emocional General'],
+      categorias.length > 0
+        ? categorias
+        : [en ? 'General Emotional Well-being' : 'Bienestar Emocional General'],
     profesional_sugerido: `${profesionalElegido.nombre} (${profesionalElegido.especialidad})`,
-    razon_match: `Su perfil y experiencia en ${profesionalElegido.descripcion} se alinean estrechamente con las áreas prioritarias detectadas.`,
+    razon_match: en
+      ? `Their profile and clinical experience align closely with the priority areas detected in your responses.`
+      : `Su perfil y experiencia en ${profesionalElegido.descripcion} se alinean estrechamente con las áreas prioritarias detectadas.`,
     centros_recomendados: centrosReferencialesRiobamba.slice(0, 3),
     requiere_atencion_prioritaria: requiereAtencionPrioritaria,
   };

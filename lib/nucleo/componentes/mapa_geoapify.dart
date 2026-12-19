@@ -323,10 +323,10 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                             point: widget.centroCirculoRadio!,
                             radius: widget.radioCirculoMetros!,
                             useRadiusInMeter: true,
-                            color: TemaPsicobloom.colorPrincipal.withValues(
+                            color: context.paleta.colorPrincipal.withValues(
                               alpha: 0.10,
                             ),
-                            borderColor: TemaPsicobloom.colorPrincipal
+                            borderColor: context.paleta.colorPrincipal
                                 .withValues(alpha: 0.55),
                             borderStrokeWidth: 2.0,
                           ),
@@ -337,7 +337,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                         polylines: [
                           Polyline(
                             points: widget.ruta,
-                            color: TemaPsicobloom.colorPrincipal,
+                            color: context.paleta.colorPrincipal,
                             strokeWidth: 5,
                             borderColor: Colors.white,
                             borderStrokeWidth: 2,
@@ -444,7 +444,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     right: 8,
                     bottom: 8,
                     child: Material(
-                      color: TemaPsicobloom.colorSuperficie.withValues(
+                      color: context.paleta.colorSuperficie.withValues(
                         alpha: 0.96,
                       ),
                       elevation: 2,
@@ -461,16 +461,16 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: TemaPsicobloom.colorBorde,
+                              color: context.paleta.colorBorde,
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.open_in_full_rounded,
                                 size: 15,
-                                color: TemaPsicobloom.colorPrincipal,
+                                color: context.paleta.colorPrincipal,
                               ),
                               SizedBox(width: 5),
                               Text(
@@ -478,7 +478,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaPsicobloom.colorTexto,
+                                  color: context.paleta.colorTexto,
                                 ),
                               ),
                             ],
@@ -518,10 +518,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         texto,
-        style: const TextStyle(
-          fontSize: 10,
-          color: TemaPsicobloom.colorPrincipal,
-        ),
+        style: TextStyle(fontSize: 10, color: context.paleta.colorPrincipal),
       ),
     ),
   );

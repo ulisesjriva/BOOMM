@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -69,7 +70,10 @@ class _TarjetaPreferenciasNotificacionesState
       if (!mounted) return;
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje: 'Preferencias de notificaciones guardadas.',
+        mensaje: context.tr(
+          'Preferencias de notificaciones guardadas.',
+          'Notification preferences saved.',
+        ),
         tipo: TipoNotificacionFlotante.exito,
       );
     } catch (_) {
@@ -77,7 +81,10 @@ class _TarjetaPreferenciasNotificacionesState
       setState(() => _preferencias = anteriores);
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje: 'No se pudieron guardar tus preferencias. Verifica tu conexión e inténtalo de nuevo.',
+        mensaje: context.tr(
+          'No se pudieron guardar tus preferencias. Verifica tu conexión e inténtalo de nuevo.',
+          'Could not save your preferences. Check your connection and try again.',
+        ),
         tipo: TipoNotificacionFlotante.error,
       );
     } finally {
@@ -89,6 +96,7 @@ class _TarjetaPreferenciasNotificacionesState
 
   @override
   Widget build(BuildContext context) {
+    final paleta = TemaPsicobloom.paleta(context);
     final rolNormalizado = widget.rol.trim().toLowerCase();
     final esCitaRol =
         rolNormalizado == 'paciente' || rolNormalizado == 'profesional';
@@ -96,10 +104,10 @@ class _TarjetaPreferenciasNotificacionesState
     final pushActivo = _preferencias.pushHabilitado;
 
     return Material(
-      color: TemaPsicobloom.colorSuperficie,
+      color: paleta.colorSuperficie,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: TemaPsicobloom.colorBorde),
+        side: BorderSide(color: paleta.colorBorde),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -112,43 +120,49 @@ class _TarjetaPreferenciasNotificacionesState
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: TemaPsicobloom.colorLavanda.withValues(alpha: 0.45),
+                    color: paleta.colorLavanda.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.notifications_active_outlined,
-                    color: TemaPsicobloom.colorPrincipalOscuro,
+                    color: paleta.colorPrincipalOscuro,
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Preferencias de notificaciones',
+                    context.tr(
+                      'Preferencias de notificaciones',
+                      'Notification preferences',
+                    ),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: TemaPsicobloom.colorPrincipalOscuro,
+                      color: paleta.colorPrincipalOscuro,
                     ),
                   ),
                 ),
                 if (_estaCargando || _estaGuardando)
-                  const SizedBox(
+                  SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: TemaPsicobloom.colorPrincipal,
+                      color: paleta.colorPrincipal,
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Elige qué alertas push quieres recibir en tu dispositivo. Los avisos críticos de seguridad y estado de cuenta siempre se conservan.',
+            Text(
+              context.tr(
+                'Elige qué alertas push quieres recibir en tu dispositivo. Los avisos críticos de seguridad y estado de cuenta siempre se conservan.',
+                'Choose which push alerts you want to receive on your device. Critical security and account status alerts always remain enabled.',
+              ),
               style: TextStyle(
                 fontSize: 12.5,
-                color: TemaPsicobloom.colorTextoSecundario,
+                color: paleta.colorTextoSecundario,
                 height: 1.35,
               ),
             ),
@@ -156,15 +170,25 @@ class _TarjetaPreferenciasNotificacionesState
             SwitchListTile.adaptive(
               key: const Key('switchNotificacionesPush'),
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Notificaciones push',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              title: Text(
+                context.tr('Notificaciones push', 'Push notifications'),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: paleta.colorTexto,
+                ),
               ),
-              subtitle: const Text(
-                'Alertas en tiempo real sobre solicitudes, citas y cambios relevantes.',
-                style: TextStyle(fontSize: 12),
+              subtitle: Text(
+                context.tr(
+                  'Alertas en tiempo real sobre solicitudes, citas y cambios relevantes.',
+                  'Real-time alerts about requests, appointments, and important updates.',
+                ),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: paleta.colorTextoSecundario,
+                ),
               ),
-              activeTrackColor: TemaPsicobloom.colorPrincipal,
+              activeTrackColor: paleta.colorPrincipal,
               value: pushActivo,
               onChanged: _estaGuardando
                   ? null
@@ -173,25 +197,34 @@ class _TarjetaPreferenciasNotificacionesState
                     ),
             ),
             if (esCitaRol) ...[
-              const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+              Divider(height: 1, color: paleta.colorBorde),
               SwitchListTile.adaptive(
                 key: const Key('switchRecordatoriosCitas'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Recordatorios de citas (24 h y 1 h antes)',
+                  context.tr(
+                    'Recordatorios de citas (24 h y 1 h antes)',
+                    'Appointment reminders (24 h and 1 h before)',
+                  ),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: pushActivo
-                        ? TemaPsicobloom.colorTexto
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? paleta.colorTexto
+                        : paleta.colorTextoSecundario,
                   ),
                 ),
-                subtitle: const Text(
-                  'Te avisa con anticipación antes de tus próximas sesiones confirmadas.',
-                  style: TextStyle(fontSize: 12),
+                subtitle: Text(
+                  context.tr(
+                    'Te avisa con anticipación antes de tus próximas sesiones confirmadas.',
+                    'Notifies you in advance before your upcoming confirmed sessions.',
+                  ),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: paleta.colorTextoSecundario,
+                  ),
                 ),
-                activeTrackColor: TemaPsicobloom.colorPrincipal,
+                activeTrackColor: paleta.colorPrincipal,
                 value: _preferencias.recordatoriosHabilitados,
                 onChanged: (!pushActivo || _estaGuardando)
                     ? null
@@ -203,25 +236,34 @@ class _TarjetaPreferenciasNotificacionesState
               ),
             ],
             if (esAdmin) ...[
-              const Divider(height: 1, color: TemaPsicobloom.colorBorde),
+              Divider(height: 1, color: paleta.colorBorde),
               SwitchListTile.adaptive(
                 key: const Key('switchResumenDiarioAdmin'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Resumen diario administrativo (08:00 a. m.)',
+                  context.tr(
+                    'Resumen diario administrativo (08:00 a. m.)',
+                    'Daily administrative summary (8:00 AM)',
+                  ),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: pushActivo
-                        ? TemaPsicobloom.colorTexto
-                        : TemaPsicobloom.colorTextoSecundario,
+                        ? paleta.colorTexto
+                        : paleta.colorTextoSecundario,
                   ),
                 ),
-                subtitle: const Text(
-                  'Reporte matutino con profesionales pendientes y citas del día.',
-                  style: TextStyle(fontSize: 12),
+                subtitle: Text(
+                  context.tr(
+                    'Reporte matutino con profesionales pendientes y citas del día.',
+                    'Morning report with pending professionals and today\'s appointments.',
+                  ),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: paleta.colorTextoSecundario,
+                  ),
                 ),
-                activeTrackColor: TemaPsicobloom.colorPrincipal,
+                activeTrackColor: paleta.colorPrincipal,
                 value: _preferencias.resumenDiarioHabilitado,
                 onChanged: (!pushActivo || _estaGuardando)
                     ? null

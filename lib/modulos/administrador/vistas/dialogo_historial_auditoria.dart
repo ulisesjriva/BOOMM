@@ -28,26 +28,26 @@ IconData _iconoParaAccion(String accion) {
   return Icons.history_rounded;
 }
 
-Color _colorParaAccion(String accion) {
+Color _colorParaAccion(BuildContext context, String accion) {
   final a = accion.toLowerCase();
   if (a.contains('rechaz') ||
       a.contains('desactiv') ||
       a.contains('inhabilit')) {
-    return TemaPsicobloom.colorError;
+    return context.paleta.colorError;
   }
   if (a.contains('aprob') ||
       a.contains('reactiv') ||
       a.contains('habilit') ||
       a.contains('cread')) {
-    return TemaPsicobloom.colorExito;
+    return context.paleta.colorExito;
   }
   if (a.contains('edit') ||
       a.contains('actualiz') ||
       a.contains('foto') ||
       a.contains('ubicacion')) {
-    return TemaPsicobloom.colorPrincipal;
+    return context.paleta.colorPrincipal;
   }
-  return TemaPsicobloom.colorTextoSecundario;
+  return context.paleta.colorTextoSecundario;
 }
 
 /// Diálogo para mostrar el historial de auditoría de un profesional.
@@ -138,7 +138,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: TemaPsicobloom.colorSuperficie,
+      backgroundColor: context.paleta.colorSuperficie,
       title: Text(
         'Historial de auditoría: ${widget.profesional.nombreCompleto}',
       ),
@@ -156,7 +156,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     '${_historial.length} registros',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                   ),
                   const Spacer(),
@@ -165,7 +165,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                       'Más recientes primero',
                       style: TextStyle(
                         fontSize: 11,
-                        color: TemaPsicobloom.colorTextoSecundario,
+                        color: context.paleta.colorTextoSecundario,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -185,7 +185,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                           Icon(
                             Icons.history_rounded,
                             size: 48,
-                            color: TemaPsicobloom.colorTextoSecundario
+                            color: context.paleta.colorTextoSecundario
                                 .withValues(alpha: 0.5),
                           ),
                           const SizedBox(height: 12),
@@ -193,7 +193,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                             'Sin historial de auditoría',
                             style: TextStyle(
                               fontSize: 14,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -202,7 +202,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: TemaPsicobloom.colorTextoSecundario,
+                              color: context.paleta.colorTextoSecundario,
                             ),
                           ),
                         ],
@@ -211,7 +211,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                   : ListView.separated(
                       itemCount: _historial.length + (_hayMas ? 1 : 0),
                       separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: TemaPsicobloom.colorBorde),
+                          Divider(height: 1, color: context.paleta.colorBorde),
                       itemBuilder: (context, index) {
                         if (index >= _historial.length) {
                           return _buildCargarMas();
@@ -233,7 +233,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
   }
 
   Widget _buildItemHistorial(EntradaAuditoriaProfesional entrada) {
-    final colorAccion = _colorParaAccion(entrada.accion);
+    final colorAccion = _colorParaAccion(context, entrada.accion);
     final iconoAccion = _iconoParaAccion(entrada.accion);
 
     return Padding(
@@ -264,10 +264,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     Expanded(
                       child: Text(
                         entrada.accion,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: TemaPsicobloom.colorTexto,
+                          color: context.paleta.colorTexto,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -278,7 +278,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                         'por ${entrada.nombreAdministrador}',
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: TemaPsicobloom.colorTextoSecundario,
+                          color: context.paleta.colorTextoSecundario,
                         ),
                       ),
                   ],
@@ -291,7 +291,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     entrada.detalle,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: TemaPsicobloom.colorTextoSecundario,
+                      color: context.paleta.colorTextoSecundario,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -304,7 +304,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     _formatearFechaCompleta(entrada.creadoEn),
                     style: TextStyle(
                       fontSize: 11,
-                      color: TemaPsicobloom.colorTextoSecundario.withValues(
+                      color: context.paleta.colorTextoSecundario.withValues(
                         alpha: 0.7,
                       ),
                     ),
