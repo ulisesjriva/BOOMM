@@ -109,6 +109,8 @@ class ControladorEnlacesAutenticacion extends ChangeNotifier {
     return aviso;
   }
 
+  bool get tieneProcesoActivo => _identidadActiva != null;
+
   void finalizarProcesoActual() {
     if (!_cerrado) {
       _identidadActiva = null;

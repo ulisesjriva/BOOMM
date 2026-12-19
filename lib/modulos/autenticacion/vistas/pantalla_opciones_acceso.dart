@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:boom/modulos/autenticacion/controladores/controlador_inicio_sesion.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
@@ -11,20 +13,34 @@ import 'package:boom/modulos/autenticacion/vistas/pantalla_registro_paso_uno.dar
 /// Pantalla donde el usuario elige su metodo de acceso:
 /// Iniciar sesion, Crear una cuenta o Continuar con Google.
 class PantallaOpcionesAcceso extends StatefulWidget {
-  const PantallaOpcionesAcceso({super.key});
+  const PantallaOpcionesAcceso({
+    super.key,
+    this.servicioSesion = const ServicioSesion(),
+    this.controlador,
+  });
+
+  final ServicioSesion servicioSesion;
+  final ControladorInicioSesion? controlador;
 
   @override
   State<PantallaOpcionesAcceso> createState() => _PantallaOpcionesAccesoState();
 }
 
-class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
+class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso>
+    with WidgetsBindingObserver {
   late final ControladorInicioSesion _controlador;
+  late final bool _creaControladorPropio;
   bool _navegandoGoogle = false;
 
   @override
   void initState() {
     super.initState();
-    _controlador = ControladorInicioSesion()..addListener(_actualizarVista);
+    WidgetsBinding.instance.addObserver(this);
+    _creaControladorPropio = widget.controlador == null;
+    _controlador =
+        (widget.controlador ??
+              ControladorInicioSesion(servicioSesion: widget.servicioSesion))
+          ..addListener(_actualizarVista);
     if (ControladorTemaPsicobloom.instancia.value !=
         TemaAparienciaPsicobloom.clasico) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -33,17 +49,67 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _controlador.verificarSesionAlReanudar();
+    }
+  }
+
+  void _mostrarAvisoError(String mensaje) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: context.paleta.colorPrincipalOscuro,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          content: Text(
+            mensaje,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+          ),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+  }
+
+  Widget _construirDestinoGoogle(ResultadoResolucionSesion resultado) {
+    if (resultado.estado == EstadoResolucionSesion.autenticado &&
+        resultado.perfil != null) {
+      return NavegadorRoles.construirDestinoPorPerfil(
+        resultado.perfil!,
+        servicioSesion: widget.servicioSesion,
+      );
+    }
+    return PantallaEstadoCuenta(
+      perfil: resultado.perfil,
+      mensaje:
+          resultado.mensaje ??
+          'Tu cuenta está inactiva. Contacta al administrador de PsicoBloom.',
+      servicioSesion: widget.servicioSesion,
+    );
+  }
+
   void _actualizarVista() {
     if (!mounted) return;
     setState(() {});
-    final perfil = _controlador.perfilGoogle;
-    if (perfil != null && !_navegandoGoogle) {
+    final errorGoogle = _controlador.tomarErrorGoogle();
+    if (errorGoogle != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _mostrarAvisoError(errorGoogle);
+      });
+    }
+    final resultado = _controlador.resultadoGoogle;
+    if (resultado != null && !_navegandoGoogle) {
       _navegandoGoogle = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context).pushAndRemoveUntil<void>(
           MaterialPageRoute<void>(
-            builder: (_) => NavegadorRoles.construirDestinoPorPerfil(perfil),
+            builder: (_) => _construirDestinoGoogle(resultado),
           ),
           (ruta) => false,
         );
@@ -53,8 +119,11 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controlador.removeListener(_actualizarVista);
-    _controlador.dispose();
+    if (_creaControladorPropio) {
+      _controlador.dispose();
+    }
     super.dispose();
   }
 
@@ -64,22 +133,7 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
     if (!mounted || inicioCorrecto) return;
     final mensaje = _controlador.mensajeError;
     if (mensaje != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: context.paleta.colorPrincipalOscuro,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            content: Text(
-              mensaje,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-            ),
-            duration: const Duration(seconds: 6),
-          ),
-        );
+      _mostrarAvisoError(mensaje);
     }
   }
 
@@ -87,7 +141,9 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
   Widget build(BuildContext context) {
     final tamano = MediaQuery.of(context).size;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_controlador.estaCargando,
+      child: Scaffold(
       backgroundColor: context.paleta.colorFondo,
       body: FondoDecorativoBloom(
         mostrarHojas: true,
@@ -210,15 +266,21 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
 
                         // Opcion 1: Iniciar sesion
                         ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const PantallaIniciarSesion(),
-                              ),
-                            );
-                          },
+                          onPressed: _controlador.estaCargando
+                              ? null
+                              : () {
+                                  _controlador.cancelarEsperaGoogle();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          PantallaIniciarSesion(
+                                            servicioSesion:
+                                                widget.servicioSesion,
+                                          ),
+                                    ),
+                                  );
+                                },
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -232,15 +294,18 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
 
                         // Opcion 2: Crear una cuenta
                         OutlinedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const PantallaRegistroPasoUno(),
-                              ),
-                            );
-                          },
+                          onPressed: _controlador.estaCargando
+                              ? null
+                              : () {
+                                  _controlador.cancelarEsperaGoogle();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const PantallaRegistroPasoUno(),
+                                    ),
+                                  );
+                                },
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -298,10 +363,22 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const IconoGoogle(tamano: 20),
+                              if (_controlador.verificandoSesionGoogle)
+                                SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: context.paleta.colorPrincipal,
+                                  ),
+                                )
+                              else
+                                const IconoGoogle(tamano: 20),
                               const SizedBox(width: 10),
                               Text(
-                                _controlador.estaCargando
+                                _controlador.verificandoSesionGoogle
+                                    ? 'Verificando sesión…'
+                                    : _controlador.estaCargando
                                     ? 'Conectando con Google…'
                                     : 'Continuar con Google',
                                 style: TextStyle(
@@ -334,6 +411,7 @@ class _PantallaOpcionesAccesoState extends State<PantallaOpcionesAcceso> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -9,6 +9,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'configuracion/configuracion_supabase.dart';
 import 'modulos/autenticacion/modelos/enlace_autenticacion.dart';
 import 'modulos/autenticacion/controladores/controlador_enlaces_autenticacion.dart';
+import 'modulos/autenticacion/controladores/controlador_inicio_sesion.dart';
+import 'modulos/autenticacion/servicios/servicio_inicio_sesion.dart';
 import 'modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'modulos/autenticacion/vistas/navegador_roles.dart';
 import 'modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
@@ -32,47 +34,10 @@ Future<void> main() async {
       url: ConfiguracionSupabase.url,
       publishableKey: ConfiguracionSupabase.claveAnon,
       authOptions: FlutterAuthClientOptions(
-        detectSessionInUriPredicate: (uri) {
-          // El SDK procesa el callback OAuth web; token_hash sigue a cargo
-          // de nuestras pantallas de confirmacion y recuperacion.
-          if (kIsWeb) {
-            try {
-              final valores = {
-                ...uri.queryParameters,
-                ...Uri.splitQueryString(uri.fragment),
-              };
-              if (valores.containsKey('token_hash')) return false;
-              return [
-                'code',
-                'access_token',
-                'error',
-                'error_code',
-                'error_description',
-              ].any(valores.containsKey);
-            } on FormatException {
-              return false;
-            }
-          }
-          if (EnlaceAutenticacion.esUrlWebPropia(uri)) return false;
-          // Conserva los callbacks del esquema propio para el SDK.
-          if (uri.scheme != 'psicobloom' || uri.host != 'acceso') return false;
-          try {
-            final valores = {
-              ...uri.queryParameters,
-              ...Uri.splitQueryString(uri.fragment),
-            };
-            if (valores.containsKey('token_hash')) return false;
-            return [
-              'code',
-              'access_token',
-              'error',
-              'error_code',
-              'error_description',
-            ].any(valores.containsKey);
-          } on FormatException {
-            return false;
-          }
-        },
+        detectSessionInUriPredicate: (uri) =>
+            // El SDK procesa los callbacks OAuth (movil y web); token_hash
+            // sigue a cargo de nuestras pantallas de confirmacion y recuperacion.
+            EnlaceAutenticacion.esCallbackOAuth(uri, incluirWeb: kIsWeb),
       ),
     );
   } else {
@@ -93,6 +58,7 @@ class AplicacionPsicoBloom extends StatefulWidget {
     super.key,
     this.flujoEnlaces,
     this.obtenerEnlaceInicial,
+    this.flujoEstadoAuth,
     this.servicioSesion = const ServicioSesion(),
   });
 
@@ -100,6 +66,7 @@ class AplicacionPsicoBloom extends StatefulWidget {
   /// Si no se proporciona, la aplicacion usa app_links como antes.
   final Stream<Uri>? flujoEnlaces;
   final Future<Uri?> Function()? obtenerEnlaceInicial;
+  final Stream<AuthState>? flujoEstadoAuth;
   final ServicioSesion servicioSesion;
 
   @override
@@ -113,21 +80,24 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
   StreamSubscription<AuthState>? _suscripcionEstadoAuth;
   Future<ResultadoResolucionSesion>? _resolucionSesion;
   bool _resolviendoArranque = false;
+  bool _arranqueCompletado = false;
+  bool _esperandoRetornoOAuthApp = false;
+  bool _resolviendoOAuthEnApp = false;
 
   @override
   void initState() {
     super.initState();
     _controladorEnlaces.addListener(_atenderCambiosDeEnlaces);
-    if (ConfiguracionSupabase.estaConfigurado) {
-      try {
-        _suscripcionEstadoAuth = Supabase.instance.client.auth.onAuthStateChange
-            .listen((estado) {
-              if (estado.event == AuthChangeEvent.signedOut) {
-                ControladorTemaPsicobloom.instancia
-                    .restablecerAClasicoAlCerrarSesion();
-              }
-            });
-      } catch (_) {}
+    final flujoAuth =
+        widget.flujoEstadoAuth ??
+        (ConfiguracionSupabase.estaConfigurado
+            ? _obtenerFlujoAuthSupabaseSeguro()
+            : null);
+    if (flujoAuth != null) {
+      _suscripcionEstadoAuth = flujoAuth.listen(
+        _manejarCambioEstadoAuth,
+        onError: _manejarErrorEstadoAuth,
+      );
     }
     _resolucionSesion = widget.servicioSesion.resolverSesionActual();
     if (widget.flujoEnlaces != null ||
@@ -146,18 +116,128 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
     }
   }
 
+  Stream<AuthState>? _obtenerFlujoAuthSupabaseSeguro() {
+    try {
+      return Supabase.instance.client.auth.onAuthStateChange;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _mostrarAvisoEnMensajero(String mensaje) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _mensajero.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(mensaje)));
+    });
+    // Garantiza que el aviso se muestre incluso cuando el retorno OAuth llega
+    // con la interfaz inactiva y sin otro fotograma programado.
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _observarCallbackOAuth(Uri uri) {
+    if (EnlaceAutenticacion.esCallbackOAuthExitoso(uri, incluirWeb: kIsWeb)) {
+      if (ControladorInicioSesion.tieneProcesoGoogleActivo) {
+        ControladorInicioSesion.notificarRetornoOAuthRecibido();
+      } else {
+        // Respalda retornos OAuth cuando Android recreo la aplicacion.
+        _esperandoRetornoOAuthApp = true;
+      }
+      return;
+    }
+    final errorOAuth = EnlaceAutenticacion.extraerErrorCallbackOAuth(
+      uri,
+      incluirWeb: kIsWeb,
+    );
+    if (errorOAuth != null) {
+      _esperandoRetornoOAuthApp = false;
+      final mensaje = ServicioInicioSesion.explicarError(
+        AuthException(
+          errorOAuth.descripcion ?? 'oauth_error',
+          code: errorOAuth.codigo,
+        ),
+      );
+      if (ControladorInicioSesion.tieneProcesoGoogleActivo) {
+        ControladorInicioSesion.notificarErrorCallbackOAuth(mensaje);
+      } else {
+        _mostrarAvisoEnMensajero(mensaje);
+      }
+    }
+  }
+
+  void _manejarCambioEstadoAuth(AuthState estado) {
+    if (!mounted) return;
+    if (estado.event == AuthChangeEvent.signedOut) {
+      _esperandoRetornoOAuthApp = false;
+      ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
+      return;
+    }
+    if (estado.event != AuthChangeEvent.signedIn) {
+      return;
+    }
+    if (!_arranqueCompletado) {
+      // Si el intercambio OAuth finalizo mientras se mostraba la carga inicial,
+      // refresca la resolucion para entrar directo al rol correspondiente.
+      _resolucionSesion = widget.servicioSesion.resolverSesionActual();
+      return;
+    }
+    if (_esperandoRetornoOAuthApp &&
+        !ControladorInicioSesion.tieneProcesoAutenticacionActivo &&
+        !_controladorEnlaces.tieneProcesoActivo &&
+        !_resolviendoOAuthEnApp) {
+      _esperandoRetornoOAuthApp = false;
+      unawaited(_resolverYRedirigirSesionOAuthEnApp());
+    }
+  }
+
+  void _manejarErrorEstadoAuth(Object error, StackTrace pila) {
+    if (!mounted) return;
+    if (_esperandoRetornoOAuthApp &&
+        !ControladorInicioSesion.tieneProcesoAutenticacionActivo) {
+      _esperandoRetornoOAuthApp = false;
+      _mostrarAvisoEnMensajero(ServicioInicioSesion.explicarError(error));
+    }
+  }
+
+  Future<void> _resolverYRedirigirSesionOAuthEnApp() async {
+    if (!mounted || _resolviendoOAuthEnApp) return;
+    _resolviendoOAuthEnApp = true;
+    try {
+      final resultado = await widget.servicioSesion.resolverSesionActual();
+      if (!mounted) return;
+      _navegarSegunResultadoSesion(resultado);
+    } finally {
+      _resolviendoOAuthEnApp = false;
+    }
+  }
+
   Future<void> _escucharEnlaces() async {
     try {
       final usaFuenteSimulada =
           widget.flujoEnlaces != null || widget.obtenerEnlaceInicial != null;
       final enlaces = usaFuenteSimulada ? null : AppLinks();
-      final flujo =
+      final flujoBase =
           widget.flujoEnlaces ??
           enlaces?.uriLinkStream ??
           const Stream<Uri>.empty();
+      final flujoObservado = flujoBase.map((uri) {
+        _observarCallbackOAuth(uri);
+        return uri;
+      });
+      final obtenerInicialBase =
+          widget.obtenerEnlaceInicial ?? enlaces?.getInitialLink;
       await _controladorEnlaces.escuchar(
-        flujo: flujo,
-        obtenerInicial: widget.obtenerEnlaceInicial ?? enlaces?.getInitialLink,
+        flujo: flujoObservado,
+        obtenerInicial: obtenerInicialBase == null
+            ? null
+            : () async {
+                final inicial = await obtenerInicialBase();
+                if (inicial != null) {
+                  _observarCallbackOAuth(inicial);
+                }
+                return inicial;
+              },
       );
     } catch (_) {
       _controladorEnlaces.avisarErrorEscucha();
@@ -189,16 +269,25 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
       // Los enlaces de confirmacion y recuperacion conservan la prioridad
       // para que una sesion persistente nunca interrumpa un cambio de clave.
       if (_controladorEnlaces.finalizarArranque()) {
+        _arranqueCompletado = true;
         _abrirPendiente();
         return;
       }
 
-      final resultado =
-          await (_resolucionSesion ??
-              widget.servicioSesion.resolverSesionActual());
+      final resolucionInicial =
+          _resolucionSesion ?? widget.servicioSesion.resolverSesionActual();
+      var resultado = await resolucionInicial;
       if (!mounted) {
         return;
       }
+      if (_resolucionSesion != null &&
+          !identical(_resolucionSesion, resolucionInicial)) {
+        resultado = await _resolucionSesion!;
+        if (!mounted) {
+          return;
+        }
+      }
+      _arranqueCompletado = true;
       // Si llego un enlace mientras se resolvia la sesion, tiene prioridad.
       final enlaceTardio = _controladorEnlaces.tomarEnlacePendiente();
       if (enlaceTardio != null) {
@@ -206,6 +295,9 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
         return;
       }
 
+      if (resultado.estado == EstadoResolucionSesion.autenticado) {
+        _esperandoRetornoOAuthApp = false;
+      }
       _navegarSegunResultadoSesion(resultado);
     } finally {
       _resolviendoArranque = false;
@@ -285,7 +377,7 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
           unawaited(_reintentarSesion());
         },
       ),
-      _ => const PantallaOpcionesAcceso(),
+      _ => PantallaOpcionesAcceso(servicioSesion: widget.servicioSesion),
     };
 
     navegador.pushAndRemoveUntil<void>(
@@ -317,7 +409,9 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
       TipoEnlaceAutenticacion.recuperacion => PantallaNuevaClave(
         enlace: enlace,
       ),
-      TipoEnlaceAutenticacion.abrirAcceso => const PantallaIniciarSesion(),
+      TipoEnlaceAutenticacion.abrirAcceso => PantallaIniciarSesion(
+        servicioSesion: widget.servicioSesion,
+      ),
       _ => PantallaVerificarCorreo.desdeEnlace(enlace: enlace),
     };
     final cierre = navegador.pushAndRemoveUntil<void>(
