@@ -48,3 +48,35 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Genera una copia del APK con el nombre comercial PsicoBloom sin romper
+// la deteccion interna de app-release.apk / app-debug.apk de Flutter CLI.
+val directorioSalidaApp = layout.buildDirectory
+tasks.configureEach {
+    val nombreDestino = when (name) {
+        "assembleRelease" -> "PsicoBloom.apk"
+        "assembleDebug" -> "PsicoBloom-debug.apk"
+        "assembleProfile" -> "PsicoBloom-profile.apk"
+        else -> null
+    }
+    val carpetaVariante = when (name) {
+        "assembleRelease" -> "release"
+        "assembleDebug" -> "debug"
+        "assembleProfile" -> "profile"
+        else -> null
+    }
+    if (nombreDestino != null && carpetaVariante != null) {
+        val archivoOrigen = directorioSalidaApp.file(
+            "outputs/apk/$carpetaVariante/app-$carpetaVariante.apk"
+        )
+        val carpetaDestino = directorioSalidaApp.dir("outputs/flutter-apk")
+        doLast {
+            val origen = archivoOrigen.get().asFile
+            if (origen.exists()) {
+                val destinoDir = carpetaDestino.get().asFile
+                destinoDir.mkdirs()
+                origen.copyTo(destinoDir.resolve(nombreDestino), overwrite = true)
+            }
+        }
+    }
+}

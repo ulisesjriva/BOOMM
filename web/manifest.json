@@ -1,11 +1,11 @@
 {
-    "name": "boom",
-    "short_name": "boom",
+    "name": "PsicoBloom",
+    "short_name": "PsicoBloom",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FAF8FC",
+    "theme_color": "#6E56CF",
+    "description": "PsicoBloom — Tu camino hacia el bienestar comienza con una conexión.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
