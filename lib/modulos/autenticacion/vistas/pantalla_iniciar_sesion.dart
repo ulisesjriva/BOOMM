@@ -97,7 +97,10 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion>
       perfil: resultado.perfil,
       mensaje:
           resultado.mensaje ??
-          'Tu cuenta está inactiva. Contacta al administrador de PsicoBloom.',
+          context.tr(
+            'Tu cuenta está inactiva. Contacta al administrador de PsicoBloom.',
+            'Your account is inactive. Contact the PsicoBloom administrator.',
+          ),
       servicioSesion: widget.servicioSesion,
     );
   }

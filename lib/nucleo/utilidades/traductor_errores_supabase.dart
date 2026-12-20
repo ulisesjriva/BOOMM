@@ -237,14 +237,20 @@ class TraductorErroresSupabase {
           mensaje.contains('access denied') ||
           mensaje.contains('cancelled') ||
           mensaje.contains('canceled')) {
-        return 'Se canceló el inicio de sesión con Google. Puedes intentarlo nuevamente cuando quieras.';
+        return _t(
+          'Se canceló el inicio de sesión con Google. Puedes intentarlo nuevamente cuando quieras.',
+          'Google sign-in was cancelled. You can try again whenever you want.',
+        );
       }
 
       if (codigo == 'bad_oauth_state' ||
           codigo == 'bad_oauth_callback' ||
           codigo == 'oauth_provider_not_supported' ||
           mensaje.contains('oauth')) {
-        return 'No pudimos completar el acceso con Google. Inténtalo nuevamente.';
+        return _t(
+          'No pudimos completar el acceso con Google. Inténtalo nuevamente.',
+          'We couldn\'t complete Google sign-in. Please try again.',
+        );
       }
 
       if (codigo == 'otp_expired' ||

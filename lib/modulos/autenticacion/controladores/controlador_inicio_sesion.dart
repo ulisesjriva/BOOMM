@@ -7,6 +7,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_inicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 
 /// Coordina el acceso sin almacenar credenciales ni depender de la navegacion.
@@ -256,8 +257,11 @@ class ControladorInicioSesion extends ChangeNotifier {
       return _flujoEstadoAuthInyectado;
     }
     if (!ConfiguracionSupabase.estaConfigurado) {
-      throw const ErrorInicioSesion(
-        'El servicio de acceso no está disponible en este momento. Inténtalo más tarde.',
+      throw ErrorInicioSesion(
+        TraduccionesPsicobloom.tr(
+          'El servicio de acceso no está disponible en este momento. Inténtalo más tarde.',
+          'The sign-in service is unavailable right now. Please try again later.',
+        ),
       );
     }
     return Supabase.instance.client.auth.onAuthStateChange;
@@ -336,7 +340,10 @@ class ControladorInicioSesion extends ChangeNotifier {
       }
       _finalizarGoogleConError(
         resultado.mensaje ??
-            'No se pudo cargar el perfil de tu cuenta. Inténtalo nuevamente.',
+            TraduccionesPsicobloom.tr(
+              'No se pudo cargar el perfil de tu cuenta. Inténtalo nuevamente.',
+              'Could not load your account profile. Please try again.',
+            ),
       );
     } catch (error) {
       if (_cerrado || !_esperaGoogle) return;
