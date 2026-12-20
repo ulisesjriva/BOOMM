@@ -14,11 +14,16 @@ import 'package:boom/modulos/administrador/vistas/componentes_administracion.dar
 import 'package:boom/modulos/administrador/vistas/dialogo_editar_profesional.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.dart';
+import 'package:boom/modulos/administrador/vistas/panel_menu_desplegable_administrador.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_administradores_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_validacion_demo_admin.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
+import 'package:boom/nucleo/componentes/dialogo_cambiar_clave.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
@@ -27,6 +32,9 @@ import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
 /// Inicio (Panel general), Usuarios, Profesionales, Especialidades y Citas.
@@ -111,6 +119,7 @@ class _PantallaInicioAdministradorState
     _controlador.addListener(_actualizarVista);
     if (_esAdministrador && _debeCargar) {
       unawaited(_inicializarInicioConPestanaInicial());
+      unawaited(_controlador.cargarPerfilPropio());
     }
     if (_esAdministrador && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarNotificacionesAdmin());
@@ -470,7 +479,7 @@ class _PantallaInicioAdministradorState
   }
 
   Future<void> _mostrarHistorialEstadoCuenta({
-    required String usuarioId,
+    String? usuarioId,
     required String nombreCuenta,
     required String correoCuenta,
   }) async {
@@ -506,7 +515,12 @@ class _PantallaInicioAdministradorState
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Historial de estado de cuenta',
+                  usuarioId == null
+                      ? context.tr(
+                          'Historial de acciones administrativas',
+                          'Administrative action history',
+                        )
+                      : 'Historial de estado de cuenta',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -519,7 +533,9 @@ class _PantallaInicioAdministradorState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$nombreCuenta ($correoCuenta)',
+                  correoCuenta.trim().isEmpty
+                      ? nombreCuenta
+                      : '$nombreCuenta ($correoCuenta)',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -913,8 +929,95 @@ class _PantallaInicioAdministradorState
       );
     }
 
+    final perfilMenu = _controlador.perfilPropio;
+    final nombreMenu = perfilMenu?.nombreCompleto.isNotEmpty == true
+        ? perfilMenu!.nombreCompleto
+        : widget.perfilInicial.nombreCompleto;
+    final correoMenu = perfilMenu?.correo.isNotEmpty == true
+        ? perfilMenu!.correo
+        : widget.perfilInicial.correo;
+    final fotoMenu = perfilMenu?.fotoUrl ?? widget.perfilInicial.fotoUrl;
+
     return Scaffold(
       backgroundColor: context.paleta.colorFondo,
+      drawer: PanelMenuDesplegableAdministrador(
+        nombreCompleto: nombreMenu,
+        correo: correoMenu,
+        fotoUrl: fotoMenu,
+        notificacionesNoLeidas: _totalNotificacionesNoLeidasAdmin,
+        estaCerrandoSesion: _estaCerrandoSesion,
+        alAbrirMiPerfil: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PantallaPerfilAdministrador(
+                controlador: _controlador,
+                perfilInicial: widget.perfilInicial,
+                debeCargar: _debeCargar,
+              ),
+            ),
+          );
+        },
+        alAbrirApariencia: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const PantallaAparienciaPsicobloom(),
+            ),
+          );
+        },
+        alAbrirIdioma: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const PantallaIdiomaPsicobloom(),
+            ),
+          );
+        },
+        alCambiarContrasena: () {
+          DialogoCambiarClave.mostrar(context);
+        },
+        alAbrirSolicitudesProfesionales: () => _cambiarPestana(2),
+        alAbrirGestionUsuarios: () => _cambiarPestana(1),
+        alAbrirHistorialAcciones: () => _mostrarHistorialEstadoCuenta(
+          usuarioId: null,
+          nombreCuenta: context.tr('Todas las cuentas', 'All accounts'),
+          correoCuenta: '',
+        ),
+        alAbrirAdministradores: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PantallaAdministradoresAdmin(
+                controlador: _controlador,
+                debeCargar: _debeCargar,
+              ),
+            ),
+          );
+        },
+        alAbrirValidacionDemo: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PantallaValidacionDemoAdmin(
+                controlador: _controlador,
+                debeCargar: _debeCargar,
+              ),
+            ),
+          );
+        },
+        alAbrirNotificaciones: _abrirCentroNotificacionesAdmin,
+        alAbrirAjustes: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  const PantallaAjustesPsicobloom(rol: 'administrador'),
+            ),
+          );
+        },
+        alSolicitarCierreSesion: _cerrarSesion,
+      ),
       body: FondoDecorativoBloom(
         child: SafeArea(
           child: Column(
@@ -983,10 +1086,23 @@ class _PantallaInicioAdministradorState
   }
 
   Widget _construirCabecera() {
+    final perfilCabecera = _controlador.perfilPropio;
+    final nombreCabecera = perfilCabecera?.nombreCompleto.isNotEmpty == true
+        ? perfilCabecera!.nombreCompleto
+        : widget.perfilInicial.nombreCompleto;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      padding: const EdgeInsets.fromLTRB(12, 12, 16, 6),
       child: Row(
         children: [
+          Builder(
+            builder: (contextoBoton) => IconButton(
+              key: const Key('botonMenuAdministrador'),
+              tooltip: context.tr('Menú', 'Menu'),
+              onPressed: () => Scaffold.of(contextoBoton).openDrawer(),
+              icon: const Icon(Icons.menu_rounded),
+            ),
+          ),
           Container(
             width: 34,
             height: 34,
@@ -1017,7 +1133,7 @@ class _PantallaInicioAdministradorState
                   ),
                 ),
                 Text(
-                  widget.perfilInicial.nombreCompleto,
+                  nombreCabecera,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

@@ -558,6 +558,211 @@ class ServicioAdministracion {
     return buffer.toString();
   }
 
+  /// Obtiene los datos propios del administrador autenticado.
+  Future<PerfilAdministradorPropio> obtenerPerfilAdministradorPropio() async {
+    final respuesta = await _invocarRpc('obtener_perfil_administrador_propio');
+    if (respuesta is List && respuesta.isNotEmpty && respuesta.first is Map) {
+      return PerfilAdministradorPropio.desdeMapa(
+        Map<String, dynamic>.from(respuesta.first as Map),
+      );
+    }
+    if (respuesta is Map) {
+      return PerfilAdministradorPropio.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    throw const ErrorAdministracion(
+      'No se pudo obtener el perfil del administrador.',
+    );
+  }
+
+  /// Actualiza nombre y apellido del administrador autenticado mediante RPC existente.
+  Future<PerfilAdministradorPropio> actualizarNombreApellidoPropio({
+    required String nombre,
+    required String apellido,
+  }) async {
+    final nombreLimpio = nombre.trim();
+    final apellidoLimpio = apellido.trim();
+    if (nombreLimpio.isEmpty || apellidoLimpio.isEmpty) {
+      throw const ErrorAdministracion(
+        'Ingresa tu nombre y apellido antes de guardar.',
+      );
+    }
+    await _invocarRpc(
+      'actualizar_nombre_apellido',
+      parametros: {'p_nombre': nombreLimpio, 'p_apellido': apellidoLimpio},
+    );
+    return obtenerPerfilAdministradorPropio();
+  }
+
+  /// Sube o reemplaza la fotografia propia del administrador via Edge Function.
+  Future<PerfilAdministradorPropio> subirFotoAdministrador(
+    Uint8List bytesImagen,
+  ) async {
+    if (bytesImagen.isEmpty) {
+      throw const ErrorAdministracion('Selecciona una imagen válida.');
+    }
+    final respuesta = await _cliente.functions.invoke(
+      'gestionar-foto-paciente',
+      body: {'accion': 'subir', 'archivoBase64': base64Encode(bytesImagen)},
+    );
+    if (respuesta.status != 200) {
+      final datos = respuesta.data;
+      final mensaje = (datos is Map && datos['mensaje'] is String)
+          ? datos['mensaje'] as String
+          : 'No se pudo actualizar tu fotografía.';
+      throw ErrorAdministracion(mensaje);
+    }
+    return obtenerPerfilAdministradorPropio();
+  }
+
+  /// Elimina la fotografia propia del administrador via Edge Function.
+  Future<PerfilAdministradorPropio> eliminarFotoAdministrador() async {
+    final respuesta = await _cliente.functions.invoke(
+      'gestionar-foto-paciente',
+      body: {'accion': 'eliminar'},
+    );
+    if (respuesta.status != 200) {
+      final datos = respuesta.data;
+      final mensaje = (datos is Map && datos['mensaje'] is String)
+          ? datos['mensaje'] as String
+          : 'No se pudo eliminar tu fotografía.';
+      throw ErrorAdministracion(mensaje);
+    }
+    return obtenerPerfilAdministradorPropio();
+  }
+
+  /// Busca una cuenta por correo exacto para evaluar si puede ser administrador.
+  Future<CuentaCandidataAdmin> buscarCuentaParaAdminPorCorreo(
+    String correo,
+  ) async {
+    final limpio = correo.trim();
+    if (limpio.isEmpty) {
+      throw const ErrorAdministracion('Escribe un correo electrónico exacto.');
+    }
+    final respuesta = await _invocarRpc(
+      'buscar_cuenta_para_admin_por_correo',
+      parametros: {'p_correo': limpio},
+    );
+    if (respuesta is List && respuesta.isNotEmpty && respuesta.first is Map) {
+      return CuentaCandidataAdmin.desdeMapa(
+        Map<String, dynamic>.from(respuesta.first as Map),
+      );
+    }
+    if (respuesta is Map) {
+      return CuentaCandidataAdmin.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    return const CuentaCandidataAdmin(
+      encontrado: false,
+      idUsuario: '',
+      nombre: '',
+      apellido: '',
+      correo: '',
+      rol: '',
+      cuentaActiva: false,
+      correoVerificado: false,
+      esElegible: false,
+      motivoNoElegible: 'No se encontró ninguna cuenta con ese correo.',
+    );
+  }
+
+  /// Lista los administradores activos e inactivos registrados.
+  Future<List<AdministradorResumen>> listarAdministradores() async {
+    final respuesta = await _invocarRpc('listar_administradores_admin');
+    if (respuesta is! List) return const [];
+    return respuesta
+        .whereType<Map>()
+        .map(
+          (fila) =>
+              AdministradorResumen.desdeMapa(Map<String, dynamic>.from(fila)),
+        )
+        .toList();
+  }
+
+  /// Asigna el rol administrador a una cuenta elegible verificada en el servidor.
+  Future<void> asignarRolAdministrador(String usuarioId) async {
+    final limpio = usuarioId.trim();
+    if (limpio.isEmpty) {
+      throw const ErrorAdministracion('Selecciona una cuenta válida.');
+    }
+    await _invocarRpc(
+      'asignar_rol_administrador',
+      parametros: {'p_id_usuario': limpio},
+    );
+  }
+
+  /// Obtiene el estado y casos de la seccion "Validacion automatica — Demostracion".
+  Future<EstadoValidacionDemo> obtenerEstadoValidacionDemo() async {
+    final respuesta = await _invocarRpc('obtener_estado_validacion_demo');
+    if (respuesta is Map) {
+      return EstadoValidacionDemo.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    throw const ErrorAdministracion(
+      'No se pudo cargar la demostración de validación.',
+    );
+  }
+
+  /// Activa o desactiva la validacion automatica en demostracion.
+  Future<EstadoValidacionDemo> cambiarValidacionAutomaticaDemo(
+    bool activa,
+  ) async {
+    final respuesta = await _invocarRpc(
+      'cambiar_validacion_automatica_demo',
+      parametros: {'p_activa': activa},
+    );
+    if (respuesta is Map) {
+      return EstadoValidacionDemo.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    throw const ErrorAdministracion(
+      'No se pudo actualizar el interruptor de demostración.',
+    );
+  }
+
+  /// Crea una nueva solicitud ficticia dentro de la demostracion aislada.
+  Future<EstadoValidacionDemo> crearSolicitudDemoValidacion({
+    required String numeroIdentificacion,
+    required String nombreCompleto,
+    required String numeroRegistro,
+    required String titulo,
+  }) async {
+    final respuesta = await _invocarRpc(
+      'crear_solicitud_demo_validacion',
+      parametros: {
+        'p_numero_identificacion': numeroIdentificacion.trim(),
+        'p_nombre_completo': nombreCompleto.trim(),
+        'p_numero_registro': numeroRegistro.trim(),
+        'p_titulo': titulo.trim(),
+      },
+    );
+    if (respuesta is Map) {
+      return EstadoValidacionDemo.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    throw const ErrorAdministracion(
+      'No se pudo registrar la solicitud ficticia.',
+    );
+  }
+
+  /// Restablece los cuatro casos ficticios iniciales de demostracion.
+  Future<EstadoValidacionDemo> reiniciarCasosDemoValidacion() async {
+    final respuesta = await _invocarRpc('reiniciar_casos_demo_validacion');
+    if (respuesta is Map) {
+      return EstadoValidacionDemo.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    throw const ErrorAdministracion(
+      'No se pudieron restablecer los casos de demostración.',
+    );
+  }
+
   static String explicarError(Object error) {
     if (error is ErrorAdministracion) return error.mensaje;
     if (error is PostgrestException) {

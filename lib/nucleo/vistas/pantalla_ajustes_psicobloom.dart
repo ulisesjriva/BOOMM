@@ -81,7 +81,8 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
               const SizedBox(height: 16),
               _construirTarjetaInformacionLegal(context, paleta),
               const SizedBox(height: 16),
-              _construirTarjetaZonaCuenta(context, paleta),
+              if (rol.trim().toLowerCase() != 'administrador')
+                _construirTarjetaZonaCuenta(context, paleta),
             ],
           ),
         ),

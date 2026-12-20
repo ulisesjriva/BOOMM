@@ -651,12 +651,14 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (perfilActual.rol !== 'paciente') {
+    if (perfilActual.rol !== 'paciente' && perfilActual.rol !== 'administrador') {
       return respuestaJson(403, {
         codigo: 'ROL_NO_AUTORIZADO',
-        mensaje: 'Solo las cuentas de pacientes pueden gestionar esta fotografía.',
+        mensaje: 'Solo pacientes o administradores pueden gestionar esta fotografía.',
       });
     }
+
+    const esAdministrador = perfilActual.rol === 'administrador';
 
     // 2. Cliente administrativo para ejecutar las RPC exclusivas de service_role.
     const clienteAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
@@ -666,13 +668,18 @@ Deno.serve(async (req: Request) => {
       },
     });
 
-    const prefijoPropio = `psicobloom/pacientes/${usuario.id}_`;
+    const prefijoPropio = esAdministrador
+      ? `psicobloom/administradores/${usuario.id}_`
+      : `psicobloom/pacientes/${usuario.id}_`;
     const peticion = await analizarPeticion(req);
 
     // -------------------------------------------------------------------------
     // ACCION: REINTENTAR LIMPIEZAS PENDIENTES EN CLOUDINARY DEL PROPIO PACIENTE
     // -------------------------------------------------------------------------
     if (peticion.accion === 'reintentar_limpieza') {
+      if (esAdministrador) {
+        return respuestaJson(200, { procesadas: 0, pendientes: 0 });
+      }
       const resumenLimpieza = await procesarLimpiezasPendientesPaciente({
         clienteAdmin,
         idUsuario: usuario.id,
@@ -695,6 +702,42 @@ Deno.serve(async (req: Request) => {
     //         2) Ejecuta la eliminacion en Cloudinary desde la cola reintentable.
     // -------------------------------------------------------------------------
     if (peticion.accion === 'eliminar') {
+      if (esAdministrador) {
+        const { data: filaAdmin, error: errorAdmin } = await clienteAdmin.rpc(
+          'actualizar_foto_administrador_servidor',
+          {
+            p_id_usuario: usuario.id,
+            p_foto_url: null,
+            p_foto_public_id: null,
+          },
+        );
+        if (errorAdmin) {
+          const esSinPermiso = errorAdmin.code === '42501';
+          return respuestaJson(esSinPermiso ? 403 : 500, {
+            codigo: esSinPermiso ? 'SIN_PERMISO' : 'ERROR_ELIMINACION_BD',
+            mensaje: esSinPermiso
+              ? 'No tienes permiso para eliminar esta fotografía.'
+              : 'No se pudo completar la eliminación de tu fotografía.',
+          });
+        }
+        const anterior =
+          (filaAdmin as Record<string, unknown> | null)?.foto_public_id_anterior;
+        if (typeof anterior === 'string' && anterior.startsWith(prefijoPropio)) {
+          await eliminarDeCloudinary({
+            cloudName,
+            apiKey,
+            apiSecret,
+            publicId: anterior,
+          });
+        }
+        return respuestaJson(200, {
+          eliminada: true,
+          fotoUrl: null,
+          tieneFotoPersonalizada: false,
+          limpiezaAlmacenamientoPendiente: false,
+        });
+      }
+
       const { data: filasEliminacion, error: errorEliminacion } =
         await clienteAdmin.rpc('eliminar_foto_paciente_servidor', {
           p_id_usuario: usuario.id,
@@ -767,6 +810,53 @@ Deno.serve(async (req: Request) => {
       bytes,
       formato: formatoReal,
     });
+
+    if (esAdministrador) {
+      const { data: filaAdmin, error: errorPersistenciaAdmin } =
+        await clienteAdmin.rpc('actualizar_foto_administrador_servidor', {
+          p_id_usuario: usuario.id,
+          p_foto_url: secureUrl,
+          p_foto_public_id: publicIdNuevo,
+        });
+
+      if (errorPersistenciaAdmin) {
+        const rechazoSqlConfirmado = /^[0-9A-Z]{5}$/.test(
+          errorPersistenciaAdmin.code ?? '',
+        );
+        if (rechazoSqlConfirmado) {
+          await eliminarDeCloudinary({
+            cloudName,
+            apiKey,
+            apiSecret,
+            publicId: publicIdNuevo,
+          });
+        }
+        const esSinPermiso = errorPersistenciaAdmin.code === '42501';
+        return respuestaJson(esSinPermiso ? 403 : 500, {
+          codigo: esSinPermiso ? 'SIN_PERMISO' : 'ERROR_PERSISTENCIA_FOTO',
+          mensaje: esSinPermiso
+            ? 'No tienes permiso para actualizar esta fotografía.'
+            : 'No se pudo guardar la fotografía en tu perfil.',
+        });
+      }
+
+      const anterior =
+        (filaAdmin as Record<string, unknown> | null)?.foto_public_id_anterior;
+      if (typeof anterior === 'string' && anterior.startsWith(prefijoPropio)) {
+        await eliminarDeCloudinary({
+          cloudName,
+          apiKey,
+          apiSecret,
+          publicId: anterior,
+        });
+      }
+
+      return respuestaJson(200, {
+        fotoUrl: secureUrl,
+        tieneFotoPersonalizada: true,
+        limpiezaAlmacenamientoPendiente: false,
+      });
+    }
 
     const { error: errorPersistencia } = await clienteAdmin.rpc(
       'establecer_foto_paciente_servidor',

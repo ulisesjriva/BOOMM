@@ -463,3 +463,241 @@ class RegistroEstadoCuentaAdmin {
     );
   }
 }
+
+/// Perfil propio del administrador autenticado.
+class PerfilAdministradorPropio {
+  final String idUsuario;
+  final String nombre;
+  final String apellido;
+  final String correo;
+  final String? fotoUrl;
+  final bool cuentaActiva;
+
+  const PerfilAdministradorPropio({
+    required this.idUsuario,
+    required this.nombre,
+    required this.apellido,
+    required this.correo,
+    required this.fotoUrl,
+    required this.cuentaActiva,
+  });
+
+  String get nombreCompleto {
+    final unido = '${nombre.trim()} ${apellido.trim()}'.trim();
+    return unido.isNotEmpty ? unido : correo;
+  }
+
+  bool get tieneFotoPersonalizada =>
+      fotoUrl != null && fotoUrl!.trim().startsWith('https://');
+
+  factory PerfilAdministradorPropio.desdeMapa(Map<String, dynamic> datos) {
+    final fotoBruta = (datos['foto_url'] as String?)?.trim();
+    return PerfilAdministradorPropio(
+      idUsuario:
+          (datos['id_usuario'] as String? ?? datos['id'] as String? ?? '')
+              .trim(),
+      nombre: (datos['nombre'] as String? ?? '').trim(),
+      apellido: (datos['apellido'] as String? ?? '').trim(),
+      correo: (datos['correo'] as String? ?? '').trim(),
+      fotoUrl: fotoBruta != null && fotoBruta.isNotEmpty ? fotoBruta : null,
+      cuentaActiva: datos['cuenta_activa'] as bool? ?? true,
+    );
+  }
+}
+
+/// Resultado de buscar una cuenta por correo exacto para asignar rol administrador.
+class CuentaCandidataAdmin {
+  final bool encontrado;
+  final String idUsuario;
+  final String nombre;
+  final String apellido;
+  final String correo;
+  final String rol;
+  final bool cuentaActiva;
+  final bool correoVerificado;
+  final bool esElegible;
+  final String? motivoNoElegible;
+
+  const CuentaCandidataAdmin({
+    required this.encontrado,
+    required this.idUsuario,
+    required this.nombre,
+    required this.apellido,
+    required this.correo,
+    required this.rol,
+    required this.cuentaActiva,
+    required this.correoVerificado,
+    required this.esElegible,
+    required this.motivoNoElegible,
+  });
+
+  String get nombreCompleto {
+    final unido = '${nombre.trim()} ${apellido.trim()}'.trim();
+    return unido.isNotEmpty ? unido : correo;
+  }
+
+  factory CuentaCandidataAdmin.desdeMapa(Map<String, dynamic> datos) {
+    final motivoBruto = (datos['motivo_no_elegible'] as String?)?.trim();
+    return CuentaCandidataAdmin(
+      encontrado: datos['encontrado'] as bool? ?? false,
+      idUsuario: (datos['id_usuario'] as String? ?? '').trim(),
+      nombre: (datos['nombre'] as String? ?? '').trim(),
+      apellido: (datos['apellido'] as String? ?? '').trim(),
+      correo: (datos['correo'] as String? ?? '').trim(),
+      rol: (datos['rol'] as String? ?? '').trim(),
+      cuentaActiva: datos['cuenta_activa'] as bool? ?? false,
+      correoVerificado: datos['correo_verificado'] as bool? ?? false,
+      esElegible: datos['es_elegible'] as bool? ?? false,
+      motivoNoElegible: motivoBruto != null && motivoBruto.isNotEmpty
+          ? motivoBruto
+          : null,
+    );
+  }
+}
+
+/// Resumen de un administrador listado en el panel.
+class AdministradorResumen {
+  final String idUsuario;
+  final String nombre;
+  final String apellido;
+  final String correo;
+  final String? fotoUrl;
+  final bool cuentaActiva;
+  final DateTime? creadoEn;
+
+  const AdministradorResumen({
+    required this.idUsuario,
+    required this.nombre,
+    required this.apellido,
+    required this.correo,
+    required this.fotoUrl,
+    required this.cuentaActiva,
+    required this.creadoEn,
+  });
+
+  String get nombreCompleto {
+    final unido = '${nombre.trim()} ${apellido.trim()}'.trim();
+    return unido.isNotEmpty ? unido : correo;
+  }
+
+  factory AdministradorResumen.desdeMapa(Map<String, dynamic> datos) {
+    final fotoBruta = (datos['foto_url'] as String?)?.trim();
+    final creadoBruto = datos['creado_en'];
+    DateTime? creadoEn;
+    if (creadoBruto is String && creadoBruto.trim().isNotEmpty) {
+      creadoEn = DateTime.tryParse(creadoBruto.trim());
+    } else if (creadoBruto is DateTime) {
+      creadoEn = creadoBruto;
+    }
+    return AdministradorResumen(
+      idUsuario: (datos['id_usuario'] as String? ?? '').trim(),
+      nombre: (datos['nombre'] as String? ?? '').trim(),
+      apellido: (datos['apellido'] as String? ?? '').trim(),
+      correo: (datos['correo'] as String? ?? '').trim(),
+      fotoUrl: fotoBruta != null && fotoBruta.isNotEmpty ? fotoBruta : null,
+      cuentaActiva: datos['cuenta_activa'] as bool? ?? true,
+      creadoEn: creadoEn,
+    );
+  }
+}
+
+/// Solicitud ficticia dentro de "Validacion automatica — Demostracion".
+class SolicitudValidacionDemo {
+  final String id;
+  final String numeroIdentificacion;
+  final String nombreCompleto;
+  final String numeroRegistro;
+  final String titulo;
+  final String estado;
+  final bool esAutomatica;
+  final String? motivoResultado;
+  final DateTime? evaluadaEn;
+  final bool? coincideIdentificacion;
+  final bool? coincideNombre;
+  final bool? coincideRegistro;
+  final bool? coincideTitulo;
+
+  const SolicitudValidacionDemo({
+    required this.id,
+    required this.numeroIdentificacion,
+    required this.nombreCompleto,
+    required this.numeroRegistro,
+    required this.titulo,
+    required this.estado,
+    required this.esAutomatica,
+    required this.motivoResultado,
+    required this.evaluadaEn,
+    required this.coincideIdentificacion,
+    required this.coincideNombre,
+    required this.coincideRegistro,
+    required this.coincideTitulo,
+  });
+
+  factory SolicitudValidacionDemo.desdeMapa(Map<String, dynamic> datos) {
+    final motivoBruto = (datos['motivo_resultado'] as String?)?.trim();
+    final evalBruto = datos['evaluada_en'];
+    DateTime? evaluadaEn;
+    if (evalBruto is String && evalBruto.trim().isNotEmpty) {
+      evaluadaEn = DateTime.tryParse(evalBruto.trim());
+    } else if (evalBruto is DateTime) {
+      evaluadaEn = evalBruto;
+    }
+    return SolicitudValidacionDemo(
+      id: (datos['id'] as String? ?? '').trim(),
+      numeroIdentificacion: (datos['numero_identificacion'] as String? ?? '')
+          .trim(),
+      nombreCompleto: (datos['nombre_completo'] as String? ?? '').trim(),
+      numeroRegistro: (datos['numero_registro'] as String? ?? '').trim(),
+      titulo: (datos['titulo'] as String? ?? '').trim(),
+      estado: (datos['estado'] as String? ?? '').trim(),
+      esAutomatica: datos['es_automatica'] as bool? ?? false,
+      motivoResultado: motivoBruto != null && motivoBruto.isNotEmpty
+          ? motivoBruto
+          : null,
+      evaluadaEn: evaluadaEn,
+      coincideIdentificacion: datos['coincide_identificacion'] as bool?,
+      coincideNombre: datos['coincide_nombre'] as bool?,
+      coincideRegistro: datos['coincide_registro'] as bool?,
+      coincideTitulo: datos['coincide_titulo'] as bool?,
+    );
+  }
+}
+
+/// Estado completo de la seccion "Validacion automatica — Demostracion".
+class EstadoValidacionDemo {
+  final bool autoAprobacionActiva;
+  final DateTime? actualizadoEn;
+  final List<SolicitudValidacionDemo> solicitudes;
+
+  const EstadoValidacionDemo({
+    required this.autoAprobacionActiva,
+    required this.actualizadoEn,
+    required this.solicitudes,
+  });
+
+  factory EstadoValidacionDemo.desdeMapa(Map<String, dynamic> datos) {
+    final actBruto = datos['actualizado_en'];
+    DateTime? actualizadoEn;
+    if (actBruto is String && actBruto.trim().isNotEmpty) {
+      actualizadoEn = DateTime.tryParse(actBruto.trim());
+    } else if (actBruto is DateTime) {
+      actualizadoEn = actBruto;
+    }
+    final listaBruta = datos['solicitudes'];
+    final solicitudes = listaBruta is List
+        ? listaBruta
+              .whereType<Map>()
+              .map(
+                (m) => SolicitudValidacionDemo.desdeMapa(
+                  Map<String, dynamic>.from(m),
+                ),
+              )
+              .toList()
+        : const <SolicitudValidacionDemo>[];
+    return EstadoValidacionDemo(
+      autoAprobacionActiva: datos['auto_aprobacion_activa'] as bool? ?? false,
+      actualizadoEn: actualizadoEn,
+      solicitudes: List.unmodifiable(solicitudes),
+    );
+  }
+}

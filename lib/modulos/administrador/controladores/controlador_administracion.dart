@@ -48,6 +48,13 @@ class ControladorAdministracion extends ChangeNotifier {
   String? _mensajeError;
   String? _mensajeExito;
 
+  // Perfil propio, asignacion de administradores y validacion demo
+  PerfilAdministradorPropio? _perfilPropio;
+  List<AdministradorResumen> _administradores = const [];
+  CuentaCandidataAdmin? _candidatoAdmin;
+  bool _busquedaCandidatoActiva = false;
+  EstadoValidacionDemo? _estadoValidacionDemo;
+
   List<ProfesionalPendienteRevision> get pendientes => _pendientes;
   ResumenAdministracion? get resumen => _resumen;
 
@@ -63,6 +70,11 @@ class ControladorAdministracion extends ChangeNotifier {
   List<Especialidad> get especialidades => _especialidades;
 
   List<CitaAdministracion> get citas => _citas;
+  PerfilAdministradorPropio? get perfilPropio => _perfilPropio;
+  List<AdministradorResumen> get administradores => _administradores;
+  CuentaCandidataAdmin? get candidatoAdmin => _candidatoAdmin;
+  bool get busquedaCandidatoActiva => _busquedaCandidatoActiva;
+  EstadoValidacionDemo? get estadoValidacionDemo => _estadoValidacionDemo;
   String get filtroEstadoCita => _filtroEstadoCita;
   String? get fechaDesdeCita => _fechaDesdeCita;
   String? get fechaHastaCita => _fechaHastaCita;
@@ -760,6 +772,310 @@ class ControladorAdministracion extends ChangeNotifier {
   }
 
   String generarCsvCitas() => servicio.exportarCitasCsv(_citas);
+
+  /// Carga los datos propios del administrador autenticado.
+  Future<void> cargarPerfilPropio() async {
+    if (_cerrado) return;
+    try {
+      final perfil = await servicio.obtenerPerfilAdministradorPropio();
+      if (_cerrado) return;
+      _perfilPropio = perfil;
+      _notifySafe();
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Actualiza el nombre y apellido del administrador autenticado.
+  Future<bool> actualizarNombreApellidoPropio({
+    required String nombre,
+    required String apellido,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final perfil = await servicio.actualizarNombreApellidoPropio(
+        nombre: nombre,
+        apellido: apellido,
+      );
+      if (_cerrado) return false;
+      _perfilPropio = perfil;
+      _mensajeExito = 'Perfil actualizado correctamente.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Sube o reemplaza la fotografia propia del administrador.
+  Future<bool> subirFotoAdministrador(Uint8List bytesImagen) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final perfil = await servicio.subirFotoAdministrador(bytesImagen);
+      if (_cerrado) return false;
+      _perfilPropio = perfil;
+      _mensajeExito = 'Fotografía actualizada correctamente.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Elimina la fotografia propia del administrador.
+  Future<bool> eliminarFotoAdministrador() async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final perfil = await servicio.eliminarFotoAdministrador();
+      if (_cerrado) return false;
+      _perfilPropio = perfil;
+      _mensajeExito = 'Fotografía eliminada correctamente.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Carga la lista de administradores registrados.
+  Future<void> cargarAdministradores() async {
+    if (_cerrado || _estaCargando) return;
+    _estaCargando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final lista = await servicio.listarAdministradores();
+      if (_cerrado) return;
+      _administradores = List.unmodifiable(lista);
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+    } finally {
+      if (!_cerrado) {
+        _estaCargando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Busca una cuenta por correo exacto para evaluar si puede recibir rol administrador.
+  Future<CuentaCandidataAdmin?> buscarCuentaParaAdmin(String correo) async {
+    if (_cerrado || _busquedaCandidatoActiva) return null;
+    _busquedaCandidatoActiva = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final resultado = await servicio.buscarCuentaParaAdminPorCorreo(correo);
+      if (_cerrado) return null;
+      _candidatoAdmin = resultado;
+      return resultado;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return null;
+    } finally {
+      if (!_cerrado) {
+        _busquedaCandidatoActiva = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  void limpiarCandidatoAdmin() {
+    if (_cerrado) return;
+    _candidatoAdmin = null;
+    _notifySafe();
+  }
+
+  /// Asigna el rol administrador a la cuenta indicada y recarga la lista.
+  Future<bool> asignarRolAdministrador(String usuarioId) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      await servicio.asignarRolAdministrador(usuarioId);
+      if (_cerrado) return false;
+      final lista = await servicio.listarAdministradores();
+      if (_cerrado) return false;
+      _administradores = List.unmodifiable(lista);
+      _candidatoAdmin = null;
+      _mensajeExito = 'Rol de administrador asignado. La cuenta deberá iniciar sesión nuevamente para activar el acceso.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Carga el estado y los casos de Validacion automatica — Demostracion.
+  Future<void> cargarValidacionDemo() async {
+    if (_cerrado || _estaCargando) return;
+    _estaCargando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final estado = await servicio.obtenerEstadoValidacionDemo();
+      if (_cerrado) return;
+      _estadoValidacionDemo = estado;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+    } finally {
+      if (!_cerrado) {
+        _estaCargando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Activa o desactiva el interruptor persistente de validacion automatica demo.
+  Future<bool> cambiarValidacionAutomaticaDemo(bool activa) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final estado = await servicio.cambiarValidacionAutomaticaDemo(activa);
+      if (_cerrado) return false;
+      _estadoValidacionDemo = estado;
+      _mensajeExito = activa
+          ? 'Validación automática de demostración activada.'
+          : 'Validación automática de demostración desactivada.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Agrega una solicitud ficticia dentro del entorno aislado de demostracion.
+  Future<bool> crearSolicitudDemoValidacion({
+    required String numeroIdentificacion,
+    required String nombreCompleto,
+    required String numeroRegistro,
+    required String titulo,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final estado = await servicio.crearSolicitudDemoValidacion(
+        numeroIdentificacion: numeroIdentificacion,
+        nombreCompleto: nombreCompleto,
+        numeroRegistro: numeroRegistro,
+        titulo: titulo,
+      );
+      if (_cerrado) return false;
+      _estadoValidacionDemo = estado;
+      _mensajeExito = 'Solicitud ficticia registrada en la demostración.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Restablece los cuatro casos ficticios iniciales de demostracion.
+  Future<bool> reiniciarCasosDemoValidacion() async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final estado = await servicio.reiniciarCasosDemoValidacion();
+      if (_cerrado) return false;
+      _estadoValidacionDemo = estado;
+      _mensajeExito = 'Casos de demostración restablecidos.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
 
   @override
   void dispose() {
