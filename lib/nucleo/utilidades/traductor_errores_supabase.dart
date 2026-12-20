@@ -232,6 +232,21 @@ class TraductorErroresSupabase {
         );
       }
 
+      if (codigo == 'access_denied' ||
+          mensaje.contains('access_denied') ||
+          mensaje.contains('access denied') ||
+          mensaje.contains('cancelled') ||
+          mensaje.contains('canceled')) {
+        return 'Se canceló el inicio de sesión con Google. Puedes intentarlo nuevamente cuando quieras.';
+      }
+
+      if (codigo == 'bad_oauth_state' ||
+          codigo == 'bad_oauth_callback' ||
+          codigo == 'oauth_provider_not_supported' ||
+          mensaje.contains('oauth')) {
+        return 'No pudimos completar el acceso con Google. Inténtalo nuevamente.';
+      }
+
       if (codigo == 'otp_expired' ||
           codigo == 'bad_jwt' ||
           codigo == 'flow_state_expired' ||

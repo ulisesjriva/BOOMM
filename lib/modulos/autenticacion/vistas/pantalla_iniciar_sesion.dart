@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:boom/modulos/autenticacion/controladores/controlador_inicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_inicio_sesion.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
+import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/icono_google.dart';
@@ -17,20 +19,26 @@ class PantallaIniciarSesion extends StatefulWidget {
   const PantallaIniciarSesion({
     super.key,
     this.servicio = const ServicioInicioSesion(),
+    this.servicioSesion = const ServicioSesion(),
+    this.controlador,
   });
 
   final ServicioInicioSesion servicio;
+  final ServicioSesion servicioSesion;
+  final ControladorInicioSesion? controlador;
 
   @override
   State<PantallaIniciarSesion> createState() => _PantallaIniciarSesionState();
 }
 
-class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
+class _PantallaIniciarSesionState extends State<PantallaIniciarSesion>
+    with WidgetsBindingObserver {
   final _claveFormulario = GlobalKey<FormState>();
   final _controladorCorreo = TextEditingController();
   final _controladorClave = TextEditingController();
 
   late final ControladorInicioSesion _controladorInicioSesion;
+  late final bool _creaControladorPropio;
 
   bool _mostrarClave = false;
   bool _navegandoGoogle = false;
@@ -39,36 +47,92 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
   @override
   void initState() {
     super.initState();
-    _controladorInicioSesion = ControladorInicioSesion(
-      servicio: widget.servicio,
-    );
+    WidgetsBinding.instance.addObserver(this);
+    _creaControladorPropio = widget.controlador == null;
+    _controladorInicioSesion =
+        widget.controlador ??
+        ControladorInicioSesion(
+          servicio: widget.servicio,
+          servicioSesion: widget.servicioSesion,
+        );
     _controladorInicioSesion.addListener(_actualizarVista);
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _controladorInicioSesion.verificarSesionAlReanudar();
+    }
+  }
+
+  void _mostrarAvisoError(String mensaje) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: context.paleta.colorPrincipalOscuro,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          content: Text(
+            mensaje,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+          ),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+  }
+
+  Widget _construirDestinoGoogle(ResultadoResolucionSesion resultado) {
+    if (resultado.estado == EstadoResolucionSesion.autenticado &&
+        resultado.perfil != null) {
+      return NavegadorRoles.construirDestinoPorPerfil(
+        resultado.perfil!,
+        servicioSesion: widget.servicioSesion,
+      );
+    }
+    return PantallaEstadoCuenta(
+      perfil: resultado.perfil,
+      mensaje:
+          resultado.mensaje ??
+          'Tu cuenta está inactiva. Contacta al administrador de PsicoBloom.',
+      servicioSesion: widget.servicioSesion,
+    );
+  }
+
   void _actualizarVista() {
-    if (mounted) {
-      setState(() {});
-      final perfilGoogle = _controladorInicioSesion.perfilGoogle;
-      if (perfilGoogle != null && !_navegandoGoogle) {
-        _navegandoGoogle = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          Navigator.of(context).pushAndRemoveUntil<void>(
-            MaterialPageRoute<void>(
-              builder: (context) =>
-                  NavegadorRoles.construirDestinoPorPerfil(perfilGoogle),
-            ),
-            (ruta) => false,
-          );
-        });
-      }
+    if (!mounted) return;
+    setState(() {});
+    final errorGoogle = _controladorInicioSesion.tomarErrorGoogle();
+    if (errorGoogle != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _mostrarAvisoError(errorGoogle);
+      });
+    }
+    final resultadoGoogle = _controladorInicioSesion.resultadoGoogle;
+    if (resultadoGoogle != null && !_navegandoGoogle) {
+      _navegandoGoogle = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).pushAndRemoveUntil<void>(
+          MaterialPageRoute<void>(
+            builder: (context) => _construirDestinoGoogle(resultadoGoogle),
+          ),
+          (ruta) => false,
+        );
+      });
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controladorInicioSesion.removeListener(_actualizarVista);
-    _controladorInicioSesion.dispose();
+    if (_creaControladorPropio) {
+      _controladorInicioSesion.dispose();
+    }
     _controladorCorreo.dispose();
     _controladorClave.dispose();
     super.dispose();
@@ -89,28 +153,17 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
     if (perfil == null) {
       final mensaje = _controladorInicioSesion.mensajeError;
       if (mensaje == null) return;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: context.paleta.colorPrincipalOscuro,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Text(
-            mensaje,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-          ),
-          duration: const Duration(seconds: 6),
-        ),
-      );
+      _mostrarAvisoError(mensaje);
       return;
     }
 
     _controladorClave.clear();
     Navigator.of(context).pushAndRemoveUntil<void>(
       MaterialPageRoute<void>(
-        builder: (context) => NavegadorRoles.construirDestinoPorPerfil(perfil),
+        builder: (context) => NavegadorRoles.construirDestinoPorPerfil(
+          perfil,
+          servicioSesion: widget.servicioSesion,
+        ),
       ),
       (ruta) => false,
     );
@@ -123,22 +176,7 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
     if (!mounted || inicioCorrecto) return;
     final mensaje = _controladorInicioSesion.mensajeError;
     if (mensaje == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: context.paleta.colorPrincipalOscuro,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Text(
-            mensaje,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-          ),
-          duration: const Duration(seconds: 6),
-        ),
-      );
+    _mostrarAvisoError(mensaje);
   }
 
   @override
@@ -456,11 +494,28 @@ class _PantallaIniciarSesionState extends State<PantallaIniciarSesion> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const IconoGoogle(tamano: 20),
+                                if (_controladorInicioSesion
+                                    .verificandoSesionGoogle)
+                                  SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: context.paleta.colorPrincipal,
+                                    ),
+                                  )
+                                else
+                                  const IconoGoogle(tamano: 20),
                                 const SizedBox(width: 10),
                                 Flexible(
                                   child: Text(
-                                    _estaCargando
+                                    _controladorInicioSesion
+                                            .verificandoSesionGoogle
+                                        ? context.tr(
+                                            'Verificando sesión…',
+                                            'Verifying session…',
+                                          )
+                                        : _estaCargando
                                         ? context.tr(
                                             'Conectando con Google…',
                                             'Connecting with Google…',
