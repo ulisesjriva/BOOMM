@@ -1137,7 +1137,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 key: const Key('botonVolverSeccionProfesional'),
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Volver',
+                tooltip: context.tr('Volver', 'Back'),
                 onPressed: () => Navigator.of(context).pop(_controlador.perfil),
               )
             : null,
@@ -1147,7 +1147,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             IconButton(
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               icon: const Icon(Icons.visibility_outlined),
-              tooltip: 'Ver cómo luce tu perfil público',
+              tooltip: context.tr(
+                'Ver cómo luce tu perfil público',
+                'Preview your public profile',
+              ),
               onPressed: _previsualizarPerfilPublico,
             ),
         ],

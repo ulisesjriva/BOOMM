@@ -169,7 +169,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             _controladorCalificaciones.errorCarga != null)) {
       AvisoTemporalBloom.mostrarError(
         context,
-        mensaje: 'No pudimos verificar esa atención en este momento. Inténtalo de nuevo.',
+        mensaje: context.tr(
+          'No pudimos verificar esa atención en este momento. Inténtalo de nuevo.',
+          'We couldn\'t verify this appointment right now. Please try again.',
+        ),
       );
       return;
     }
@@ -185,7 +188,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     if (citaObjetivo == null) {
       AvisoTemporalBloom.mostrarInformacion(
         context,
-        mensaje: 'No encontramos esa atención en tu cuenta.',
+        mensaje: context.tr(
+          'No encontramos esa atención en tu cuenta.',
+          'We couldn\'t find that appointment in your account.',
+        ),
       );
       return;
     }
@@ -204,12 +210,18 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     if (califProf != null && califProf.idUltimaCita == citaObjetivo.idCita) {
       AvisoTemporalBloom.mostrarInformacion(
         context,
-        mensaje: 'Esta atención ya fue calificada',
+        mensaje: context.tr(
+          'Esta atención ya fue calificada',
+          'This appointment has already been rated',
+        ),
       );
     } else {
       AvisoTemporalBloom.mostrarInformacion(
         context,
-        mensaje: 'Esta atención ya no está disponible para calificar porque ya existe una valoración posterior o no cumple las condiciones.',
+        mensaje: context.tr(
+          'Esta atención ya no está disponible para calificar porque ya existe una valoración posterior o no cumple las condiciones.',
+          'This appointment is no longer available to rate because a newer rating exists or it doesn\'t meet the requirements.',
+        ),
       );
     }
   }
@@ -1372,7 +1384,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.refresh_rounded, size: 17),
-                    label: const Text('Reintentar'),
+                    label: Text(context.tr('Reintentar', 'Retry')),
                   ),
                 ],
               ),
@@ -2060,7 +2072,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Tu calificación del profesional: ${calificacionProf.estrellas} de 5 (valoración vigente)',
+                      context.tr(
+                        'Tu calificación del profesional: ${calificacionProf.estrellas} de 5 (valoración vigente)',
+                        'Your rating for this specialist: ${calificacionProf.estrellas} of 5 (active rating)',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -2138,8 +2153,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   children: [
                     Text(
                       tieneValoracionPrevia
-                          ? 'Elige tu nueva puntuación vigente para ${cita.nombreProfesional}.'
-                          : 'Evalúa tu atención con ${cita.nombreProfesional}.',
+                          ? contextoEstado.tr(
+                              'Elige tu nueva puntuación vigente para ${cita.nombreProfesional}.',
+                              'Choose your new active rating for ${cita.nombreProfesional}.',
+                            )
+                          : contextoEstado.tr(
+                              'Evalúa tu atención con ${cita.nombreProfesional}.',
+                              'Rate your care with ${cita.nombreProfesional}.',
+                            ),
                       style: TextStyle(
                         fontSize: 13.5,
                         color: paletaDialogo.colorTextoSecundario,
@@ -2154,13 +2175,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                         final seleccionada =
                             estrellasSeleccionadas != null &&
                             valor <= estrellasSeleccionadas!;
+                        final etiquetaEstrella = contextoEstado.tr(
+                          '$valor de 5 estrellas',
+                          '$valor of 5 stars',
+                        );
                         return Semantics(
                           button: true,
                           selected: estrellasSeleccionadas == valor,
-                          label: '$valor de 5 estrellas',
+                          label: etiquetaEstrella,
                           child: IconButton(
                             key: Key('estrellaCalificacion_$valor'),
-                            tooltip: '$valor de 5 estrellas',
+                            tooltip: etiquetaEstrella,
                             constraints: const BoxConstraints(
                               minWidth: 44,
                               minHeight: 44,
@@ -2189,8 +2214,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                     const SizedBox(height: 8),
                     Text(
                       estrellasSeleccionadas == null
-                          ? 'Selecciona de 1 a 5 estrellas.'
-                          : 'Selecciona de 1 a 5 estrellas. Elegiste $estrellasSeleccionadas de 5.',
+                          ? contextoEstado.tr(
+                              'Selecciona de 1 a 5 estrellas.',
+                              'Select from 1 to 5 stars.',
+                            )
+                          : contextoEstado.tr(
+                              'Selecciona de 1 a 5 estrellas. Elegiste $estrellasSeleccionadas de 5.',
+                              'Select from 1 to 5 stars. You selected $estrellasSeleccionadas of 5.',
+                            ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,
@@ -2248,14 +2279,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
 
                           final mensajeError =
                               _controladorCalificaciones.errorEnvio ??
-                              'No se pudo guardar tu calificación. Inténtalo nuevamente.';
+                              contextoEstado.tr(
+                                'No se pudo guardar tu calificación. Inténtalo nuevamente.',
+                                'Could not save your rating. Please try again.',
+                              );
+                          final mensajeErrorLower = mensajeError.toLowerCase();
                           final yaNoCalificable =
                               !_controladorCalificaciones.esCitaCalificable(
                                 cita,
                               ) &&
-                              mensajeError.toLowerCase().contains(
-                                'otro dispositivo',
-                              );
+                              (mensajeErrorLower.contains('otro dispositivo') ||
+                                  mensajeErrorLower.contains('another device'));
                           if (yaNoCalificable) {
                             Navigator.of(contextoDialogo).pop(null);
                             if (mounted) {
@@ -2291,7 +2325,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             color: paletaDialogo.colorSobrePrincipal,
                           ),
                         )
-                      : const Text('Enviar calificación'),
+                      : Text(
+                          contextoEstado.tr(
+                            'Enviar calificación',
+                            'Submit rating',
+                          ),
+                        ),
                 ),
               ],
             );
@@ -2304,8 +2343,10 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       NotificacionFlotanteBloom.mostrar(
         context,
         clave: const Key('avisoCalificacionGuardadaPaciente'),
-        mensaje:
-            'Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
+        mensaje: context.tr(
+          'Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
+          'Your rating for this specialist: ${resultado.estrellas} of 5 saved.',
+        ),
         tipo: TipoNotificacionFlotante.exito,
         icono: Icons.star_rounded,
       );

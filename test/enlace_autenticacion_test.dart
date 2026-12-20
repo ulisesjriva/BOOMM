@@ -69,5 +69,36 @@ void main() {
       ),
       isNull,
     );
+    expect(
+      EnlaceAutenticacion.esCallbackOAuth(
+        Uri.parse('psicobloom://acceso/?code=solo_prueba'),
+      ),
+      isTrue,
+    );
+    expect(
+      EnlaceAutenticacion.esCallbackOAuthExitoso(
+        Uri.parse('psicobloom://acceso/?code=solo_prueba'),
+      ),
+      isTrue,
+    );
   });
+
+  test(
+    'Callbacks OAuth con error o cancelacion no abren verificacion invalida',
+    () {
+      final uriCancelado = Uri.parse(
+        'psicobloom://acceso/?error=access_denied&error_description=User+cancelled',
+      );
+      expect(EnlaceAutenticacion.desdeUri(uriCancelado), isNull);
+      expect(EnlaceAutenticacion.esCallbackOAuth(uriCancelado), isTrue);
+      expect(
+        EnlaceAutenticacion.esCallbackOAuthExitoso(uriCancelado),
+        isFalse,
+      );
+      final error = EnlaceAutenticacion.extraerErrorCallbackOAuth(uriCancelado);
+      expect(error, isNotNull);
+      expect(error!.codigo, 'access_denied');
+      expect(error.descripcion, 'User cancelled');
+    },
+  );
 }

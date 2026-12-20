@@ -17,6 +17,13 @@ class EnlaceAutenticacion {
 
   String get identidadEnMemoria => '${tipo.name}:${tokenHash ?? ''}';
 
+  static const List<String> _parametrosOAuthExito = ['code', 'access_token'];
+  static const List<String> _parametrosOAuthError = [
+    'error',
+    'error_code',
+    'error_description',
+  ];
+
   static bool esUrlWebPropia(Uri uri) =>
       uri.scheme == 'https' &&
       uri.host == dominio &&
@@ -24,13 +31,69 @@ class EnlaceAutenticacion {
       uri.userInfo.isEmpty &&
       uri.path == ruta;
 
+  static bool esEnlaceAccesoPropio(Uri uri) =>
+      uri.scheme == 'psicobloom' &&
+      uri.host == 'acceso' &&
+      !uri.hasPort &&
+      uri.userInfo.isEmpty &&
+      (uri.path.isEmpty || uri.path == '/');
+
+  static Map<String, String>? _extraerParametrosOAuth(
+    Uri uri, {
+    bool incluirWeb = false,
+  }) {
+    if (incluirWeb) {
+      if (esUrlWebPropia(uri)) return null;
+    } else {
+      if (!esEnlaceAccesoPropio(uri)) return null;
+    }
+    try {
+      final valores = <String, String>{
+        ...uri.queryParameters,
+        ...Uri.splitQueryString(uri.fragment),
+      };
+      if (valores.containsKey('token_hash')) return null;
+      return valores;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Indica si el enlace corresponde a un retorno OAuth que debe procesar
+  /// el SDK de Supabase (tanto con codigo/token como con error de proveedor).
+  static bool esCallbackOAuth(Uri uri, {bool incluirWeb = false}) {
+    final valores = _extraerParametrosOAuth(uri, incluirWeb: incluirWeb);
+    if (valores == null) return false;
+    return _parametrosOAuthExito.any(valores.containsKey) ||
+        _parametrosOAuthError.any(valores.containsKey);
+  }
+
+  /// Indica si el enlace corresponde a un retorno OAuth con codigo o sesion.
+  static bool esCallbackOAuthExitoso(Uri uri, {bool incluirWeb = false}) {
+    final valores = _extraerParametrosOAuth(uri, incluirWeb: incluirWeb);
+    if (valores == null) return false;
+    if (_parametrosOAuthError.any(valores.containsKey)) return false;
+    return _parametrosOAuthExito.any(valores.containsKey);
+  }
+
+  /// Extrae codigo y descripcion cuando el retorno OAuth informa un error
+  /// o cancelacion del proveedor externo.
+  static ({String? codigo, String? descripcion})? extraerErrorCallbackOAuth(
+    Uri uri, {
+    bool incluirWeb = false,
+  }) {
+    final valores = _extraerParametrosOAuth(uri, incluirWeb: incluirWeb);
+    if (valores == null || !_parametrosOAuthError.any(valores.containsKey)) {
+      return null;
+    }
+    return (
+      codigo: valores['error_code'] ?? valores['error'],
+      descripcion: valores['error_description'] ?? valores['error'],
+    );
+  }
+
   static EnlaceAutenticacion? desdeUri(Uri uri) {
-    final esAcceso =
-        uri.scheme == 'psicobloom' &&
-        uri.host == 'acceso' &&
-        !uri.hasPort &&
-        uri.userInfo.isEmpty &&
-        (uri.path.isEmpty || uri.path == '/');
+    final esAcceso = esEnlaceAccesoPropio(uri);
     if (!esUrlWebPropia(uri) && !esAcceso) return null;
 
     try {
@@ -55,11 +118,12 @@ class EnlaceAutenticacion {
       if (esAcceso && valores.isEmpty) {
         return const EnlaceAutenticacion._(TipoEnlaceAutenticacion.abrirAcceso);
       }
-      // Los callbacks OAuth antiguos siguen siendo responsabilidad del SDK.
+      // Los callbacks OAuth (exito o error/cancelacion) son procesados por el SDK
+      // de Supabase y nunca deben abrir la pantalla de verificacion de correo.
       if (esAcceso &&
           !valores.containsKey('token_hash') &&
-          (valores.containsKey('code') ||
-              valores.containsKey('access_token'))) {
+          (_parametrosOAuthExito.any(valores.containsKey) ||
+              _parametrosOAuthError.any(valores.containsKey))) {
         return null;
       }
       if (valores.keys.any(

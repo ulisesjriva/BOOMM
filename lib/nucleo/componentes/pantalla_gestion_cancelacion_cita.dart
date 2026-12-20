@@ -358,20 +358,28 @@ class _PantallaGestionCancelacionCitaState
       builder: (contexto) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Confirmar cancelación'),
+        title: Text(
+          contexto.tr('Confirmar cancelación', 'Confirm cancellation'),
+        ),
         content: SingleChildScrollView(
           child: Text(
-            'Adelanto de la cita: ${previa.textoMonto}.\n\n'
-            '${previa.textoConsecuencia}\n\n'
-            '${_pagoReportado ? "Has indicado una transferencia que deberá verificar el profesional. " : ""}'
-            'La cita se cancelará y el horario quedará liberado. No se realiza ninguna transferencia automática.',
+            contexto.tr(
+              'Adelanto de la cita: ${previa.textoMonto}.\n\n'
+                  '${previa.textoConsecuencia}\n\n'
+                  '${_pagoReportado ? "Has indicado una transferencia que deberá verificar el profesional. " : ""}'
+                  'La cita se cancelará y el horario quedará liberado. No se realiza ninguna transferencia automática.',
+              'Appointment deposit: ${previa.textoMonto}.\n\n'
+                  '${previa.textoConsecuencia}\n\n'
+                  '${_pagoReportado ? "You reported a transfer that the specialist will verify. " : ""}'
+                  'The appointment will be cancelled and the time slot will be released. No automatic bank transfer is performed.',
+            ),
             style: const TextStyle(height: 1.35),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contexto, false),
-            child: const Text('Volver'),
+            child: Text(contexto.tr('Volver', 'Back')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -379,7 +387,7 @@ class _PantallaGestionCancelacionCitaState
               minimumSize: const Size(132, 42),
             ),
             onPressed: () => Navigator.pop(contexto, true),
-            child: const Text('Cancelar cita'),
+            child: Text(contexto.tr('Cancelar cita', 'Cancel appointment')),
           ),
         ],
       ),
@@ -407,22 +415,33 @@ class _PantallaGestionCancelacionCitaState
       builder: (contexto) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Registrar verificación bancaria'),
+        title: Text(
+          contexto.tr(
+            'Registrar verificación bancaria',
+            'Record bank verification',
+          ),
+        ),
         content: Text(
           recibido
-              ? 'Confirma únicamente si verificaste el ingreso real en tu cuenta. La cita seguirá cancelada.'
-              : 'Registrarás que no recibiste el ingreso reportado. Conservaremos el historial y el motivo. La cita seguirá cancelada.',
+              ? contexto.tr(
+                  'Confirma únicamente si verificaste el ingreso real en tu cuenta. La cita seguirá cancelada.',
+                  'Confirm only if you verified the actual deposit in your account. The appointment will remain cancelled.',
+                )
+              : contexto.tr(
+                  'Registrarás que no recibiste el ingreso reportado. Conservaremos el historial y el motivo. La cita seguirá cancelada.',
+                  'You will record that you did not receive the reported deposit. We will keep the history and reason. The appointment will remain cancelled.',
+                ),
           style: const TextStyle(height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contexto, false),
-            child: const Text('Volver'),
+            child: Text(contexto.tr('Volver', 'Back')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(minimumSize: const Size(148, 42)),
             onPressed: () => Navigator.pop(contexto, true),
-            child: const Text('Confirmar resultado'),
+            child: Text(contexto.tr('Confirmar resultado', 'Confirm result')),
           ),
         ],
       ),
@@ -448,21 +467,27 @@ class _PantallaGestionCancelacionCitaState
       builder: (contexto) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Registrar devolución manual'),
+        title: Text(
+          contexto.tr('Registrar devolución manual', 'Record manual refund'),
+        ),
         content: Text(
-          'Declaro haber devuelto ${_gestion!.textoMonto}. Adjuntaré su comprobante privado. '
-          'La app registra esta declaración; no ejecuta ni verifica automáticamente una transferencia bancaria.',
+          contexto.tr(
+            'Declaro haber devuelto ${_gestion!.textoMonto}. Adjuntaré su comprobante privado. '
+                'La app registra esta declaración; no ejecuta ni verifica automáticamente una transferencia bancaria.',
+            'I declare that I refunded ${_gestion!.textoMonto}. I will attach the private receipt. '
+                'The app records this declaration; it does not automatically execute or verify bank transfers.',
+          ),
           style: const TextStyle(height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contexto, false),
-            child: const Text('Volver'),
+            child: Text(contexto.tr('Volver', 'Back')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(minimumSize: const Size(156, 42)),
             onPressed: () => Navigator.pop(contexto, true),
-            child: const Text('Adjuntar comprobante'),
+            child: Text(contexto.tr('Adjuntar comprobante', 'Attach receipt')),
           ),
         ],
       ),
@@ -1288,7 +1313,12 @@ class _PantallaGestionCancelacionCitaState
               ),
             ),
             icon: const Icon(Icons.event_busy_outlined, size: 19),
-            label: const Text('Revisar y cancelar cita'),
+            label: Text(
+              context.tr(
+                'Revisar y cancelar cita',
+                'Review and cancel appointment',
+              ),
+            ),
           ),
         ],
       ),
@@ -1307,7 +1337,10 @@ class _PantallaGestionCancelacionCitaState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Verificación de ingreso bancario',
+            context.tr(
+              'Verificación de ingreso bancario',
+              'Bank deposit verification',
+            ),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
@@ -1316,7 +1349,10 @@ class _PantallaGestionCancelacionCitaState
           ),
           const SizedBox(height: 6),
           Text(
-            'Comprueba el movimiento real en tu cuenta bancaria antes de registrar el resultado.',
+            context.tr(
+              'Comprueba el movimiento real en tu cuenta bancaria antes de registrar el resultado.',
+              'Check the actual transaction in your bank account before recording the result.',
+            ),
             style: TextStyle(
               fontSize: 13,
               color: context.paleta.colorTextoSecundario,
@@ -1324,7 +1360,10 @@ class _PantallaGestionCancelacionCitaState
             ),
           ),
           const SizedBox(height: 12),
-          _construirCampoTexto(_revision, 'Observación de la verificación'),
+          _construirCampoTexto(
+            _revision,
+            context.tr('Observación de la verificación', 'Verification note'),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -1336,7 +1375,9 @@ class _PantallaGestionCancelacionCitaState
                     side: BorderSide(color: context.paleta.colorError),
                     minimumSize: const Size(0, 44),
                   ),
-                  child: const Text('Ingreso no recibido'),
+                  child: Text(
+                    context.tr('Ingreso no recibido', 'Deposit not received'),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1347,7 +1388,9 @@ class _PantallaGestionCancelacionCitaState
                     backgroundColor: context.paleta.colorSecundario,
                     minimumSize: const Size(0, 44),
                   ),
-                  child: const Text('Ingreso recibido'),
+                  child: Text(
+                    context.tr('Ingreso recibido', 'Deposit received'),
+                  ),
                 ),
               ),
             ],

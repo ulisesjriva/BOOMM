@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 
 /// Resultado tipado de una operacion sobre la fotografia de perfil del paciente.
 enum EstadoOperacionFotoPaciente {
@@ -310,9 +311,9 @@ class ControladorPerfilPaciente extends ChangeNotifier {
       _perfil = perfilActualizado;
       _fotoTemporal = null;
       ServicioSesion.notificarPerfilPacienteActualizado(perfilActualizado);
-      return const ResultadoOperacionFotoPaciente(
+      return ResultadoOperacionFotoPaciente(
         estado: EstadoOperacionFotoPaciente.actualizada,
-        mensaje: 'Foto actualizada',
+        mensaje: TraduccionesPsicobloom.tr('Foto actualizada', 'Photo updated'),
       );
     } catch (error) {
       if (kDebugMode) {
@@ -326,7 +327,10 @@ class ControladorPerfilPaciente extends ChangeNotifier {
       }
       final mensaje = error is ErrorPerfilPaciente
           ? error.mensaje
-          : 'No se pudo actualizar la foto';
+          : TraduccionesPsicobloom.tr(
+              'No se pudo actualizar la foto',
+              'Could not update photo',
+            );
       return ResultadoOperacionFotoPaciente(
         estado: EstadoOperacionFotoPaciente.errorServidor,
         mensaje: mensaje,
@@ -360,14 +364,17 @@ class ControladorPerfilPaciente extends ChangeNotifier {
       }
       _perfil = perfilActualizado.copiarCon(limpiarFotoUrl: true);
       ServicioSesion.notificarPerfilPacienteActualizado(_perfil!);
-      return const ResultadoOperacionFotoPaciente(
+      return ResultadoOperacionFotoPaciente(
         estado: EstadoOperacionFotoPaciente.eliminada,
-        mensaje: 'Foto eliminada',
+        mensaje: TraduccionesPsicobloom.tr('Foto eliminada', 'Photo removed'),
       );
     } catch (_) {
-      return const ResultadoOperacionFotoPaciente(
+      return ResultadoOperacionFotoPaciente(
         estado: EstadoOperacionFotoPaciente.errorServidor,
-        mensaje: 'No se pudo eliminar la foto',
+        mensaje: TraduccionesPsicobloom.tr(
+          'No se pudo eliminar la foto',
+          'Could not remove photo',
+        ),
       );
     } finally {
       if (!_cerrado) {

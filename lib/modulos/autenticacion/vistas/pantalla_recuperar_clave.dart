@@ -184,7 +184,7 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                                 ],
                               ),
                               child: Image.asset(
-                                'assets/imagenes/icono_psicobloom.png',
+                                'assets/imagenes/icono_psicobloom_definitivo.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
                                     Icon(
@@ -290,7 +290,12 @@ class _PantallaRecuperarClaveState extends State<PantallaRecuperarClave> {
                               onPressed: _estaEnviando
                                   ? null
                                   : () => Navigator.pop(context),
-                              child: const Text('Volver a iniciar sesión'),
+                              child: Text(
+                                context.tr(
+                                  'Volver a iniciar sesión',
+                                  'Back to log in',
+                                ),
+                              ),
                             ),
                           ),
                         ],

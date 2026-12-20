@@ -454,7 +454,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         clave: const Key('avisoAtencionRealizadaProfesional'),
         mensaje:
             _controlador.mensajeExito ??
-            'Atención realizada registrada para ${cita.nombrePaciente}.',
+            context.tr(
+              'Atención realizada registrada para ${cita.nombrePaciente}.',
+              'Completed care recorded for ${cita.nombrePaciente}.',
+            ),
         tipo: TipoNotificacionFlotante.exito,
         icono: Icons.task_alt_rounded,
       );
@@ -1271,7 +1274,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
 
     return Semantics(
       container: true,
-      label: 'Paginación de solicitudes, página $paginaActual de $totalPaginas',
+      label: context.tr(
+        'Paginación de solicitudes, página $paginaActual de $totalPaginas',
+        'Requests pagination, page $paginaActual of $totalPaginas',
+      ),
       child: Container(
         key: const Key('barraPaginacionSolicitudes'),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -1291,7 +1297,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 _construirBotonFlechaPagina(
                   clave: const Key('botonPaginaAnteriorSolicitudes'),
                   icono: Icons.chevron_left_rounded,
-                  etiquetaSemantica: 'Página anterior',
+                  etiquetaSemantica: context.tr(
+                    'Página anterior',
+                    'Previous page',
+                  ),
                   habilitado: paginaActual > 1,
                   alTocar: () => _cambiarAPagina(paginaActual - 1),
                 ),
@@ -1318,7 +1327,10 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 _construirBotonFlechaPagina(
                   clave: const Key('botonPaginaSiguienteSolicitudes'),
                   icono: Icons.chevron_right_rounded,
-                  etiquetaSemantica: 'Página siguiente',
+                  etiquetaSemantica: context.tr(
+                    'Página siguiente',
+                    'Next page',
+                  ),
                   habilitado: paginaActual < totalPaginas,
                   alTocar: () => _cambiarAPagina(paginaActual + 1),
                 ),
@@ -1373,7 +1385,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     return Semantics(
       button: true,
       selected: seleccionado,
-      label: seleccionado ? 'Página $numero, actual' : 'Ir a página $numero',
+      label: seleccionado
+          ? context.tr('Página $numero, actual', 'Page $numero, current')
+          : context.tr('Ir a página $numero', 'Go to page $numero'),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1989,7 +2003,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.refresh_rounded, size: 17),
-                    label: const Text('Reintentar'),
+                    label: Text(context.tr('Reintentar', 'Retry')),
                   ),
                 ],
               ),
@@ -2039,7 +2053,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                         ),
                       )
                     : const Icon(Icons.task_alt_rounded, size: 18),
-                label: const Text('Atención realizada'),
+                label: Text(context.tr('Atención realizada', 'Care completed')),
               ),
             ),
           ],

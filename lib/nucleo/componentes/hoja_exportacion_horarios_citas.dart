@@ -450,7 +450,7 @@ class DialogosArchivosAgendaBloom {
             TextButton(
               key: const Key('botonCerrarResumenImportacion'),
               onPressed: () => Navigator.of(contextoDialogo).pop(),
-              child: const Text('Cerrar'),
+              child: Text(contextoDialogo.tr('Cerrar', 'Close')),
             ),
             if (alIrAAgenda != null && tuvoExito)
               ElevatedButton.icon(
@@ -461,7 +461,9 @@ class DialogosArchivosAgendaBloom {
                   alIrAAgenda();
                 },
                 icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                label: const Text('Ver en calendario'),
+                label: Text(
+                  contextoDialogo.tr('Ver en calendario', 'View in calendar'),
+                ),
               ),
           ],
         );

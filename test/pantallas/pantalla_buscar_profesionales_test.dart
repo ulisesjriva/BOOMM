@@ -13,6 +13,7 @@ import 'package:boom/repositorios/repositorio_profesionales_simulado.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 
 class _ServicioUbicacionPruebaBuscar extends ServicioUbicacionConsultorio {
@@ -307,8 +308,13 @@ void main() {
       await probador.tap(find.text('Mapa'));
       await probador.pumpAndSettle();
 
+      expect(find.byType(PantallaMapaProfesionales), findsOneWidget);
       expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
+      expect(
+        find.byKey(const Key('encabezadoBusquedaUbicacionMapa')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const Key('mensajeSeleccionUbicacionMapa')),
         findsOneWidget,

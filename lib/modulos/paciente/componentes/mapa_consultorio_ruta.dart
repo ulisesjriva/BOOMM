@@ -9,6 +9,7 @@ import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio
 import 'package:boom/modulos/paciente/modelos/ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Marcador individual o agrupado de consultorios con coordenadas validas.
@@ -637,7 +638,7 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
                     minimumSize: const Size(0, 44),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
-                  child: const Text('Ver perfil'),
+                  child: Text(context.tr('Ver perfil', 'View profile')),
                 ),
               ),
               const SizedBox(width: 10),

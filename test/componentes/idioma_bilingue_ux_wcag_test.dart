@@ -8,6 +8,9 @@ import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_iniciar_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/componentes/panel_menu_desplegable_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
+import 'package:boom/modulos/paciente/controladores/controlador_calificaciones_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_orientacion_ia.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
@@ -440,6 +443,54 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Appointment history'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Calificaciones y citas finalizadas muestran textos y avisos en ingles y espanol',
+      (tester) async {
+        await ControladorIdiomaPsicobloom.instancia.cambiarIdioma(
+          IdiomaPsicobloom.ingles,
+        );
+        expect(
+          TraduccionesPsicobloom.etiquetaEstadoCita('finalizada'),
+          'Completed',
+        );
+
+        final controladorSinSesion = ControladorCalificacionesPaciente(
+          servicio: ServicioCalificacionesPaciente(
+            lectorUsuarioActualId: () => null,
+          ),
+        );
+        await controladorSinSesion.cargarCalificacionesPropias();
+        expect(
+          controladorSinSesion.errorCarga,
+          'You must sign in as a patient to view your ratings.',
+        );
+
+        await tester.pumpWidget(
+          _envolverAppBilingue(
+            const Scaffold(
+              body: Column(
+                children: [
+                  ResumenCalificacionProfesional(promedio: 4.8, cantidad: 5),
+                  ResumenCalificacionProfesional(promedio: null, cantidad: 0),
+                  ResumenCalificacionProfesional(
+                    promedio: null,
+                    cantidad: 0,
+                    errorCarga: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('5 ratings'), findsOneWidget);
+        expect(find.text('No ratings yet'), findsOneWidget);
+        expect(find.text('Ratings unavailable'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

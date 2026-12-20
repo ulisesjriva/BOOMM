@@ -11,7 +11,7 @@ Future<void> completarCargaInicial(WidgetTester probador) async {
 
   await probador.runAsync(() async {
     await precacheImage(
-      const AssetImage('assets/imagenes/icono_psicobloom.png'),
+      const AssetImage('assets/imagenes/icono_psicobloom_definitivo.png'),
       contexto,
     );
   });

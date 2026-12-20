@@ -919,7 +919,7 @@ class _PantallaHorariosProfesionalPacienteState
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () => setState(() => _fechaFiltroCalendario = null),
-                child: const Text('Ver todas'),
+                child: Text(context.tr('Ver todas', 'View all')),
               ),
           ],
         ),
