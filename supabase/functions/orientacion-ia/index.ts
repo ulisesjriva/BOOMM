@@ -133,7 +133,8 @@ Deno.serve(async (req: Request) => {
     // Detección de alerta prioritaria (ideación suicida en EA_05)
     const requiereAtencionPrioritaria = respuestas['EA_05'] === 'Sí';
 
-    // Si hay una API Key configurada, invocamos el modelo de IA
+    // Si existe una clave configurada, intentamos obtener una respuesta de IA.
+    // Si el proveedor no responde, mantenemos la contingencia basada en reglas.
     if (geminiKey) {
       const resultadoIa = await consultarGemini(
         geminiKey,
@@ -142,7 +143,15 @@ Deno.serve(async (req: Request) => {
         requiereAtencionPrioritaria,
         idioma,
       );
-      if (resultadoIa) return respuestaJson(200, resultadoIa);
+
+      if (resultadoIa) {
+        return respuestaJson(200, {
+          ...resultadoIa,
+          requiere_atencion_prioritaria: requiereAtencionPrioritaria,
+          origen: 'ia_confirmada',
+          usando_ia: true,
+        });
+      }
     } else if (openAiKey) {
       const resultadoIa = await consultarOpenAi(
         openAiKey,
@@ -151,7 +160,15 @@ Deno.serve(async (req: Request) => {
         requiereAtencionPrioritaria,
         idioma,
       );
-      if (resultadoIa) return respuestaJson(200, resultadoIa);
+
+      if (resultadoIa) {
+        return respuestaJson(200, {
+          ...resultadoIa,
+          requiere_atencion_prioritaria: requiereAtencionPrioritaria,
+          origen: 'ia_confirmada',
+          usando_ia: true,
+        });
+      }
     } else if (groqKey) {
       const resultadoIa = await consultarGroq(
         groqKey,
@@ -160,17 +177,30 @@ Deno.serve(async (req: Request) => {
         requiereAtencionPrioritaria,
         idioma,
       );
-      if (resultadoIa) return respuestaJson(200, resultadoIa);
+
+      if (resultadoIa) {
+        return respuestaJson(200, {
+          ...resultadoIa,
+          requiere_atencion_prioritaria: requiereAtencionPrioritaria,
+          origen: 'ia_confirmada',
+          usando_ia: true,
+        });
+      }
     }
 
-    // Análisis heurístico de contingencia local si la IA no está configurada o falló
+    // Respaldo: orientación local si no hay proveedor o si su respuesta falló.
     const resultadoContingencia = generarOrientacionContingencia(
       respuestas,
       listaProfesionales,
       requiereAtencionPrioritaria,
       idioma,
     );
-    return respuestaJson(200, resultadoContingencia);
+
+    return respuestaJson(200, {
+      ...resultadoContingencia,
+      origen: 'contingencia_local',
+      usando_ia: false,
+    });
   } catch (error) {
     return respuestaJson(500, {
       error: 'Error interno al procesar la orientación.',
@@ -222,6 +252,23 @@ CENTROS DE SALUD PÚBLICOS EN RIOBAMBA:
 ${JSON.stringify(centrosReferencialesRiobamba, null, 2)}`;
 }
 
+// Una respuesta solo se declara generada por IA si tiene los campos
+// mínimos que necesita la pantalla para presentar una orientación.
+function esOrientacionValida(valor: unknown): valor is Record<string, unknown> {
+  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
+    return false;
+  }
+  const datos = valor as Record<string, unknown>;
+  return (
+    typeof datos.especialidad_recomendada === 'string' &&
+    datos.especialidad_recomendada.trim().length > 0 &&
+    typeof datos.descripcion === 'string' &&
+    datos.descripcion.trim().length > 0 &&
+    Array.isArray(datos.categorias_detectadas) &&
+    datos.categorias_detectadas.every((categoria) => typeof categoria === 'string')
+  );
+}
+
 async function consultarGemini(
   apiKey: string,
   respuestas: Record<string, unknown>,
@@ -236,15 +283,20 @@ async function consultarGemini(
       requiereAtencionPrioritaria,
       idioma,
     );
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const modelo = 'gemini-3.5-flash-lite';
+    const url =
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
 
     const respuesta = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          response_mime_type: 'application/json',
+          responseMimeType: 'application/json',
           temperature: 0.3,
         },
       }),
@@ -256,7 +308,8 @@ async function consultarGemini(
       datos?.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (textoRespuesta) {
-      return JSON.parse(textoRespuesta);
+      const datosIa: unknown = JSON.parse(textoRespuesta);
+      if (esOrientacionValida(datosIa)) return datosIa;
     }
   } catch (_) {}
   return null;
@@ -304,7 +357,8 @@ async function consultarOpenAi(
     const datos = await respuesta.json();
     const contenido = datos?.choices?.[0]?.message?.content;
     if (contenido) {
-      return JSON.parse(contenido);
+      const datosIa: unknown = JSON.parse(contenido);
+      if (esOrientacionValida(datosIa)) return datosIa;
     }
   } catch (_) {}
   return null;
@@ -352,7 +406,8 @@ async function consultarGroq(
     const datos = await respuesta.json();
     const contenido = datos?.choices?.[0]?.message?.content;
     if (contenido) {
-      return JSON.parse(contenido);
+      const datosIa: unknown = JSON.parse(contenido);
+      if (esOrientacionValida(datosIa)) return datosIa;
     }
   } catch (_) {}
   return null;
