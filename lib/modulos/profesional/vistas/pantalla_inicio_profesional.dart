@@ -1205,7 +1205,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 ),
                 child: ClipOval(
                   child: Image.asset(
-                    'assets/imagenes/icono_psicobloom.png',
+                    'assets/imagenes/icono_psicobloom_definitivo.png',
                     key: const Key('iconoMarcaCabeceraProfesional'),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Icon(

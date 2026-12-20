@@ -179,7 +179,7 @@ class _PantallaNuevaClaveState extends State<PantallaNuevaClave> {
                                 ],
                               ),
                               child: Image.asset(
-                                'assets/imagenes/icono_psicobloom.png',
+                                'assets/imagenes/icono_psicobloom_definitivo.png',
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) =>
                                     Icon(

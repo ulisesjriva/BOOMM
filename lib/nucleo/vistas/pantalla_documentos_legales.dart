@@ -139,7 +139,7 @@ class PantallaDocumentosLegales extends StatelessWidget {
             ),
             child: ClipOval(
               child: Image.asset(
-                'assets/imagenes/icono_psicobloom.png',
+                'assets/imagenes/icono_psicobloom_definitivo.png',
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Icon(
                   Icons.local_florist_rounded,

@@ -26,7 +26,7 @@ class _PantallaCargaState extends State<PantallaCarga> {
   Future<void> _iniciarPrecargaYVerificacion() async {
     try {
       await precacheImage(
-        const AssetImage('assets/imagenes/icono_psicobloom.png'),
+        const AssetImage('assets/imagenes/icono_psicobloom_definitivo.png'),
         context,
       ).timeout(const Duration(milliseconds: 100), onTimeout: () {});
     } catch (_) {
@@ -79,7 +79,7 @@ class _PantallaCargaState extends State<PantallaCarga> {
                       ],
                     ),
                     child: Image.asset(
-                      'assets/imagenes/icono_psicobloom.png',
+                      'assets/imagenes/icono_psicobloom_definitivo.png',
                       fit: BoxFit.contain,
                       errorBuilder: (_, error, pila) => Icon(
                         Icons.local_florist_rounded,
