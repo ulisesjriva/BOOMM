@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/repositorios/repositorio_especialidades.dart';
 import 'package:boom/repositorios/repositorio_profesionales_simulado.dart';
+import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
@@ -466,13 +470,13 @@ void main() {
         'Dr. Zacarías Vega',
       ]);
 
-      // Abre el menu Ordenar y verifica que no exista Mayor calificacion.
+      // Abre el menu Ordenar y verifica las tres opciones disponibles.
       await probador.tap(find.text('Ordenar'));
       await probador.pumpAndSettle();
 
       expect(find.text('Nombre (A-Z)'), findsOneWidget);
       expect(find.text('Especialidad (A-Z)'), findsOneWidget);
-      expect(find.text('Mayor calificación'), findsNothing);
+      expect(find.text('Mayor calificación'), findsOneWidget);
 
       // Selecciona Especialidad (A-Z): Psicologia Clinica (Ana antes que Zacarias), luego Familiar.
       await probador.tap(find.text('Especialidad (A-Z)'));
@@ -586,6 +590,10 @@ void main() {
       expect(find.byType(TarjetaProfesional), findsNWidgets(3));
 
       // 3. Guarda a test-1 como favorito con persistencia real.
+      await probador.ensureVisible(
+        find.byKey(const Key('botonFavorito_test-1')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonFavorito_test-1')));
       await probador.pumpAndSettle();
       expect(llamadasAgregar, 1);
@@ -688,6 +696,10 @@ void main() {
       await probador.pumpAndSettle();
 
       // Doble toque mientras esta en proceso solo dispara una solicitud.
+      await probador.ensureVisible(
+        find.byKey(const Key('botonFavorito_test-1')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonFavorito_test-1')));
       await probador.pump();
       await probador.tap(
@@ -710,4 +722,271 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Menu Ordenar incluye Mayor calificacion con seleccion visible, ordena Lucia Mendez antes que Elena Paredes, desempata de forma estable y conserva criterio en Favoritos y filtros',
+    (probador) async {
+      probador.view.physicalSize = const Size(1200, 2400);
+      probador.view.devicePixelRatio = 1.5;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      final profesionalesCalificaciones = <Profesional>[
+        const Profesional(
+          id: 'prof-elena',
+          idProfesional: 'prof-elena',
+          nombre: 'Elena Paredes',
+          especialidad: 'Psicología General',
+          especialidades: ['Psicología General'],
+          modalidad: 'Presencial',
+          direccionConsultorio: 'Av. Unidad Nacional 101',
+          latitud: -1.6709,
+          longitud: -78.6471,
+          distanciaTexto: '1 km',
+          disponibilidadTexto: 'Hoy disponible',
+          estaDisponible: true,
+          calificacion: null,
+          cantidadCalificaciones: 0,
+        ),
+        const Profesional(
+          id: 'prof-b',
+          idProfesional: 'prof-b',
+          nombre: 'Andrés Vega',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          direccionConsultorio: 'Av. Unidad Nacional 102',
+          latitud: -1.6709,
+          longitud: -78.6471,
+          distanciaTexto: '1 km',
+          disponibilidadTexto: 'Hoy disponible',
+          estaDisponible: true,
+          calificacion: 4.79,
+          cantidadCalificaciones: 10,
+        ),
+        const Profesional(
+          id: 'prof-a',
+          idProfesional: 'prof-a',
+          nombre: 'Carlos Ruiz',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          direccionConsultorio: 'Av. Unidad Nacional 102',
+          latitud: -1.6709,
+          longitud: -78.6471,
+          distanciaTexto: '1 km',
+          disponibilidadTexto: 'Hoy disponible',
+          estaDisponible: true,
+          calificacion: 4.84,
+          cantidadCalificaciones: 2,
+        ),
+        const Profesional(
+          id: 'prof-lucia',
+          idProfesional: 'prof-lucia',
+          nombre: 'Lucia Mendez',
+          especialidad: 'Psicología General',
+          especialidades: ['Psicología General'],
+          modalidad: 'Presencial',
+          direccionConsultorio: 'Av. Unidad Nacional 101',
+          latitud: -1.6709,
+          longitud: -78.6471,
+          distanciaTexto: '1 km',
+          disponibilidadTexto: 'Hoy disponible',
+          estaDisponible: true,
+          calificacion: 5.0,
+          cantidadCalificaciones: 1,
+        ),
+      ];
+
+      final servicioFavoritos = ServicioFavoritosPaciente(
+        lectorUsuarioActualId: () => 'pac-orden-1',
+        ejecutorRpc: (nombre, {parametros}) async {
+          if (nombre == 'listar_favoritos_paciente') {
+            return const <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id_profesional': 'prof-elena',
+                'id_usuario': 'prof-elena',
+              },
+              <String, dynamic>{
+                'id_profesional': 'prof-lucia',
+                'id_usuario': 'prof-lucia',
+              },
+            ];
+          }
+          return true;
+        },
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaBuscarProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: profesionalesCalificaciones,
+            ),
+            servicioFavoritos: servicioFavoritos,
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Por defecto (Nombre A-Z): Elena Paredes aparece antes que Lucia Mendez.
+      final yElenaInicial = probador.getTopLeft(find.text('Elena Paredes')).dy;
+      final yLuciaInicial = probador.getTopLeft(find.text('Lucia Mendez')).dy;
+      expect(yElenaInicial, lessThan(yLuciaInicial));
+
+      // Abre menu Ordenar y verifica las tres opciones con indicador visual en Nombre (A-Z).
+      await probador.tap(find.byKey(const Key('botonOrdenarResultados')));
+      await probador.pumpAndSettle();
+      expect(find.text('Nombre (A-Z)'), findsOneWidget);
+      expect(find.text('Mayor calificación'), findsOneWidget);
+      expect(find.text('Especialidad (A-Z)'), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+
+      // Selecciona "Mayor calificación".
+      await probador.tap(find.text('Mayor calificación'));
+      await probador.pumpAndSettle();
+
+      // Verifica orden resultante:
+      // 1. Lucia Mendez (5.0)
+      // 2. Carlos Ruiz (4.84 > 4.79 aunque ambos redondean cerca de 4,8)
+      // 3. Andrés Vega (4.79)
+      // 4. Elena Paredes (sin calificaciones al final)
+      final yLucia = probador.getTopLeft(find.text('Lucia Mendez')).dy;
+      final yCarlos = probador.getTopLeft(find.text('Carlos Ruiz')).dy;
+      final yAndres = probador.getTopLeft(find.text('Andrés Vega')).dy;
+      final yElena = probador.getTopLeft(find.text('Elena Paredes')).dy;
+
+      expect(yLucia, lessThan(yCarlos));
+      expect(yCarlos, lessThan(yAndres));
+      expect(yAndres, lessThan(yElena));
+
+      // Al reabrir menu, el check indica "Mayor calificación".
+      await probador.tap(find.byKey(const Key('botonOrdenarResultados')));
+      await probador.pumpAndSettle();
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      await probador.tap(find.text('Mayor calificación'));
+      await probador.pumpAndSettle();
+
+      // Conserva "Mayor calificación" al cambiar entre Todos y Favoritos.
+      await probador.tap(
+        find.byKey(const Key('selectorFavoritosProfesionales')),
+      );
+      await probador.pumpAndSettle();
+      expect(
+        probador.getTopLeft(find.text('Lucia Mendez')).dy,
+        lessThan(probador.getTopLeft(find.text('Elena Paredes')).dy),
+      );
+
+      // Conserva criterio al buscar por texto.
+      await probador.tap(find.byKey(const Key('selectorTodosProfesionales')));
+      await probador.pumpAndSettle();
+      await probador.enterText(find.byType(TextField), 'Psicología General');
+      await probador.pump(const Duration(milliseconds: 300));
+      await probador.pumpAndSettle();
+      expect(
+        probador.getTopLeft(find.text('Lucia Mendez')).dy,
+        lessThan(probador.getTopLeft(find.text('Elena Paredes')).dy),
+      );
+    },
+  );
+
+  testWidgets(
+    'Fallo al cargar resumen de calificaciones muestra aviso con Reintentar sin inventar puntuaciones',
+    (probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      var fallarResumen = true;
+      final repo = RepositorioProfesionalesSupabase(
+        repositorioEspecialidades: _RepositorioEspecialidadesFalsoBuscar(),
+        proveedorFilasDirectorio: () async => <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'prof-1',
+            'id_profesional': 'prof-1',
+            'nombre': 'Lucia Mendez',
+            'especialidad': 'Psicología General',
+            'modalidad': 'Presencial',
+            'direccion_consultorio': 'Av. Unidad Nacional 101',
+            'latitud': -1.6709,
+            'longitud': -78.6471,
+          },
+        ],
+        servicioCalificaciones: ServicioCalificacionesPaciente(
+          lectorUsuarioActualId: () => 'pac-err-1',
+          ejecutorRpc: (nombre, [parametros]) async {
+            if (nombre == 'resumen_calificaciones_profesionales') {
+              if (fallarResumen) {
+                throw Exception('Fallo de red');
+              }
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id_profesional': 'prof-1',
+                  'promedio_calificacion': 5.0,
+                  'cantidad_calificaciones': 1,
+                },
+              ];
+            }
+            return const <dynamic>[];
+          },
+        ),
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaBuscarProfesionales(
+            repositorio: repo,
+            servicioFavoritos: ServicioFavoritosPaciente(
+              lectorUsuarioActualId: () => 'pac-err-1',
+              ejecutorRpc: (nombre, {parametros}) async =>
+                  nombre == 'listar_favoritos_paciente'
+                  ? const <dynamic>[]
+                  : true,
+            ),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('avisoErrorResumenCalificaciones')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('botonReintentarResumenCalificaciones')),
+        findsOneWidget,
+      );
+      expect(find.text('Calificaciones no disponibles'), findsOneWidget);
+
+      // Reintentar con exito limpia el aviso y carga la calificacion real.
+      fallarResumen = false;
+      await probador.tap(
+        find.byKey(const Key('botonReintentarResumenCalificaciones')),
+      );
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('avisoErrorResumenCalificaciones')),
+        findsNothing,
+      );
+      expect(find.text('5,0 · 1 calificación'), findsOneWidget);
+    },
+  );
+}
+
+class _RepositorioEspecialidadesFalsoBuscar
+    implements RepositorioEspecialidades {
+  @override
+  Future<List<Especialidad>> obtenerCatalogoEspecialidades() async =>
+      const <Especialidad>[
+        Especialidad(id: 'esp-1', nombre: 'Psicología General'),
+      ];
+
+  @override
+  Future<void> guardarEspecialidadesProfesional(
+    List<String> especialidadesIds,
+  ) async {}
 }

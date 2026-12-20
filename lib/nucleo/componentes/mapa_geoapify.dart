@@ -413,6 +413,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                       builder: (_, mensaje, _) => mensaje == null
                           ? const SizedBox.shrink()
                           : Card(
+                              key: const Key('avisoErrorTeselasMapa'),
                               child: Padding(
                                 padding: const EdgeInsets.all(6),
                                 child: Column(
@@ -423,6 +424,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                       style: const TextStyle(fontSize: 11),
                                     ),
                                     TextButton(
+                                      key: const Key(
+                                        'botonReintentarTeselasMapa',
+                                      ),
                                       onPressed: () {
                                         _clienteTeselas.aviso.value = null;
                                         _reinicio.add(null);

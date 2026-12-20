@@ -4,6 +4,7 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Pantalla mostrada cuando una cuenta esta inactiva o cuando un rol no tiene permiso
@@ -94,7 +95,9 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        widget.titulo,
+                        widget.titulo == 'Cuenta inactiva'
+                            ? context.tr('Cuenta inactiva', 'Inactive account')
+                            : widget.titulo,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 22,
@@ -104,7 +107,12 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        widget.mensaje,
+                        widget.mensaje == 'Tu cuenta se encuentra desactivada temporalmente. Contacta al administrador de PsicoBloom para revisar tu acceso.'
+                            ? context.tr(
+                                'Tu cuenta se encuentra desactivada temporalmente. Contacta al administrador de PsicoBloom para revisar tu acceso.',
+                                'Your account is temporarily deactivated. Contact the PsicoBloom administrator to review your access.',
+                              )
+                            : widget.mensaje,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14.5,
@@ -151,7 +159,12 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         ElevatedButton.icon(
                           onPressed: _estaCerrando ? null : widget.alReintentar,
                           icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Reintentar conexión'),
+                          label: Text(
+                            context.tr(
+                              'Reintentar conexión',
+                              'Retry connection',
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -160,8 +173,14 @@ class _PantallaEstadoCuentaState extends State<PantallaEstadoCuenta> {
                         icon: const Icon(Icons.logout_rounded),
                         label: Text(
                           _estaCerrando
-                              ? 'Cerrando sesión...'
-                              : 'Volver al inicio de acceso',
+                              ? context.tr(
+                                  'Cerrando sesión...',
+                                  'Signing out...',
+                                )
+                              : context.tr(
+                                  'Volver al inicio de acceso',
+                                  'Back to sign-in options',
+                                ),
                         ),
                       ),
                     ],

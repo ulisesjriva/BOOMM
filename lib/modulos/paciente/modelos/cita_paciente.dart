@@ -1,4 +1,5 @@
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 
 /// Secciones de organizacion visual en la pantalla Mis citas del paciente.
 enum SeccionMisCitas { proximas, pendientes, historial }
@@ -18,6 +19,7 @@ class CitaPaciente {
     required this.horaFin,
     required this.estado,
     this.fechaSolicitud,
+    this.finalizadaEn,
   });
 
   final String idCita;
@@ -33,6 +35,7 @@ class CitaPaciente {
   final String horaFin;
   final String estado;
   final DateTime? fechaSolicitud;
+  final DateTime? finalizadaEn;
 
   String get fechaIso => HorarioDisponibilidad.formatearFechaIso(fecha);
 
@@ -91,6 +94,8 @@ class CitaPaciente {
 
   bool get esCancelada => estado.trim().toLowerCase() == 'cancelada';
 
+  bool get esFinalizada => estado.trim().toLowerCase() == 'finalizada';
+
   bool get esModalidadVirtual =>
       modalidadProfesional.trim().toLowerCase() == 'virtual';
 
@@ -148,39 +153,60 @@ class CitaPaciente {
   /// en America/Guayaquil, sin inventar estados como "Completada".
   String etiquetaEstadoEnEcuador({DateTime? referenciaUtc}) {
     if (esSolicitudPendienteVencida(referenciaUtc: referenciaUtc)) {
-      return 'Vencida';
+      return TraduccionesPsicobloom.tr('Vencida', 'Expired');
     }
     return etiquetaEstado;
   }
 
   String get etiquetaEstado {
     if (esPendiente) {
-      return 'Pendiente de confirmación';
+      return TraduccionesPsicobloom.tr(
+        'Pendiente de confirmación',
+        'Pending confirmation',
+      );
     }
     if (esConfirmada) {
-      return 'Confirmada';
+      return TraduccionesPsicobloom.tr('Confirmada', 'Confirmed');
+    }
+    if (esFinalizada) {
+      return 'Atención realizada';
     }
     if (esRechazada) {
-      return 'Rechazada';
+      return TraduccionesPsicobloom.tr('Rechazada', 'Declined');
     }
     if (esCancelada) {
-      return 'Cancelada';
+      return TraduccionesPsicobloom.tr('Cancelada', 'Cancelled');
     }
     return estado;
   }
 
   String get descripcionEstado {
     if (esPendiente) {
-      return 'Tu solicitud fue enviada y está pendiente de revisión del profesional.';
+      return TraduccionesPsicobloom.tr(
+        'Tu solicitud fue enviada y está pendiente de revisión del profesional.',
+        'Your request was sent and is waiting for the professional to review it.',
+      );
     }
     if (esConfirmada) {
-      return 'Cita confirmada por el profesional.';
+      return TraduccionesPsicobloom.tr(
+        'Cita confirmada por el profesional.',
+        'Appointment confirmed by the professional.',
+      );
+    }
+    if (esFinalizada) {
+      return 'El profesional confirmó que la atención se realizó.';
     }
     if (esRechazada) {
-      return 'Esta solicitud no pudo ser atendida por el profesional.';
+      return TraduccionesPsicobloom.tr(
+        'Esta solicitud no pudo ser atendida por el profesional.',
+        'This request could not be accepted by the professional.',
+      );
     }
     if (esCancelada) {
-      return 'Esta cita fue cancelada.';
+      return TraduccionesPsicobloom.tr(
+        'Esta cita fue cancelada.',
+        'This appointment was cancelled.',
+      );
     }
     return '';
   }
@@ -204,6 +230,11 @@ class CitaPaciente {
         .trim();
     final fechaSolicitudParseada = fechaSolicitudCruda.isNotEmpty
         ? DateTime.tryParse(fechaSolicitudCruda)
+        : null;
+
+    final finalizadaEnCruda = (mapa['finalizada_en'] ?? '').toString().trim();
+    final finalizadaEnParseada = finalizadaEnCruda.isNotEmpty
+        ? DateTime.tryParse(finalizadaEnCruda)
         : null;
 
     final nombre = (mapa['nombre_profesional'] ?? '').toString().trim();
@@ -233,6 +264,7 @@ class CitaPaciente {
       ),
       estado: (mapa['estado'] ?? 'pendiente').toString().trim().toLowerCase(),
       fechaSolicitud: fechaSolicitudParseada,
+      finalizadaEn: finalizadaEnParseada,
     );
   }
 }

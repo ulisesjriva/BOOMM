@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 import '../../../nucleo/componentes/fondo_decorativo_bloom.dart';
+import '../../../nucleo/idioma/traducciones_psicobloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../controladores/gestor_resultado_orientacion.dart';
 import 'pantalla_cuestionario_orientacion.dart';
@@ -23,21 +24,28 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
-          '¿Deseas repetir el cuestionario?',
+          context.tr(
+            '¿Deseas repetir el cuestionario?',
+            'Retake the questionnaire?',
+          ),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: context.paleta.colorTexto,
           ),
         ),
         content: Text(
-          'Al iniciar un nuevo cuestionario, se descartarán los resultados temporales actuales y comenzarás una nueva orientación desde el inicio.\n\n'
-          'Tus respuestas no se guardan en tablas de historial clínico de PsicoBloom; si el servicio en línea está activo pueden procesarse en el servidor y mediante un proveedor externo de IA.',
+          context.tr(
+            'Al iniciar un nuevo cuestionario, se descartarán los resultados temporales actuales y comenzarás una nueva orientación desde el inicio.\n\n'
+                'Tus respuestas no se guardan en tablas de historial clínico de PsicoBloom; si el servicio en línea está activo pueden procesarse en el servidor y mediante un proveedor externo de IA.',
+            'Starting a new questionnaire will discard your current temporary results and begin a new guidance session from scratch.\n\n'
+                'Your answers are not stored in clinical record tables in PsicoBloom; if the online service is active they may be processed on the server and through an external AI provider.',
+          ),
           style: TextStyle(color: context.paleta.colorTexto, height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(context.tr('Cancelar', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -45,7 +53,7 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
               backgroundColor: context.paleta.colorPrincipal,
               foregroundColor: Colors.white,
             ),
-            child: const Text('Sí, repetir'),
+            child: Text(context.tr('Sí, repetir', 'Yes, retake')),
           ),
         ],
       ),
@@ -69,10 +77,12 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.paleta.colorFondo,
       appBar: AppBar(
-        title: const Text('Orientación psicológica'),
+        title: Text(
+          context.tr('Orientación psicológica', 'Psychological guidance'),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Atrás',
+          tooltip: context.tr('Atrás', 'Back'),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -114,7 +124,10 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 Text(
-                  'Cuestionario completado',
+                  context.tr(
+                    'Cuestionario completado',
+                    'Questionnaire completed',
+                  ),
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
@@ -125,7 +138,10 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                 const SizedBox(height: 10),
 
                 Text(
-                  'Ya has completado tu cuestionario de orientación psicológica en esta sesión. Tus recomendaciones están listas para que las consultes.',
+                  context.tr(
+                    'Ya has completado tu cuestionario de orientación psicológica en esta sesión. Tus recomendaciones están listas para que las consultes.',
+                    'You have already completed your guidance questionnaire in this session. Your recommendations are ready to view.',
+                  ),
                   style: TextStyle(
                     fontSize: 14.5,
                     color: context.paleta.colorTextoSecundario,
@@ -176,7 +192,10 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                'Orientación actual disponible',
+                                context.tr(
+                                  'Orientación actual disponible',
+                                  'Current guidance available',
+                                ),
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.bold,
@@ -188,7 +207,10 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                         Text(
-                          'Especialidad sugerida para tu caso:',
+                          context.tr(
+                            'Especialidad sugerida para tu caso:',
+                            'Suggested specialty for your needs:',
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             color: context.paleta.colorTextoSecundario,
@@ -262,12 +284,20 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                       );
                     }
                   },
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.visibility_outlined, size: 20),
-                      SizedBox(width: 8),
-                      Text('Ver recomendaciones detalladas'),
+                      const Icon(Icons.visibility_outlined, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          context.tr(
+                            'Ver recomendaciones detalladas',
+                            'View detailed recommendations',
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -276,12 +306,20 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                 // Boton secundario: Repetir cuestionario
                 OutlinedButton(
                   onPressed: () => _confirmarYRepetir(context),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.refresh_rounded, size: 20),
-                      SizedBox(width: 8),
-                      Text('Volver a realizar el cuestionario'),
+                      const Icon(Icons.refresh_rounded, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          context.tr(
+                            'Volver a realizar el cuestionario',
+                            'Retake the questionnaire',
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -290,7 +328,7 @@ class PantallaCuestionarioCompletado extends StatelessWidget {
                 // Enlace para volver al inicio
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Volver al inicio'),
+                  child: Text(context.tr('Volver al inicio', 'Back to home')),
                 ),
               ],
             ),

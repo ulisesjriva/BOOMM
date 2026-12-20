@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Componentes modales reutilizables para seleccionar formatos de descarga
@@ -84,7 +85,7 @@ class DialogosArchivosAgendaBloom {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Cerrar',
+                    tooltip: contextoModal.tr('Cerrar', 'Close'),
                     onPressed: () => Navigator.of(contextoModal).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -112,8 +113,14 @@ class DialogosArchivosAgendaBloom {
                     Expanded(
                       child: Text(
                         totalRegistros == 1
-                            ? 'Sincronizado en tiempo real · 1 registro listo para exportar'
-                            : 'Sincronizado en tiempo real · $totalRegistros registros listos para exportar',
+                            ? contextoModal.tr(
+                                'Sincronizado en tiempo real · 1 registro listo para exportar',
+                                'Synced in real time · 1 record ready to export',
+                              )
+                            : contextoModal.tr(
+                                'Sincronizado en tiempo real · $totalRegistros registros listos para exportar',
+                                'Synced in real time · $totalRegistros records ready to export',
+                              ),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -131,8 +138,10 @@ class DialogosArchivosAgendaBloom {
                 colorIcono: context.paleta.colorExito,
                 colorFondoIcono: context.paleta.colorFondoExito,
                 titulo: 'Excel (.xlsx)',
-                descripcion:
-                    'Hoja de cálculo estructurada con columnas ajustadas.',
+                descripcion: contextoModal.tr(
+                  'Hoja de cálculo estructurada con columnas ajustadas.',
+                  'Structured spreadsheet with formatted columns.',
+                ),
                 alSeleccionar: () =>
                     Navigator.of(contextoModal)
                         .pop(FormatoArchivoExportacion.excel),
@@ -144,7 +153,10 @@ class DialogosArchivosAgendaBloom {
                 colorIcono: context.paleta.colorInformacion,
                 colorFondoIcono: context.paleta.colorFondoInformacion,
                 titulo: 'CSV (.csv)',
-                descripcion: 'Valores separados por comas compatibles con cualquier sistema.',
+                descripcion: contextoModal.tr(
+                  'Valores separados por comas compatibles con cualquier sistema.',
+                  'Comma-separated values compatible with any tool.',
+                ),
                 alSeleccionar: () =>
                     Navigator.of(contextoModal)
                         .pop(FormatoArchivoExportacion.csv),
@@ -155,9 +167,14 @@ class DialogosArchivosAgendaBloom {
                 icono: Icons.picture_as_pdf_outlined,
                 colorIcono: context.paleta.colorPrincipalOscuro,
                 colorFondoIcono: context.paleta.colorLavanda,
-                titulo: 'Documento PDF (.pdf)',
-                descripcion:
-                    'Reporte imprimible listo para compartir o archivar.',
+                titulo: contextoModal.tr(
+                  'Documento PDF (.pdf)',
+                  'PDF Document (.pdf)',
+                ),
+                descripcion: contextoModal.tr(
+                  'Reporte imprimible listo para compartir o archivar.',
+                  'Printable report ready to share or archive.',
+                ),
                 alSeleccionar: () =>
                     Navigator.of(contextoModal)
                         .pop(FormatoArchivoExportacion.pdf),
@@ -221,16 +238,22 @@ class DialogosArchivosAgendaBloom {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Descargar plantilla de horarios',
+                          contextoModal.tr(
+                            'Descargar plantilla de horarios',
+                            'Download schedule template',
+                          ),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: context.paleta.colorTexto,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'Incluye las columnas exactas y ejemplos listos para completar.',
+                          contextoModal.tr(
+                            'Incluye las columnas exactas y ejemplos listos para completar.',
+                            'Includes exact columns and ready-to-fill examples.',
+                          ),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: context.paleta.colorTextoSecundario,
@@ -240,7 +263,7 @@ class DialogosArchivosAgendaBloom {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Cerrar',
+                    tooltip: contextoModal.tr('Cerrar', 'Close'),
                     onPressed: () => Navigator.of(contextoModal).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -252,8 +275,14 @@ class DialogosArchivosAgendaBloom {
                 icono: Icons.description_outlined,
                 colorIcono: context.paleta.colorInformacion,
                 colorFondoIcono: context.paleta.colorFondoInformacion,
-                titulo: 'Plantilla CSV (.csv)',
-                descripcion: 'Formato ligero de texto con columnas: fecha, hora_inicio, hora_fin, duracion_minutos, descanso_minutos.',
+                titulo: contextoModal.tr(
+                  'Plantilla CSV (.csv)',
+                  'CSV Template (.csv)',
+                ),
+                descripcion: contextoModal.tr(
+                  'Formato ligero de texto con columnas: fecha, hora_inicio, hora_fin, duracion_minutos, descanso_minutos.',
+                  'Lightweight text format with columns: fecha, hora_inicio, hora_fin, duracion_minutos, descanso_minutos.',
+                ),
                 alSeleccionar: () =>
                     Navigator.of(contextoModal)
                         .pop(FormatoArchivoExportacion.csv),
@@ -264,8 +293,14 @@ class DialogosArchivosAgendaBloom {
                 icono: Icons.table_view_rounded,
                 colorIcono: context.paleta.colorExito,
                 colorFondoIcono: context.paleta.colorFondoExito,
-                titulo: 'Plantilla Excel (.xlsx)',
-                descripcion: 'Libro de Excel con hoja de horarios e instrucciones paso a paso.',
+                titulo: contextoModal.tr(
+                  'Plantilla Excel (.xlsx)',
+                  'Excel Template (.xlsx)',
+                ),
+                descripcion: contextoModal.tr(
+                  'Libro de Excel con hoja de horarios e instrucciones paso a paso.',
+                  'Excel workbook with schedule sheet and step-by-step instructions.',
+                ),
                 alSeleccionar: () =>
                     Navigator.of(contextoModal)
                         .pop(FormatoArchivoExportacion.excel),

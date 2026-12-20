@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../nucleo/idioma/traducciones_psicobloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 
 /// Barra de navegacion inferior para las pantallas del paciente en PsicoBloom.
@@ -47,35 +48,35 @@ class BarraNavegacionPaciente extends StatelessWidget {
                   indice: 0,
                   iconoActivo: Icons.home_rounded,
                   iconoInactivo: Icons.home_outlined,
-                  etiqueta: 'Inicio',
+                  etiqueta: context.tr('Inicio', 'Home'),
                 ),
                 _construirBotonPestana(
                   context: context,
                   indice: 1,
                   iconoActivo: Icons.search_rounded,
                   iconoInactivo: Icons.search_rounded,
-                  etiqueta: 'Buscar',
+                  etiqueta: context.tr('Buscar', 'Search'),
                 ),
                 _construirBotonPestana(
                   context: context,
                   indice: 2,
                   iconoActivo: Icons.map_rounded,
                   iconoInactivo: Icons.map_outlined,
-                  etiqueta: 'Mapa',
+                  etiqueta: context.tr('Mapa', 'Map'),
                 ),
                 _construirBotonPestana(
                   context: context,
                   indice: 3,
                   iconoActivo: Icons.calendar_month_rounded,
                   iconoInactivo: Icons.calendar_today_outlined,
-                  etiqueta: 'Citas',
+                  etiqueta: context.tr('Citas', 'Visits'),
                 ),
                 _construirBotonPestana(
                   context: context,
                   indice: 4,
                   iconoActivo: Icons.person_rounded,
                   iconoInactivo: Icons.person_outline_rounded,
-                  etiqueta: 'Perfil',
+                  etiqueta: context.tr('Perfil', 'Profile'),
                 ),
               ],
             ),

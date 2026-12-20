@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
@@ -18,13 +17,14 @@ import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
-import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
-import 'package:boom/nucleo/vistas/pantalla_documentos_legales.dart';
-import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 /// Boton hamburguesa accesible (WCAG 2.2 >= 44x44) para abrir el menu lateral
@@ -44,10 +44,10 @@ class BotonMenuIzquierdoPaciente extends StatelessWidget {
     final paleta = TemaPsicobloom.paleta(context);
     return Semantics(
       button: true,
-      label: 'Abrir menú lateral',
+      label: context.tr('Abrir menú lateral', 'Open side menu'),
       child: IconButton(
         key: const Key('botonMenuPaciente'),
-        tooltip: 'Menú',
+        tooltip: context.tr('Menú', 'Menu'),
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         padding: EdgeInsets.zero,
         onPressed: alPresionar,
@@ -79,17 +79,26 @@ class BotonNotificacionesPaciente extends StatelessWidget {
   Widget build(BuildContext context) {
     final paleta = TemaPsicobloom.paleta(context);
     final etiquetaAccesible = noLeidas == 0
-        ? 'Notificaciones, sin avisos nuevos'
+        ? context.tr(
+            'Notificaciones, sin avisos nuevos',
+            'Notifications, no new alerts',
+          )
         : noLeidas == 1
-        ? 'Notificaciones, 1 aviso sin leer'
-        : 'Notificaciones, $noLeidas avisos sin leer';
+        ? context.tr(
+            'Notificaciones, 1 aviso sin leer',
+            'Notifications, 1 unread alert',
+          )
+        : context.tr(
+            'Notificaciones, $noLeidas avisos sin leer',
+            'Notifications, $noLeidas unread alerts',
+          );
 
     return Semantics(
       button: true,
       label: etiquetaAccesible,
       child: IconButton(
         key: const Key('botonNotificacionesPaciente'),
-        tooltip: 'Notificaciones',
+        tooltip: context.tr('Notificaciones', 'Notifications'),
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         onPressed: alPresionar,
         icon: Stack(
@@ -254,7 +263,10 @@ class NavegacionLateralPaciente {
       backgroundColor: Colors.transparent,
       builder: (_) => HojaNotificacionesSistema(
         servicio: servicioNotificaciones,
-        descripcionSinNotificaciones: 'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        descripcionSinNotificaciones: context.tr(
+          'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+          'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
+        ),
         notificacionesIniciales: servicioNotificaciones.estaDisponible
             ? null
             : const <NotificacionSistema>[],
@@ -298,8 +310,14 @@ class NavegacionLateralPaciente {
           builder: (_) => PantallaEstadoCuenta(
             perfil: perfilActual,
             mensaje: (motivo != null && motivo.isNotEmpty)
-                ? 'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo'
-                : 'Tu cuenta recibió una actualización administrativa.',
+                ? context.tr(
+                    'Tu cuenta recibió una actualización administrativa. Motivo registrado: $motivo',
+                    'Your account received an administrative update. Recorded reason: $motivo',
+                  )
+                : context.tr(
+                    'Tu cuenta recibió una actualización administrativa.',
+                    'Your account received an administrative update.',
+                  ),
             servicioSesion: servicioSesion,
           ),
         ),
@@ -345,73 +363,14 @@ class NavegacionLateralPaciente {
     RepositorioProfesionales? repositorio,
   }) async {
     NotificacionFlotanteBloom.cerrarActual(context);
-    final referenciaUtc = DateTime.now().toUtc();
-    List<CitaPaciente> citas = citasIniciales ?? const <CitaPaciente>[];
-    if (citas.isEmpty &&
-        (servicioCitas != null || ConfiguracionSupabase.estaConfigurado)) {
-      try {
-        final servicio = servicioCitas ?? const ServicioCitasPaciente();
-        citas = await servicio.listarCitasPropias();
-      } catch (_) {}
-    }
-
-    Map<String, dynamic> adelantosMapa = const {};
-    if (ConfiguracionSupabase.estaConfigurado) {
-      try {
-        adelantosMapa = await const ServicioAdelantosCitas()
-            .listarResumenAdelantosVisibles();
-      } catch (_) {}
-    }
-    if (!context.mounted) return;
-
-    List<ElementoHistorialCita> mapear(List<CitaPaciente> origen) {
-      return origen
-          .map(
-            (cita) => ElementoHistorialCita.desdeCitaPaciente(
-              cita,
-              referenciaUtc: referenciaUtc,
-              adelanto: adelantosMapa[cita.idCita],
-            ),
-          )
-          .toList(growable: false);
-    }
-
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => PantallaHistorialCitas(
-          elementos: mapear(citas),
-          esProfesional: false,
-          alRecargar: () async {
-            if (servicioCitas != null ||
-                ConfiguracionSupabase.estaConfigurado) {
-              try {
-                final servicio = servicioCitas ?? const ServicioCitasPaciente();
-                final recargadas = await servicio.listarCitasPropias();
-                return mapear(recargadas);
-              } catch (_) {}
-            }
-            return mapear(citas);
-          },
-          alSeleccionarElemento: (item) {
-            Navigator.of(context).pop();
-            final seccion = switch (item.categoria) {
-              FiltroHistorialCitas.proximas => SeccionMisCitas.proximas,
-              FiltroHistorialCitas.pendientes => SeccionMisCitas.pendientes,
-              _ => SeccionMisCitas.historial,
-            };
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => PantallaMisCitasPaciente(
-                  servicioCitas: servicioCitas,
-                  perfilInicial: perfilActual,
-                  servicioSesion: servicioSesion,
-                  repositorio: repositorio,
-                  seccionInicial: seccion,
-                  fechaInicialSeleccionada: item.fecha,
-                ),
-              ),
-            );
-          },
+        builder: (_) => PantallaMisCitasPaciente(
+          servicioCitas: servicioCitas,
+          perfilInicial: perfilActual,
+          servicioSesion: servicioSesion,
+          repositorio: repositorio,
+          seccionInicial: SeccionMisCitas.historial,
         ),
       ),
     );
@@ -517,12 +476,17 @@ class NavegacionLateralPaciente {
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Cerrar sesión'),
-        content: const Text('¿Deseas cerrar tu sesión actual en PsicoBloom?'),
+        title: Text(contextoDialogo.tr('Cerrar sesión', 'Sign out')),
+        content: Text(
+          contextoDialogo.tr(
+            '¿Deseas cerrar tu sesión actual en PsicoBloom?',
+            'Do you want to sign out of your current PsicoBloom session?',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(contextoDialogo, false),
-            child: const Text('Cancelar'),
+            child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
           ),
           ElevatedButton(
             key: const Key('botonConfirmarCerrarSesionMenuPac'),
@@ -532,7 +496,7 @@ class NavegacionLateralPaciente {
               minimumSize: const Size(120, 44),
             ),
             onPressed: () => Navigator.pop(contextoDialogo, true),
-            child: const Text('Cerrar sesión'),
+            child: Text(contextoDialogo.tr('Cerrar sesión', 'Sign out')),
           ),
         ],
       ),
@@ -570,7 +534,7 @@ class NavegacionLateralPaciente {
     final nombreMostrar =
         perfilEfectivo?.nombreCompleto.trim().isNotEmpty == true
         ? perfilEfectivo!.nombreCompleto.trim()
-        : 'Paciente PsicoBloom';
+        : contextoPagina.tr('Paciente PsicoBloom', 'PsicoBloom Patient');
     final fotoUrl = (perfilEfectivo?.fotoUrl?.trim().isNotEmpty ?? false)
         ? perfilEfectivo!.fotoUrl!.trim()
         : servicioSesion.obtenerFotoUsuarioActual()?.trim();
@@ -599,6 +563,26 @@ class NavegacionLateralPaciente {
                   ),
                 );
               },
+          alAbrirApariencia: () {
+            if (!contextoPagina.mounted) return;
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaAparienciaPsicobloom(),
+              ),
+            );
+          },
+          alAbrirIdioma: () {
+            if (!contextoPagina.mounted) return;
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaIdiomaPsicobloom(),
+              ),
+            );
+          },
+          alCambiarContrasena: () {
+            if (!contextoPagina.mounted) return;
+            unawaited(PantallaCambiarClave.abrir(contextoPagina));
+          },
           alAbrirHistorialCitas: () => unawaited(
             abrirHistorialCitasDesdeMenu(
               contextoPagina,
@@ -651,40 +635,7 @@ class NavegacionLateralPaciente {
                   rol: 'paciente',
                   perfil: perfilEfectivo,
                   servicioNotificaciones: servicioNotificaciones,
-                  alAbrirMiCuenta: yaEstaEnPerfil
-                      ? null
-                      : (alAbrirMiCuenta ??
-                            () {
-                              if (!contextoPagina.mounted) return;
-                              Navigator.of(contextoPagina).pushReplacement(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => PantallaPerfilPaciente(
-                                    perfilInicial: perfilEfectivo,
-                                    servicioSesion: servicioSesion,
-                                    repositorio: repositorio,
-                                    servicioNotificaciones:
-                                        servicioNotificaciones,
-                                  ),
-                                ),
-                              );
-                            }),
-                  alSolicitarCierreSesion:
-                      alSolicitarCierreSesion ??
-                      () => unawaited(
-                        confirmarYCerrarSesion(
-                          contextoPagina,
-                          servicioSesion: servicioSesion,
-                        ),
-                      ),
                 ),
-              ),
-            );
-          },
-          alAbrirDocumentosLegales: () {
-            if (!contextoPagina.mounted) return;
-            Navigator.of(contextoPagina).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const PantallaDocumentosLegales(),
               ),
             );
           },

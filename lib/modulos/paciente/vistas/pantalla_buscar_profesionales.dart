@@ -6,6 +6,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
@@ -115,8 +116,42 @@ class _PantallaBuscarProfesionalesState
     _controladorBusqueda.clear();
     unawaited(_controlador.limpiarFiltros());
     _mostrarMensajeInformativo(
-      'Se restablecieron todos los filtros de búsqueda.',
+      context.tr(
+        'Se restablecieron todos los filtros de búsqueda.',
+        'All search filters have been reset.',
+      ),
     );
+  }
+
+  String _etiquetaFiltroVisible(String valor) {
+    if (!context.esIngles) return valor;
+    switch (valor) {
+      case 'Todas':
+      case 'Todos':
+        return 'All';
+      case 'Presencial':
+        return 'In-person';
+      case 'Virtual':
+        return 'Online';
+      case 'Híbrida':
+        return 'Hybrid';
+      case 'Disponible hoy':
+        return 'Available today';
+      case 'Esta semana':
+        return 'This week';
+      case 'Sin disponibilidad':
+        return 'Unavailable';
+      case 'Más cercanos':
+        return 'Nearest';
+      case 'Menos de 2 km':
+        return 'Under 2 km';
+      case 'Menos de 5 km':
+        return 'Under 5 km';
+      case 'Menos de 10 km':
+        return 'Under 10 km';
+      default:
+        return context.t(valor);
+    }
   }
 
   void _cambiarEspecialidad(String nuevaEspecialidad) {
@@ -315,9 +350,15 @@ class _PantallaBuscarProfesionalesState
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 9.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14.0,
+                vertical: 9.0,
+              ),
               child: Text(
-                'Encuentra el apoyo que necesitas',
+                context.tr(
+                  'Encuentra el apoyo que necesitas',
+                  'Find the support you need',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14.5,
@@ -352,7 +393,10 @@ class _PantallaBuscarProfesionalesState
         controller: _controladorBusqueda,
         onChanged: _actualizarTextoBusqueda,
         decoration: InputDecoration(
-          hintText: 'Nombre, especialidad o palabra clave',
+          hintText: context.tr(
+            'Nombre, especialidad o palabra clave',
+            'Name, specialty, or keyword',
+          ),
           hintStyle: TextStyle(
             color: context.paleta.colorTextoSecundario,
             fontSize: 14,
@@ -369,7 +413,7 @@ class _PantallaBuscarProfesionalesState
                     color: context.paleta.colorTextoSecundario,
                     size: 20,
                   ),
-                  tooltip: 'Borrar búsqueda',
+                  tooltip: context.tr('Borrar búsqueda', 'Clear search'),
                   onPressed: () {
                     _controladorBusqueda.clear();
                     _actualizarTextoBusqueda('');
@@ -389,7 +433,7 @@ class _PantallaBuscarProfesionalesState
   /// Zona de filtros rapidos (Especialidad, Disponibilidad, Modalidad y Cercania).
   Widget _construirFilaFiltros() {
     final filtroEspecialidad = _construirBotonFiltro(
-      etiqueta: 'Especialidad',
+      etiqueta: context.tr('Especialidad', 'Specialty'),
       valorActual: _controlador.filtro.especialidad,
       icono: Icons.health_and_safety_outlined,
       colorIcono: context.paleta.colorPrincipal,
@@ -397,7 +441,7 @@ class _PantallaBuscarProfesionalesState
       alSeleccionar: _cambiarEspecialidad,
     );
     final filtroDisponibilidad = _construirBotonFiltro(
-      etiqueta: 'Disponibilidad',
+      etiqueta: context.tr('Disponibilidad', 'Availability'),
       valorActual: _controlador.filtro.disponibilidad,
       icono: Icons.calendar_today_outlined,
       colorIcono: context.paleta.colorSecundario,
@@ -405,7 +449,7 @@ class _PantallaBuscarProfesionalesState
       alSeleccionar: _cambiarDisponibilidad,
     );
     final filtroModalidad = _construirBotonFiltro(
-      etiqueta: 'Modalidad',
+      etiqueta: context.tr('Modalidad', 'Format'),
       valorActual: _controlador.filtro.modalidad,
       icono: Icons.people_outline_rounded,
       colorIcono: context.paleta.colorInformacion,
@@ -413,7 +457,7 @@ class _PantallaBuscarProfesionalesState
       alSeleccionar: _cambiarModalidad,
     );
     final filtroCercania = _construirBotonFiltro(
-      etiqueta: 'Cercanía',
+      etiqueta: context.tr('Cercanía', 'Distance'),
       valorActual: _controlador.filtro.cercania,
       icono: Icons.near_me_outlined,
       colorIcono: context.paleta.colorPrincipalOscuro,
@@ -562,7 +606,7 @@ class _PantallaBuscarProfesionalesState
               ),
               const SizedBox(height: 2),
               Text(
-                valorActual,
+                _etiquetaFiltroVisible(valorActual),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
@@ -615,7 +659,7 @@ class _PantallaBuscarProfesionalesState
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Filtrar por $titulo',
+                  context.tr('Filtrar por $titulo', 'Filter by $titulo'),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -636,7 +680,7 @@ class _PantallaBuscarProfesionalesState
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          opcion,
+                          _etiquetaFiltroVisible(opcion),
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: seleccionada
@@ -686,7 +730,7 @@ class _PantallaBuscarProfesionalesState
           Expanded(
             child: _construirSegmentoModo(
               clave: const Key('selectorTodosProfesionales'),
-              etiqueta: 'Todos',
+              etiqueta: context.tr('Todos', 'All'),
               icono: Icons.people_outline_rounded,
               seleccionado: !_soloFavoritos,
               alPulsar: () {
@@ -700,7 +744,7 @@ class _PantallaBuscarProfesionalesState
           Expanded(
             child: _construirSegmentoModo(
               clave: const Key('selectorFavoritosProfesionales'),
-              etiqueta: 'Favoritos',
+              etiqueta: context.tr('Favoritos', 'Favorites'),
               icono: _soloFavoritos
                   ? Icons.favorite_rounded
                   : Icons.favorite_outline_rounded,
@@ -727,7 +771,7 @@ class _PantallaBuscarProfesionalesState
     return Semantics(
       button: true,
       selected: seleccionado,
-      label: 'Mostrar $etiqueta',
+      label: context.tr('Mostrar $etiqueta', 'Show $etiqueta'),
       child: Material(
         color: seleccionado
             ? context.paleta.colorPrincipal
@@ -784,36 +828,63 @@ class _PantallaBuscarProfesionalesState
     final String subtituloResultados;
     if (_soloFavoritos) {
       if (tieneBusqueda) {
-        tituloResultados = 'Favoritos para $textoBuscado';
+        tituloResultados = context.tr(
+          'Favoritos para $textoBuscado',
+          'Favorites for $textoBuscado',
+        );
         subtituloResultados = cantidad == 1
-            ? '1 coincidencia'
-            : '$cantidad coincidencias';
+            ? context.tr('1 coincidencia', '1 match')
+            : context.tr('$cantidad coincidencias', '$cantidad matches');
       } else if (tieneFiltrosSeleccionados) {
-        tituloResultados = 'Favoritos filtrados';
+        tituloResultados = context.tr(
+          'Favoritos filtrados',
+          'Filtered favorites',
+        );
         subtituloResultados = cantidad == 1
-            ? '1 favorito encontrado'
-            : '$cantidad favoritos encontrados';
+            ? context.tr('1 favorito encontrado', '1 favorite found')
+            : context.tr(
+                '$cantidad favoritos encontrados',
+                '$cantidad favorites found',
+              );
       } else {
-        tituloResultados = 'Tus profesionales favoritos';
+        tituloResultados = context.tr(
+          'Tus profesionales favoritos',
+          'Your favorite professionals',
+        );
         subtituloResultados = cantidad == 1
-            ? '1 profesional guardado'
-            : '$cantidad profesionales guardados';
+            ? context.tr('1 profesional guardado', '1 saved professional')
+            : context.tr(
+                '$cantidad profesionales guardados',
+                '$cantidad saved professionals',
+              );
       }
     } else if (tieneBusqueda) {
-      tituloResultados = 'Resultados para $textoBuscado';
+      tituloResultados = context.tr(
+        'Resultados para $textoBuscado',
+        'Results for $textoBuscado',
+      );
       subtituloResultados = cantidad == 1
-          ? '1 coincidencia'
-          : '$cantidad coincidencias';
+          ? context.tr('1 coincidencia', '1 match')
+          : context.tr('$cantidad coincidencias', '$cantidad matches');
     } else if (tieneFiltrosSeleccionados) {
-      tituloResultados = 'Resultados filtrados';
+      tituloResultados = context.tr('Resultados filtrados', 'Filtered results');
       subtituloResultados = cantidad == 1
-          ? '1 profesional encontrado'
-          : '$cantidad profesionales encontrados';
+          ? context.tr('1 profesional encontrado', '1 professional found')
+          : context.tr(
+              '$cantidad profesionales encontrados',
+              '$cantidad professionals found',
+            );
     } else {
-      tituloResultados = 'Explora profesionales';
+      tituloResultados = context.tr(
+        'Explora profesionales',
+        'Explore professionals',
+      );
       subtituloResultados = cantidad == 1
-          ? '1 profesional disponible'
-          : '$cantidad profesionales disponibles';
+          ? context.tr('1 profesional disponible', '1 professional available')
+          : context.tr(
+              '$cantidad profesionales disponibles',
+              '$cantidad professionals available',
+            );
     }
 
     return Row(
@@ -860,9 +931,12 @@ class _PantallaBuscarProfesionalesState
                 TextButton.icon(
                   onPressed: _limpiarFiltros,
                   icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text(
-                    'Limpiar filtros',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  label: Text(
+                    context.tr('Limpiar filtros', 'Clear filters'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   style: TextButton.styleFrom(
                     foregroundColor: context.paleta.colorPrincipal,
@@ -876,12 +950,9 @@ class _PantallaBuscarProfesionalesState
                 const SizedBox(width: 4),
               ],
               PopupMenuButton<CriterioOrdenamiento>(
-                initialValue:
-                    filtro.ordenamiento ==
-                        CriterioOrdenamiento.especialidadAscendente
-                    ? CriterioOrdenamiento.especialidadAscendente
-                    : CriterioOrdenamiento.nombreAscendente,
-                tooltip: 'Ordenar resultados',
+                key: const Key('botonOrdenarResultados'),
+                initialValue: filtro.ordenamiento,
+                tooltip: context.tr('Ordenar resultados', 'Sort results'),
                 onSelected: _cambiarOrdenamiento,
                 color: context.paleta.colorSuperficie,
                 shape: RoundedRectangleBorder(
@@ -896,24 +967,38 @@ class _PantallaBuscarProfesionalesState
                   decoration: BoxDecoration(
                     color: context.paleta.colorSuperficie,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: context.paleta.colorBorde),
+                    border: Border.all(
+                      color:
+                          filtro.ordenamiento !=
+                              CriterioOrdenamiento.nombreAscendente
+                          ? context.paleta.colorPrincipal
+                          : context.paleta.colorBorde,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Ordenar',
+                        context.tr('Ordenar', 'Sort'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: context.paleta.colorTexto,
+                          color:
+                              filtro.ordenamiento !=
+                                  CriterioOrdenamiento.nombreAscendente
+                              ? context.paleta.colorPrincipal
+                              : context.paleta.colorTexto,
                         ),
                       ),
-                      SizedBox(width: 2),
+                      const SizedBox(width: 2),
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 16,
-                        color: context.paleta.colorTextoSecundario,
+                        color:
+                            filtro.ordenamiento !=
+                                CriterioOrdenamiento.nombreAscendente
+                            ? context.paleta.colorPrincipal
+                            : context.paleta.colorTextoSecundario,
                       ),
                     ],
                   ),
@@ -921,21 +1006,56 @@ class _PantallaBuscarProfesionalesState
                 itemBuilder: (context) {
                   const criteriosVisibles = <CriterioOrdenamiento>[
                     CriterioOrdenamiento.nombreAscendente,
+                    CriterioOrdenamiento.calificacionDescendente,
                     CriterioOrdenamiento.especialidadAscendente,
                   ];
                   return criteriosVisibles.map((criterio) {
+                    final estaSeleccionado = criterio == filtro.ordenamiento;
+                    final etiquetaOrden = switch (criterio) {
+                      CriterioOrdenamiento.nombreAscendente => context.tr(
+                        'Nombre (A-Z)',
+                        'Name (A-Z)',
+                      ),
+                      CriterioOrdenamiento.calificacionDescendente =>
+                        context.tr('Mayor calificación', 'Highest rating'),
+                      CriterioOrdenamiento.especialidadAscendente => context.tr(
+                        'Especialidad (A-Z)',
+                        'Specialty (A-Z)',
+                      ),
+                    };
                     return PopupMenuItem<CriterioOrdenamiento>(
                       value: criterio,
-                      child: Text(
-                        criterio.etiqueta,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: criterio == filtro.ordenamiento
-                              ? FontWeight.bold
-                              : FontWeight.w500,
-                          color: criterio == filtro.ordenamiento
-                              ? context.paleta.colorPrincipal
-                              : context.paleta.colorTexto,
+                      child: Semantics(
+                        selected: estaSeleccionado,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 18,
+                              child: estaSeleccionado
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: context.paleta.colorPrincipal,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                etiquetaOrden,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: estaSeleccionado
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: estaSeleccionado
+                                      ? context.paleta.colorPrincipal
+                                      : context.paleta.colorTexto,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -970,7 +1090,7 @@ class _PantallaBuscarProfesionalesState
           const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => unawaited(_recargarDirectorioYFavoritos()),
-            child: const Text('Reintentar'),
+            child: Text(context.tr('Reintentar', 'Retry')),
           ),
         ],
       );
@@ -991,7 +1111,7 @@ class _PantallaBuscarProfesionalesState
                 forzar: true,
               ),
             ),
-            child: const Text('Reintentar'),
+            child: Text(context.tr('Reintentar', 'Retry')),
           ),
         ],
       );
@@ -1001,45 +1121,91 @@ class _PantallaBuscarProfesionalesState
       return _construirEstadoVacio();
     }
 
-    return Column(
-      children: profesionalesMostrados.map((profesional) {
-        final bool esFavorito = GestorFavoritos.instancia.esFavoritoProfesional(
-          profesional,
-        );
-        final bool estaProcesando = GestorFavoritos.instancia.estaProcesando(
-          profesional.id,
-          idAlterno: profesional.idProfesionalEfectivo,
-        );
+    final errorCalificaciones = _controlador.errorResumenCalificaciones;
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12.0),
-          child: TarjetaProfesional(
-            profesional: profesional,
-            esFavorito: esFavorito,
-            estaProcesandoFavorito: estaProcesando,
-            mostrarEtiquetaDisponibilidad: false,
-            disenoCompactoInicio: true,
-            textoUbicacionPersonalizado: _controlador.obtenerResumenCercania(
-              profesional.id,
+    return Column(
+      children: [
+        if (errorCalificaciones != null)
+          Container(
+            key: const Key('avisoErrorResumenCalificaciones'),
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: context.paleta.colorFondoAdvertencia,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: context.paleta.colorAdvertencia.withValues(alpha: 0.35),
+              ),
             ),
-            alAlternarFavorito: () => _alternarFavorito(profesional),
-            alVerPerfil: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => PantallaPerfilPublicoProfesional(
-                    profesional: profesional,
-                    mostrarMapaInteractivo:
-                        ConfiguracionSupabase.estaConfigurado,
-                    servicioUbicacion: widget.servicioUbicacion,
-                    servicioRutas: widget.servicioRutas,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: context.paleta.colorAdvertencia,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    errorCalificaciones,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.paleta.colorAdvertencia,
+                    ),
                   ),
                 ),
-              );
-            },
+                TextButton.icon(
+                  key: const Key('botonReintentarResumenCalificaciones'),
+                  onPressed: () =>
+                      unawaited(_controlador.reintentarResumenCalificaciones()),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: Text(context.tr('Reintentar', 'Retry')),
+                ),
+              ],
+            ),
           ),
-        );
-      }).toList(),
+        ...profesionalesMostrados.map((profesional) {
+          final bool esFavorito = GestorFavoritos.instancia
+              .esFavoritoProfesional(profesional);
+          final bool estaProcesando = GestorFavoritos.instancia.estaProcesando(
+            profesional.id,
+            idAlterno: profesional.idProfesionalEfectivo,
+          );
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12.0),
+            child: TarjetaProfesional(
+              profesional: profesional,
+              esFavorito: esFavorito,
+              estaProcesandoFavorito: estaProcesando,
+              mostrarEtiquetaDisponibilidad: false,
+              mostrarDireccionConsultorio: true,
+              disenoCompactoInicio: false,
+              errorCargaCalificaciones:
+                  _controlador.errorResumenCalificaciones != null,
+              textoUbicacionPersonalizado: _controlador.obtenerResumenCercania(
+                profesional.id,
+              ),
+              alAlternarFavorito: () => _alternarFavorito(profesional),
+              alVerPerfil: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PantallaPerfilPublicoProfesional(
+                      profesional: profesional,
+                      mostrarMapaInteractivo:
+                          ConfiguracionSupabase.estaConfigurado,
+                      servicioUbicacion: widget.servicioUbicacion,
+                      servicioRutas: widget.servicioRutas,
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        }),
+      ],
     );
   }
 
@@ -1058,30 +1224,63 @@ class _PantallaBuscarProfesionalesState
 
     if (_soloFavoritos && !tieneFavoritosGuardados) {
       icono = Icons.favorite_outline_rounded;
-      titulo = 'Aún no tienes profesionales guardados en favoritos';
-      descripcion = 'Toca el corazón en la tarjeta de un profesional para guardarlo aquí y consultar su disponibilidad cuando quieras.';
-      etiquetaBoton = 'Explorar profesionales';
+      titulo = context.tr(
+        'Aún no tienes profesionales guardados en favoritos',
+        'You have no saved favorite professionals yet',
+      );
+      descripcion = context.tr(
+        'Toca el corazón en la tarjeta de un profesional para guardarlo aquí y consultar su disponibilidad cuando quieras.',
+        'Tap the heart on a professional card to save them here and check their availability anytime.',
+      );
+      etiquetaBoton = context.tr(
+        'Explorar profesionales',
+        'Explore professionals',
+      );
       claveBoton = const Key('botonExplorarDesdeFavoritosVacios');
       accionBoton = () => setState(() => _soloFavoritos = false);
     } else if (_soloFavoritos && tieneFiltrosActivos) {
       icono = Icons.search_off_rounded;
-      titulo = 'Ninguno de tus favoritos coincide con tu búsqueda';
-      descripcion = 'Prueba con otro término o limpia los filtros para volver a ver tus profesionales favoritos.';
-      etiquetaBoton = 'Limpiar filtros';
+      titulo = context.tr(
+        'Ninguno de tus favoritos coincide con tu búsqueda',
+        'None of your favorites match your search',
+      );
+      descripcion = context.tr(
+        'Prueba con otro término o limpia los filtros para volver a ver tus profesionales favoritos.',
+        'Try another term or clear filters to view your favorite professionals again.',
+      );
+      etiquetaBoton = context.tr('Limpiar filtros', 'Clear filters');
       claveBoton = const Key('botonLimpiarFiltrosFavoritos');
       accionBoton = _limpiarFiltros;
     } else if (_soloFavoritos) {
       icono = Icons.favorite_border_rounded;
-      titulo = 'Aún no tienes favoritos disponibles en el directorio';
-      descripcion = 'Los profesionales guardados que ya no están disponibles no se muestran. Explora el directorio para encontrar atención disponible.';
-      etiquetaBoton = 'Explorar profesionales';
+      titulo = context.tr(
+        'Aún no tienes favoritos disponibles en el directorio',
+        'None of your favorites are currently available in the directory',
+      );
+      descripcion = context.tr(
+        'Los profesionales guardados que ya no están disponibles no se muestran. Explora el directorio para encontrar atención disponible.',
+        'Saved professionals who are no longer available are hidden. Explore the directory to find available care.',
+      );
+      etiquetaBoton = context.tr(
+        'Explorar profesionales',
+        'Explore professionals',
+      );
       claveBoton = const Key('botonExplorarDesdeFavoritosNoDisponibles');
       accionBoton = () => setState(() => _soloFavoritos = false);
     } else {
       icono = Icons.search_off_rounded;
-      titulo = 'No encontramos profesionales que coincidan con tu búsqueda';
-      descripcion = 'Prueba con otro término o limpia los filtros para ver todos los profesionales disponibles.';
-      etiquetaBoton = 'Mostrar todos los profesionales';
+      titulo = context.tr(
+        'No encontramos profesionales que coincidan con tu búsqueda',
+        'No professionals match your search',
+      );
+      descripcion = context.tr(
+        'Prueba con otro término o limpia los filtros para ver todos los profesionales disponibles.',
+        'Try another search term or clear filters to view all available professionals.',
+      );
+      etiquetaBoton = context.tr(
+        'Mostrar todos los profesionales',
+        'Show all professionals',
+      );
       claveBoton = const Key('botonMostrarTodosProfesionales');
       accionBoton = _limpiarFiltros;
     }

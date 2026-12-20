@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Punto o indicador semantico asociado a una fecha dentro del calendario mensual.
@@ -120,20 +121,16 @@ class CalendarioMensualBloom extends StatelessWidget {
         (corta: 'Dom', completa: 'Domingo'),
       ];
 
-  static const Map<int, String> _nombresMesesCapitalizados = <int, String>{
-    1: 'Enero',
-    2: 'Febrero',
-    3: 'Marzo',
-    4: 'Abril',
-    5: 'Mayo',
-    6: 'Junio',
-    7: 'Julio',
-    8: 'Agosto',
-    9: 'Septiembre',
-    10: 'Octubre',
-    11: 'Noviembre',
-    12: 'Diciembre',
-  };
+  static const List<({String corta, String completa})> _encabezadosSemanaEn =
+      <({String corta, String completa})>[
+        (corta: 'Mon', completa: 'Monday'),
+        (corta: 'Tue', completa: 'Tuesday'),
+        (corta: 'Wed', completa: 'Wednesday'),
+        (corta: 'Thu', completa: 'Thursday'),
+        (corta: 'Fri', completa: 'Friday'),
+        (corta: 'Sat', completa: 'Saturday'),
+        (corta: 'Sun', completa: 'Sunday'),
+      ];
 
   /// Normaliza una fecha al primer dia de su mes (`AAAA-MM-01`).
   static DateTime obtenerPrimerDiaDelMes(DateTime fecha) {
@@ -150,9 +147,9 @@ class CalendarioMensualBloom extends StatelessWidget {
     return DateTime(mesBase.year, mesBase.month + desplazamientoMeses, 1);
   }
 
-  /// Formatea el encabezado mensual: ej. "Noviembre 2026".
+  /// Formatea el encabezado mensual: ej. "Noviembre 2026" / "November 2026".
   static String formatearTituloMesAnio(DateTime fecha) {
-    final nombreMes = _nombresMesesCapitalizados[fecha.month] ?? '';
+    final nombreMes = TraduccionesPsicobloom.nombreMesLargo(fecha.month);
     return '$nombreMes ${fecha.year}';
   }
 
@@ -330,7 +327,7 @@ class CalendarioMensualBloom extends StatelessWidget {
         children: <Widget>[
           IconButton(
             key: claveBotonMesAnterior,
-            tooltip: 'Mes anterior',
+            tooltip: context.tr('Mes anterior', 'Previous month'),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -379,7 +376,7 @@ class CalendarioMensualBloom extends StatelessWidget {
           ),
           IconButton(
             key: claveBotonMesSiguiente,
-            tooltip: 'Mes siguiente',
+            tooltip: context.tr('Mes siguiente', 'Next month'),
             visualDensity: VisualDensity.compact,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -418,7 +415,7 @@ class CalendarioMensualBloom extends StatelessWidget {
                     vertical: 7,
                   ),
                   child: Text(
-                    'Hoy',
+                    context.tr('Hoy', 'Today'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -439,9 +436,12 @@ class CalendarioMensualBloom extends StatelessWidget {
   }
 
   Widget _construirFilaEncabezadosDias(BuildContext context) {
+    final encabezados = context.esIngles
+        ? _encabezadosSemanaEn
+        : _encabezadosSemana;
     return Row(
-      children: List<Widget>.generate(_encabezadosSemana.length, (indice) {
-        final item = _encabezadosSemana[indice];
+      children: List<Widget>.generate(encabezados.length, (indice) {
+        final item = encabezados[indice];
         final esFinDeSemana = indice >= 5;
         return Expanded(
           child: Semantics(

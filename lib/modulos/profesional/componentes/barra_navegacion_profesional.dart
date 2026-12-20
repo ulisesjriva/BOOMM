@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Barra de navegacion inferior persistente para el modulo profesional.
@@ -50,7 +51,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
                   indice: 0,
                   iconoActivo: Icons.home_rounded,
                   iconoInactivo: Icons.home_outlined,
-                  etiqueta: 'Inicio',
+                  etiqueta: context.tr('Inicio', 'Home'),
                 ),
               ),
               Expanded(
@@ -60,7 +61,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
                   indice: 1,
                   iconoActivo: Icons.assignment_turned_in_rounded,
                   iconoInactivo: Icons.assignment_turned_in_outlined,
-                  etiqueta: 'Solicitudes',
+                  etiqueta: context.tr('Solicitudes', 'Requests'),
                   insigniaCantidad: solicitudesPendientes,
                 ),
               ),
@@ -71,7 +72,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
                   indice: 2,
                   iconoActivo: Icons.calendar_month_rounded,
                   iconoInactivo: Icons.calendar_month_outlined,
-                  etiqueta: 'Agenda',
+                  etiqueta: context.tr('Agenda', 'Schedule'),
                 ),
               ),
               Expanded(
@@ -81,7 +82,7 @@ class BarraNavegacionProfesional extends StatelessWidget {
                   indice: 3,
                   iconoActivo: Icons.person_rounded,
                   iconoInactivo: Icons.person_outline_rounded,
-                  etiqueta: 'Perfil',
+                  etiqueta: context.tr('Perfil', 'Profile'),
                 ),
               ),
             ],

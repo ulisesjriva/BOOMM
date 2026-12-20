@@ -25,6 +25,7 @@ import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
@@ -880,7 +881,7 @@ class _PantallaInicioAdministradorState
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Acceso restringido',
+                      context.tr('Acceso restringido', 'Restricted access'),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -889,7 +890,10 @@ class _PantallaInicioAdministradorState
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Esta sección está disponible únicamente para cuentas de administrador.',
+                      context.tr(
+                        'Esta sección está disponible únicamente para cuentas de administrador.',
+                        'This section is available only for administrator accounts.',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: context.paleta.colorTextoSecundario,
@@ -898,7 +902,7 @@ class _PantallaInicioAdministradorState
                     const SizedBox(height: 18),
                     ElevatedButton(
                       onPressed: _cerrarSesion,
-                      child: const Text('Cerrar sesión'),
+                      child: Text(context.tr('Cerrar sesión', 'Sign out')),
                     ),
                   ],
                 ),
@@ -942,36 +946,36 @@ class _PantallaInicioAdministradorState
         onDestinationSelected: _cambiarPestana,
         backgroundColor: context.paleta.colorSuperficie,
         indicatorColor: context.paleta.colorLavanda,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            key: Key('navAdmin_inicio'),
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Inicio',
+            key: const Key('navAdmin_inicio'),
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: context.tr('Inicio', 'Home'),
           ),
           NavigationDestination(
-            key: Key('navAdmin_usuarios'),
-            icon: Icon(Icons.people_outline_rounded),
-            selectedIcon: Icon(Icons.people_rounded),
-            label: 'Usuarios',
+            key: const Key('navAdmin_usuarios'),
+            icon: const Icon(Icons.people_outline_rounded),
+            selectedIcon: const Icon(Icons.people_rounded),
+            label: context.tr('Usuarios', 'Users'),
           ),
           NavigationDestination(
-            key: Key('navAdmin_profesionales'),
-            icon: Icon(Icons.medical_services_outlined),
-            selectedIcon: Icon(Icons.medical_services_rounded),
-            label: 'Profes.',
+            key: const Key('navAdmin_profesionales'),
+            icon: const Icon(Icons.medical_services_outlined),
+            selectedIcon: const Icon(Icons.medical_services_rounded),
+            label: context.tr('Profes.', 'Profs.'),
           ),
           NavigationDestination(
-            key: Key('navAdmin_especialidades'),
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded),
-            label: 'Especial.',
+            key: const Key('navAdmin_especialidades'),
+            icon: const Icon(Icons.menu_book_outlined),
+            selectedIcon: const Icon(Icons.menu_book_rounded),
+            label: context.tr('Especial.', 'Spec.'),
           ),
           NavigationDestination(
-            key: Key('navAdmin_citas'),
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today_rounded),
-            label: 'Citas',
+            key: const Key('navAdmin_citas'),
+            icon: const Icon(Icons.calendar_today_outlined),
+            selectedIcon: const Icon(Icons.calendar_today_rounded),
+            label: context.tr('Citas', 'Appts'),
           ),
         ],
       ),
@@ -1002,7 +1006,10 @@ class _PantallaInicioAdministradorState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Administración PsicoBloom',
+                  context.tr(
+                    'Administración PsicoBloom',
+                    'PsicoBloom Administration',
+                  ),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -1024,13 +1031,16 @@ class _PantallaInicioAdministradorState
           _construirBotonNotificacionesAdmin(),
           IconButton(
             key: const Key('botonMantenimientoAdmin'),
-            tooltip: 'Mantenimiento de información',
+            tooltip: context.tr(
+              'Mantenimiento de información',
+              'Data maintenance',
+            ),
             onPressed: _abrirMantenimiento,
             icon: const Icon(Icons.tune_rounded),
           ),
           IconButton(
             key: const Key('botonCerrarSesionAdministrador'),
-            tooltip: 'Cerrar sesión',
+            tooltip: context.tr('Cerrar sesión', 'Sign out'),
             onPressed: _estaCerrandoSesion ? null : _cerrarSesion,
             icon: const Icon(Icons.logout_rounded),
           ),

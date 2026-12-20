@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -69,7 +70,10 @@ class _TarjetaPreferenciasNotificacionesState
       if (!mounted) return;
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje: 'Preferencias de notificaciones guardadas.',
+        mensaje: context.tr(
+          'Preferencias de notificaciones guardadas.',
+          'Notification preferences saved.',
+        ),
         tipo: TipoNotificacionFlotante.exito,
       );
     } catch (_) {
@@ -77,7 +81,10 @@ class _TarjetaPreferenciasNotificacionesState
       setState(() => _preferencias = anteriores);
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje: 'No se pudieron guardar tus preferencias. Verifica tu conexión e inténtalo de nuevo.',
+        mensaje: context.tr(
+          'No se pudieron guardar tus preferencias. Verifica tu conexión e inténtalo de nuevo.',
+          'Could not save your preferences. Check your connection and try again.',
+        ),
         tipo: TipoNotificacionFlotante.error,
       );
     } finally {
@@ -125,7 +132,10 @@ class _TarjetaPreferenciasNotificacionesState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Preferencias de notificaciones',
+                    context.tr(
+                      'Preferencias de notificaciones',
+                      'Notification preferences',
+                    ),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -146,7 +156,10 @@ class _TarjetaPreferenciasNotificacionesState
             ),
             const SizedBox(height: 8),
             Text(
-              'Elige qué alertas push quieres recibir en tu dispositivo. Los avisos críticos de seguridad y estado de cuenta siempre se conservan.',
+              context.tr(
+                'Elige qué alertas push quieres recibir en tu dispositivo. Los avisos críticos de seguridad y estado de cuenta siempre se conservan.',
+                'Choose which push alerts you want to receive on your device. Critical security and account status alerts always remain enabled.',
+              ),
               style: TextStyle(
                 fontSize: 12.5,
                 color: paleta.colorTextoSecundario,
@@ -158,7 +171,7 @@ class _TarjetaPreferenciasNotificacionesState
               key: const Key('switchNotificacionesPush'),
               contentPadding: EdgeInsets.zero,
               title: Text(
-                'Notificaciones push',
+                context.tr('Notificaciones push', 'Push notifications'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -166,7 +179,10 @@ class _TarjetaPreferenciasNotificacionesState
                 ),
               ),
               subtitle: Text(
-                'Alertas en tiempo real sobre solicitudes, citas y cambios relevantes.',
+                context.tr(
+                  'Alertas en tiempo real sobre solicitudes, citas y cambios relevantes.',
+                  'Real-time alerts about requests, appointments, and important updates.',
+                ),
                 style: TextStyle(
                   fontSize: 12,
                   color: paleta.colorTextoSecundario,
@@ -186,7 +202,10 @@ class _TarjetaPreferenciasNotificacionesState
                 key: const Key('switchRecordatoriosCitas'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Recordatorios de citas (24 h y 1 h antes)',
+                  context.tr(
+                    'Recordatorios de citas (24 h y 1 h antes)',
+                    'Appointment reminders (24 h and 1 h before)',
+                  ),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -196,7 +215,10 @@ class _TarjetaPreferenciasNotificacionesState
                   ),
                 ),
                 subtitle: Text(
-                  'Te avisa con anticipación antes de tus próximas sesiones confirmadas.',
+                  context.tr(
+                    'Te avisa con anticipación antes de tus próximas sesiones confirmadas.',
+                    'Notifies you in advance before your upcoming confirmed sessions.',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     color: paleta.colorTextoSecundario,
@@ -219,7 +241,10 @@ class _TarjetaPreferenciasNotificacionesState
                 key: const Key('switchResumenDiarioAdmin'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Resumen diario administrativo (08:00 a. m.)',
+                  context.tr(
+                    'Resumen diario administrativo (08:00 a. m.)',
+                    'Daily administrative summary (8:00 AM)',
+                  ),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -229,7 +254,10 @@ class _TarjetaPreferenciasNotificacionesState
                   ),
                 ),
                 subtitle: Text(
-                  'Reporte matutino con profesionales pendientes y citas del día.',
+                  context.tr(
+                    'Reporte matutino con profesionales pendientes y citas del día.',
+                    'Morning report with pending professionals and today\'s appointments.',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     color: paleta.colorTextoSecundario,

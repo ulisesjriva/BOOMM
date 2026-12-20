@@ -13,6 +13,7 @@ import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart
 import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
@@ -25,6 +26,7 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -1201,9 +1203,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 9.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14.0,
+                vertical: 9.0,
+              ),
               child: Text(
-                'Encuentra atención cerca de ti',
+                context.tr(
+                  'Encuentra atención cerca de ti',
+                  'Find care near you',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14.5,
@@ -1346,7 +1354,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Mapa de consultorios',
+                                            context.tr(
+                                              'Mapa de consultorios',
+                                              'Offices map',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.bold,
@@ -1357,8 +1368,14 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                             seleccionado != null
                                                 ? seleccionado.nombre
                                                 : _elegirPuntoEnMapa
-                                                ? 'Toca el mapa para elegir dónde buscar.'
-                                                : 'Toca un punto del mapa para ver quién atiende ahí.',
+                                                ? context.tr(
+                                                    'Toca el mapa para elegir dónde buscar.',
+                                                    'Tap the map to pick where to search.',
+                                                  )
+                                                : context.tr(
+                                                    'Toca un punto del mapa para ver quién atiende ahí.',
+                                                    'Tap a map pin to see who practices there.',
+                                                  ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
@@ -1378,7 +1395,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                         Icons.close_rounded,
                                         size: 18,
                                       ),
-                                      label: const Text('Cerrar'),
+                                      label: Text(
+                                        context.tr('Cerrar', 'Close'),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1391,7 +1410,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                       clave: const Key(
                                         'botonCercaDeMiMapaAmpliado',
                                       ),
-                                      etiqueta: 'Cerca de mí',
+                                      etiqueta: context.tr(
+                                        'Cerca de mí',
+                                        'Near me',
+                                      ),
                                       icono: Icons.my_location_rounded,
                                       seleccionado:
                                           _opcionSeleccionadaMapa ==
@@ -1406,7 +1428,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                       clave: const Key(
                                         'botonElegirEnMapaAmpliado',
                                       ),
-                                      etiqueta: 'Seleccionar en el mapa',
+                                      etiqueta: context.tr(
+                                        'Seleccionar en el mapa',
+                                        'Pick on map',
+                                      ),
                                       icono: Icons.add_location_alt_outlined,
                                       seleccionado:
                                           _opcionSeleccionadaMapa ==
@@ -1421,7 +1446,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                       clave: const Key(
                                         'botonVerTodoRiobambaAmpliado',
                                       ),
-                                      etiqueta: 'Ver todos',
+                                      etiqueta: context.tr(
+                                        'Ver todos',
+                                        'View all',
+                                      ),
                                       icono: Icons.public_rounded,
                                       seleccionado:
                                           _opcionSeleccionadaMapa ==
@@ -1450,9 +1478,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                           Icons.manage_search_rounded,
                                           size: 15,
                                         ),
-                                        label: const Text(
-                                          'Buscar aquí',
-                                          style: TextStyle(fontSize: 12),
+                                        label: Text(
+                                          context.tr(
+                                            'Buscar aquí',
+                                            'Search here',
+                                          ),
+                                          style: const TextStyle(fontSize: 12),
                                         ),
                                       ),
                                   ],
@@ -1702,6 +1733,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                             color: context.paleta.colorTextoSecundario,
                           ),
                         ),
+                        const SizedBox(height: 3),
+                        ResumenCalificacionProfesional(
+                          promedio: seleccionado.calificacion,
+                          cantidad: seleccionado.cantidadCalificaciones,
+                          compacto: true,
+                        ),
                       ],
                     ),
                   ),
@@ -1728,9 +1765,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                       minimumSize: const Size(0, 34),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: const Text(
-                      'Ver perfil',
-                      style: TextStyle(fontSize: 12),
+                    child: Text(
+                      context.tr('Ver perfil', 'View profile'),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ],
@@ -2214,7 +2251,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  'Buscando tu ubicación…',
+                  context.tr(
+                    'Buscando tu ubicación…',
+                    'Finding your location…',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     color: context.paleta.colorPrincipalOscuro,
@@ -2235,7 +2275,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '¿Dónde te gustaría recibir atención?',
+          context.tr(
+            '¿Dónde te gustaría recibir atención?',
+            'Where would you like to receive care?',
+          ),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
@@ -2251,7 +2294,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           onSubmitted: (_) => _enviarBusquedaDireccion(),
           style: TextStyle(fontSize: 13.5, color: context.paleta.colorTexto),
           decoration: InputDecoration(
-            hintText: 'Escribe una calle o dirección',
+            hintText: context.tr(
+              'Escribe una calle o dirección',
+              'Enter a street or address',
+            ),
             hintStyle: TextStyle(
               fontSize: 13,
               color: context.paleta.colorTextoSecundario,
@@ -2316,7 +2362,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           children: [
             _construirBotonOpcionMapa(
               clave: const Key('botonCercaDeMiMapa'),
-              etiqueta: 'Cerca de mí',
+              etiqueta: context.tr('Cerca de mí', 'Near me'),
               icono: Icons.my_location_rounded,
               seleccionado:
                   _opcionSeleccionadaMapa == _OpcionAccionMapa.cercaDeMi,
@@ -2324,7 +2370,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             ),
             _construirBotonOpcionMapa(
               clave: const Key('botonElegirEnMapa'),
-              etiqueta: 'Seleccionar en el mapa',
+              etiqueta: context.tr('Seleccionar en el mapa', 'Pick on map'),
               icono: Icons.add_location_alt_outlined,
               seleccionado:
                   _opcionSeleccionadaMapa ==
@@ -2333,7 +2379,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             ),
             _construirBotonOpcionMapa(
               clave: const Key('botonVerTodoRiobambaMapa'),
-              etiqueta: 'Ver todos',
+              etiqueta: context.tr('Ver todos', 'View all'),
               icono: Icons.public_rounded,
               seleccionado:
                   _opcionSeleccionadaMapa == _OpcionAccionMapa.verTodos,
@@ -2344,7 +2390,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         if (_elegirPuntoEnMapa) ...[
           const SizedBox(height: 6),
           Text(
-            'Toca el mapa para elegir dónde buscar.',
+            context.tr(
+              'Toca el mapa para elegir dónde buscar.',
+              'Tap the map to pick where to search.',
+            ),
             style: TextStyle(
               fontSize: 12,
               color: context.paleta.colorPrincipalOscuro,
@@ -2520,7 +2569,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             CircularProgressIndicator(color: context.paleta.colorPrincipal),
             SizedBox(height: 12),
             Text(
-              'Cargando profesionales disponibles en Riobamba...',
+              context.tr(
+                'Cargando profesionales disponibles en Riobamba...',
+                'Loading available professionals in Riobamba...',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
@@ -2754,6 +2806,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                             fontSize: 13,
                             color: context.paleta.colorTextoSecundario,
                           ),
+                        ),
+                        const SizedBox(height: 4),
+                        ResumenCalificacionProfesional(
+                          promedio: seleccionado.calificacion,
+                          cantidad: seleccionado.cantidadCalificaciones,
+                          compacto: true,
                         ),
                         if (seleccionado.direccionConsultorio
                             .trim()
@@ -3433,9 +3491,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                       minimumSize: const Size(0, 32),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: const Text(
-                      'Ver perfil',
-                      style: TextStyle(fontSize: 12),
+                    child: Text(
+                      context.tr('Ver perfil', 'View profile'),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                   ElevatedButton.icon(

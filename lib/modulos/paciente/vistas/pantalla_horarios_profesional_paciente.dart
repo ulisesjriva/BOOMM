@@ -15,6 +15,7 @@ import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'pantalla_mis_citas_paciente.dart';
@@ -148,7 +149,10 @@ class _PantallaHorariosProfesionalPacienteState
       NotificacionFlotanteBloom.mostrar(
         context,
         clave: const Key('avisoSolicitudCitaEnviadaPaciente'),
-        mensaje: 'Solicitud de cita enviada. Quedó pendiente de confirmación.',
+        mensaje: context.tr(
+          'Solicitud de cita enviada. Quedó pendiente de confirmación.',
+          'Appointment request sent. It is pending confirmation.',
+        ),
         tipo: TipoNotificacionFlotante.exito,
         icono: Icons.event_available_rounded,
       );
@@ -156,7 +160,10 @@ class _PantallaHorariosProfesionalPacienteState
       setState(() => _aceptaCondicionesAdelanto = false);
       NotificacionFlotanteBloom.mostrar(
         context,
-        mensaje: 'Las condiciones de la consulta cambiaron. Revisa la información actualizada.',
+        mensaje: context.tr(
+          'Las condiciones de la consulta cambiaron. Revisa la información actualizada.',
+          'Consultation terms changed. Please review the updated information.',
+        ),
         tipo: TipoNotificacionFlotante.advertencia,
       );
       if (_debeConsultarInfoEconomica) {
@@ -197,7 +204,9 @@ class _PantallaHorariosProfesionalPacienteState
 
     return Scaffold(
       backgroundColor: context.paleta.colorFondo,
-      appBar: AppBar(title: const Text('Consultar horarios')),
+      appBar: AppBar(
+        title: Text(context.tr('Consultar horarios', 'View schedule')),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         mostrarCorazones: false,
@@ -265,7 +274,10 @@ class _PantallaHorariosProfesionalPacienteState
           ),
           const SizedBox(height: 4),
           Text(
-            '$especialidad • Modalidad: $modalidad',
+            context.tr(
+              '$especialidad • Modalidad: $modalidad',
+              '$especialidad • Format: ${TraduccionesPsicobloom.etiquetaModalidad(modalidad)}',
+            ),
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
@@ -274,7 +286,10 @@ class _PantallaHorariosProfesionalPacienteState
           ),
           const SizedBox(height: 8),
           Text(
-            'Selecciona un intervalo completo disponible en hora de Ecuador continental (America/Guayaquil, UTC-05:00) para revisar el resumen y enviar tu solicitud de cita.',
+            context.tr(
+              'Selecciona un intervalo completo disponible en hora de Ecuador continental (America/Guayaquil, UTC-05:00) para revisar el resumen y enviar tu solicitud de cita.',
+              'Select an available time slot in Ecuador time (America/Guayaquil, UTC-05:00) to review the summary and send your appointment request.',
+            ),
             style: TextStyle(
               fontSize: 12.5,
               color: context.paleta.colorTextoSecundario,
@@ -354,7 +369,10 @@ class _PantallaHorariosProfesionalPacienteState
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Solicitud de cita enviada',
+                  context.tr(
+                    'Solicitud de cita enviada',
+                    'Appointment request sent',
+                  ),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -408,7 +426,7 @@ class _PantallaHorariosProfesionalPacienteState
               key: const Key('botonIrAMisCitasDesdeConfirmacion'),
               onPressed: _abrirMisCitas,
               icon: const Icon(Icons.calendar_month_outlined, size: 19),
-              label: const Text('Mis citas'),
+              label: Text(context.tr('Mis citas', 'My appointments')),
             ),
           ),
         ],
@@ -445,9 +463,12 @@ class _PantallaHorariosProfesionalPacienteState
                 color: context.paleta.colorPrincipal,
                 size: 20,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Resumen de solicitud de cita',
+                context.tr(
+                  'Resumen de solicitud de cita',
+                  'Appointment request summary',
+                ),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -457,18 +478,30 @@ class _PantallaHorariosProfesionalPacienteState
             ],
           ),
           const SizedBox(height: 12),
-          _construirFilaResumen('Profesional', nombreProfesional),
-          const SizedBox(height: 6),
-          _construirFilaResumen('Fecha', horario.fechaLegible),
+          _construirFilaResumen(
+            context.tr('Profesional', 'Professional'),
+            nombreProfesional,
+          ),
           const SizedBox(height: 6),
           _construirFilaResumen(
-            'Hora de inicio',
+            context.tr('Fecha', 'Date'),
+            horario.fechaLegible,
+          ),
+          const SizedBox(height: 6),
+          _construirFilaResumen(
+            context.tr('Hora de inicio', 'Start time'),
             horario.horaInicioNormalizada,
           ),
           const SizedBox(height: 6),
-          _construirFilaResumen('Hora de fin', horario.horaFinNormalizada),
+          _construirFilaResumen(
+            context.tr('Hora de fin', 'End time'),
+            horario.horaFinNormalizada,
+          ),
           const SizedBox(height: 6),
-          _construirFilaResumen('Duración', '${horario.duracionMinutos} min'),
+          _construirFilaResumen(
+            context.tr('Duración', 'Duration'),
+            '${horario.duracionMinutos} min',
+          ),
           if (_debeConsultarInfoEconomica) ...[
             const SizedBox(height: 12),
             TarjetaInfoEconomicaProfesional(
@@ -505,7 +538,10 @@ class _PantallaHorariosProfesionalPacienteState
                     child: Padding(
                       padding: EdgeInsets.only(top: 10),
                       child: Text(
-                        'Acepto las condiciones de adelanto: límite hasta 24 horas antes de la cita para transferir y adjuntar comprobante privado, y revisión del profesional en hasta 12 horas.',
+                        context.tr(
+                          'Acepto las condiciones de adelanto: límite hasta 24 horas antes de la cita para transferir y adjuntar comprobante privado, y revisión del profesional en hasta 12 horas.',
+                          'I accept the deposit terms: transfer and upload the private receipt up to 24 hours before the appointment, with professional review within 12 hours.',
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           color: context.paleta.colorTexto,
@@ -527,7 +563,10 @@ class _PantallaHorariosProfesionalPacienteState
               border: Border.all(color: context.paleta.colorBorde),
             ),
             child: Text(
-              'Al enviar la solicitud, la cita quedará en estado pendiente y el horario se reservará para revisión del profesional.',
+              context.tr(
+                'Al enviar la solicitud, la cita quedará en estado pendiente y el horario se reservará para revisión del profesional.',
+                'Once sent, the appointment will stay pending while the slot is reserved for the professional to review.',
+              ),
               style: TextStyle(
                 fontSize: 12.5,
                 color: context.paleta.colorTextoSecundario,
@@ -557,8 +596,8 @@ class _PantallaHorariosProfesionalPacienteState
                   : const Icon(Icons.send_rounded, size: 18),
               label: Text(
                 _controlador.estaEnviandoSolicitud
-                    ? 'Enviando solicitud...'
-                    : 'Enviar solicitud',
+                    ? context.tr('Enviando solicitud...', 'Sending request...')
+                    : context.tr('Enviar solicitud', 'Send request'),
               ),
             ),
           ),
@@ -643,7 +682,7 @@ class _PantallaHorariosProfesionalPacienteState
                 _controlador.cargarHorariosDisponibles(_idProfesionalEfectivo),
               ),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reintentar'),
+              label: Text(context.tr('Reintentar', 'Retry')),
             ),
           ],
         ),

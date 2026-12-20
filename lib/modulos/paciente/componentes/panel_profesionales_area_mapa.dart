@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/modelos/area_mapa_profesionales.dart';
@@ -615,6 +616,12 @@ class _TarjetaProfesionalEnArea extends StatelessWidget {
                             color: context.paleta.colorTextoSecundario,
                             height: 1.25,
                           ),
+                        ),
+                        const SizedBox(height: 4),
+                        ResumenCalificacionProfesional(
+                          promedio: profesional.calificacion,
+                          cantidad: profesional.cantidadCalificaciones,
+                          compacto: true,
                         ),
                         if (direccion.isNotEmpty) ...[
                           const SizedBox(height: 4),

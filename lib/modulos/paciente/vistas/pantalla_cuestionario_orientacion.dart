@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
 import '../../../nucleo/componentes/aviso_temporal_bloom.dart';
+import '../../../nucleo/idioma/traducciones_psicobloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../controladores/controlador_cuestionario_orientacion.dart';
 import '../datos/preguntas_cuestionario.dart';
@@ -63,27 +64,35 @@ class _PantallaCuestionarioOrientacionState
         backgroundColor: context.paleta.colorSuperficie,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
-          '¿Deseas salir del cuestionario?',
+          context.tr(
+            '¿Deseas salir del cuestionario?',
+            'Exit the questionnaire?',
+          ),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: context.paleta.colorTexto,
           ),
         ),
         content: Text(
-          'Tus respuestas temporales en memoria se descartarán y no se guardará ningún registro.',
+          context.tr(
+            'Tus respuestas temporales en memoria se descartarán y no se guardará ningún registro.',
+            'Your temporary answers in memory will be discarded and no record will be saved.',
+          ),
           style: TextStyle(color: context.paleta.colorTexto, height: 1.35),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Continuar cuestionario'),
+            child: Text(
+              context.tr('Continuar cuestionario', 'Continue questionnaire'),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: context.paleta.colorError,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Salir'),
+            child: Text(context.tr('Salir', 'Exit')),
           ),
         ],
       ),
@@ -103,24 +112,38 @@ class _PantallaCuestionarioOrientacionState
               Icons.support_agent_rounded,
               color: context.paleta.colorPrincipal,
             ),
-            SizedBox(width: 8),
-            Text(
-              'Líneas de ayuda y apoyo',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr(
+                  'Líneas de ayuda y apoyo',
+                  'Crisis & support helplines',
+                ),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),
         content: Text(
-          'En situaciones de crisis o malestar emocional intenso, puedes comunicarte inmediatamente con:\n\n'
-          '• Línea gratuita de contención emocional: 171 (Opción 6)\n'
-          '• Emergencias y auxilio médico: ECU 911\n\n'
-          'Recuerda que este servicio es confidencial y está disponible 24/7 en todo el Ecuador.',
+          context.tr(
+            'En situaciones de crisis o malestar emocional intenso, puedes comunicarte inmediatamente con:\n\n'
+                '• Línea gratuita de contención emocional: 171 (Opción 6)\n'
+                '• Emergencias y auxilio médico: ECU 911\n\n'
+                'Recuerda que este servicio es confidencial y está disponible 24/7 en todo el Ecuador.',
+            'In situations of crisis or intense emotional distress, you can contact immediately:\n\n'
+                '• Free emotional support helpline: 171 (Option 6)\n'
+                '• Emergency and medical assistance: ECU 911\n\n'
+                'Remember this service is confidential and available 24/7 across Ecuador.',
+          ),
           style: TextStyle(color: context.paleta.colorTexto, height: 1.4),
         ),
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Entendido'),
+            child: Text(context.tr('Entendido', 'Got it')),
           ),
         ],
       ),
@@ -131,8 +154,10 @@ class _PantallaCuestionarioOrientacionState
     if (!_controlador.puedeAvanzar()) {
       AvisoTemporalBloom.mostrarAdvertencia(
         context,
-        mensaje:
-            'Por favor responde las preguntas visibles antes de continuar.',
+        mensaje: context.tr(
+          'Por favor responde las preguntas visibles antes de continuar.',
+          'Please answer the visible questions before continuing.',
+        ),
       );
       return;
     }
@@ -173,7 +198,7 @@ class _PantallaCuestionarioOrientacionState
           title: Text(_controlador.etapaActual.titulo),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Atrás',
+            tooltip: context.tr('Atrás', 'Back'),
             onPressed: () async {
               if (_controlador.etapaActual == EtapaCuestionario.introduccion) {
                 Navigator.of(context).pop();
@@ -185,7 +210,7 @@ class _PantallaCuestionarioOrientacionState
           actions: [
             IconButton(
               icon: const Icon(Icons.close_rounded),
-              tooltip: 'Salir',
+              tooltip: context.tr('Salir', 'Exit'),
               onPressed: () async {
                 final navegador = Navigator.of(context);
                 final salir = await _confirmarSalida();
@@ -226,7 +251,10 @@ class _PantallaCuestionarioOrientacionState
             CircularProgressIndicator(color: context.paleta.colorPrincipal),
             const SizedBox(height: 24),
             Text(
-              'Analizando tus respuestas...',
+              context.tr(
+                'Analizando tus respuestas...',
+                'Analyzing your answers...',
+              ),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
@@ -236,7 +264,10 @@ class _PantallaCuestionarioOrientacionState
             ),
             const SizedBox(height: 8),
             Text(
-              'Preparando una guía preliminar de orientación para ayudarte a explorar especialidades y perfiles disponibles en el directorio.',
+              context.tr(
+                'Preparando una guía preliminar de orientación para ayudarte a explorar especialidades y perfiles disponibles en el directorio.',
+                'Preparing a preliminary guidance summary to help you explore specialties and available profiles in the directory.',
+              ),
               style: TextStyle(
                 fontSize: 13.5,
                 color: context.paleta.colorTextoSecundario,
@@ -275,7 +306,10 @@ class _PantallaCuestionarioOrientacionState
             ),
             const SizedBox(height: 20),
             Text(
-              'Cuestionario de Orientación',
+              context.tr(
+                'Cuestionario de Orientación',
+                'Guidance Questionnaire',
+              ),
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
@@ -285,7 +319,10 @@ class _PantallaCuestionarioOrientacionState
             ),
             const SizedBox(height: 8),
             Text(
-              'Un breve recorrido para identificar tus necesidades de salud mental y conectarte con el especialista o centro adecuado en Riobamba.',
+              context.tr(
+                'Un breve recorrido para identificar tus necesidades de salud mental y conectarte con el especialista o centro adecuado en Riobamba.',
+                'A short step-by-step guide to identify your mental health needs and connect you with the right specialist or center in Riobamba.',
+              ),
               style: TextStyle(
                 fontSize: 14.5,
                 color: context.paleta.colorTextoSecundario,
@@ -320,17 +357,24 @@ class _PantallaCuestionarioOrientacionState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Aviso importante y descargo ético',
+                          context.tr(
+                            'Aviso importante y descargo ético',
+                            'Important notice & ethical disclaimer',
+                          ),
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.bold,
                             color: context.paleta.colorAdvertencia,
                           ),
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text(
-                          'Esta encuesta es exclusivamente una guía informativa de orientación para ayudarte a elegir qué tipo de profesional consultar.\n\n'
-                          'NO constituye una respuesta médica ni un diagnóstico psicológico verídico, ni sustituye una evaluación clínica formal.',
+                          context.tr(
+                            'Esta encuesta es exclusivamente una guía informativa de orientación para ayudarte a elegir qué tipo de profesional consultar.\n\n'
+                                'NO constituye una respuesta médica ni un diagnóstico psicológico verídico, ni sustituye una evaluación clínica formal.',
+                            'This questionnaire is strictly an informative orientation guide to help you choose what type of professional to consult.\n\n'
+                                'It is NOT medical advice or a clinical diagnosis, and does not replace a formal professional evaluation.',
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             color: context.paleta.colorTexto,
@@ -366,7 +410,10 @@ class _PantallaCuestionarioOrientacionState
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Uso de tus respuestas y privacidad',
+                          context.tr(
+                            'Uso de tus respuestas y privacidad',
+                            'Use of your answers & privacy',
+                          ),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
@@ -376,9 +423,12 @@ class _PantallaCuestionarioOrientacionState
                       ),
                     ],
                   ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Text(
-                    'PsicoBloom no guarda tus respuestas en tablas de historial clínico. Si el servicio en línea de orientación está disponible, tus respuestas se envían a nuestro servidor y pueden transmitirse a un proveedor externo de IA para generar la guía; si no está disponible, se aplica orientación local basada en reglas en tu dispositivo.',
+                    context.tr(
+                      'PsicoBloom no guarda tus respuestas en tablas de historial clínico. Si el servicio en línea de orientación está disponible, tus respuestas se envían a nuestro servidor y pueden transmitirse a un proveedor externo de IA para generar la guía; si no está disponible, se aplica orientación local basada en reglas en tu dispositivo.',
+                      'PsicoBloom does not store your answers in clinical record tables. When the online guidance service is available, your answers are sent to our server and may be forwarded to an external AI provider to generate your guide; otherwise, local rule-based guidance runs on your device.',
+                    ),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: context.paleta.colorTextoSecundario,
@@ -393,12 +443,14 @@ class _PantallaCuestionarioOrientacionState
             // Boton para comenzar
             ElevatedButton(
               onPressed: () => _controlador.avanzar(),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Entendido y comenzar'),
-                  SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, size: 20),
+                  Text(
+                    context.tr('Entendido y comenzar', 'Understood, start now'),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_rounded, size: 20),
                 ],
               ),
             ),
@@ -434,7 +486,10 @@ class _PantallaCuestionarioOrientacionState
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  'Etapa ${etapa.numero} de 10',
+                  context.tr(
+                    'Etapa ${etapa.numero} de 10',
+                    'Step ${etapa.numero} of 10',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -491,7 +546,7 @@ class _PantallaCuestionarioOrientacionState
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _controlador.retroceder(),
-                  child: const Text('Anterior'),
+                  child: Text(context.tr('Anterior', 'Previous')),
                 ),
               ),
               const SizedBox(width: 14),
@@ -500,8 +555,8 @@ class _PantallaCuestionarioOrientacionState
                   onPressed: _avanzarOSometer,
                   child: Text(
                     etapa == EtapaCuestionario.otrasAdicciones
-                        ? 'Analizar con IA'
-                        : 'Siguiente',
+                        ? context.tr('Analizar con IA', 'Analyze with AI')
+                        : context.tr('Siguiente', 'Next'),
                   ),
                 ),
               ),
@@ -592,13 +647,18 @@ class _PantallaCuestionarioOrientacionState
                       color: context.paleta.colorInformacion,
                       size: 16,
                     ),
-                    SizedBox(width: 6),
-                    Text(
-                      'Línea de contención en crisis 171 (Opción 6)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: context.paleta.colorInformacion,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        context.tr(
+                          'Línea de contención en crisis 171 (Opción 6)',
+                          'Crisis support helpline 171 (Option 6)',
+                        ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.paleta.colorInformacion,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -627,7 +687,7 @@ class _PantallaCuestionarioOrientacionState
       children: [
         Expanded(
           child: _botonAlternable(
-            etiqueta: 'Sí',
+            etiqueta: context.tr('Sí', 'Yes'),
             estaSeleccionado: respuestaActual == 'Sí',
             alPresionar: () => _controlador.responderSiNo(idPregunta, 'Sí'),
           ),

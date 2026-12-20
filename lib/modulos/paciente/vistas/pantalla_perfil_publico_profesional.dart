@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
@@ -12,6 +13,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_info_economica_profesio
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 import 'pantalla_horarios_profesional_paciente.dart';
@@ -125,7 +127,11 @@ class _PantallaPerfilPublicoProfesionalState
 
     return Scaffold(
       backgroundColor: context.paleta.colorFondo,
-      appBar: AppBar(title: const Text('Perfil del profesional')),
+      appBar: AppBar(
+        title: Text(
+          context.tr('Perfil del profesional', 'Professional profile'),
+        ),
+      ),
       body: FondoDecorativoBloom(
         mostrarHojas: false,
         child: SafeArea(
@@ -195,7 +201,10 @@ class _PantallaPerfilPublicoProfesionalState
           Text(
             prof.nombre.trim().isNotEmpty
                 ? prof.nombre.trim()
-                : 'Profesional de PsicoBloom',
+                : context.tr(
+                    'Profesional de PsicoBloom',
+                    'PsicoBloom Professional',
+                  ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 21,
@@ -207,13 +216,22 @@ class _PantallaPerfilPublicoProfesionalState
           Text(
             prof.especialidad.trim().isNotEmpty
                 ? prof.especialidad.trim()
-                : 'Especialidad en actualización',
+                : context.tr(
+                    'Especialidad en actualización',
+                    'Specialty being updated',
+                  ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,
               color: context.paleta.colorPrincipal,
             ),
+          ),
+          const SizedBox(height: 8),
+          ResumenCalificacionProfesional(
+            promedio: prof.calificacion,
+            cantidad: prof.cantidadCalificaciones,
+            centrado: true,
           ),
           if (prof.aniosExperiencia != null) ...[
             const SizedBox(height: 8),
@@ -224,7 +242,10 @@ class _PantallaPerfilPublicoProfesionalState
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                '${prof.aniosExperiencia} ${prof.aniosExperiencia == 1 ? "año" : "años"} de experiencia profesional',
+                context.tr(
+                  '${prof.aniosExperiencia} ${prof.aniosExperiencia == 1 ? "año" : "años"} de experiencia profesional',
+                  '${prof.aniosExperiencia} ${prof.aniosExperiencia == 1 ? "year" : "years"} of professional experience',
+                ),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -240,7 +261,7 @@ class _PantallaPerfilPublicoProfesionalState
               key: const Key('botonConsultarHorariosProfesional'),
               onPressed: () => _abrirHorariosProfesional(prof),
               icon: const Icon(Icons.event_available_outlined, size: 19),
-              label: const Text('Consultar horarios'),
+              label: Text(context.tr('Consultar horarios', 'View schedule')),
             ),
           ),
         ],
@@ -298,7 +319,7 @@ class _PantallaPerfilPublicoProfesionalState
                 color: context.paleta.colorPrincipal,
               ),
               Text(
-                'Modalidad de atención:',
+                context.tr('Modalidad de atención:', 'Care format:'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -315,9 +336,11 @@ class _PantallaPerfilPublicoProfesionalState
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  prof.modalidad.trim().isNotEmpty
-                      ? prof.modalidad.trim()
-                      : 'Presencial',
+                  TraduccionesPsicobloom.etiquetaModalidad(
+                    prof.modalidad.trim().isNotEmpty
+                        ? prof.modalidad.trim()
+                        : 'Presencial',
+                  ),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -329,7 +352,7 @@ class _PantallaPerfilPublicoProfesionalState
           ),
           const SizedBox(height: 14),
           Text(
-            'Especialidades acreditadas',
+            context.tr('Especialidades acreditadas', 'Accredited specialties'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
@@ -339,7 +362,10 @@ class _PantallaPerfilPublicoProfesionalState
           const SizedBox(height: 8),
           if (especialidades.isEmpty)
             Text(
-              'El profesional aún no ha detallado especialidades específicas.',
+              context.tr(
+                'El profesional aún no ha detallado especialidades específicas.',
+                'The professional has not listed specific specialties yet.',
+              ),
               style: TextStyle(
                 fontSize: 13.5,
                 color: context.paleta.colorTextoSecundario,
@@ -389,7 +415,7 @@ class _PantallaPerfilPublicoProfesionalState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Presentación profesional',
+            context.tr('Presentación profesional', 'Professional summary'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -398,7 +424,12 @@ class _PantallaPerfilPublicoProfesionalState
           ),
           const SizedBox(height: 8),
           Text(
-            descripcion.isNotEmpty ? descripcion : 'El profesional aún no ha registrado una descripción detallada de su enfoque terapéutico.',
+            descripcion.isNotEmpty
+                ? descripcion
+                : context.tr(
+                    'El profesional aún no ha registrado una descripción detallada de su enfoque terapéutico.',
+                    'The professional has not added a detailed description of their therapeutic approach yet.',
+                  ),
             style: TextStyle(
               fontSize: 14,
               color: descripcion.isNotEmpty
@@ -430,7 +461,10 @@ class _PantallaPerfilPublicoProfesionalState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Servicios psicológicos ofrecidos',
+            context.tr(
+              'Servicios psicológicos ofrecidos',
+              'Psychological services offered',
+            ),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -440,7 +474,10 @@ class _PantallaPerfilPublicoProfesionalState
           const SizedBox(height: 8),
           if (listaServicios.isEmpty)
             Text(
-              'Los servicios específicos de consulta aún no han sido detallados por el profesional.',
+              context.tr(
+                'Los servicios específicos de consulta aún no han sido detallados por el profesional.',
+                'Specific consultation services have not been detailed by the professional yet.',
+              ),
               style: TextStyle(
                 fontSize: 13.5,
                 color: context.paleta.colorTextoSecundario,
@@ -501,9 +538,9 @@ class _PantallaPerfilPublicoProfesionalState
                 color: context.paleta.colorPrincipal,
                 size: 20,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Ubicación del consultorio',
+                context.tr('Ubicación del consultorio', 'Office location'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -517,8 +554,14 @@ class _PantallaPerfilPublicoProfesionalState
             direccion.isNotEmpty
                 ? direccion
                 : (prof.modalidad == 'Virtual'
-                      ? 'Atención en modalidad virtual (sin consultorio físico registrado).'
-                      : 'Dirección exacta aún no especificada por el profesional.'),
+                      ? context.tr(
+                          'Atención en modalidad virtual (sin consultorio físico registrado).',
+                          'Online care (no physical office registered).',
+                        )
+                      : context.tr(
+                          'Dirección exacta aún no especificada por el profesional.',
+                          'Exact address not yet provided by the professional.',
+                        )),
             style: TextStyle(
               fontSize: 13.5,
               color: context.paleta.colorTextoSecundario,
@@ -528,7 +571,10 @@ class _PantallaPerfilPublicoProfesionalState
           if (tieneCoords) ...[
             const SizedBox(height: 8),
             Text(
-              'Coordenadas: ${prof.latitud.toStringAsFixed(5)}, ${prof.longitud.toStringAsFixed(5)}',
+              context.tr(
+                'Coordenadas: ${prof.latitud.toStringAsFixed(5)}, ${prof.longitud.toStringAsFixed(5)}',
+                'Coordinates: ${prof.latitud.toStringAsFixed(5)}, ${prof.longitud.toStringAsFixed(5)}',
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: context.paleta.colorTextoSecundario,
@@ -578,7 +624,10 @@ class _PantallaPerfilPublicoProfesionalState
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'El profesional aún no ha registrado coordenadas en el mapa.',
+                      context.tr(
+                        'El profesional aún no ha registrado coordenadas en el mapa.',
+                        'The professional has not registered map coordinates yet.',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.paleta.colorTextoSecundario,

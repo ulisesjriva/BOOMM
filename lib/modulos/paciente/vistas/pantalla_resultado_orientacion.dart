@@ -7,6 +7,7 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/avatar_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_orientacion_ia.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
@@ -97,7 +98,10 @@ class _PantallaResultadoOrientacionState
       setState(() {
         _profesionalesRecomendados = const <Profesional>[];
         _cargandoProfesionales = false;
-        _errorProfesionales = 'No pudimos consultar el directorio de profesionales en este momento.';
+        _errorProfesionales = context.tr(
+          'No pudimos consultar el directorio de profesionales en este momento.',
+          'We could not load the professionals directory right now.',
+        );
       });
     }
   }
@@ -133,10 +137,12 @@ class _PantallaResultadoOrientacionState
       child: Scaffold(
         backgroundColor: context.paleta.colorFondo,
         appBar: AppBar(
-          title: const Text('Resultado de orientación'),
+          title: Text(
+            context.tr('Resultado de orientación', 'Guidance results'),
+          ),
           leading: IconButton(
             icon: const Icon(Icons.close_rounded),
-            tooltip: 'Cerrar',
+            tooltip: context.tr('Cerrar', 'Close'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -174,16 +180,22 @@ class _PantallaResultadoOrientacionState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Acompañamiento prioritario',
+                                context.tr(
+                                  'Acompañamiento prioritario',
+                                  'Priority support',
+                                ),
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                   color: context.paleta.colorError,
                                 ),
                               ),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text(
-                                'Tus respuestas indican momentos de malestar intenso. No estás solo/a. Puedes comunicarte de forma gratuita a la línea 171 (Opción 6) o al ECU 911 para recibir contención inmediata.',
+                                context.tr(
+                                  'Tus respuestas indican momentos de malestar intenso. No estás solo/a. Puedes comunicarte de forma gratuita a la línea 171 (Opción 6) o al ECU 911 para recibir contención inmediata.',
+                                  'Your answers indicate intense emotional distress. You are not alone. You can call the free support line 171 (Option 6) or ECU 911 for immediate help.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: context.paleta.colorTexto,
@@ -244,7 +256,10 @@ class _PantallaResultadoOrientacionState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Especialidad sugerida',
+                                  context.tr(
+                                    'Especialidad sugerida',
+                                    'Suggested specialty',
+                                  ),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     color: context.paleta.colorTextoSecundario,
@@ -302,7 +317,10 @@ class _PantallaResultadoOrientacionState
                       Divider(height: 1, color: context.paleta.colorBorde),
                       const SizedBox(height: 14),
                       Text(
-                        'Áreas de interés identificadas:',
+                        context.tr(
+                          'Áreas de interés identificadas:',
+                          'Identified focus areas:',
+                        ),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -360,7 +378,10 @@ class _PantallaResultadoOrientacionState
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Centros de referencia en Riobamba',
+                              context.tr(
+                                'Centros de referencia en Riobamba',
+                                'Reference centers in Riobamba',
+                              ),
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
@@ -423,7 +444,10 @@ class _PantallaResultadoOrientacionState
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Aviso ético: Esta orientación tiene carácter estrictamente informativo y preliminar. No constituye ni sustituye un diagnóstico clínico formal.',
+                          context.tr(
+                            'Aviso ético: Esta orientación tiene carácter estrictamente informativo y preliminar. No constituye ni sustituye un diagnóstico clínico formal.',
+                            'Ethical notice: This guidance is strictly informative and preliminary. It does not constitute or replace a formal clinical diagnosis.',
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: context.paleta.colorTexto,
@@ -440,12 +464,14 @@ class _PantallaResultadoOrientacionState
                   key: const Key('botonIrDirectorioDesdeOrientacion'),
                   onPressed: _abrirDirectorio,
                   icon: const Icon(Icons.search_rounded, size: 20),
-                  label: const Text('Explorar directorio'),
+                  label: Text(
+                    context.tr('Explorar directorio', 'Explore directory'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Volver al inicio'),
+                  child: Text(context.tr('Volver al inicio', 'Back to home')),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -488,7 +514,10 @@ class _PantallaResultadoOrientacionState
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Profesionales disponibles en el directorio',
+                  context.tr(
+                    'Profesionales disponibles en el directorio',
+                    'Available professionals in the directory',
+                  ),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -525,7 +554,7 @@ class _PantallaResultadoOrientacionState
                   key: const Key('botonReintentarDirectorioOrientacion'),
                   onPressed: _cargarProfesionalesReales,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Reintentar'),
+                  label: Text(context.tr('Reintentar', 'Retry')),
                 ),
               ],
             )
@@ -535,7 +564,10 @@ class _PantallaResultadoOrientacionState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Por ahora no encontramos perfiles disponibles que coincidan directamente con la especialidad sugerida en el directorio.',
+                  context.tr(
+                    'Por ahora no encontramos perfiles disponibles que coincidan directamente con la especialidad sugerida en el directorio.',
+                    'Right now we found no available profiles directly matching the suggested specialty in the directory.',
+                  ),
                   style: TextStyle(
                     fontSize: 13,
                     color: context.paleta.colorTextoSecundario,
@@ -547,7 +579,12 @@ class _PantallaResultadoOrientacionState
                   key: const Key('botonVerDirectorioVacioOrientacion'),
                   onPressed: _abrirDirectorio,
                   icon: const Icon(Icons.explore_outlined, size: 18),
-                  label: const Text('Ver todos los profesionales disponibles'),
+                  label: Text(
+                    context.tr(
+                      'Ver todos los profesionales disponibles',
+                      'View all available professionals',
+                    ),
+                  ),
                 ),
               ],
             )
@@ -607,7 +644,10 @@ class _PantallaResultadoOrientacionState
                     if (profesional.modalidad.trim().isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'Modalidad: ${profesional.modalidad}',
+                        context.tr(
+                          'Modalidad: ${profesional.modalidad}',
+                          'Format: ${TraduccionesPsicobloom.etiquetaModalidad(profesional.modalidad)}',
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           color: context.paleta.colorTextoSecundario,
@@ -626,7 +666,9 @@ class _PantallaResultadoOrientacionState
               key: Key('botonVerPerfilRecomendado_${profesional.id}'),
               onPressed: () => _abrirPerfilProfesional(profesional),
               icon: const Icon(Icons.person_outline_rounded, size: 18),
-              label: const Text('Ver perfil y horarios'),
+              label: Text(
+                context.tr('Ver perfil y horarios', 'View profile & schedule'),
+              ),
             ),
           ),
         ],

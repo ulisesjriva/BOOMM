@@ -172,6 +172,7 @@ class ControladorCitasProfesional extends ChangeNotifier {
 
   int get totalPendientes => _citas.where((c) => c.esPendiente).length;
   int get totalConfirmadas => _citas.where((c) => c.esConfirmada).length;
+  int get totalFinalizadas => _citas.where((c) => c.esFinalizada).length;
   int get totalRechazadas => _citas.where((c) => c.esRechazada).length;
   int get totalCanceladas => _citas.where((c) => c.esCancelada).length;
 
@@ -383,6 +384,85 @@ class ControladorCitasProfesional extends ChangeNotifier {
 
   bool puedeEliminarCita(CitaProfesional cita) {
     return cita.puedeEliminarDeBandeja(referenciaUtc: obtenerAhoraUtc());
+  }
+
+  bool puedeConfirmarAtencion(CitaProfesional cita) {
+    return cita.puedeConfirmarAtencion(referenciaUtc: obtenerAhoraUtc());
+  }
+
+  /// Confirma en el servidor que una cita confirmada fue atendida.
+  /// La validacion definitiva de horario y permisos ocurre en Supabase.
+  Future<bool> finalizarCita(String idCita) async {
+    if (_estaProcesandoRespuesta) {
+      return false;
+    }
+
+    final idLimpio = idCita.trim();
+    final indice = _citas.indexWhere((c) => c.idCita == idLimpio);
+    if (indice < 0) {
+      _mensajeErrorOperacion = 'No se encontró la cita seleccionada.';
+      notifyListeners();
+      return false;
+    }
+
+    final citaActual = _citas[indice];
+    if (citaActual.esFinalizada) {
+      _mensajeErrorOperacion =
+          'Esta cita ya fue registrada como atención realizada.';
+      notifyListeners();
+      return false;
+    }
+    if (!citaActual.esConfirmada) {
+      _mensajeErrorOperacion =
+          'Solo puedes confirmar la atención de citas que estén confirmadas.';
+      notifyListeners();
+      return false;
+    }
+
+    _estaProcesandoRespuesta = true;
+    _idCitaEnProceso = idLimpio;
+    _mensajeErrorOperacion = null;
+    _mensajeExito = null;
+    notifyListeners();
+
+    try {
+      final resultado = await _servicio.finalizarCita(idCita: idLimpio);
+
+      final nuevaLista = List<CitaProfesional>.from(_citas);
+      final posicion = nuevaLista.indexWhere(
+        (c) => c.idCita == resultado.idCita,
+      );
+      if (posicion >= 0) {
+        nuevaLista[posicion] = nuevaLista[posicion].copiarCon(
+          estado: resultado.estado,
+          finalizadaEn: resultado.finalizadaEn,
+          finalizadaPor: resultado.finalizadaPor,
+        );
+      }
+      _citas = List<CitaProfesional>.unmodifiable(nuevaLista);
+      _mensajeExito = resultado.yaFinalizada
+          ? 'Atención realizada confirmada anteriormente.'
+          : 'Atención realizada registrada. El paciente ya puede calificar su atención.';
+      _estaProcesandoRespuesta = false;
+      _idCitaEnProceso = null;
+      notifyListeners();
+
+      await cargarCitasPropias(conservarMensajesOperacion: true);
+      return true;
+    } on ErrorCitasProfesional catch (error) {
+      _mensajeErrorOperacion = error.mensaje;
+      _estaProcesandoRespuesta = false;
+      _idCitaEnProceso = null;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _mensajeErrorOperacion =
+          'No se pudo confirmar la atención realizada. Inténtalo nuevamente.';
+      _estaProcesandoRespuesta = false;
+      _idCitaEnProceso = null;
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<bool> eliminarCitaDeBandeja(String idCita) async {

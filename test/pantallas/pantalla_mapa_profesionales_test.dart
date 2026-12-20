@@ -1115,6 +1115,8 @@ void main() {
       );
       await probador.pumpAndSettle();
 
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
@@ -1476,6 +1478,8 @@ void main() {
       );
 
       // Abrir mapa ampliado, mover manualmente la camara sin recalcular hasta confirmar y explorar todo el directorio.
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
 
@@ -1663,6 +1667,8 @@ void main() {
 
       verificarMarcadorPaciente();
 
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
@@ -1806,6 +1812,8 @@ void main() {
       );
 
       // Comprobar también en el mapa ampliado.
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       expect(
@@ -3220,6 +3228,8 @@ void main() {
       );
 
       // 3. Abrir mapa ampliado conserva la seleccion vigente.
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       verificarSeleccionExclusiva(
@@ -3347,6 +3357,8 @@ void main() {
       expect(find.textContaining('encontrado'), findsNothing);
 
       // En mapa ampliado tampoco aparece mientras no haya accion explicita.
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       expect(
@@ -3400,6 +3412,8 @@ void main() {
         findsOneWidget,
       );
 
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       expect(
@@ -3562,6 +3576,8 @@ void main() {
       }
 
       // Coherencia en mapa ampliado: conserva franja, contador y todos los marcadores encuadrados.
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       expect(
@@ -3585,6 +3601,76 @@ void main() {
           isTrue,
         );
       }
+      expect(probador.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Carga mapa en Riobamba sin permiso GPS y con cero profesionales geolocalizados, manteniendo busqueda, seleccion manual y mapa ampliado',
+    (probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: const <Profesional>[],
+            ),
+            servicioUbicacion: _ServicioUbicacionRechazadaPrueba(),
+            servicioGeoapify: _ServicioGeoapifySimulado(
+              (_) async => const <DireccionGeoapify>[],
+            ),
+            proveedorTeselas: _TeselasPruebaMapa(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // El mapa carga en Riobamba sin bloquearse ni mostrar MiniBloom
+      expect(find.byKey(const Key('mapaGeoapify')), findsOneWidget);
+      expect(find.byKey(const Key('marcadorOrigenPaciente')), findsNothing);
+      expect(find.text('Estás aquí'), findsNothing);
+
+      final mapa = probador.widget<FlutterMap>(
+        find.byKey(const Key('mapaGeoapify')),
+      );
+      final centro = mapa.mapController!.camera.center;
+      expect(centro.latitude, closeTo(-1.66355, 0.02));
+      expect(centro.longitude, closeTo(-78.654646, 0.02));
+
+      // Pulsar Cerca de mi sin ubicacion muestra explicacion sencilla sin inventar coordenadas
+      await probador.tap(find.byKey(const Key('botonCercaDeMiMapa')));
+      await probador.pumpAndSettle();
+      expect(
+        find.text(
+          'No tenemos permiso de ubicación. Busca por dirección o elige una zona en el mapa.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('marcadorOrigenPaciente')), findsNothing);
+
+      // Seleccionar en el mapa y ampliar mapa siguen disponibles
+      expect(find.byKey(const Key('botonElegirEnMapa')), findsOneWidget);
+      ScaffoldMessenger.of(
+        probador.element(find.byKey(const Key('botonCercaDeMiMapa'))),
+      ).hideCurrentSnackBar();
+      await probador.pumpAndSettle();
+      await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
+      await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('vistaMapaAmpliado')),
+          matching: find.byKey(const Key('mapaGeoapify')),
+        ),
+        findsOneWidget,
+      );
       expect(probador.takeException(), isNull);
     },
   );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -2245,6 +2247,382 @@ void main() {
         await tester.tap(find.byKey(const Key('pestanaProfesional_agenda')));
         await tester.pumpAndSettle();
         expect(llamadasListarAgenda, greaterThanOrEqualTo(1));
+      },
+    );
+  });
+
+  group('Etapa 3 Confirmar atencion realizada (profesional)', () {
+    testWidgets(
+      'Finalizacion correcta desde widget: muestra boton solo en confirmada concluida, pide confirmacion, invoca finalizar_cita_profesional y muestra Atencion realizada',
+      (tester) async {
+        // 2026-11-16 15:00 UTC = 10:00 America/Guayaquil
+        final referenciaUtc = DateTime.utc(2026, 11, 16, 15, 0);
+        String estadoCitaConcluida = 'confirmada';
+        final llamadasRpc = <Map<String, dynamic>>[];
+
+        final servicio = ServicioCitasProfesional(
+          lectorUsuarioActualId: () => 'usr-prof-1',
+          proveedorAhoraUtc: () => referenciaUtc,
+          ejecutorRpc: (nombre, [parametros]) async {
+            if (nombre == 'listar_citas_profesional_propias') {
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id_cita': 'cita-concluida-1',
+                  'id_paciente': 'pac-1',
+                  'id_profesional': 'prof-1',
+                  'id_disponibilidad': 'disp-1',
+                  'nombre_paciente': 'Camila Rojas',
+                  'modalidad_profesional': 'Presencial',
+                  'fecha': '2026-11-16',
+                  'hora_inicio': '08:00:00',
+                  'hora_fin': '09:00:00',
+                  'estado': estadoCitaConcluida,
+                  'estado_disponibilidad': 'reservada',
+                },
+                <String, dynamic>{
+                  'id_cita': 'cita-futura-1',
+                  'id_paciente': 'pac-2',
+                  'id_profesional': 'prof-1',
+                  'id_disponibilidad': 'disp-2',
+                  'nombre_paciente': 'Luis Mera',
+                  'modalidad_profesional': 'Virtual',
+                  'fecha': '2026-11-18',
+                  'hora_inicio': '11:00:00',
+                  'hora_fin': '12:00:00',
+                  'estado': 'confirmada',
+                  'estado_disponibilidad': 'reservada',
+                },
+              ];
+            }
+            if (nombre == 'finalizar_cita_profesional') {
+              llamadasRpc.add(<String, dynamic>{
+                'nombre': nombre,
+                'parametros': parametros,
+              });
+              estadoCitaConcluida = 'finalizada';
+              return <String, dynamic>{
+                'id_cita': 'cita-concluida-1',
+                'estado': 'finalizada',
+                'finalizada_en': '2026-11-16T15:00:00Z',
+                'finalizada_por': 'usr-prof-1',
+                'ya_finalizada': false,
+              };
+            }
+            return const <dynamic>[];
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_confirmada')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('botonAtencionRealizada_cita-concluida-1')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonAtencionRealizada_cita-futura-1')),
+          findsNothing,
+        );
+
+        await tester.ensureVisible(
+          find.byKey(const Key('botonAtencionRealizada_cita-concluida-1')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonAtencionRealizada_cita-concluida-1')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('dialogoConfirmarAtencionRealizada')),
+          findsOneWidget,
+        );
+        expect(find.text('¿La atención se realizó?'), findsOneWidget);
+        expect(
+          find.text(
+            'Confirma que atendiste esta cita. Después, el paciente podrá calificar su atención.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Volver'), findsOneWidget);
+        expect(find.text('Confirmar atención'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('botonConfirmarAtencion')));
+        await tester.pumpAndSettle();
+
+        expect(llamadasRpc, hasLength(1));
+        expect(
+          llamadasRpc.first['parametros'],
+          equals(<String, dynamic>{'p_id_cita': 'cita-concluida-1'}),
+        );
+
+        await tester.ensureVisible(
+          find.byKey(const Key('filtroCitasProfesional_finalizada')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_finalizada')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-concluida-1')),
+          findsOneWidget,
+        );
+        expect(find.text('Atención realizada'), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonAtencionRealizada_cita-concluida-1')),
+          findsNothing,
+        );
+        expect(find.text('Cancelar o ver historial'), findsNothing);
+        expect(find.text('Ver historial de la reserva'), findsOneWidget);
+      },
+    );
+
+    test('Error del servidor conserva estado confirmada y permite reintentar; doble pulsacion bloquea envios repetidos', () async {
+      final referenciaUtc = DateTime.utc(2026, 11, 16, 15, 0);
+      final completerRpc = Completer<dynamic>();
+      var intentosRpc = 0;
+      var debeFallar = true;
+      var estadoServidor = 'confirmada';
+
+      final servicio = ServicioCitasProfesional(
+        lectorUsuarioActualId: () => 'usr-prof-1',
+        proveedorAhoraUtc: () => referenciaUtc,
+        ejecutorRpc: (nombre, [parametros]) async {
+          if (nombre == 'listar_citas_profesional_propias') {
+            return <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id_cita': 'cita-1',
+                'id_paciente': 'pac-1',
+                'id_profesional': 'prof-1',
+                'id_disponibilidad': 'disp-1',
+                'nombre_paciente': 'Camila Rojas',
+                'modalidad_profesional': 'Presencial',
+                'fecha': '2026-11-16',
+                'hora_inicio': '08:00:00',
+                'hora_fin': '09:00:00',
+                'estado': estadoServidor,
+              },
+            ];
+          }
+          if (nombre == 'finalizar_cita_profesional') {
+            intentosRpc++;
+            if (debeFallar) {
+              throw const PostgrestException(
+                message: 'Error temporal de red',
+                code: '500',
+              );
+            }
+            return completerRpc.future;
+          }
+          return const <dynamic>[];
+        },
+      );
+
+      final controlador = ControladorCitasProfesional(servicio: servicio);
+      await controlador.cargarCitasPropias();
+
+      // 1. Error conserva estado anterior ('confirmada')
+      final primerIntento = await controlador.finalizarCita('cita-1');
+      expect(primerIntento, isFalse);
+      expect(controlador.citas.single.esConfirmada, isTrue);
+      expect(controlador.mensajeErrorOperacion, isNotNull);
+
+      // 2. Reintento exitoso con bloqueo contra doble pulsacion
+      debeFallar = false;
+      final futuroA = controlador.finalizarCita('cita-1');
+      final futuroB = controlador.finalizarCita('cita-1');
+      expect(controlador.estaProcesandoRespuesta, isTrue);
+      expect(await futuroB, isFalse);
+      expect(intentosRpc, equals(2));
+
+      estadoServidor = 'finalizada';
+      completerRpc.complete(<String, dynamic>{
+        'id_cita': 'cita-1',
+        'estado': 'finalizada',
+        'finalizada_en': '2026-11-16T15:05:00Z',
+        'finalizada_por': 'usr-prof-1',
+        'ya_finalizada': false,
+      });
+
+      expect(await futuroA, isTrue);
+      expect(controlador.citas.single.esFinalizada, isTrue);
+      expect(controlador.totalFinalizadas, equals(1));
+    });
+
+    test('Rechaza cita futura del servidor y estados no permitidos sin alterar estado', () async {
+      final referenciaUtc = DateTime.utc(2026, 11, 16, 15, 0);
+      final servicio = ServicioCitasProfesional(
+        lectorUsuarioActualId: () => 'usr-prof-1',
+        proveedorAhoraUtc: () => referenciaUtc,
+        ejecutorRpc: (nombre, [parametros]) async {
+          if (nombre == 'listar_citas_profesional_propias') {
+            return <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id_cita': 'cita-futura',
+                'id_paciente': 'pac-1',
+                'id_profesional': 'prof-1',
+                'id_disponibilidad': 'disp-1',
+                'nombre_paciente': 'Camila',
+                'modalidad_profesional': 'Presencial',
+                'fecha': '2026-11-20',
+                'hora_inicio': '10:00:00',
+                'hora_fin': '11:00:00',
+                'estado': 'confirmada',
+              },
+              <String, dynamic>{
+                'id_cita': 'cita-pendiente',
+                'id_paciente': 'pac-2',
+                'id_profesional': 'prof-1',
+                'id_disponibilidad': 'disp-2',
+                'nombre_paciente': 'Luis',
+                'modalidad_profesional': 'Virtual',
+                'fecha': '2026-11-15',
+                'hora_inicio': '10:00:00',
+                'hora_fin': '11:00:00',
+                'estado': 'pendiente',
+              },
+            ];
+          }
+          if (nombre == 'finalizar_cita_profesional') {
+            throw const PostgrestException(
+              message: 'Solo puedes finalizar una cita cuando su horario haya concluido.',
+              code: '22023',
+            );
+          }
+          return const <dynamic>[];
+        },
+      );
+
+      final controlador = ControladorCitasProfesional(servicio: servicio);
+      await controlador.cargarCitasPropias();
+
+      expect(controlador.puedeConfirmarAtencion(controlador.citas[0]), isFalse);
+      expect(controlador.puedeConfirmarAtencion(controlador.citas[1]), isFalse);
+
+      final resFutura = await controlador.finalizarCita('cita-futura');
+      expect(resFutura, isFalse);
+      final citaFutura = controlador.citas.firstWhere(
+        (c) => c.idCita == 'cita-futura',
+      );
+      expect(citaFutura.esConfirmada, isTrue);
+
+      final resPendiente = await controlador.finalizarCita('cita-pendiente');
+      expect(resPendiente, isFalse);
+      final citaPendiente = controlador.citas.firstWhere(
+        (c) => c.idCita == 'cita-pendiente',
+      );
+      expect(citaPendiente.esPendiente, isTrue);
+    });
+
+    testWidgets(
+      'Ocultar cita finalizada cambia textos a Ocultar de mi lista, no modifica Citas y conserva historial y elegibilidad del paciente',
+      (tester) async {
+        final referenciaUtc = DateTime.utc(2026, 11, 16, 15, 0);
+        final citasOcultas = <String>{};
+        final citasPersistidas = <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id_cita': 'cita-fin-ocultar',
+            'id_paciente': 'pac-1',
+            'id_profesional': 'prof-1',
+            'id_disponibilidad': 'disp-1',
+            'nombre_paciente': 'Camila Rojas',
+            'modalidad_profesional': 'Presencial',
+            'fecha': '2026-11-15',
+            'hora_inicio': '09:00:00',
+            'hora_fin': '10:00:00',
+            'estado': 'finalizada',
+            'estado_disponibilidad': 'reservada',
+          },
+        ];
+        final rpcsInvocadas = <String>[];
+
+        final servicio = ServicioCitasProfesional(
+          lectorUsuarioActualId: () => 'usr-prof-ocultar',
+          proveedorAhoraUtc: () => referenciaUtc,
+          lectorCitasOcultas: (_) async => Set<String>.from(citasOcultas),
+          guardadorCitasOcultas: (_, ids) async {
+            citasOcultas
+              ..clear()
+              ..addAll(ids);
+          },
+          ejecutorRpc: (nombre, [parametros]) async {
+            rpcsInvocadas.add(nombre);
+            if (nombre == 'listar_citas_profesional_propias') {
+              return citasPersistidas;
+            }
+            return const <dynamic>[];
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCitasProfesional(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('filtroCitasProfesional_finalizada')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('filtroCitasProfesional_finalizada')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ocultar de mi lista'), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-fin-ocultar'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(
+            const Key('botonEliminarCitaProfesional_cita-fin-ocultar'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('¿Ocultar esta cita de tu lista?'), findsOneWidget);
+        expect(
+          find.text(
+            'La cita seguirá guardada en el historial del paciente y conservará sus datos.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Ocultar'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEliminarCitaProfesional')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cita ocultada de tu lista'), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaProfesional_cita-fin-ocultar')),
+          findsNothing,
+        );
+        // Solo se guardo localmente/metadata del profesional; no se llamo ninguna RPC destructiva
+        expect(citasOcultas, contains('cita-fin-ocultar'));
+        expect(
+          rpcsInvocadas,
+          equals(<String>['listar_citas_profesional_propias']),
+        );
+        expect(citasPersistidas.single['estado'], equals('finalizada'));
       },
     );
   });

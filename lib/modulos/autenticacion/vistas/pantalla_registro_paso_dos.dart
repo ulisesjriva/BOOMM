@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_verificar_correo.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_registro.dart';
@@ -139,7 +140,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                     onPressed: _estaRegistrando
                         ? null
                         : () => Navigator.pop(context),
-                    tooltip: 'Regresar',
+                    tooltip: context.tr('Regresar', 'Back'),
                   ),
                 ),
               ),
@@ -169,7 +170,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                'Paso 2 de 2',
+                                context.tr('Paso 2 de 2', 'Step 2 of 2'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -196,7 +197,10 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                         const SizedBox(height: 20),
 
                         Text(
-                          'Protege tu cuenta',
+                          context.tr(
+                            'Protege tu cuenta',
+                            'Protect your account',
+                          ),
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
@@ -205,7 +209,10 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Hola ${widget.nombre}, crea tu contraseña y elige tu rol.',
+                          context.tr(
+                            'Hola ${widget.nombre}, crea tu contraseña y elige tu rol.',
+                            'Hi ${widget.nombre}, create your password and choose your role.',
+                          ),
                           style: TextStyle(
                             fontSize: 15,
                             color: context.paleta.colorTextoSecundario,
@@ -215,7 +222,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
 
                         // Campo Contrasena
                         Text(
-                          'Contraseña',
+                          context.tr('Contraseña', 'Password'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -228,7 +235,10 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                           enabled: !_estaRegistrando,
                           obscureText: !_mostrarClave,
                           decoration: InputDecoration(
-                            hintText: 'Mínimo 11 caracteres',
+                            hintText: context.tr(
+                              'Mínimo 11 caracteres',
+                              'Minimum 11 characters',
+                            ),
                             prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -242,8 +252,14 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                 });
                               },
                               tooltip: _mostrarClave
-                                  ? 'Ocultar contraseña'
-                                  : 'Mostrar contraseña',
+                                  ? context.tr(
+                                      'Ocultar contraseña',
+                                      'Hide password',
+                                    )
+                                  : context.tr(
+                                      'Mostrar contraseña',
+                                      'Show password',
+                                    ),
                             ),
                           ),
                           validator:
@@ -251,9 +267,12 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                         ),
                         const SizedBox(height: 4),
                         Padding(
-                          padding: EdgeInsets.only(left: 4.0),
+                          padding: const EdgeInsets.only(left: 4.0),
                           child: Text(
-                            'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
+                            context.tr(
+                              'Mínimo 11 caracteres: mayúscula, minúscula, número y símbolo',
+                              'At least 11 characters: uppercase, lowercase, number, and symbol',
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               color: context.paleta.colorTextoSecundario,
@@ -264,7 +283,10 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
 
                         // Campo Confirmar contrasena
                         Text(
-                          'Confirmar contraseña',
+                          context.tr(
+                            'Confirmar contraseña',
+                            'Confirm password',
+                          ),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -277,7 +299,10 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                           enabled: !_estaRegistrando,
                           obscureText: !_mostrarConfirmarClave,
                           decoration: InputDecoration(
-                            hintText: 'Repite tu contraseña',
+                            hintText: context.tr(
+                              'Repite tu contraseña',
+                              'Repeat your password',
+                            ),
                             prefixIcon: const Icon(Icons.lock_outline_rounded),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -292,8 +317,14 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                 });
                               },
                               tooltip: _mostrarConfirmarClave
-                                  ? 'Ocultar contraseña'
-                                  : 'Mostrar contraseña',
+                                  ? context.tr(
+                                      'Ocultar contraseña',
+                                      'Hide password',
+                                    )
+                                  : context.tr(
+                                      'Mostrar contraseña',
+                                      'Show password',
+                                    ),
                             ),
                           ),
                           validator: (valor) =>
@@ -306,7 +337,7 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
 
                         // Seleccion de tipo de usuario
                         Text(
-                          'Tipo de usuario',
+                          context.tr('Tipo de usuario', 'Account type'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -318,8 +349,11 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                           children: [
                             Expanded(
                               child: _tarjetaOpcionRol(
-                                titulo: 'Paciente',
-                                descripcion: 'Busco atención',
+                                titulo: context.tr('Paciente', 'Patient'),
+                                descripcion: context.tr(
+                                  'Busco atención',
+                                  'Seeking care',
+                                ),
                                 icono: Icons.person_rounded,
                                 esSeleccionado:
                                     _tipoUsuario == TipoUsuario.paciente,
@@ -333,8 +367,14 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                             const SizedBox(width: 14),
                             Expanded(
                               child: _tarjetaOpcionRol(
-                                titulo: 'Profesional',
-                                descripcion: 'Brindo atención',
+                                titulo: context.tr(
+                                  'Profesional',
+                                  'Professional',
+                                ),
+                                descripcion: context.tr(
+                                  'Brindo atención',
+                                  'Providing care',
+                                ),
                                 icono: Icons.medical_services_outlined,
                                 esSeleccionado:
                                     _tipoUsuario == TipoUsuario.profesional,
@@ -369,10 +409,13 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                   color: context.paleta.colorInformacion,
                                   size: 20,
                                 ),
-                                SizedBox(width: 10),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'Por seguridad de los pacientes, el perfil profesional quedará en revisión. Un administrador aprobará tu cuenta antes de su publicación en el directorio.',
+                                    context.tr(
+                                      'Por seguridad de los pacientes, el perfil profesional quedará en revisión. Un administrador aprobará tu cuenta antes de su publicación en el directorio.',
+                                      'For patient safety, professional profiles undergo review. An administrator will approve your account before it appears in the directory.',
+                                    ),
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       color: context.paleta.colorTexto,
@@ -406,7 +449,10 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                             ),
                             Expanded(
                               child: Text(
-                                'Acepto los términos de servicio y la política de privacidad de PsicoBloom.',
+                                context.tr(
+                                  'Acepto los términos de servicio y la política de privacidad de PsicoBloom.',
+                                  'I accept PsicoBloom\'s terms of service and privacy policy.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: context.paleta.colorTexto,
@@ -431,7 +477,9 @@ class _PantallaRegistroPasoDosState extends State<PantallaRegistroPasoDos> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('Crear cuenta'),
+                              : Text(
+                                  context.tr('Crear cuenta', 'Create account'),
+                                ),
                         ),
                         const SizedBox(height: 16),
                       ],

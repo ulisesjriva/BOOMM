@@ -6,6 +6,7 @@ import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Modos de presentacion disponibles para la pantalla de gestion de reserva.
@@ -40,7 +41,9 @@ class BotonGestionCancelacion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final etiquetaFinal = etiquetaBoton ?? 'Cancelación e historial';
+    final etiquetaFinal =
+        etiquetaBoton ??
+        context.tr('Cancelación e historial', 'Cancellation & history');
     return Padding(
       padding: EdgeInsets.only(top: rellenoSuperior),
       child: Semantics(
@@ -119,6 +122,9 @@ class AccionesHistorialYCancelacion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final etiquetaHistorialLocalizada = etiquetaHistorial == 'Ver historial'
+        ? context.tr('Ver historial', 'View history')
+        : etiquetaHistorial;
     return Padding(
       padding: EdgeInsets.only(top: rellenoSuperior),
       child: Wrap(
@@ -127,14 +133,17 @@ class AccionesHistorialYCancelacion extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Semantics(
-            hint: 'Abre el historial de la reserva sin modificarla',
+            hint: context.tr(
+              'Abre el historial de la reserva sin modificarla',
+              'Opens the booking history without modifying it',
+            ),
             child: BotonGestionCancelacion(
               claveBoton:
                   claveVerHistorial ?? Key('botonVerHistorialCita_$idCita'),
               idCita: idCita,
               servicioAdelantos: servicioAdelantos,
               alActualizar: alActualizar,
-              etiquetaBoton: etiquetaHistorial,
+              etiquetaBoton: etiquetaHistorialLocalizada,
               iconoBoton: Icons.history_rounded,
               modo: modoHistorial,
               colorContenido: context.paleta.colorPrincipalOscuro,
@@ -144,14 +153,20 @@ class AccionesHistorialYCancelacion extends StatelessWidget {
           ),
           if (permiteCancelar)
             Semantics(
-              hint: 'Abre el formulario para cancelar esta cita',
+              hint: context.tr(
+                'Abre el formulario para cancelar esta cita',
+                'Opens the form to cancel this appointment',
+              ),
               child: BotonGestionCancelacion(
                 claveBoton:
                     claveCancelarCita ?? Key('botonCancelarCita_$idCita'),
                 idCita: idCita,
                 servicioAdelantos: servicioAdelantos,
                 alActualizar: alActualizar,
-                etiquetaBoton: 'Cancelar cita',
+                etiquetaBoton: context.tr(
+                  'Cancelar cita',
+                  'Cancel appointment',
+                ),
                 iconoBoton: Icons.event_busy_outlined,
                 modo: ModoGestionReserva.cancelar,
                 colorContenido: context.paleta.colorError,
