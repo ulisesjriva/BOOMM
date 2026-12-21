@@ -1278,14 +1278,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         'Paginación de solicitudes, página $paginaActual de $totalPaginas',
         'Requests pagination, page $paginaActual of $totalPaginas',
       ),
-      child: Container(
+      child: Padding(
         key: const Key('barraPaginacionSolicitudes'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: context.paleta.colorSuperficie,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.paleta.colorBorde),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Column(
           children: [
             Wrap(
@@ -1407,7 +1402,7 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                   shape: BoxShape.circle,
                   color: seleccionado
                       ? context.paleta.colorPrincipal
-                      : context.paleta.colorFondo,
+                      : context.paleta.colorSuperficie,
                   border: Border.all(
                     color: seleccionado
                         ? context.paleta.colorPrincipal
