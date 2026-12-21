@@ -16,13 +16,14 @@ import {
   type SupabaseClient,
 } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const TIEMPO_ESPERA_IA_MS = 15000;
+const TIEMPO_ESPERA_IA_MS = 20000;
 const PATRON_CLAVE_CUESTIONARIO = /^(EA|AN|ET|AT|IC|CP|AS|OA)_[0-9]{2}$/;
 const MODELOS_GEMINI_RESPALDO = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
   'gemini-3.6-flash',
-  'gemini-2.0-flash',
+  'gemini-2.5-flash',
 ];
 
 const cabecerasCors = {
@@ -254,6 +255,151 @@ function obtenerCandidatosModeloGemini(): string[] {
   return Array.from(new Set(lista.filter((m) => m.length > 0)));
 }
 
+function extraerTextoDesdeInteractions(datos: Record<string, unknown>): string {
+  if (typeof datos.output_text === 'string' && datos.output_text.trim()) {
+    return datos.output_text.trim();
+  }
+
+  const fragmentos: string[] = [];
+
+  // Formato `steps`: [{ type: "model_output", content: [{ type: "text", text: "..." }] }]
+  if (Array.isArray(datos.steps)) {
+    for (const paso of datos.steps) {
+      if (!paso || typeof paso !== 'object') continue;
+      const objPaso = paso as Record<string, unknown>;
+      if (objPaso.type === 'thought') continue;
+      if (typeof objPaso.text === 'string' && objPaso.text.trim()) {
+        fragmentos.push(objPaso.text);
+      }
+      if (Array.isArray(objPaso.content)) {
+        for (const bloque of objPaso.content) {
+          if (
+            bloque &&
+            typeof bloque === 'object' &&
+            typeof (bloque as Record<string, unknown>).text === 'string'
+          ) {
+            fragmentos.push(String((bloque as Record<string, unknown>).text));
+          }
+        }
+      }
+    }
+  }
+
+  // Formato alternativo `outputs`: [{ type: "text", text: "..." }]
+  if (fragmentos.length === 0 && Array.isArray(datos.outputs)) {
+    for (const salida of datos.outputs) {
+      if (!salida || typeof salida !== 'object') continue;
+      const objSalida = salida as Record<string, unknown>;
+      if (objSalida.type === 'thought') continue;
+      if (typeof objSalida.text === 'string' && objSalida.text.trim()) {
+        fragmentos.push(objSalida.text);
+      } else if (Array.isArray(objSalida.content)) {
+        for (const bloque of objSalida.content) {
+          if (
+            bloque &&
+            typeof bloque === 'object' &&
+            typeof (bloque as Record<string, unknown>).text === 'string'
+          ) {
+            fragmentos.push(String((bloque as Record<string, unknown>).text));
+          }
+        }
+      }
+    }
+  }
+
+  return fragmentos.join('').trim();
+}
+
+async function consultarGeminiInteractions(
+  apiKey: string,
+  modelo: string,
+  prompt: string,
+): Promise<{ texto?: string; codigoHttp?: number; continuarFallback: boolean }> {
+  const respuesta = await fetchConTiempoEspera(
+    'https://generativelanguage.googleapis.com/v1beta/interactions',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        model: modelo,
+        input: prompt,
+      }),
+    },
+  );
+
+  if (!respuesta.ok) {
+    const codigo = respuesta.status;
+    console.warn(
+      `[orientacion-ia] Gemini Interactions (${modelo}) respondió HTTP ${codigo}.`,
+    );
+    return {
+      codigoHttp: codigo,
+      continuarFallback: codigo === 404 || codigo === 400,
+    };
+  }
+
+  const datos = (await respuesta.json()) as Record<string, unknown>;
+  const texto = extraerTextoDesdeInteractions(datos);
+  return { texto, codigoHttp: 200, continuarFallback: !texto };
+}
+
+async function consultarGeminiGenerateContent(
+  apiKey: string,
+  modelo: string,
+  prompt: string,
+): Promise<{ texto?: string; codigoHttp?: number; continuarFallback: boolean }> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
+  const respuesta = await fetchConTiempoEspera(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.3,
+        maxOutputTokens: 700,
+      },
+    }),
+  });
+
+  if (!respuesta.ok) {
+    const codigo = respuesta.status;
+    console.warn(
+      `[orientacion-ia] Gemini generateContent (${modelo}) respondió HTTP ${codigo}.`,
+    );
+    return {
+      codigoHttp: codigo,
+      continuarFallback: codigo === 404 || codigo === 400,
+    };
+  }
+
+  const datos = await respuesta.json();
+  const candidato = datos?.candidates?.[0];
+  const razonFin = String(candidato?.finishReason ?? '');
+  if (razonFin === 'SAFETY' || razonFin === 'RECITATION') {
+    console.warn(
+      `[orientacion-ia] Gemini (${modelo}) detuvo respuesta por ${razonFin}.`,
+    );
+    return { codigoHttp: 200, continuarFallback: false };
+  }
+
+  const partes = Array.isArray(candidato?.content?.parts)
+    ? candidato.content.parts
+    : [];
+  const texto = partes
+    .map((p: Record<string, unknown>) => String(p?.text ?? ''))
+    .join('')
+    .trim();
+
+  return { texto, codigoHttp: 200, continuarFallback: !texto };
+}
+
 async function consultarGemini(
   apiKey: string,
   respuestas: Record<string, string | string[]>,
@@ -271,57 +417,44 @@ async function consultarGemini(
 
   for (const modelo of modelos) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
-      const respuesta = await fetchConTiempoEspera(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.3,
-            maxOutputTokens: 700,
-          },
-        }),
-      });
+      // 1. Intenta el endpoint actual /v1beta/interactions (compatible con gemini-4-hydrogen).
+      let resultado = await consultarGeminiInteractions(apiKey, modelo, prompt);
 
-      if (!respuesta.ok) {
-        const codigo = respuesta.status;
-        console.warn(`[orientacion-ia] Gemini (${modelo}) respondió HTTP ${codigo}.`);
-        // Si el modelo no existe o fue retirado (404/400), probamos el siguiente modelo candidato.
-        if (codigo === 404 || codigo === 400) {
-          continue;
+      // Si devolvio 401/403 (clave invalida) o 429 (cuota), detenemos sin bucle.
+      if (
+        resultado.codigoHttp === 401 ||
+        resultado.codigoHttp === 403 ||
+        resultado.codigoHttp === 429
+      ) {
+        return null;
+      }
+
+      // 2. Si el modelo no admite /interactions, intenta :generateContent.
+      if (!resultado.texto && resultado.continuarFallback) {
+        resultado = await consultarGeminiGenerateContent(
+          apiKey,
+          modelo,
+          prompt,
+        );
+        if (
+          resultado.codigoHttp === 401 ||
+          resultado.codigoHttp === 403 ||
+          resultado.codigoHttp === 429
+        ) {
+          return null;
         }
-        // Ante clave invalida (401/403) o cuota agotada (429), no insistimos en bucle.
-        return null;
       }
 
-      const datos = await respuesta.json();
-      const candidato = datos?.candidates?.[0];
-      const razonFin = String(candidato?.finishReason ?? '');
-      if (razonFin === 'SAFETY' || razonFin === 'RECITATION') {
-        console.warn(`[orientacion-ia] Gemini (${modelo}) detuvo respuesta por ${razonFin}.`);
-        return null;
-      }
-
-      const partes = Array.isArray(candidato?.content?.parts)
-        ? candidato.content.parts
-        : [];
-      const textoRespuesta = partes
-        .map((p: Record<string, unknown>) => String(p?.text ?? ''))
-        .join('')
-        .trim();
-
+      const textoRespuesta = (resultado.texto ?? '').trim();
       if (!textoRespuesta) {
         continue;
       }
 
       const objeto = extraerJsonLimpio(textoRespuesta);
       if (!objeto) {
-        console.warn(`[orientacion-ia] Gemini (${modelo}) devolvió JSON no interpretable.`);
+        console.warn(
+          `[orientacion-ia] Gemini (${modelo}) devolvió JSON no interpretable.`,
+        );
         continue;
       }
 
@@ -336,8 +469,11 @@ async function consultarGemini(
         return normalizado;
       }
     } catch (error) {
-      const nombreError = error instanceof Error ? error.name : 'ErrorDesconocido';
-      console.warn(`[orientacion-ia] Fallo de red/tiempo con Gemini (${modelo}): ${nombreError}.`);
+      const nombreError =
+        error instanceof Error ? error.name : 'ErrorDesconocido';
+      console.warn(
+        `[orientacion-ia] Fallo de red/tiempo con Gemini (${modelo}): ${nombreError}.`,
+      );
     }
   }
 
