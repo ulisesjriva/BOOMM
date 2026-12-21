@@ -525,10 +525,7 @@ class _PantallaValidacionAutomaticaDemoAdminState
       backgroundColor: paleta.colorFondo,
       appBar: AppBar(
         title: Text(
-          context.tr(
-            'Validación automática (Demo)',
-            'Automated validation (Demo)',
-          ),
+          context.tr('Validación automática', 'Automated validation'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

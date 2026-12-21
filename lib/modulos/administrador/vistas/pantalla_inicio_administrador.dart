@@ -1736,7 +1736,7 @@ class _PantallaInicioAdministradorState
                   key: const Key('botonVerBitacoraCompletaAdmin'),
                   onPressed: _abrirBitacoraActividadAdmin,
                   icon: const Icon(Icons.history_rounded, size: 17),
-                  label: Text(context.tr('Ver bitácora', 'Full log')),
+                  label: Text(context.tr('Ver historial', 'View history')),
                 ),
               ],
             ),
@@ -1893,6 +1893,11 @@ class _PantallaInicioAdministradorState
           side: BorderSide(color: context.paleta.colorBorde),
         ),
         child: ListTile(
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => PantallaDetalleAccionAdmin(evento: evento),
+            ),
+          ),
           leading: CircleAvatar(
             backgroundColor: context.paleta.colorLavanda,
             child: Icon(

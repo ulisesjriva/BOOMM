@@ -95,21 +95,15 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                 children: [
                   _construirTituloGrupo(
                     paleta,
-                    context.tr(
-                      'Mi cuenta y preferencias',
-                      'My account & preferences',
-                    ),
+                    context.tr('Mi cuenta', 'My account'),
                   ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_perfil'),
-                    icono: Icons.badge_outlined,
-                    titulo: context.tr(
-                      'Mi perfil administrativo',
-                      'My admin profile',
-                    ),
+                    icono: Icons.person_outline_rounded,
+                    titulo: context.tr('Mi perfil', 'My profile'),
                     subtitulo: context.tr(
-                      'Edita tu nombre institucional y seguridad',
-                      'Edit your admin name and account security',
+                      'Nombre, apellido y fotografía',
+                      'First name, last name, and photo',
                     ),
                     alTocar: () {
                       Navigator.of(context).pop();
@@ -122,10 +116,7 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                       return _ElementoMenuAdministrador(
                         clave: const Key('menuAdmin_apariencia'),
                         icono: Icons.palette_outlined,
-                        titulo: context.tr(
-                          'Colores y tema visual',
-                          'Colors & visual theme',
-                        ),
+                        titulo: context.tr('Colores y tema', 'Colors & theme'),
                         subtitulo: ControladorTemaPsicobloom.etiquetaApariencia(
                           temaActivo,
                         ),
@@ -158,8 +149,8 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                     icono: Icons.lock_reset_rounded,
                     titulo: context.tr('Cambiar contraseña', 'Change password'),
                     subtitulo: context.tr(
-                      'Actualiza tu clave de acceso de forma segura',
-                      'Update your sign-in password securely',
+                      'Seguridad de tu cuenta',
+                      'Account security',
                     ),
                     alTocar: () {
                       Navigator.of(context).pop();
@@ -169,18 +160,18 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                   const SizedBox(height: 10),
                   _construirTituloGrupo(
                     paleta,
-                    context.tr('Supervisión rápida', 'Quick oversight'),
+                    context.tr('Administración', 'Administration'),
                   ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_profPendientes'),
-                    icono: Icons.pending_actions_rounded,
+                    icono: Icons.verified_user_outlined,
                     titulo: context.tr(
-                      'Profesionales por revisar',
-                      'Specialists to review',
+                      'Solicitudes de profesionales',
+                      'Specialist applications',
                     ),
                     subtitulo: context.tr(
-                      'Ir a Equipo filtrado en solicitudes pendientes',
-                      'Open Team filtered to pending applications',
+                      'Revisar postulaciones pendientes',
+                      'Review pending applications',
                     ),
                     contador: totalProfesionalesPendientes > 0
                         ? totalProfesionalesPendientes
@@ -198,8 +189,8 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                       'Blocked accounts',
                     ),
                     subtitulo: context.tr(
-                      'Ver pacientes y profesionales deshabilitados',
-                      'View disabled patients and specialists',
+                      'Pacientes y profesionales deshabilitados',
+                      'Disabled patients and specialists',
                     ),
                     contador: totalCuentasBloqueadas > 0
                         ? totalCuentasBloqueadas
@@ -212,32 +203,27 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_bitacoraActividad'),
                     icono: Icons.history_rounded,
-                    titulo: context.tr('Bitácora de actividad', 'Activity log'),
+                    titulo: context.tr(
+                      'Historial de acciones administrativas',
+                      'Admin action history',
+                    ),
                     subtitulo: context.tr(
-                      'Historial cronológico de eventos y auditoría',
-                      'Chronological history of events and audits',
+                      'Consulta y detalle de movimientos',
+                      'View events and action details',
                     ),
                     alTocar: () {
                       Navigator.of(context).pop();
                       alAbrirBitacoraActividad();
                     },
                   ),
-                  const SizedBox(height: 10),
-                  _construirTituloGrupo(
-                    paleta,
-                    context.tr('Gestión y control', 'Management & control'),
-                  ),
                   if (alAbrirGestionRoles != null)
                     _ElementoMenuAdministrador(
                       clave: const Key('menuAdmin_gestionRoles'),
                       icono: Icons.admin_panel_settings_outlined,
-                      titulo: context.tr(
-                        'Gestión de roles (Admin)',
-                        'Role management (Admin)',
-                      ),
+                      titulo: context.tr('Administradores', 'Administrators'),
                       subtitulo: context.tr(
-                        'Ascender pacientes o retirar rol administrador',
-                        'Promote patients or switch admins to patient',
+                        'Consultar y asignar rol administrador',
+                        'View and assign administrator role',
                       ),
                       alTocar: () {
                         Navigator.of(context).pop();
@@ -247,46 +233,35 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                   if (alAbrirValidacionDemo != null)
                     _ElementoMenuAdministrador(
                       clave: const Key('menuAdmin_validacionDemo'),
-                      icono: Icons.science_outlined,
+                      icono: Icons.fact_check_outlined,
                       titulo: context.tr(
-                        'Validación automática (Demo)',
-                        'Automated validation (Demo)',
+                        'Validación automática',
+                        'Automated validation',
                       ),
                       subtitulo: context.tr(
-                        'Simulación con solicitudes ficticias y corrección',
-                        'Simulation with fictitious requests & override',
+                        'Demostración con solicitudes ficticias',
+                        'Demo with fictitious applications',
                       ),
                       alTocar: () {
                         Navigator.of(context).pop();
                         alAbrirValidacionDemo!();
                       },
                     ),
-                  _ElementoMenuAdministrador(
-                    clave: const Key('menuAdmin_mantenimiento'),
-                    icono: Icons.tune_rounded,
-                    titulo: context.tr(
-                      'Mantenimiento y reglas del sistema',
-                      'System maintenance & rules',
-                    ),
-                    subtitulo: context.tr(
-                      'Estados válidos, deshabilitados y correcciones',
-                      'Valid states, disabled accounts, and fixes',
-                    ),
-                    alTocar: () {
-                      Navigator.of(context).pop();
-                      alAbrirMantenimiento();
-                    },
+                  const SizedBox(height: 10),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Sistema', 'System'),
                   ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_notificaciones'),
                     icono: Icons.notifications_none_rounded,
                     titulo: context.tr(
-                      'Centro de notificaciones',
-                      'Notification center',
+                      'Notificaciones administrativas',
+                      'Admin notifications',
                     ),
                     subtitulo: context.tr(
-                      'Alertas administrativas y solicitudes nuevas',
-                      'Admin alerts and new requests',
+                      'Alertas y solicitudes recientes',
+                      'Recent alerts and requests',
                     ),
                     contador: notificacionesNoLeidas > 0
                         ? notificacionesNoLeidas
@@ -296,10 +271,21 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                       alAbrirNotificaciones();
                     },
                   ),
-                  const SizedBox(height: 10),
-                  _construirTituloGrupo(
-                    paleta,
-                    context.tr('Respaldo', 'Support'),
+                  _ElementoMenuAdministrador(
+                    clave: const Key('menuAdmin_mantenimiento'),
+                    icono: Icons.tune_rounded,
+                    titulo: context.tr(
+                      'Mantenimiento del sistema',
+                      'System maintenance',
+                    ),
+                    subtitulo: context.tr(
+                      'Estados válidos y correcciones',
+                      'Valid states and fixes',
+                    ),
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alAbrirMantenimiento();
+                    },
                   ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_apoyoCrisis'),

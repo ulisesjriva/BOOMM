@@ -267,7 +267,7 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
       backgroundColor: paleta.colorFondo,
       appBar: AppBar(
         title: Text(
-          context.tr('Gestión de roles', 'Role management'),
+          context.tr('Administradores', 'Administrators'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

@@ -220,18 +220,13 @@ class _PaginadorDeslizanteBloomState<T>
           ),
         ),
         if (widget.totalElementos > 0) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Semantics(
             container: true,
             liveRegion: true,
             label: '${widget.etiquetaSemantica}. $textoResumen',
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: paleta.colorSuperficie,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: paleta.colorBorde),
-              ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Column(
                 children: [
                   if (totalPaginas > 1) ...[
@@ -418,7 +413,7 @@ class _BotonNumeroCircularPaginacion extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: seleccionada
                       ? paleta.colorPrincipal
-                      : paleta.colorFondo,
+                      : paleta.colorSuperficie,
                   border: Border.all(
                     color: seleccionada
                         ? paleta.colorPrincipal

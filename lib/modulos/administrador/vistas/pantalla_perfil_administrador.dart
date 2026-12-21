@@ -208,7 +208,7 @@ class _PantallaPerfilAdministradorState
       backgroundColor: paleta.colorFondo,
       appBar: AppBar(
         title: Text(
-          context.tr('Mi perfil administrativo', 'My admin profile'),
+          context.tr('Mi perfil', 'My profile'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

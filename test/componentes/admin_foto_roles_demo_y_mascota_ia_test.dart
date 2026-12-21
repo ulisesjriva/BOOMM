@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/administrador/componentes/panel_menu_desplegable_administrador.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_bitacora_actividad_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_gestion_roles_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_validacion_automatica_demo_admin.dart';
@@ -351,6 +353,123 @@ void main() {
           (imagen.image as AssetImage).assetName,
           equals('assets/imagenes/mascota_orientacion_ia.png'),
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Historial de acciones administrativas agrupa por fecha y abre Detalle de accion al tocar un registro',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final ahora = DateTime.now();
+        final servicio = ServicioAdministracion(
+          ejecutorRpc: (nombre, {parametros}) async {
+            if (nombre == 'listar_actividad_administracion') {
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'tipo': 'auditoria',
+                  'titulo': 'Especialidad activada',
+                  'detalle': 'Especialidad Prueba Editada',
+                  'fecha': ahora.toIso8601String(),
+                  'total_registros': 1,
+                },
+              ];
+            }
+            return const <Map<String, dynamic>>[];
+          },
+        );
+
+        await tester.pumpWidget(
+          _envolverApp(PantallaBitacoraActividadAdmin(servicio: servicio)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Historial de acciones administrativas'),
+          findsOneWidget,
+        );
+        expect(find.text('Hoy'), findsOneWidget);
+        expect(find.text('Especialidad activada'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('itemAccionAdmin_0')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('pantallaDetalleAccionAdmin')),
+          findsOneWidget,
+        );
+        expect(find.text('Detalle de acción'), findsOneWidget);
+        expect(find.text('Especialidad Prueba Editada'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Menu de hamburguesa del administrador usa nombres intuitivos e icono fact_check_outlined',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        const perfil = PerfilUsuario(
+          id: 'adm-1',
+          nombre: 'Carlos',
+          apellido: 'Admin',
+          correo: 'admin@psicobloom.ec',
+          rol: 'administrador',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          _envolverApp(
+            Scaffold(
+              body: PanelMenuDesplegableAdministrador(
+                perfil: perfil,
+                totalProfesionalesPendientes: 1,
+                totalCitasPendientes: 2,
+                notificacionesNoLeidas: 3,
+                alAbrirPerfilAdmin: () {},
+                alAbrirApariencia: () {},
+                alAbrirIdioma: () {},
+                alCambiarContrasena: () {},
+                alAbrirProfesionalesPendientes: () {},
+                alAbrirCuentasBloqueadas: () {},
+                alAbrirBitacoraActividad: () {},
+                alAbrirGestionRoles: () {},
+                alAbrirValidacionDemo: () {},
+                alAbrirMantenimiento: () {},
+                alAbrirNotificaciones: () {},
+                alAbrirApoyoCrisis: () {},
+                alAbrirAjustes: () {},
+                alSolicitarCierreSesion: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mi perfil'), findsOneWidget);
+        final historialTile = find.text(
+          'Historial de acciones administrativas',
+        );
+        await tester.scrollUntilVisible(
+          historialTile,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(historialTile, findsOneWidget);
+
+        final validacionTile = find.text('Validación automática');
+        await tester.scrollUntilVisible(
+          validacionTile,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(validacionTile, findsOneWidget);
+        expect(find.byIcon(Icons.fact_check_outlined), findsOneWidget);
+        expect(find.text('Administradores'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
