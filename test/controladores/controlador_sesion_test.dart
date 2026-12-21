@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_inicio_administrador.dart';
 import 'package:boom/modulos/autenticacion/controladores/controlador_sesion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
@@ -197,6 +199,7 @@ void main() {
         ),
       );
       await probador.pump();
+      expect(find.byType(PantallaInicioAdministrador), findsOneWidget);
       expect(find.text('Administración PsicoBloom'), findsOneWidget);
       expect(find.text('Elena Vargas'), findsOneWidget);
     });
@@ -355,5 +358,92 @@ void main() {
     await probador.pump();
     expect(repositorioSimulado, isNotNull);
     expect(find.text('Hola, Ana 👋'), findsOneWidget);
+  });
+
+  test('ServicioSesion.esSesionDefinitivamenteInvalida distingue revocacion de 403 generico, red, rate limit y 5xx', () {
+    // No debe cerrar sesion ante 401 JWT expirado, 403 generico, 429, 5xx o texto generico refresh_token
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException('JWT expired', statusCode: '401'),
+      ),
+      isFalse,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'Access denied to resource',
+          statusCode: '403',
+          code: 'insufficient_permissions',
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'Network timeout while sending refresh_token',
+          statusCode: '408',
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'Rate limit exceeded',
+          statusCode: '429',
+          code: 'over_request_rate_limit',
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException('Service unavailable', statusCode: '503'),
+      ),
+      isFalse,
+    );
+
+    // Si debe invalidar ante codigos especificos de revocacion o refresh invalido
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'Invalid Refresh Token: Refresh Token Not Found',
+          statusCode: '400',
+          code: 'refresh_token_not_found',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'Invalid grant',
+          statusCode: '400',
+          code: 'invalid_grant',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'Session not found',
+          statusCode: '403',
+          code: 'session_not_found',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      ServicioSesion.esSesionDefinitivamenteInvalida(
+        const AuthException(
+          'User banned',
+          statusCode: '403',
+          code: 'user_banned',
+        ),
+      ),
+      isTrue,
+    );
   });
 }

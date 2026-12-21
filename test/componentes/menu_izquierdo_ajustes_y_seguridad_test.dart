@@ -691,6 +691,88 @@ void main() {
       },
     );
 
+    testWidgets(
+      'PantallaCambiarClave muestra notificacion flotante temporal de 5s al enviar enlace de recuperacion sin recuadro permanente',
+      (tester) async {
+        var debeFallar = false;
+        final servicio = _ServicioSeguridadStub(
+          estadoCambioClave: EstadoCambioClave(
+            puedeCambiar: false,
+            cambiosUltimaSemana: 2,
+            limiteSemanal: 2,
+            cambiosRestantes: 0,
+            tieneClaveLocal: true,
+            usaGoogle: false,
+            controlServidorActivo: true,
+          ),
+          alEnviarEmergencia: () async {
+            if (debeFallar) {
+              throw const ErrorSeguridadCuenta(
+                'No se pudo enviar el correo de recuperación.',
+              );
+            }
+          },
+        );
+        final correoStub = servicio.obtenerCorreoUsuarioActual();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaCambiarClave(servicio: servicio),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Si falla el servicio, no muestra la notificacion de exito
+        debeFallar = true;
+        await tester.tap(find.byKey(const Key('botonEmergenciaOlvideClave')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('notificacionFlotanteEnlaceRecuperacion')),
+          findsNothing,
+        );
+        expect(
+          find.text('No se pudo enviar el correo de recuperación.'),
+          findsOneWidget,
+        );
+
+        // 2. En exito muestra la notificacion flotante por 5 segundos y desaparece
+        debeFallar = false;
+        await tester.tap(find.byKey(const Key('botonEmergenciaOlvideClave')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        final mensajeEsperado = correoStub.isNotEmpty
+            ? 'Enviamos un enlace de recuperación a $correoStub. Revisa tu bandeja de entrada o correo no deseado.'
+            : 'Enviamos un enlace de recuperación a tu correo electrónico.';
+        expect(
+          find.byKey(const Key('notificacionFlotanteEnlaceRecuperacion')),
+          findsOneWidget,
+        );
+        expect(find.text(mensajeEsperado), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('notificacionFlotanteEnlaceRecuperacion')),
+            matching: find.text(mensajeEsperado),
+          ),
+          findsOneWidget,
+        );
+
+        // A los 3s sigue visible; tras superar 5s se cierra automaticamente
+        await tester.pump(const Duration(seconds: 3));
+        expect(
+          find.byKey(const Key('notificacionFlotanteEnlaceRecuperacion')),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('notificacionFlotanteEnlaceRecuperacion')),
+          findsNothing,
+        );
+      },
+    );
+
     test('TraductorErroresSupabase traduce reauthentication_needed, nonce invalido y contraseña filtrada', () {
       final msgReauth = TraductorErroresSupabase.traducirErrorAutenticacion(
         const AuthException(

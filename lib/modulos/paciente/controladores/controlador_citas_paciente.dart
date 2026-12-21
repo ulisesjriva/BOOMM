@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 import '../modelos/cita_paciente.dart';
 import '../servicios/servicio_citas_paciente.dart';
@@ -387,6 +388,7 @@ class ControladorCitasPaciente extends ChangeNotifier {
         _horarioSeleccionado = null;
         _claveIdempotenciaActiva = null;
         _horarioClaveIdempotencia = null;
+        RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
         notifyListeners();
         await cargarHorariosDisponibles(
           idProfesional,

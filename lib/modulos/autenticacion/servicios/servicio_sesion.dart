@@ -68,23 +68,75 @@ class ServicioSesion {
     perfilPacienteSincronizado.value = null;
   }
 
+  static Future<ResultadoResolucionSesion>? _resolucionEnCurso;
+
   /// Comprueba si existe una sesion persistente y obtiene el perfil desde el backend.
-  /// No confunde un fallo de red con una cuenta inactiva.
-  Future<ResultadoResolucionSesion> resolverSesionActual() async {
+  /// Renueva la sesion si el access token expiro (acotado a 1 intento y sin
+  /// llamadas simultaneas) y conserva la sesion ante fallos temporales de red.
+  Future<ResultadoResolucionSesion> resolverSesionActual() {
+    final enCurso = _resolucionEnCurso;
+    if (enCurso != null) return enCurso;
+
+    final futuro = _resolverSesionActualInterno().whenComplete(() {
+      _resolucionEnCurso = null;
+    });
+    _resolucionEnCurso = futuro;
+    return futuro;
+  }
+
+  Future<ResultadoResolucionSesion> _resolverSesionActualInterno() async {
     if (!ConfiguracionSupabase.estaConfigurado) {
       ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
       return const ResultadoResolucionSesion.sinSesion();
     }
 
     final cliente = Supabase.instance.client;
-    final sesion = cliente.auth.currentSession;
+    var sesion = cliente.auth.currentSession;
     if (sesion == null) {
       ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
       return const ResultadoResolucionSesion.sinSesion();
     }
 
+    var intentoRefresco = false;
     try {
-      final respuestaUsuario = await cliente.auth.getUser();
+      if (sesion.isExpired) {
+        intentoRefresco = true;
+        final respuestaRefresco = await cliente.auth.refreshSession();
+        sesion = respuestaRefresco.session ?? cliente.auth.currentSession;
+        if (sesion == null) {
+          await cerrarSesionLocalSilencioso(cliente);
+          return ResultadoResolucionSesion.sinSesion(
+            mensaje: TraduccionesPsicobloom.tr(
+              'Tu sesión expiró. Vuelve a iniciar sesión para continuar.',
+              'Your session expired. Log in again to continue.',
+            ),
+          );
+        }
+      }
+
+      UserResponse respuestaUsuario;
+      try {
+        respuestaUsuario = await cliente.auth.getUser();
+      } on AuthException catch (error) {
+        if (!intentoRefresco && _esTokenAccesoExpirado(error)) {
+          intentoRefresco = true;
+          final respuestaRefresco = await cliente.auth.refreshSession();
+          if (respuestaRefresco.session == null &&
+              cliente.auth.currentSession == null) {
+            await cerrarSesionLocalSilencioso(cliente);
+            return ResultadoResolucionSesion.sinSesion(
+              mensaje: TraduccionesPsicobloom.tr(
+                'Tu sesión expiró. Vuelve a iniciar sesión para continuar.',
+                'Your session expired. Log in again to continue.',
+              ),
+            );
+          }
+          respuestaUsuario = await cliente.auth.getUser();
+        } else {
+          rethrow;
+        }
+      }
+
       final usuario = respuestaUsuario.user;
       if (usuario == null || usuario.emailConfirmedAt == null) {
         await cerrarSesionLocalSilencioso(cliente);
@@ -159,7 +211,7 @@ class ServicioSesion {
 
       return ResultadoResolucionSesion.autenticado(perfil);
     } on AuthException catch (error) {
-      if (_esSesionExpiradaOInvalida(error)) {
+      if (esSesionDefinitivamenteInvalida(error)) {
         await cerrarSesionLocalSilencioso(cliente);
         return ResultadoResolucionSesion.sinSesion(
           mensaje: TraduccionesPsicobloom.tr(
@@ -250,16 +302,55 @@ class ServicioSesion {
     } catch (_) {}
   }
 
-  static bool _esSesionExpiradaOInvalida(AuthException error) {
+  static bool _esTokenAccesoExpirado(AuthException error) {
     final codigo = error.statusCode;
     final mensaje = error.message.toLowerCase();
     return codigo == '401' ||
-        codigo == '403' ||
-        mensaje.contains('invalid_grant') ||
-        mensaje.contains('refresh_token') ||
         mensaje.contains('jwt') ||
-        mensaje.contains('expired') ||
+        mensaje.contains('expired');
+  }
+
+  /// Determina si el error de Auth invalida definitivamente el refresh/sesion
+  /// (revocacion, refresh token invalido o usuario inexistente), evitando
+  /// borrar la sesion ante errores de permisos (403 generico), rate limit (429),
+  /// red o errores del servidor (5xx).
+  @visibleForTesting
+  static bool esSesionDefinitivamenteInvalida(AuthException error) {
+    final status = (error.statusCode ?? '').trim();
+    final codigo = (error.code ?? '').trim().toLowerCase();
+    final mensaje = error.message.toLowerCase();
+
+    if (status == '429' ||
+        status == '408' ||
+        status.startsWith('5') ||
+        codigo == 'over_request_rate_limit') {
+      return false;
+    }
+
+    const codigosInvalidos = <String>{
+      'refresh_token_not_found',
+      'refresh_token_already_used',
+      'session_not_found',
+      'session_expired',
+      'user_not_found',
+      'user_banned',
+      'bad_jwt',
+      'invalid_grant',
+    };
+    if (codigosInvalidos.contains(codigo)) {
+      return true;
+    }
+
+    return mensaje.contains('invalid refresh token') ||
+        mensaje.contains('refresh token not found') ||
+        mensaje.contains('refresh_token_not_found') ||
+        mensaje.contains('refresh_token_already_used') ||
+        mensaje.contains('invalid_grant') ||
         mensaje.contains('session_not_found') ||
+        mensaje.contains(
+          'session from session_id claim in jwt does not exist',
+        ) ||
+        mensaje.contains('user from sub claim in jwt does not exist') ||
         mensaje.contains('user_not_found');
   }
 }

@@ -38,7 +38,8 @@ class PantallaHorariosProfesionalPaciente extends StatefulWidget {
 }
 
 class _PantallaHorariosProfesionalPacienteState
-    extends State<PantallaHorariosProfesionalPaciente> {
+    extends State<PantallaHorariosProfesionalPaciente>
+    with WidgetsBindingObserver {
   late final ControladorCitasPaciente _controlador;
   late final ControladorInfoEconomicaProfesional _controladorInfoEconomica;
   bool _aceptaCondicionesAdelanto = false;
@@ -75,6 +76,7 @@ class _PantallaHorariosProfesionalPacienteState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controlador = ControladorCitasPaciente(servicio: widget.servicioCitas)
       ..addListener(_actualizarVista);
     _mesVisibleCalendario = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
@@ -122,7 +124,15 @@ class _PantallaHorariosProfesionalPacienteState
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_recargarPantalla());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controlador.removeListener(_actualizarVista);
     _controlador.dispose();
     _controladorInfoEconomica.removeListener(_actualizarVista);
@@ -178,14 +188,17 @@ class _PantallaHorariosProfesionalPacienteState
     }
   }
 
-  void _abrirMisCitas() {
-    Navigator.push(
+  Future<void> _abrirMisCitas() async {
+    await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) =>
             PantallaMisCitasPaciente(servicioCitas: widget.servicioCitas),
       ),
     );
+    if (mounted) {
+      unawaited(_recargarPantalla());
+    }
   }
 
   Future<void> _recargarPantalla() async {

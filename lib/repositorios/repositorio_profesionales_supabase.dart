@@ -24,35 +24,51 @@ class ErrorDirectorioProfesionales implements Exception {
 class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
   static final ValueNotifier<int> versionResumenesCalificaciones =
       ValueNotifier<int>(0);
+  static final ValueNotifier<int> versionDisponibilidadDirectorio =
+      ValueNotifier<int>(0);
 
   static void notificarActualizacionCalificaciones() {
     versionResumenesCalificaciones.value++;
   }
 
+  static void notificarActualizacionDisponibilidad() {
+    versionDisponibilidadDirectorio.value++;
+  }
+
   final RepositorioEspecialidades repositorioEspecialidades;
   final ServicioCalificacionesPaciente servicioCalificaciones;
   final Future<List<Map<String, dynamic>>> Function()? proveedorFilasDirectorio;
+  final Future<List<Map<String, dynamic>>> Function()?
+  proveedorResumenDisponibilidad;
   final bool consultarResumenCalificaciones;
+  final bool consultarResumenDisponibilidad;
   List<Profesional>? _cacheProfesionales;
   String? _idUsuarioCache;
   String? _ultimoErrorResumenCalificaciones;
+  String? _ultimoErrorResumenDisponibilidad;
   int _epocaConsulta = 0;
 
   RepositorioProfesionalesSupabase({
     this.repositorioEspecialidades = const RepositorioEspecialidadesSupabase(),
     this.servicioCalificaciones = const ServicioCalificacionesPaciente(),
     this.proveedorFilasDirectorio,
+    this.proveedorResumenDisponibilidad,
     this.consultarResumenCalificaciones = true,
+    this.consultarResumenDisponibilidad = true,
   });
 
   String? get ultimoErrorResumenCalificaciones =>
       _ultimoErrorResumenCalificaciones;
+
+  String? get ultimoErrorResumenDisponibilidad =>
+      _ultimoErrorResumenDisponibilidad;
 
   /// Limpia la cache en memoria para forzar una nueva consulta al servidor.
   void limpiarCache() {
     _epocaConsulta++;
     _cacheProfesionales = null;
     _ultimoErrorResumenCalificaciones = null;
+    _ultimoErrorResumenDisponibilidad = null;
   }
 
   SupabaseClient get _cliente {
@@ -73,6 +89,7 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
     }
     final epocaCaptura = ++_epocaConsulta;
     _ultimoErrorResumenCalificaciones = null;
+    _ultimoErrorResumenDisponibilidad = null;
 
     try {
       dynamic respuesta;
@@ -99,6 +116,80 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
           .whereType<Map>()
           .map((fila) => Profesional.desdeMapa(Map<String, dynamic>.from(fila)))
           .toList();
+
+      final debeConsultarDisponibilidad =
+          consultarResumenDisponibilidad &&
+          (proveedorResumenDisponibilidad != null ||
+              proveedorFilasDirectorio == null);
+
+      if (debeConsultarDisponibilidad && lista.isNotEmpty) {
+        try {
+          dynamic respuestaDisp;
+          if (proveedorResumenDisponibilidad != null) {
+            respuestaDisp = await proveedorResumenDisponibilidad!();
+          } else {
+            respuestaDisp = await _cliente.rpc(
+              'resumen_disponibilidad_directorio',
+            );
+          }
+          if (respuestaDisp is List &&
+              _epocaConsulta == epocaCaptura &&
+              servicioCalificaciones.obtenerIdUsuarioActual() ==
+                  usuarioInicio) {
+            final porId = <String, Map<String, dynamic>>{};
+            for (final item in respuestaDisp.whereType<Map>()) {
+              final mapa = Map<String, dynamic>.from(item);
+              final idProf = (mapa['id_profesional'] as String?)?.trim() ?? '';
+              final idUsr = (mapa['id_usuario'] as String?)?.trim() ?? '';
+              if (idProf.isNotEmpty) porId[idProf] = mapa;
+              if (idUsr.isNotEmpty) porId[idUsr] = mapa;
+            }
+            lista = lista.map((prof) {
+              final resumen =
+                  porId[prof.idProfesionalEfectivo] ?? porId[prof.id];
+              if (resumen == null) return prof;
+              final tieneDisp =
+                  resumen['tiene_horarios_disponibles'] as bool? ?? false;
+              final tieneHoy = resumen['tiene_hoy'] as bool? ?? false;
+              final tieneManana = resumen['tiene_manana'] as bool? ?? false;
+              final tieneSemana =
+                  resumen['tiene_esta_semana'] as bool? ?? false;
+              final cantidad =
+                  (resumen['cantidad_horarios_disponibles'] as num?)?.toInt() ??
+                  0;
+              return prof.copiarCon(
+                tieneHorariosDisponibles: tieneDisp,
+                tieneHorariosHoy: tieneHoy,
+                tieneHorariosManana: tieneManana,
+                tieneHorariosEstaSemana: tieneSemana,
+                cantidadHorariosDisponibles: cantidad,
+                disponibilidadTexto:
+                    Profesional.textoDisponibilidadDesdeResumen(
+                      tieneHorariosDisponibles: tieneDisp,
+                      tieneHoy: tieneHoy,
+                      tieneManana: tieneManana,
+                      tieneEstaSemana: tieneSemana,
+                    ),
+              );
+            }).toList();
+          }
+        } on PostgrestException catch (error) {
+          // Mantiene compatibilidad si la RPC del Script 57 aun no existe en el servidor.
+          if (error.code != 'PGRST202' && error.code != '42883') {
+            debugPrint(
+              '[PsicoBloom][Directorio] Error consultando disponibilidad real: ${error.code}',
+            );
+            if (_epocaConsulta == epocaCaptura) {
+              _ultimoErrorResumenDisponibilidad = 'No pudimos consultar los horarios disponibles. Revisa tu conexión e inténtalo nuevamente.';
+            }
+          }
+        } catch (_) {
+          // Conserva el directorio utilizable, pero informa fallo de conexion sin confundirlo con cero turnos.
+          if (_epocaConsulta == epocaCaptura) {
+            _ultimoErrorResumenDisponibilidad = 'No pudimos consultar los horarios disponibles. Revisa tu conexión e inténtalo nuevamente.';
+          }
+        }
+      }
 
       final debeConsultarResumen =
           consultarResumenCalificaciones &&
@@ -203,12 +294,11 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
         if (modalidadProfLimpia != modalidadLimpia) return false;
       }
 
-      // 4. Filtro por disponibilidad cuando aplique
+      // 4. Filtro por disponibilidad real autorizada (distingue ficha consultable de poder agendar)
       if (disponibilidadLimpia.isNotEmpty &&
           disponibilidadLimpia != 'todas' &&
           disponibilidadLimpia != 'cualquiera') {
-        final dispProf = _normalizarTexto(profesional.disponibilidadTexto);
-        if (!dispProf.contains(disponibilidadLimpia)) {
+        if (!_coincideDisponibilidad(profesional, disponibilidadLimpia)) {
           return false;
         }
       }
@@ -303,7 +393,55 @@ class RepositorioProfesionalesSupabase implements RepositorioProfesionales {
 
   @override
   Future<List<String>> obtenerDisponibilidades() async {
-    return const ['Todas', 'Consulta de perfil disponible'];
+    return const [
+      'Todas',
+      'Con horarios disponibles',
+      'Hoy',
+      'Mañana',
+      'Esta semana',
+    ];
+  }
+
+  bool _coincideDisponibilidad(
+    Profesional profesional,
+    String disponibilidadLimpia,
+  ) {
+    final dispProf = _normalizarTexto(profesional.disponibilidadTexto);
+    final tieneConfirmado = profesional.tieneHorariosDisponibles;
+
+    if (disponibilidadLimpia == 'con horarios disponibles') {
+      if (tieneConfirmado != null) return tieneConfirmado;
+      return !dispProf.contains('sin horarios') &&
+          !dispProf.contains('sin disponibilidad') &&
+          !dispProf.contains('consulta de perfil disponible');
+    }
+    if (disponibilidadLimpia == 'hoy' ||
+        disponibilidadLimpia == 'disponible hoy') {
+      if (tieneConfirmado != null) {
+        return tieneConfirmado && profesional.tieneHorariosHoy;
+      }
+      return dispProf.contains('hoy');
+    }
+    if (disponibilidadLimpia == 'manana') {
+      if (tieneConfirmado != null) {
+        return tieneConfirmado && profesional.tieneHorariosManana;
+      }
+      return dispProf.contains('manana');
+    }
+    if (disponibilidadLimpia == 'esta semana' ||
+        disponibilidadLimpia == 'proximos 7 dias') {
+      if (tieneConfirmado != null) {
+        return tieneConfirmado &&
+            (profesional.tieneHorariosEstaSemana ||
+                profesional.tieneHorariosHoy ||
+                profesional.tieneHorariosManana);
+      }
+      return dispProf.contains('esta semana') ||
+          dispProf.contains('proximos 7 dias') ||
+          dispProf.contains('hoy') ||
+          dispProf.contains('manana');
+    }
+    return dispProf.contains(disponibilidadLimpia);
   }
 
   bool _coincideBusquedaTextual(Profesional profesional, String textoLimpio) {

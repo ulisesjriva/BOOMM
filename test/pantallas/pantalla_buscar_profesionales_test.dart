@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:boom/nucleo/idioma/controlador_idioma_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modelos/profesional.dart';
@@ -973,6 +974,137 @@ void main() {
         findsNothing,
       );
       expect(find.text('5,0 · 1 calificación'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'RF-04: filtro muestra Proximos 7 dias / Next 7 days, distingue fallo de conexion de cero cupos y refresca al reanudar la app',
+    (probador) async {
+      probador.view.physicalSize = const Size(1200, 2400);
+      probador.view.devicePixelRatio = 1.5;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+      addTearDown(() {
+        ControladorIdiomaPsicobloom.instancia.value = IdiomaPsicobloom.espanol;
+      });
+
+      var fallarDisponibilidad = true;
+      var cuposEnServidor = 1;
+      var consultasDisponibilidad = 0;
+
+      final repo = RepositorioProfesionalesSupabase(
+        repositorioEspecialidades: _RepositorioEspecialidadesFalsoBuscar(),
+        consultarResumenCalificaciones: false,
+        proveedorFilasDirectorio: () async => const [
+          {
+            'id': 'prof-disp-1',
+            'id_profesional': 'prof-disp-1',
+            'nombre': 'Dra. Ana',
+            'apellido': 'Cevallos',
+            'especialidad': 'Psicología Clínica',
+            'especialidades': ['Psicología Clínica'],
+            'modalidad': 'Presencial',
+            'direccion_consultorio': 'Av. Daniel León Borja, Riobamba',
+            'latitud': -1.6709,
+            'longitud': -78.6471,
+          },
+        ],
+        proveedorResumenDisponibilidad: () async {
+          consultasDisponibilidad++;
+          if (fallarDisponibilidad) {
+            throw Exception('SocketException: sin internet');
+          }
+          return [
+            {
+              'id_profesional': 'prof-disp-1',
+              'id_usuario': 'prof-disp-1',
+              'tiene_horarios_disponibles': cuposEnServidor > 0,
+              'tiene_hoy': false,
+              'tiene_manana': false,
+              'tiene_esta_semana': cuposEnServidor > 0,
+              'cantidad_horarios_disponibles': cuposEnServidor,
+            },
+          ];
+        },
+      );
+
+      await probador.pumpWidget(
+        ValueListenableBuilder<IdiomaPsicobloom>(
+          valueListenable: ControladorIdiomaPsicobloom.instancia,
+          builder: (context, idioma, child) {
+            return MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              home: PantallaBuscarProfesionales(
+                repositorio: repo,
+                servicioFavoritos: ServicioFavoritosPaciente(
+                  lectorUsuarioActualId: () => 'pac-disp-1',
+                  ejecutorRpc: (nombre, {parametros}) async =>
+                      nombre == 'listar_favoritos_paciente'
+                      ? const <dynamic>[]
+                      : true,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // 1. Con fallo de conexion en resumen, muestra aviso y mantiene directorio visible en "Todas".
+      expect(
+        find.byKey(const Key('avisoErrorResumenDisponibilidad')),
+        findsOneWidget,
+      );
+      expect(find.text('Dra. Ana Cevallos'), findsOneWidget);
+
+      // 2. Al abrir el filtro de Disponibilidad en ES se muestra "Próximos 7 días" (no "Esta semana").
+      await probador.tap(find.text('Disponibilidad'));
+      await probador.pumpAndSettle();
+      expect(find.text('Próximos 7 días'), findsOneWidget);
+      expect(find.text('Esta semana'), findsNothing);
+      await probador.tap(find.text('Próximos 7 días'));
+      await probador.pumpAndSettle();
+
+      // Con fallo de conexion y filtro activo: muestra error de conexion con Reintentar, NUNCA cero turnos.
+      expect(
+        find.byKey(const Key('estadoErrorDisponibilidadDirectorio')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('No encontramos profesionales que coincidan con tu búsqueda'),
+        findsNothing,
+      );
+
+      // 3. Reintentar con conexion recuperada encuentra al profesional con su ultimo cupo.
+      fallarDisponibilidad = false;
+      await probador.tap(
+        find.byKey(const Key('botonReintentarDisponibilidadDirectorio')),
+      );
+      await probador.pumpAndSettle();
+      expect(find.text('Dra. Ana Cevallos'), findsOneWidget);
+      expect(
+        find.byKey(const Key('estadoErrorDisponibilidadDirectorio')),
+        findsNothing,
+      );
+
+      // 4. Otra sesion reserva el ultimo cupo -> al reanudar la app se refresca desde el servidor.
+      final consultasPrevias = consultasDisponibilidad;
+      cuposEnServidor = 0;
+      probador.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      await probador.pumpAndSettle();
+      expect(consultasDisponibilidad, greaterThan(consultasPrevias));
+      expect(find.text('Dra. Ana Cevallos'), findsNothing);
+      expect(
+        find.text('No encontramos profesionales que coincidan con tu búsqueda'),
+        findsOneWidget,
+      );
+
+      // 5. En ingles el filtro muestra "Next 7 days".
+      ControladorIdiomaPsicobloom.instancia.value = IdiomaPsicobloom.ingles;
+      await probador.pumpAndSettle();
+      expect(find.text('Next 7 days'), findsOneWidget);
     },
   );
 }
