@@ -8,6 +8,19 @@ import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/nucleo/utilidades/traductor_errores_supabase.dart';
 
+/// Resultado normalizado de la bitacora administrativa (servidor o respaldo).
+class ResultadoBitacoraAdmin {
+  const ResultadoBitacoraAdmin({
+    required this.eventos,
+    required this.totalRegistros,
+    this.usandoRespaldo = false,
+  });
+
+  final List<EventoActividadAdmin> eventos;
+  final int totalRegistros;
+  final bool usandoRespaldo;
+}
+
 class ErrorAdministracion implements Exception {
   final String mensaje;
   const ErrorAdministracion(this.mensaje);
@@ -532,6 +545,204 @@ class ServicioAdministracion {
           ),
         )
         .toList();
+  }
+
+  /// Actualiza el nombre y apellido del propio administrador autenticado.
+  /// Usa `actualizar_perfil_administrador` (auditado en script 43) y hace
+  /// respaldo automatico a `actualizar_nombre_apellido` si aun no se ha desplegado.
+  Future<void> actualizarPerfilAdministrador({
+    required String nombre,
+    required String apellido,
+  }) async {
+    final nombreLimpio = nombre.trim();
+    final apellidoLimpio = apellido.trim();
+    if (nombreLimpio.length < 2 || apellidoLimpio.length < 2) {
+      throw const ErrorAdministracion(
+        'Nombre y apellido deben tener al menos 2 caracteres.',
+      );
+    }
+    if (nombreLimpio.length > 80 || apellidoLimpio.length > 80) {
+      throw const ErrorAdministracion(
+        'Nombre y apellido no pueden superar los 80 caracteres.',
+      );
+    }
+
+    try {
+      await _invocarRpc(
+        'actualizar_perfil_administrador',
+        parametros: {'p_nombre': nombreLimpio, 'p_apellido': apellidoLimpio},
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST202' || error.code == '42883') {
+        await _invocarRpc(
+          'actualizar_nombre_apellido',
+          parametros: {'p_nombre': nombreLimpio, 'p_apellido': apellidoLimpio},
+        );
+      } else {
+        rethrow;
+      }
+    }
+  }
+
+  /// Consulta la bitacora administrativa completa (script 43) con respaldo
+  /// automatico sobre `resumen_administracion` + historial de estado de cuenta.
+  Future<ResultadoBitacoraAdmin> listarActividadAdministracion({
+    String tipo = 'todos',
+    int pagina = 0,
+    int tamano = 50,
+  }) async {
+    try {
+      final respuesta = await _invocarRpc(
+        'listar_actividad_administracion',
+        parametros: {
+          'p_tipo': tipo,
+          'p_pagina': pagina < 0 ? 0 : pagina,
+          'p_tamano': tamano.clamp(1, 100),
+        },
+      );
+      if (respuesta is List) {
+        final filas = respuesta.whereType<Map>().toList();
+        final total = filas.isNotEmpty
+            ? (filas.first['total_registros'] as num?)?.toInt() ?? filas.length
+            : 0;
+        final eventos = filas
+            .map(
+              (fila) => EventoActividadAdmin.desdeMapa(
+                Map<String, dynamic>.from(fila),
+              ),
+            )
+            .toList();
+        return ResultadoBitacoraAdmin(
+          eventos: eventos,
+          totalRegistros: total,
+          usandoRespaldo: false,
+        );
+      }
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202' && error.code != '42883') {
+        rethrow;
+      }
+    }
+
+    // Respaldo seguro si el script 43 aun no se ha ejecutado en Supabase.
+    final resumen = await obtenerResumenGeneral();
+    final eventosCombinados = <EventoActividadAdmin>[
+      ...resumen.actividadReciente,
+    ];
+    try {
+      final historialCuentas = await listarHistorialEstadoCuenta(limite: 30);
+      for (final reg in historialCuentas) {
+        final existeSimilar = eventosCombinados.any(
+          (e) =>
+              e.titulo == reg.accion &&
+              e.detalle.contains(reg.nombreUsuarioAfectado) &&
+              e.fecha?.millisecondsSinceEpoch ==
+                  reg.fechaEvento?.millisecondsSinceEpoch,
+        );
+        if (!existeSimilar) {
+          eventosCombinados.add(
+            EventoActividadAdmin(
+              tipo: 'auditoria',
+              titulo: reg.accion,
+              detalle: '${reg.nombreUsuarioAfectado}: ${reg.motivo}',
+              fecha: reg.fechaEvento,
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      // Si el historial adicional no esta disponible, continuar con actividadReciente.
+    }
+
+    eventosCombinados.sort((a, b) {
+      final fa = a.fecha ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final fb = b.fecha ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return fb.compareTo(fa);
+    });
+
+    final filtrados = tipo == 'todos'
+        ? eventosCombinados
+        : eventosCombinados.where((e) => e.tipo == tipo).toList();
+
+    return ResultadoBitacoraAdmin(
+      eventos: filtrados,
+      totalRegistros: filtrados.length,
+      usandoRespaldo: true,
+    );
+  }
+
+  /// Recupera todos los usuarios para el filtro indicado paginando por lotes
+  /// seguros (hasta 50 por llamada), ideal para reportes y filtros de estado.
+  Future<List<UsuarioAdministracion>> listarTodosUsuariosAdministracion({
+    String busqueda = '',
+    String rol = 'todos',
+    int maximoLotes = 20,
+  }) async {
+    const tamanoLote = 50;
+    final acumulado = <UsuarioAdministracion>[];
+    final idsVistos = <String>{};
+
+    for (var pagina = 0; pagina < maximoLotes; pagina++) {
+      final lote = await listarUsuarios(
+        busqueda: busqueda,
+        rol: rol,
+        pagina: pagina,
+        tamano: tamanoLote,
+      );
+      if (lote.isEmpty) break;
+      var nuevos = 0;
+      for (final usuario in lote) {
+        if (idsVistos.add(usuario.id)) {
+          acumulado.add(usuario);
+          nuevos++;
+        }
+      }
+      final totalServidor = lote.first.totalRegistros;
+      if (nuevos == 0 ||
+          lote.length < tamanoLote ||
+          (totalServidor > 0 && acumulado.length >= totalServidor)) {
+        break;
+      }
+    }
+    return acumulado;
+  }
+
+  /// Recupera todas las citas para el filtro indicado paginando por lotes
+  /// seguros (hasta 100 por llamada), garantizando exportaciones completas.
+  Future<List<CitaAdministracion>> listarTodasCitasAdministracion({
+    String estado = 'todas',
+    String? fechaDesde,
+    String? fechaHasta,
+    int maximoLotes = 20,
+  }) async {
+    const tamanoLote = 100;
+    final acumulado = <CitaAdministracion>[];
+    final idsVistos = <String>{};
+
+    for (var pagina = 0; pagina < maximoLotes; pagina++) {
+      final lote = await listarCitas(
+        estado: estado,
+        fechaDesde: fechaDesde,
+        fechaHasta: fechaHasta,
+        pagina: pagina,
+        tamano: tamanoLote,
+      );
+      if (lote.isEmpty) break;
+      var nuevos = 0;
+      for (final cita in lote) {
+        if (idsVistos.add(cita.idCita)) {
+          acumulado.add(cita);
+          nuevos++;
+        }
+      }
+      final totalServidor = lote.first.totalRegistros;
+      if (nuevos == 0 ||
+          lote.length < tamanoLote ||
+          (totalServidor > 0 && acumulado.length >= totalServidor)) {
+        break;
+      }
+    }
+    return acumulado;
   }
 
   /// Genera un CSV RFC-4180 de las citas visibles y autorizadas sin modificar estados.

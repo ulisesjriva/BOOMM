@@ -86,40 +86,55 @@ class TarjetaKpiAdministracion extends StatelessWidget {
 }
 
 /// Grafico circular tipo donut para la distribucion real de citas por estado.
+///
+/// Incluye porcentajes, etiquetas semanticas accesibles (WCAG 1.1.1 / 1.4.1) y
+/// soporte opcional de navegacion directa al filtrar un estado desde la leyenda.
 class GraficoDonutCitas extends StatelessWidget {
   final ResumenAdministracion resumen;
+  final ValueChanged<String>? alSeleccionarEstado;
 
-  const GraficoDonutCitas({super.key, required this.resumen});
+  const GraficoDonutCitas({
+    super.key,
+    required this.resumen,
+    this.alSeleccionarEstado,
+  });
 
   @override
   Widget build(BuildContext context) {
     final segmentos = <_SegmentoDonut>[
       _SegmentoDonut(
+        codigoEstado: 'confirmada',
         etiqueta: context.tr('Confirmadas', 'Confirmed'),
         cantidad: resumen.citasConfirmadas,
         color: context.paleta.colorExito,
       ),
       _SegmentoDonut(
+        codigoEstado: 'pendiente',
         etiqueta: context.tr('Pendientes', 'Pending'),
         cantidad: resumen.citasPendientes,
         color: const Color(0xFFE5A93B),
       ),
       _SegmentoDonut(
+        codigoEstado: 'rechazada',
         etiqueta: context.tr('Rechazadas', 'Declined'),
         cantidad: resumen.citasRechazadas,
         color: context.paleta.colorError,
       ),
       _SegmentoDonut(
+        codigoEstado: 'cancelada',
         etiqueta: context.tr('Canceladas', 'Cancelled'),
         cantidad: resumen.citasCanceladas,
         color: const Color(0xFFD85B8E),
       ),
       _SegmentoDonut(
+        codigoEstado: 'finalizada',
         etiqueta: context.tr('Finalizadas', 'Completed'),
         cantidad: resumen.citasFinalizadas,
         color: context.paleta.colorInformacion,
       ),
     ];
+
+    final total = resumen.totalCitas;
 
     return Container(
       key: const Key('tarjetaDonutCitasAdmin'),
@@ -132,94 +147,151 @@ class GraficoDonutCitas extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.tr('Citas por estado', 'Appointments by status'),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: context.paleta.colorTexto,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.tr('Citas por estado', 'Appointments by status'),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: context.paleta.colorTexto,
+                  ),
+                ),
+              ),
+              if (alSeleccionarEstado != null)
+                Text(
+                  context.tr('Toca para filtrar', 'Tap to filter'),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.paleta.colorPrincipal,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, restricciones) {
               final compacto = restricciones.maxWidth < 310;
-              final grafico = SizedBox(
-                width: 118,
-                height: 118,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CustomPaint(
-                      size: const Size(118, 118),
-                      painter: _DonutPainter(
-                        segmentos: segmentos,
-                        total: resumen.totalCitas,
-                        colorVacio: context.paleta.colorBorde,
+              final grafico = Semantics(
+                label: context.tr(
+                  'Gráfico de citas por estado: $total citas en total',
+                  'Appointments by status chart: $total total appointments',
+                ),
+                child: SizedBox(
+                  width: 118,
+                  height: 118,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CustomPaint(
+                        size: const Size(118, 118),
+                        painter: _DonutPainter(
+                          segmentos: segmentos,
+                          total: total,
+                          colorVacio: context.paleta.colorBorde,
+                        ),
                       ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$total',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: context.paleta.colorTexto,
+                            ),
+                          ),
+                          Text(
+                            context.tr('citas', 'appts'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: context.paleta.colorTextoSecundario,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+
+              final leyenda = Column(
+                children: segmentos.map((s) {
+                  final porcentaje = total > 0
+                      ? ((s.cantidad / total) * 100).round()
+                      : 0;
+                  final fila = Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 5,
+                      horizontal: 6,
                     ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Row(
                       children: [
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: s.color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            s.etiqueta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.paleta.colorTexto,
+                            ),
+                          ),
+                        ),
                         Text(
-                          '${resumen.totalCitas}',
+                          '${s.cantidad}',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: context.paleta.colorTexto,
                           ),
                         ),
+                        const SizedBox(width: 5),
                         Text(
-                          context.tr('citas', 'appts'),
+                          '($porcentaje%)',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: context.paleta.colorTextoSecundario,
                           ),
                         ),
+                        if (alSeleccionarEstado != null) ...[
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: context.paleta.colorTextoSecundario,
+                          ),
+                        ],
                       ],
                     ),
-                  ],
-                ),
-              );
+                  );
 
-              final leyenda = Column(
-                children: segmentos
-                    .map(
-                      (s) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: s.color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                s.etiqueta,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: context.paleta.colorTexto,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${s.cantidad}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: context.paleta.colorTexto,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
+                  if (alSeleccionarEstado == null) return fila;
+
+                  return Semantics(
+                    button: true,
+                    label:
+                        '${s.etiqueta}: ${s.cantidad} ($porcentaje%). ${context.tr('Ver en Citas', 'View in Appointments')}',
+                    child: InkWell(
+                      key: Key('leyendaDonutAdmin_${s.codigoEstado}'),
+                      onTap: () => alSeleccionarEstado!(s.codigoEstado),
+                      borderRadius: BorderRadius.circular(10),
+                      child: fila,
+                    ),
+                  );
+                }).toList(),
               );
 
               if (compacto) {
@@ -230,7 +302,7 @@ class GraficoDonutCitas extends StatelessWidget {
               return Row(
                 children: [
                   grafico,
-                  const SizedBox(width: 18),
+                  const SizedBox(width: 14),
                   Expanded(child: leyenda),
                 ],
               );
@@ -243,11 +315,13 @@ class GraficoDonutCitas extends StatelessWidget {
 }
 
 class _SegmentoDonut {
+  final String codigoEstado;
   final String etiqueta;
   final int cantidad;
   final Color color;
 
   const _SegmentoDonut({
+    required this.codigoEstado,
     required this.etiqueta,
     required this.cantidad,
     required this.color,

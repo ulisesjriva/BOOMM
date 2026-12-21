@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 
+import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/cita_profesional.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/modelos/adelanto_cita.dart';
 
 /// Formatos estandar soportados para descarga de horarios y citas en PsicoBloom.
 enum FormatoArchivoExportacion {
@@ -717,6 +719,520 @@ class ServicioExportacionAgendaCitas {
   // ---------------------------------------------------------------------------
   // Generador PDF 1.4 (ISO 32000-1) con codificacion WinAnsi para español
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // 4. REPORTES ADMINISTRATIVOS COMPLETOS (CITAS Y USUARIOS: CSV, EXCEL, PDF)
+  // ---------------------------------------------------------------------------
+
+  static String _seudonimizarNombre(String nombreCompleto) {
+    final partes = nombreCompleto
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (partes.isEmpty) return '—';
+    return partes.map((p) => '${p[0].toUpperCase()}.').join(' ');
+  }
+
+  static String _formatearFechaRegistroAdmin(DateTime? fecha) {
+    if (fecha == null) return '—';
+    final local = fecha.toLocal();
+    final dd = local.day.toString().padLeft(2, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final yyyy = local.year.toString();
+    return '$yyyy-$mm-$dd';
+  }
+
+  static String _formatearFechaHoraCortaAdmin(DateTime? fecha) {
+    if (fecha == null) return '—';
+    final local = fecha.toLocal();
+    final dd = local.day.toString().padLeft(2, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final yyyy = local.year.toString();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final min = local.minute.toString().padLeft(2, '0');
+    return '$yyyy-$mm-$dd $hh:$min';
+  }
+
+  /// Genera un reporte administrativo completo de citas (CSV, XLSX o PDF)
+  /// conforme a minimizacion de datos (LOPDP / HIPAA): sin contenido clinico.
+  static ArchivoExportadoGenerado generarReporteCitasAdministracion({
+    required FormatoArchivoExportacion formato,
+    required List<CitaAdministracion> citas,
+    Map<String, ResumenAdelantoCita> adelantosPorCita =
+        const <String, ResumenAdelantoCita>{},
+    required String nombreAdministrador,
+    String filtroAplicado = 'Todas',
+    bool seudonimizado = false,
+    bool enIngles = false,
+    DateTime? referenciaEcuador,
+  }) {
+    final ahoraEc =
+        referenciaEcuador ?? HorarioDisponibilidad.obtenerAhoraEnEcuador();
+    final marcaArchivo = HorarioDisponibilidad.formatearFechaIso(ahoraEc);
+    final adminLimpio = nombreAdministrador.trim().isNotEmpty
+        ? nombreAdministrador.trim()
+        : (enIngles ? 'PsicoBloom Administrator' : 'Administrador PsicoBloom');
+
+    final ordenadas = List<CitaAdministracion>.from(citas)
+      ..sort((a, b) {
+        final cmp = b.fecha.compareTo(a.fecha);
+        if (cmp != 0) return cmp;
+        return b.horaInicio.compareTo(a.horaInicio);
+      });
+
+    String estadoLocalizado(CitaAdministracion cita) {
+      if (!enIngles) return cita.estadoLegible;
+      switch (cita.estado) {
+        case 'pendiente':
+          return 'Pending';
+        case 'confirmada':
+          return 'Confirmed';
+        case 'rechazada':
+          return 'Declined';
+        case 'cancelada':
+          return 'Cancelled';
+        case 'finalizada':
+          return 'Completed';
+        default:
+          return cita.estado;
+      }
+    }
+
+    final filasDatos = ordenadas.map((cita) {
+      final codigoCorto = cita.idCita.length >= 8
+          ? cita.idCita.substring(0, 8).toUpperCase()
+          : cita.idCita.toUpperCase();
+      final paciente = seudonimizado
+          ? _seudonimizarNombre(cita.pacienteNombre)
+          : cita.pacienteNombre;
+      final profesional = seudonimizado
+          ? _seudonimizarNombre(cita.profesionalNombre)
+          : cita.profesionalNombre;
+      final adelanto = adelantosPorCita[cita.idCita];
+      final estadoAdelanto = adelanto != null
+          ? adelanto.etiquetaEstado
+          : (enIngles ? 'No deposit' : 'Sin adelanto');
+
+      return <String>[
+        codigoCorto,
+        cita.fecha,
+        cita.horaInicio,
+        cita.horaFin,
+        paciente,
+        profesional,
+        estadoLocalizado(cita),
+        estadoAdelanto,
+        _formatearFechaHoraCortaAdmin(cita.fechaSolicitud),
+        cita.motivoRespuesta?.trim().isNotEmpty == true
+            ? cita.motivoRespuesta!.trim()
+            : '—',
+      ];
+    }).toList();
+
+    final encabezados = enIngles
+        ? const <String>[
+            'code',
+            'date',
+            'start_time',
+            'end_time',
+            'patient',
+            'specialist',
+            'status',
+            'deposit_status',
+            'requested_at',
+            'reason',
+          ]
+        : const <String>[
+            'codigo',
+            'fecha',
+            'hora_inicio',
+            'hora_fin',
+            'paciente',
+            'profesional',
+            'estado',
+            'adelanto',
+            'fecha_solicitud',
+            'motivo',
+          ];
+
+    final encabezadosPdf = enIngles
+        ? const <String>[
+            'Code',
+            'Date',
+            'Start',
+            'End',
+            'Patient',
+            'Specialist',
+            'Status',
+            'Deposit',
+            'Requested',
+            'Reason',
+          ]
+        : const <String>[
+            'Código',
+            'Fecha',
+            'Inicio',
+            'Fin',
+            'Paciente',
+            'Profesional',
+            'Estado',
+            'Adelanto',
+            'Solicitud',
+            'Motivo',
+          ];
+
+    final pendientes = ordenadas.where((c) => c.estado == 'pendiente').length;
+    final confirmadas = ordenadas.where((c) => c.estado == 'confirmada').length;
+    final finalizadas = ordenadas.where((c) => c.estado == 'finalizada').length;
+    final canceladas = ordenadas.where((c) => c.estado == 'cancelada').length;
+    final rechazadas = ordenadas.where((c) => c.estado == 'rechazada').length;
+
+    final sufijoPrivacidad = seudonimizado ? '_anon' : '';
+
+    switch (formato) {
+      case FormatoArchivoExportacion.csv:
+        return ArchivoExportadoGenerado(
+          nombreArchivo: 'citas_admin_$marcaArchivo$sufijoPrivacidad.csv',
+          bytes: _codificarCsvConBom(
+            encabezados: encabezados,
+            filas: filasDatos,
+          ),
+          formato: FormatoArchivoExportacion.csv,
+          totalRegistros: filasDatos.length,
+        );
+
+      case FormatoArchivoExportacion.excel:
+        final filasResumen = enIngles
+            ? <List<String>>[
+                ['Generated by', adminLimpio],
+                [
+                  'Generated at (Ecuador)',
+                  _formatearMarcaTiempoEcuador(ahoraEc),
+                ],
+                ['Filter applied', filtroAplicado],
+                ['Pseudonymized mode', seudonimizado ? 'Yes (initials)' : 'No'],
+                ['Total appointments', '${ordenadas.length}'],
+                ['Pending', '$pendientes'],
+                ['Confirmed', '$confirmadas'],
+                ['Completed', '$finalizadas'],
+                ['Cancelled', '$canceladas'],
+                ['Declined', '$rechazadas'],
+                [
+                  'Privacy notice',
+                  'Administrative metadata only. No clinical notes (HIPAA / LOPDP).',
+                ],
+              ]
+            : <List<String>>[
+                ['Generado por', adminLimpio],
+                [
+                  'Fecha generación (Ecuador)',
+                  _formatearMarcaTiempoEcuador(ahoraEc),
+                ],
+                ['Filtro aplicado', filtroAplicado],
+                ['Modo seudonimizado', seudonimizado ? 'Sí (iniciales)' : 'No'],
+                ['Total de citas', '${ordenadas.length}'],
+                ['Pendientes', '$pendientes'],
+                ['Confirmadas', '$confirmadas'],
+                ['Finalizadas', '$finalizadas'],
+                ['Canceladas', '$canceladas'],
+                ['Rechazadas', '$rechazadas'],
+                [
+                  'Aviso de privacidad',
+                  'Solo metadatos operativos. Sin notas clínicas (LOPDP / HIPAA).',
+                ],
+              ];
+        return ArchivoExportadoGenerado(
+          nombreArchivo: 'citas_admin_$marcaArchivo$sufijoPrivacidad.xlsx',
+          bytes: _construirLibroExcel(
+            hojas: <_HojaExcelDefinicion>[
+              _HojaExcelDefinicion(
+                nombreHoja: enIngles ? 'Appointments' : 'Citas',
+                encabezados: encabezados,
+                filas: filasDatos,
+                anchosColumnas: const <double>[
+                  12,
+                  13,
+                  11,
+                  11,
+                  24,
+                  24,
+                  14,
+                  22,
+                  18,
+                  24,
+                ],
+              ),
+              _HojaExcelDefinicion(
+                nombreHoja: enIngles ? 'Summary' : 'Resumen',
+                encabezados: enIngles
+                    ? const <String>['Metric', 'Value']
+                    : const <String>['Indicador', 'Valor'],
+                filas: filasResumen,
+                anchosColumnas: const <double>[28, 56],
+              ),
+            ],
+          ),
+          formato: FormatoArchivoExportacion.excel,
+          totalRegistros: filasDatos.length,
+        );
+
+      case FormatoArchivoExportacion.pdf:
+        return ArchivoExportadoGenerado(
+          nombreArchivo: 'citas_admin_$marcaArchivo$sufijoPrivacidad.pdf',
+          bytes: _generarDocumentoPdfTabla(
+            tituloReporte: enIngles
+                ? 'PsicoBloom — Administrative Appointments Report'
+                : 'PsicoBloom — Reporte Administrativo de Citas',
+            subtituloUsuario: enIngles
+                ? 'Admin: $adminLimpio  |  Filter: $filtroAplicado${seudonimizado ? '  |  Pseudonymized' : ''}'
+                : 'Admin: $adminLimpio  |  Filtro: $filtroAplicado${seudonimizado ? '  |  Seudonimizado' : ''}',
+            resumenEstadistico: enIngles
+                ? 'Total: ${ordenadas.length}  |  Pending: $pendientes  |  Confirmed: $confirmadas  |  Completed: $finalizadas  |  Cancelled: $canceladas  |  Declined: $rechazadas'
+                : 'Total: ${ordenadas.length}  |  Pendientes: $pendientes  |  Confirmadas: $confirmadas  |  Finalizadas: $finalizadas  |  Canceladas: $canceladas  |  Rechazadas: $rechazadas',
+            fechaGeneracionTexto: _formatearMarcaTiempoEcuador(ahoraEc),
+            encabezados: encabezadosPdf,
+            filas: filasDatos,
+            pesosColumnas: const <double>[8, 10, 6, 6, 15, 15, 10, 12, 10, 8],
+          ),
+          formato: FormatoArchivoExportacion.pdf,
+          totalRegistros: filasDatos.length,
+        );
+    }
+  }
+
+  /// Genera un reporte administrativo completo de usuarios y estado de cuentas
+  /// (activos vs bloqueados/deshabilitados) en CSV, Excel (.xlsx) o PDF (.pdf).
+  static ArchivoExportadoGenerado generarReporteUsuariosAdministracion({
+    required FormatoArchivoExportacion formato,
+    required List<UsuarioAdministracion> usuarios,
+    required String nombreAdministrador,
+    String filtroAplicado = 'Todos',
+    bool seudonimizado = false,
+    bool enIngles = false,
+    DateTime? referenciaEcuador,
+  }) {
+    final ahoraEc =
+        referenciaEcuador ?? HorarioDisponibilidad.obtenerAhoraEnEcuador();
+    final marcaArchivo = HorarioDisponibilidad.formatearFechaIso(ahoraEc);
+    final adminLimpio = nombreAdministrador.trim().isNotEmpty
+        ? nombreAdministrador.trim()
+        : (enIngles ? 'PsicoBloom Administrator' : 'Administrador PsicoBloom');
+
+    final ordenados = List<UsuarioAdministracion>.from(usuarios)
+      ..sort((a, b) {
+        if (a.cuentaActiva != b.cuentaActiva) {
+          return a.cuentaActiva ? 1 : -1; // Bloqueados primero para visibilidad
+        }
+        return a.nombreCompleto.toLowerCase().compareTo(
+          b.nombreCompleto.toLowerCase(),
+        );
+      });
+
+    String rolLocalizado(UsuarioAdministracion u) {
+      if (!enIngles) return u.rolLegible;
+      switch (u.rol) {
+        case 'profesional':
+          return 'Specialist';
+        case 'paciente':
+          return 'Patient';
+        case 'administrador':
+          return 'Administrator';
+        default:
+          return u.rol;
+      }
+    }
+
+    String aprobacionLocalizada(UsuarioAdministracion u) {
+      if (u.rol != 'profesional') return '—';
+      switch (u.aprobacion) {
+        case 'aprobado':
+          return enIngles ? 'Approved' : 'Aprobado';
+        case 'rechazado':
+          return enIngles ? 'Declined' : 'Rechazado';
+        default:
+          return enIngles ? 'Pending' : 'Pendiente';
+      }
+    }
+
+    String enmascararCorreo(String correo) {
+      final partes = correo.split('@');
+      if (partes.length != 2 || partes.first.isEmpty) return '—';
+      final usuario = partes.first;
+      final prefijo = usuario.length <= 2
+          ? usuario[0]
+          : usuario.substring(0, 2);
+      return '$prefijo***@${partes[1]}';
+    }
+
+    final filasDatos = ordenados.map((u) {
+      final estadoCuenta = u.cuentaActiva
+          ? (enIngles ? 'Active' : 'Activo')
+          : (enIngles ? 'Blocked / Inactive' : 'Bloqueado / Inactivo');
+      return <String>[
+        seudonimizado
+            ? _seudonimizarNombre(u.nombreCompleto)
+            : u.nombreCompleto,
+        seudonimizado ? enmascararCorreo(u.correo) : u.correo,
+        rolLocalizado(u),
+        estadoCuenta,
+        aprobacionLocalizada(u),
+        u.motivoEstadoCuenta?.trim().isNotEmpty == true
+            ? u.motivoEstadoCuenta!.trim()
+            : '—',
+        _formatearFechaRegistroAdmin(u.creadoEn),
+      ];
+    }).toList();
+
+    final encabezados = enIngles
+        ? const <String>[
+            'full_name',
+            'email',
+            'role',
+            'account_status',
+            'approval',
+            'status_reason',
+            'registered_at',
+          ]
+        : const <String>[
+            'nombre_completo',
+            'correo',
+            'rol',
+            'estado_cuenta',
+            'aprobacion',
+            'motivo_estado',
+            'fecha_registro',
+          ];
+
+    final encabezadosPdf = enIngles
+        ? const <String>[
+            'Full name',
+            'Email',
+            'Role',
+            'Account status',
+            'Approval',
+            'Status reason',
+            'Registered',
+          ]
+        : const <String>[
+            'Nombre completo',
+            'Correo',
+            'Rol',
+            'Estado cuenta',
+            'Aprobación',
+            'Motivo estado',
+            'Registro',
+          ];
+
+    final totalActivos = ordenados.where((u) => u.cuentaActiva).length;
+    final totalBloqueados = ordenados.where((u) => !u.cuentaActiva).length;
+    final totalPacientes = ordenados.where((u) => u.rol == 'paciente').length;
+    final totalProfesionales = ordenados
+        .where((u) => u.rol == 'profesional')
+        .length;
+    final profPendientes = ordenados
+        .where(
+          (u) =>
+              u.rol == 'profesional' &&
+              u.cuentaActiva &&
+              u.aprobacion == 'pendiente',
+        )
+        .length;
+
+    final sufijoPrivacidad = seudonimizado ? '_anon' : '';
+
+    switch (formato) {
+      case FormatoArchivoExportacion.csv:
+        return ArchivoExportadoGenerado(
+          nombreArchivo: 'usuarios_admin_$marcaArchivo$sufijoPrivacidad.csv',
+          bytes: _codificarCsvConBom(
+            encabezados: encabezados,
+            filas: filasDatos,
+          ),
+          formato: FormatoArchivoExportacion.csv,
+          totalRegistros: filasDatos.length,
+        );
+
+      case FormatoArchivoExportacion.excel:
+        final filasResumen = enIngles
+            ? <List<String>>[
+                ['Generated by', adminLimpio],
+                [
+                  'Generated at (Ecuador)',
+                  _formatearMarcaTiempoEcuador(ahoraEc),
+                ],
+                ['Filter applied', filtroAplicado],
+                ['Pseudonymized mode', seudonimizado ? 'Yes' : 'No'],
+                ['Total users', '${ordenados.length}'],
+                ['Patients', '$totalPacientes'],
+                ['Specialists', '$totalProfesionales'],
+                ['Active accounts', '$totalActivos'],
+                ['Blocked / Inactive accounts', '$totalBloqueados'],
+                ['Pending specialist approvals', '$profPendientes'],
+              ]
+            : <List<String>>[
+                ['Generado por', adminLimpio],
+                [
+                  'Fecha generación (Ecuador)',
+                  _formatearMarcaTiempoEcuador(ahoraEc),
+                ],
+                ['Filtro aplicado', filtroAplicado],
+                ['Modo seudonimizado', seudonimizado ? 'Sí' : 'No'],
+                ['Total usuarios', '${ordenados.length}'],
+                ['Pacientes', '$totalPacientes'],
+                ['Profesionales', '$totalProfesionales'],
+                ['Cuentas activas', '$totalActivos'],
+                ['Cuentas bloqueadas / inactivas', '$totalBloqueados'],
+                ['Profesionales pendientes', '$profPendientes'],
+              ];
+
+        return ArchivoExportadoGenerado(
+          nombreArchivo: 'usuarios_admin_$marcaArchivo$sufijoPrivacidad.xlsx',
+          bytes: _construirLibroExcel(
+            hojas: <_HojaExcelDefinicion>[
+              _HojaExcelDefinicion(
+                nombreHoja: enIngles ? 'Users' : 'Usuarios',
+                encabezados: encabezados,
+                filas: filasDatos,
+                anchosColumnas: const <double>[24, 28, 15, 20, 14, 30, 14],
+              ),
+              _HojaExcelDefinicion(
+                nombreHoja: enIngles ? 'Summary' : 'Resumen',
+                encabezados: enIngles
+                    ? const <String>['Metric', 'Value']
+                    : const <String>['Indicador', 'Valor'],
+                filas: filasResumen,
+                anchosColumnas: const <double>[32, 46],
+              ),
+            ],
+          ),
+          formato: FormatoArchivoExportacion.excel,
+          totalRegistros: filasDatos.length,
+        );
+
+      case FormatoArchivoExportacion.pdf:
+        return ArchivoExportadoGenerado(
+          nombreArchivo: 'usuarios_admin_$marcaArchivo$sufijoPrivacidad.pdf',
+          bytes: _generarDocumentoPdfTabla(
+            tituloReporte: enIngles
+                ? 'PsicoBloom — Users & Account Status Report'
+                : 'PsicoBloom — Reporte de Usuarios y Estado de Cuentas',
+            subtituloUsuario: enIngles
+                ? 'Admin: $adminLimpio  |  Filter: $filtroAplicado${seudonimizado ? '  |  Pseudonymized' : ''}'
+                : 'Admin: $adminLimpio  |  Filtro: $filtroAplicado${seudonimizado ? '  |  Seudonimizado' : ''}',
+            resumenEstadistico: enIngles
+                ? 'Total: ${ordenados.length}  |  Patients: $totalPacientes  |  Specialists: $totalProfesionales  |  Active: $totalActivos  |  Blocked: $totalBloqueados'
+                : 'Total: ${ordenados.length}  |  Pacientes: $totalPacientes  |  Profesionales: $totalProfesionales  |  Activos: $totalActivos  |  Bloqueados: $totalBloqueados',
+            fechaGeneracionTexto: _formatearMarcaTiempoEcuador(ahoraEc),
+            encabezados: encabezadosPdf,
+            filas: filasDatos,
+            pesosColumnas: const <double>[18, 22, 11, 14, 10, 16, 9],
+          ),
+          formato: FormatoArchivoExportacion.pdf,
+          totalRegistros: filasDatos.length,
+        );
+    }
+  }
+
   static Uint8List _generarDocumentoPdfTabla({
     required String tituloReporte,
     required String subtituloUsuario,

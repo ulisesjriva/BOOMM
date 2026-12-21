@@ -5,10 +5,277 @@ import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
+/// Resultado seleccionado por el administrador al exportar un reporte.
+class SeleccionExportacionAdmin {
+  const SeleccionExportacionAdmin({
+    required this.formato,
+    required this.seudonimizado,
+  });
+
+  final FormatoArchivoExportacion formato;
+  final bool seudonimizado;
+}
+
 /// Componentes modales reutilizables para seleccionar formatos de descarga
 /// (CSV, Excel, PDF), obtener plantillas y presentar el reporte de carga masiva.
 class DialogosArchivosAgendaBloom {
   const DialogosArchivosAgendaBloom._();
+
+  /// Muestra una hoja inferior especifica para exportaciones administrativas
+  /// con formatos CSV/Excel/PDF, opcion seudonimizada y aviso LOPDP/HIPAA.
+  static Future<SeleccionExportacionAdmin?> mostrarSelectorExportacionAdmin({
+    required BuildContext context,
+    required String titulo,
+    required String subtitulo,
+    required int totalRegistros,
+    String prefijoClaveOpcion = 'opcionFormatoExportacionAdmin',
+  }) {
+    var seudonimizado = false;
+    return showModalBottomSheet<SeleccionExportacionAdmin>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.paleta.colorSuperficie,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (contextoModal) {
+        return StatefulBuilder(
+          builder: (contextoEstado, actualizarModal) {
+            final paleta = contextoEstado.paleta;
+            return SingleChildScrollView(
+              key: const Key('modalSelectorExportacionAdmin'),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: paleta.colorBorde,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: <Widget>[
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: paleta.colorLavanda,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          Icons.download_rounded,
+                          color: paleta.colorPrincipal,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              titulo,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: paleta.colorTexto,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitulo,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: paleta.colorTextoSecundario,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: contextoEstado.tr('Cerrar', 'Close'),
+                        onPressed: () => Navigator.of(contextoEstado).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: paleta.colorFondo,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: paleta.colorBorde),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.sync_rounded,
+                          size: 16,
+                          color: paleta.colorExito,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            totalRegistros == 1
+                                ? contextoEstado.tr(
+                                    'Reporte completo · 1 registro listo para descargar',
+                                    'Full report · 1 record ready to download',
+                                  )
+                                : contextoEstado.tr(
+                                    'Reporte completo · $totalRegistros registros listos para descargar',
+                                    'Full report · $totalRegistros records ready to download',
+                                  ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: paleta.colorTexto,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Material(
+                    color: paleta.colorLavanda.withValues(alpha: 0.35),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: paleta.colorPrincipal.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchListTile.adaptive(
+                      key: const Key('switchSeudonimizarExportAdmin'),
+                      dense: true,
+                      value: seudonimizado,
+                      onChanged: (valor) {
+                        actualizarModal(() => seudonimizado = valor);
+                      },
+                      title: Text(
+                        contextoEstado.tr(
+                          'Modo seudonimizado (iniciales)',
+                          'Pseudonymized mode (initials)',
+                        ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: paleta.colorTexto,
+                        ),
+                      ),
+                      subtitle: Text(
+                        contextoEstado.tr(
+                          'Oculta nombres completos y correos para reportes estadísticos (LOPDP / HIPAA).',
+                          'Masks full names and emails for statistical reports (HIPAA / LOPDP).',
+                        ),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: paleta.colorTextoSecundario,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _TarjetaOpcionFormato(
+                    clave: Key('${prefijoClaveOpcion}_excel'),
+                    icono: Icons.table_view_rounded,
+                    colorIcono: paleta.colorExito,
+                    colorFondoIcono: paleta.colorFondoExito,
+                    titulo: 'Excel (.xlsx)',
+                    descripcion: contextoEstado.tr(
+                      'Libro con hoja de datos y hoja de resumen ejecutivo.',
+                      'Workbook with data sheet and executive summary sheet.',
+                    ),
+                    alSeleccionar: () => Navigator.of(contextoEstado).pop(
+                      SeleccionExportacionAdmin(
+                        formato: FormatoArchivoExportacion.excel,
+                        seudonimizado: seudonimizado,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _TarjetaOpcionFormato(
+                    clave: Key('${prefijoClaveOpcion}_csv'),
+                    icono: Icons.description_outlined,
+                    colorIcono: paleta.colorInformacion,
+                    colorFondoIcono: paleta.colorFondoInformacion,
+                    titulo: 'CSV (.csv)',
+                    descripcion: contextoEstado.tr(
+                      'Archivo tabular UTF-8 compatible con Excel y analítica.',
+                      'UTF-8 tabular file compatible with Excel and analytics.',
+                    ),
+                    alSeleccionar: () => Navigator.of(contextoEstado).pop(
+                      SeleccionExportacionAdmin(
+                        formato: FormatoArchivoExportacion.csv,
+                        seudonimizado: seudonimizado,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _TarjetaOpcionFormato(
+                    clave: Key('${prefijoClaveOpcion}_pdf'),
+                    icono: Icons.picture_as_pdf_outlined,
+                    colorIcono: paleta.colorPrincipalOscuro,
+                    colorFondoIcono: paleta.colorLavanda,
+                    titulo: contextoEstado.tr(
+                      'Documento PDF (.pdf)',
+                      'PDF Document (.pdf)',
+                    ),
+                    descripcion: contextoEstado.tr(
+                      'Reporte imprimible con totales, fecha y marca confidencial.',
+                      'Printable report with totals, timestamp, and confidentiality footer.',
+                    ),
+                    alSeleccionar: () => Navigator.of(contextoEstado).pop(
+                      SeleccionExportacionAdmin(
+                        formato: FormatoArchivoExportacion.pdf,
+                        seudonimizado: seudonimizado,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 15,
+                        color: paleta.colorTextoSecundario,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          contextoEstado.tr(
+                            'Uso administrativo exclusivo: resguarda el archivo descargado; no incluye notas clínicas.',
+                            'Administrative use only: safeguard the downloaded file; no clinical notes included.',
+                          ),
+                          style: TextStyle(
+                            fontSize: 11.2,
+                            color: paleta.colorTextoSecundario,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   /// Muestra una hoja inferior accesible para elegir formato CSV, Excel o PDF.
   static Future<FormatoArchivoExportacion?> mostrarSelectorFormatoExportacion({

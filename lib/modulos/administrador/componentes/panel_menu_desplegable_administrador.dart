@@ -22,10 +22,15 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
     required this.perfil,
     required this.totalProfesionalesPendientes,
     required this.totalCitasPendientes,
+    this.totalCuentasBloqueadas = 0,
     required this.notificacionesNoLeidas,
+    required this.alAbrirPerfilAdmin,
     required this.alAbrirApariencia,
     required this.alAbrirIdioma,
     required this.alCambiarContrasena,
+    required this.alAbrirProfesionalesPendientes,
+    required this.alAbrirCuentasBloqueadas,
+    required this.alAbrirBitacoraActividad,
     required this.alAbrirMantenimiento,
     required this.alAbrirNotificaciones,
     required this.alAbrirApoyoCrisis,
@@ -37,10 +42,15 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
   final PerfilUsuario perfil;
   final int totalProfesionalesPendientes;
   final int totalCitasPendientes;
+  final int totalCuentasBloqueadas;
   final int notificacionesNoLeidas;
+  final VoidCallback alAbrirPerfilAdmin;
   final VoidCallback alAbrirApariencia;
   final VoidCallback alAbrirIdioma;
   final VoidCallback alCambiarContrasena;
+  final VoidCallback alAbrirProfesionalesPendientes;
+  final VoidCallback alAbrirCuentasBloqueadas;
+  final VoidCallback alAbrirBitacoraActividad;
   final VoidCallback alAbrirMantenimiento;
   final VoidCallback alAbrirNotificaciones;
   final VoidCallback alAbrirApoyoCrisis;
@@ -85,6 +95,22 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                       'Mi cuenta y preferencias',
                       'My account & preferences',
                     ),
+                  ),
+                  _ElementoMenuAdministrador(
+                    clave: const Key('menuAdmin_perfil'),
+                    icono: Icons.badge_outlined,
+                    titulo: context.tr(
+                      'Mi perfil administrativo',
+                      'My admin profile',
+                    ),
+                    subtitulo: context.tr(
+                      'Edita tu nombre institucional y seguridad',
+                      'Edit your admin name and account security',
+                    ),
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alAbrirPerfilAdmin();
+                    },
                   ),
                   ValueListenableBuilder<TemaAparienciaPsicobloom>(
                     valueListenable: ControladorTemaPsicobloom.instancia,
@@ -134,6 +160,62 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                     alTocar: () {
                       Navigator.of(context).pop();
                       alCambiarContrasena();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _construirTituloGrupo(
+                    paleta,
+                    context.tr('Supervisión rápida', 'Quick oversight'),
+                  ),
+                  _ElementoMenuAdministrador(
+                    clave: const Key('menuAdmin_profPendientes'),
+                    icono: Icons.pending_actions_rounded,
+                    titulo: context.tr(
+                      'Profesionales por revisar',
+                      'Specialists to review',
+                    ),
+                    subtitulo: context.tr(
+                      'Ir a Equipo filtrado en solicitudes pendientes',
+                      'Open Team filtered to pending applications',
+                    ),
+                    contador: totalProfesionalesPendientes > 0
+                        ? totalProfesionalesPendientes
+                        : null,
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alAbrirProfesionalesPendientes();
+                    },
+                  ),
+                  _ElementoMenuAdministrador(
+                    clave: const Key('menuAdmin_cuentasBloqueadas'),
+                    icono: Icons.person_off_outlined,
+                    titulo: context.tr(
+                      'Cuentas bloqueadas',
+                      'Blocked accounts',
+                    ),
+                    subtitulo: context.tr(
+                      'Ver pacientes y profesionales deshabilitados',
+                      'View disabled patients and specialists',
+                    ),
+                    contador: totalCuentasBloqueadas > 0
+                        ? totalCuentasBloqueadas
+                        : null,
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alAbrirCuentasBloqueadas();
+                    },
+                  ),
+                  _ElementoMenuAdministrador(
+                    clave: const Key('menuAdmin_bitacoraActividad'),
+                    icono: Icons.history_edu_rounded,
+                    titulo: context.tr('Bitácora de actividad', 'Activity log'),
+                    subtitulo: context.tr(
+                      'Historial cronológico de eventos y auditoría',
+                      'Chronological history of events and audits',
+                    ),
+                    alTocar: () {
+                      Navigator.of(context).pop();
+                      alAbrirBitacoraActividad();
                     },
                   ),
                   const SizedBox(height: 10),

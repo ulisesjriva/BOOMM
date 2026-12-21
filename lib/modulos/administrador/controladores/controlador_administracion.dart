@@ -21,6 +21,7 @@ class ControladorAdministracion extends ChangeNotifier {
   List<UsuarioAdministracion> _usuarios = const [];
   String _busquedaUsuario = '';
   String _filtroRolUsuario = 'todos';
+  String _filtroEstadoUsuario = 'todos';
   int _paginaUsuarios = 0;
   int _totalUsuarios = 0;
   static const int tamanoPaginaUsuarios = 20;
@@ -54,8 +55,25 @@ class ControladorAdministracion extends ChangeNotifier {
   List<UsuarioAdministracion> get usuarios => _usuarios;
   String get busquedaUsuario => _busquedaUsuario;
   String get filtroRolUsuario => _filtroRolUsuario;
+  String get filtroEstadoUsuario => _filtroEstadoUsuario;
   int get totalUsuarios => _totalUsuarios;
   bool get hayMasUsuarios => _usuarios.length < _totalUsuarios;
+
+  List<UsuarioAdministracion> get usuariosFiltradosPorEstado {
+    if (_filtroEstadoUsuario == 'activo') {
+      return _usuarios.where((u) => u.cuentaActiva).toList(growable: false);
+    }
+    if (_filtroEstadoUsuario == 'inactivo') {
+      return _usuarios.where((u) => !u.cuentaActiva).toList(growable: false);
+    }
+    return _usuarios;
+  }
+
+  int get totalUsuariosActivosCargados =>
+      _usuarios.where((u) => u.cuentaActiva).length;
+
+  int get totalUsuariosBloqueadosCargados =>
+      _usuarios.where((u) => !u.cuentaActiva).length;
 
   List<ProfesionalAdministracion> get profesionales => _profesionales;
   String get filtroEstadoProfesional => _filtroEstadoProfesional;
@@ -756,6 +774,123 @@ class ControladorAdministracion extends ChangeNotifier {
       );
     } catch (error) {
       throw ErrorAdministracion(ServicioAdministracion.explicarError(error));
+    }
+  }
+
+  void establecerFiltroEstadoUsuario(String estado) {
+    final limpio = estado.trim().toLowerCase();
+    if (!['todos', 'activo', 'inactivo'].contains(limpio)) return;
+    if (_filtroEstadoUsuario == limpio) return;
+    _filtroEstadoUsuario = limpio;
+    _notifySafe();
+  }
+
+  /// Carga todos los lotes de usuarios para el filtro actual (necesario para
+  /// conteos exactos de activos/bloqueados, paginacion 5 en 5 y exportaciones).
+  Future<void> cargarTodosUsuarios({
+    String? busqueda,
+    String? rol,
+    String? estadoCuenta,
+  }) async {
+    if (_cerrado) return;
+    if (busqueda != null) _busquedaUsuario = busqueda;
+    if (rol != null) _filtroRolUsuario = rol;
+    if (estadoCuenta != null &&
+        ['todos', 'activo', 'inactivo'].contains(estadoCuenta)) {
+      _filtroEstadoUsuario = estadoCuenta;
+    }
+
+    _estaCargando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final todos = await servicio.listarTodosUsuariosAdministracion(
+        busqueda: _busquedaUsuario,
+        rol: _filtroRolUsuario,
+      );
+      if (_cerrado) return;
+      _usuarios = List.unmodifiable(todos);
+      _totalUsuarios = todos.isNotEmpty
+          ? (todos.first.totalRegistros > todos.length
+                ? todos.first.totalRegistros
+                : todos.length)
+          : 0;
+      _paginaUsuarios = 0;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+    } finally {
+      if (!_cerrado) {
+        _estaCargando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Carga todas las citas del filtro actual (estado y rango de fechas) para
+  /// soportar busqueda, paginacion deslizante y exportacion completa sin recortes.
+  Future<void> cargarTodasCitas({
+    String? estado,
+    String? fechaDesde,
+    String? fechaHasta,
+    bool limpiarFechas = false,
+  }) async {
+    if (_cerrado) return;
+    if (estado != null) _filtroEstadoCita = estado;
+    if (limpiarFechas) {
+      _fechaDesdeCita = null;
+      _fechaHastaCita = null;
+    } else {
+      if (fechaDesde != null) _fechaDesdeCita = fechaDesde;
+      if (fechaHasta != null) _fechaHastaCita = fechaHasta;
+    }
+
+    _estaCargando = true;
+    _mensajeError = null;
+    _notifySafe();
+
+    try {
+      final todas = await servicio.listarTodasCitasAdministracion(
+        estado: _filtroEstadoCita,
+        fechaDesde: _fechaDesdeCita,
+        fechaHasta: _fechaHastaCita,
+      );
+      if (_cerrado) return;
+      _citas = List.unmodifiable(todas);
+      _totalCitas = todas.isNotEmpty
+          ? (todas.first.totalRegistros > todas.length
+                ? todas.first.totalRegistros
+                : todas.length)
+          : 0;
+      _paginaCitas = 0;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+    } finally {
+      if (!_cerrado) {
+        _estaCargando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Actualiza el nombre y apellido del propio administrador autenticado.
+  Future<String?> actualizarPerfilAdministrador({
+    required String nombre,
+    required String apellido,
+  }) async {
+    if (_cerrado) return 'Sesión no disponible.';
+    try {
+      await servicio.actualizarPerfilAdministrador(
+        nombre: nombre,
+        apellido: apellido,
+      );
+      return null;
+    } catch (error) {
+      return ServicioAdministracion.explicarError(error);
     }
   }
 

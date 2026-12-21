@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
@@ -15,7 +14,10 @@ import 'package:boom/modulos/administrador/vistas/componentes_administracion.dar
 import 'package:boom/modulos/administrador/vistas/dialogo_editar_profesional.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.dart';
+import 'package:boom/modulos/administrador/vistas/hoja_detalle_cita_admin.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_bitacora_actividad_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
@@ -23,10 +25,14 @@ import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/componentes/paginador_deslizante_bloom.dart';
+import 'package:boom/nucleo/idioma/controlador_idioma_psicobloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -46,6 +52,7 @@ class PantallaInicioAdministrador extends StatefulWidget {
   final int pestanaInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioCalificacionesPaciente servicioCalificaciones;
+  final GuardadorArchivoExportacion? guardadorArchivoExportacion;
 
   const PantallaInicioAdministrador({
     super.key,
@@ -56,6 +63,7 @@ class PantallaInicioAdministrador extends StatefulWidget {
     this.pestanaInicial = 0,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.servicioCalificaciones = const ServicioCalificacionesPaciente(),
+    this.guardadorArchivoExportacion,
   });
 
   @override
@@ -65,14 +73,24 @@ class PantallaInicioAdministrador extends StatefulWidget {
 
 class _PantallaInicioAdministradorState
     extends State<PantallaInicioAdministrador> {
+  static const int _elementosPorPaginaAdmin = 5;
+
   final GlobalKey<ScaffoldState> _claveScaffoldAdmin =
       GlobalKey<ScaffoldState>();
   late final ControladorAdministracion _controlador;
+  late PerfilUsuario _perfilActual;
   final TextEditingController _controladorBusquedaUsuario =
+      TextEditingController();
+  final TextEditingController _controladorBusquedaCita =
       TextEditingController();
 
   int _indicePestana = 0;
+  int _paginaActividadInicio = 0;
+  int _paginaUsuariosVisible = 0;
+  int _paginaCitasVisible = 0;
+  String _busquedaCita = '';
   bool _estaCerrandoSesion = false;
+  bool _exportandoArchivo = false;
   Map<String, ResumenAdelantoCita> _adelantosCitas = const {};
   String? _errorAdelantosAdmin;
   Map<String, ResumenCalificacionProfesionalDto> _resumenesCalificaciones =
@@ -139,12 +157,12 @@ class _PantallaInicioAdministradorState
 
   Future<void> _recargarCitasYAdelantosAdmin() async {
     await Future.wait([
-      _controlador.cargarCitas(reiniciar: true),
+      _controlador.cargarTodasCitas(),
       _cargarResumenAdelantosAdmin(),
     ]);
   }
 
-  bool get _esAdministrador => widget.perfilInicial.rol == 'administrador';
+  bool get _esAdministrador => _perfilActual.rol == 'administrador';
 
   bool get _debeCargar =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -154,6 +172,7 @@ class _PantallaInicioAdministradorState
   @override
   void initState() {
     super.initState();
+    _perfilActual = widget.perfilInicial;
     _indicePestana = widget.pestanaInicial.clamp(0, 4);
     _controlador = ControladorAdministracion(
       servicio: widget.servicioAdministracion,
@@ -169,15 +188,18 @@ class _PantallaInicioAdministradorState
 
   Future<void> _inicializarInicioConPestanaInicial() async {
     await _inicializarInicio();
-    if (mounted && _indicePestana != 0) {
+    if (!mounted) return;
+    if (_indicePestana != 0) {
       await _cargarDatosPestana(_indicePestana);
+    } else if (_controlador.resumen != null && _controlador.usuarios.isEmpty) {
+      await _controlador.cargarTodosUsuarios();
     }
   }
 
   Future<void> _cargarDatosPestana(int indice) async {
     switch (indice) {
       case 1:
-        await _controlador.cargarUsuarios(reiniciar: true);
+        await _controlador.cargarTodosUsuarios();
         break;
       case 2:
         await Future.wait([
@@ -225,6 +247,7 @@ class _PantallaInicioAdministradorState
   @override
   void dispose() {
     _controladorBusquedaUsuario.dispose();
+    _controladorBusquedaCita.dispose();
     _controlador.removeListener(_actualizarVista);
     _controlador.dispose();
     super.dispose();
@@ -267,6 +290,95 @@ class _PantallaInicioAdministradorState
     }
   }
 
+  void _abrirPerfilAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaPerfilAdministrador(
+          perfil: _perfilActual,
+          alCambiarContrasena: _abrirCambiarClaveAdmin,
+          alGuardarNombre: ({required nombre, required apellido}) async {
+            final error = await _controlador.actualizarPerfilAdministrador(
+              nombre: nombre,
+              apellido: apellido,
+            );
+            if (error == null && mounted) {
+              setState(() {
+                _perfilActual = PerfilUsuario(
+                  id: _perfilActual.id,
+                  nombre: nombre,
+                  apellido: apellido,
+                  correo: _perfilActual.correo,
+                  rol: _perfilActual.rol,
+                  aprobacion: _perfilActual.aprobacion,
+                  cuentaActiva: _perfilActual.cuentaActiva,
+                  fotoUrl: _perfilActual.fotoUrl,
+                );
+              });
+            }
+            return error;
+          },
+        ),
+      ),
+    );
+  }
+
+  void _abrirBitacoraActividadAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaBitacoraActividadAdmin(
+          servicio: widget.servicioAdministracion,
+          eventosIniciales: _controlador.resumen?.actividadReciente ?? const [],
+        ),
+      ),
+    );
+  }
+
+  void _irAProfesionalesConFiltro(String estado) {
+    AvisoTemporalBloom.ocultarActual(context);
+    _controlador.limpiarMensajes();
+    setState(() => _indicePestana = 2);
+    if (!_debeCargar) return;
+    unawaited(
+      Future.wait([
+        _controlador.cargarProfesionales(estado: estado),
+        _cargarResumenesCalificacionesAdmin(),
+      ]),
+    );
+  }
+
+  void _irAUsuariosConFiltroEstado(String estadoCuenta) {
+    AvisoTemporalBloom.ocultarActual(context);
+    _controlador.limpiarMensajes();
+    setState(() {
+      _indicePestana = 1;
+      _paginaUsuariosVisible = 0;
+    });
+    _controlador.establecerFiltroEstadoUsuario(estadoCuenta);
+    if (!_debeCargar) return;
+    unawaited(
+      _controlador.cargarTodosUsuarios(
+        rol: 'todos',
+        estadoCuenta: estadoCuenta,
+      ),
+    );
+  }
+
+  void _irACitasConEstado(String estado) {
+    AvisoTemporalBloom.ocultarActual(context);
+    _controlador.limpiarMensajes();
+    setState(() {
+      _indicePestana = 4;
+      _paginaCitasVisible = 0;
+    });
+    if (!_debeCargar) return;
+    unawaited(
+      Future.wait([
+        _controlador.cargarTodasCitas(estado: estado),
+        _cargarResumenAdelantosAdmin(),
+      ]),
+    );
+  }
+
   void _abrirAparienciaAdmin() {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -299,7 +411,7 @@ class _PantallaInicioAdministradorState
         builder: (_) => PantallaAjustesPsicobloom(
           rol: 'administrador',
           titulo: 'Ajustes de administración',
-          perfil: widget.perfilInicial,
+          perfil: _perfilActual,
           servicioNotificaciones: widget.servicioNotificaciones,
           mostrarZonaCuenta: false,
         ),
@@ -338,7 +450,7 @@ class _PantallaInicioAdministradorState
         break;
       case 1:
         if (_controlador.usuarios.isEmpty) {
-          unawaited(_controlador.cargarUsuarios(reiniciar: true));
+          unawaited(_controlador.cargarTodosUsuarios());
         }
         break;
       case 2:
@@ -1062,16 +1174,22 @@ class _PantallaInicioAdministradorState
       key: _claveScaffoldAdmin,
       backgroundColor: context.paleta.colorFondo,
       drawer: PanelMenuDesplegableAdministrador(
-        perfil: widget.perfilInicial,
+        perfil: _perfilActual,
         totalProfesionalesPendientes:
             _controlador.resumen?.profesionalesPendientes ??
             _controlador.pendientes.length,
         totalCitasPendientes: _controlador.resumen?.citasPendientes ?? 0,
+        totalCuentasBloqueadas: _controlador.totalUsuariosBloqueadosCargados,
         notificacionesNoLeidas: _totalNotificacionesNoLeidasAdmin,
         estaCerrandoSesion: _estaCerrandoSesion,
+        alAbrirPerfilAdmin: _abrirPerfilAdmin,
         alAbrirApariencia: _abrirAparienciaAdmin,
         alAbrirIdioma: _abrirIdiomaAdmin,
         alCambiarContrasena: _abrirCambiarClaveAdmin,
+        alAbrirProfesionalesPendientes: () =>
+            _irAProfesionalesConFiltro('pendiente'),
+        alAbrirCuentasBloqueadas: () => _irAUsuariosConFiltroEstado('inactivo'),
+        alAbrirBitacoraActividad: _abrirBitacoraActividadAdmin,
         alAbrirMantenimiento: _abrirMantenimiento,
         alAbrirNotificaciones: _abrirCentroNotificacionesAdmin,
         alAbrirApoyoCrisis: _abrirApoyoCrisisAdmin,
@@ -1207,7 +1325,7 @@ class _PantallaInicioAdministradorState
                   ),
                 ),
                 Text(
-                  widget.perfilInicial.nombreCompleto,
+                  _perfilActual.nombreCompleto,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1409,12 +1527,7 @@ class _PantallaInicioAdministradorState
                   const SizedBox(width: 8),
                   ElevatedButton(
                     key: const Key('botonRevisarPendientesAdmin'),
-                    onPressed: () {
-                      setState(() => _indicePestana = 2);
-                      unawaited(
-                        _controlador.cargarProfesionales(estado: 'pendiente'),
-                      );
-                    },
+                    onPressed: () => _irAProfesionalesConFiltro('pendiente'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: context.paleta.colorAdvertencia,
                       foregroundColor: context.paleta.colorSobrePrincipal,
@@ -1422,6 +1535,53 @@ class _PantallaInicioAdministradorState
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     child: Text(context.tr('Revisar', 'Review')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_controlador.totalUsuariosBloqueadosCargados > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('bannerCuentasBloqueadasAdmin'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: context.paleta.colorFondoError.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: context.paleta.colorError.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.person_off_outlined,
+                    color: context.paleta.colorError,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _controlador.totalUsuariosBloqueadosCargados == 1
+                          ? context.tr(
+                              '1 cuenta bloqueada o deshabilitada',
+                              '1 blocked or disabled account',
+                            )
+                          : context.tr(
+                              '${_controlador.totalUsuariosBloqueadosCargados} cuentas bloqueadas o deshabilitadas',
+                              '${_controlador.totalUsuariosBloqueadosCargados} blocked or disabled accounts',
+                            ),
+                      style: TextStyle(
+                        fontSize: 12.8,
+                        fontWeight: FontWeight.w700,
+                        color: context.paleta.colorTexto,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('botonVerBloqueadosDesdeInicio'),
+                    onPressed: () => _irAUsuariosConFiltroEstado('inactivo'),
+                    child: Text(context.tr('Ver', 'View')),
                   ),
                 ],
               ),
@@ -1446,7 +1606,7 @@ class _PantallaInicioAdministradorState
                     'Registered users',
                   ),
                   valor: resumen.usuariosRegistrados,
-                  alTocar: () => _cambiarPestana(1),
+                  alTocar: () => _irAUsuariosConFiltroEstado('todos'),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.verified_user_outlined,
@@ -1457,7 +1617,7 @@ class _PantallaInicioAdministradorState
                     'Active specialists',
                   ),
                   valor: resumen.profesionalesActivosAprobados,
-                  alTocar: () => _cambiarPestana(2),
+                  alTocar: () => _irAProfesionalesConFiltro('aprobado'),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.pending_actions_outlined,
@@ -1468,7 +1628,7 @@ class _PantallaInicioAdministradorState
                     'Pending specialists',
                   ),
                   valor: resumen.profesionalesPendientes,
-                  alTocar: () => _cambiarPestana(2),
+                  alTocar: () => _irAProfesionalesConFiltro('pendiente'),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.flag_outlined,
@@ -1479,7 +1639,7 @@ class _PantallaInicioAdministradorState
                     'Pending requests',
                   ),
                   valor: resumen.citasPendientes,
-                  alTocar: () => _cambiarPestana(4),
+                  alTocar: () => _irACitasConEstado('pendiente'),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.check_rounded,
@@ -1487,7 +1647,7 @@ class _PantallaInicioAdministradorState
                   colorFondoIcono: context.paleta.colorFondoExito,
                   etiqueta: context.tr('Citas confirmadas', 'Confirmed appts'),
                   valor: resumen.citasConfirmadas,
-                  alTocar: () => _cambiarPestana(4),
+                  alTocar: () => _irACitasConEstado('confirmada'),
                 ),
                 TarjetaKpiAdministracion(
                   icono: Icons.task_alt_rounded,
@@ -1495,25 +1655,50 @@ class _PantallaInicioAdministradorState
                   colorFondoIcono: context.paleta.colorFondoInformacion,
                   etiqueta: context.tr('Citas finalizadas', 'Completed appts'),
                   valor: resumen.citasFinalizadas,
-                  alTocar: () => _cambiarPestana(4),
+                  alTocar: () => _irACitasConEstado('finalizada'),
                 ),
               ],
             ),
-          ],
-          if (_controlador.pendientes.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              context.tr(
-                'Profesionales pendientes de revisión',
-                'Specialists pending review',
-              ),
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: context.paleta.colorTexto,
-              ),
+            const SizedBox(height: 14),
+            GraficoDonutCitas(
+              resumen: resumen,
+              alSeleccionarEstado: _irACitasConEstado,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.tr('Actividad reciente', 'Recent activity'),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: context.paleta.colorTexto,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('botonVerBitacoraCompletaAdmin'),
+                  onPressed: _abrirBitacoraActividadAdmin,
+                  icon: const Icon(Icons.history_edu_rounded, size: 17),
+                  label: Text(context.tr('Ver bitácora', 'Full log')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (resumen.actividadReciente.isEmpty)
+              Text(
+                context.tr(
+                  'Sin actividad reciente registrada.',
+                  'No recent activity recorded.',
+                ),
+                style: TextStyle(color: context.paleta.colorTextoSecundario),
+              )
+            else
+              _construirActividadRecientePaginada(resumen.actividadReciente),
+          ],
+          if (resumen == null && _controlador.pendientes.isNotEmpty) ...[
+            const SizedBox(height: 12),
             ..._controlador.pendientes.map(
               (solicitud) => Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -1599,74 +1784,8 @@ class _PantallaInicioAdministradorState
               ),
             ),
           ],
-          if (resumen != null) ...[
-            const SizedBox(height: 14),
-            GraficoDonutCitas(resumen: resumen),
-            const SizedBox(height: 16),
-            Text(
-              context.tr('Actividad reciente', 'Recent activity'),
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: context.paleta.colorTexto,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (resumen.actividadReciente.isEmpty)
-              Text(
-                context.tr(
-                  'Sin actividad reciente registrada.',
-                  'No recent activity recorded.',
-                ),
-                style: TextStyle(color: context.paleta.colorTextoSecundario),
-              )
-            else
-              ...resumen.actividadReciente.map(
-                (evento) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  color: context.paleta.colorSuperficie,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: context.paleta.colorBorde),
-                  ),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: context.paleta.colorLavanda,
-                      child: Icon(
-                        evento.tipo == 'solicitud_cita'
-                            ? Icons.calendar_month_outlined
-                            : evento.tipo == 'nuevo_profesional'
-                            ? Icons.medical_services_outlined
-                            : Icons.history_rounded,
-                        color: context.paleta.colorPrincipal,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(
-                      evento.titulo,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(
-                      evento.detalle,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                    trailing: evento.fecha != null
-                        ? Text(
-                            _formatearFechaCorta(evento.fecha!),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: context.paleta.colorTextoSecundario,
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-          ],
-          if (_controlador.pendientes.isEmpty &&
+          if (resumen == null &&
+              _controlador.pendientes.isEmpty &&
               !_controlador.estaCargando) ...[
             const SizedBox(height: 12),
             Text(
@@ -1676,41 +1795,152 @@ class _PantallaInicioAdministradorState
               ),
               style: TextStyle(color: context.paleta.colorTextoSecundario),
             ),
-            if (resumen == null) ...[
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: _inicializarInicio,
-                icon: const Icon(Icons.refresh_rounded),
-                label: Text(context.tr('Reintentar', 'Retry')),
-              ),
-            ],
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _inicializarInicio,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(context.tr('Reintentar', 'Retry')),
+            ),
           ],
         ],
       ),
     );
   }
 
+  Widget _construirActividadRecientePaginada(
+    List<EventoActividadAdmin> eventos,
+  ) {
+    final totalPaginas = eventos.isEmpty
+        ? 1
+        : ((eventos.length - 1) ~/ _elementosPorPaginaAdmin) + 1;
+    final paginaSegura = _paginaActividadInicio.clamp(0, totalPaginas - 1);
+    final inicio = paginaSegura * _elementosPorPaginaAdmin;
+    final fin = (inicio + _elementosPorPaginaAdmin).clamp(0, eventos.length);
+    final lote = eventos.sublist(inicio, fin);
+
+    return PaginadorDeslizanteBloom<EventoActividadAdmin>(
+      claveBase: 'paginadorActividadInicio',
+      etiquetaSemantica: context.tr('Actividad reciente', 'Recent activity'),
+      elementosPagina: lote,
+      paginaActual: paginaSegura,
+      totalElementos: eventos.length,
+      elementosPorPagina: _elementosPorPaginaAdmin,
+      alCambiarPagina: (nuevaPagina) {
+        setState(() => _paginaActividadInicio = nuevaPagina);
+      },
+      constructorElemento: (context, evento, _) => Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        color: context.paleta.colorSuperficie,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: context.paleta.colorBorde),
+        ),
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: context.paleta.colorLavanda,
+            child: Icon(
+              evento.tipo == 'solicitud_cita'
+                  ? Icons.calendar_month_outlined
+                  : evento.tipo == 'nuevo_profesional'
+                  ? Icons.medical_services_outlined
+                  : Icons.history_rounded,
+              color: context.paleta.colorPrincipal,
+              size: 20,
+            ),
+          ),
+          title: Text(
+            evento.titulo,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+          ),
+          subtitle: Text(
+            evento.detalle,
+            style: const TextStyle(fontSize: 12.5),
+          ),
+          trailing: evento.fecha != null
+              ? Text(
+                  _formatearFechaCorta(evento.fecha!),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.paleta.colorTextoSecundario,
+                  ),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
   Widget _construirPestanaUsuarios() {
+    final filtrados = _controlador.usuariosFiltradosPorEstado;
+    final totalPaginas = filtrados.isEmpty
+        ? 1
+        : ((filtrados.length - 1) ~/ _elementosPorPaginaAdmin) + 1;
+    final paginaSegura = _paginaUsuariosVisible.clamp(0, totalPaginas - 1);
+    final inicio = paginaSegura * _elementosPorPaginaAdmin;
+    final fin = (inicio + _elementosPorPaginaAdmin).clamp(0, filtrados.length);
+    final usuariosPagina = filtrados.isEmpty
+        ? const <UsuarioAdministracion>[]
+        : filtrados.sublist(inicio, fin);
+
     return ContenedorRecargaBloom(
-      alRecargar: () => _controlador.cargarUsuarios(reiniciar: true),
+      alRecargar: () async {
+        setState(() => _paginaUsuariosVisible = 0);
+        await _controlador.cargarTodosUsuarios();
+      },
       child: ListView(
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          Text(
-            context.tr('Gestión de usuarios', 'User management'),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: context.paleta.colorTexto,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('Gestión de usuarios', 'User management'),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: context.paleta.colorTexto,
+                      ),
+                    ),
+                    Text(
+                      context.tr(
+                        '${_controlador.usuarios.length} en vista · ${_controlador.totalUsuariosActivosCargados} activos · ${_controlador.totalUsuariosBloqueadosCargados} bloqueados',
+                        '${_controlador.usuarios.length} loaded · ${_controlador.totalUsuariosActivosCargados} active · ${_controlador.totalUsuariosBloqueadosCargados} blocked',
+                      ),
+                      style: TextStyle(
+                        fontSize: 12.2,
+                        color: context.paleta.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                key: const Key('botonExportarUsuariosAdmin'),
+                onPressed: (_controlador.usuarios.isEmpty || _exportandoArchivo)
+                    ? null
+                    : _exportarUsuariosAdmin,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: Text(context.tr('Exportar', 'Export')),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           TextField(
             key: const Key('buscadorUsuariosAdmin'),
             controller: _controladorBusquedaUsuario,
-            onSubmitted: (valor) =>
-                _controlador.cargarUsuarios(busqueda: valor, reiniciar: true),
+            onSubmitted: (valor) {
+              setState(() => _paginaUsuariosVisible = 0);
+              _controlador.cargarTodosUsuarios(busqueda: valor);
+            },
             decoration: InputDecoration(
               hintText: context.tr(
                 'Buscar por nombre o correo',
@@ -1720,16 +1950,19 @@ class _PantallaInicioAdministradorState
               suffixIcon: IconButton(
                 icon: const Icon(Icons.arrow_forward_rounded),
                 tooltip: context.tr('Buscar', 'Search'),
-                onPressed: () => _controlador.cargarUsuarios(
-                  busqueda: _controladorBusquedaUsuario.text,
-                  reiniciar: true,
-                ),
+                onPressed: () {
+                  setState(() => _paginaUsuariosVisible = 0);
+                  _controlador.cargarTodosUsuarios(
+                    busqueda: _controladorBusquedaUsuario.text,
+                  );
+                },
               ),
             ),
           ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: [
               for (final opcion in [
                 ('todos', context.tr('Todos', 'All')),
@@ -1741,23 +1974,36 @@ class _PantallaInicioAdministradorState
                   label: Text(opcion.$2),
                   selected: _controlador.filtroRolUsuario == opcion.$1,
                   selectedColor: context.paleta.colorLavanda,
-                  onSelected: (_) => _controlador.cargarUsuarios(
-                    rol: opcion.$1,
-                    reiniciar: true,
-                  ),
+                  onSelected: (_) {
+                    setState(() => _paginaUsuariosVisible = 0);
+                    _controlador.cargarTodosUsuarios(rol: opcion.$1);
+                  },
                 ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            context.tr(
-              '${_controlador.totalUsuarios} usuarios registrados',
-              '${_controlador.totalUsuarios} registered users',
-            ),
-            style: TextStyle(
-              fontSize: 12.5,
-              color: context.paleta.colorTextoSecundario,
-            ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final opcionEstado in [
+                ('todos', context.tr('Cualquier estado', 'Any status')),
+                ('activo', context.tr('Activos', 'Active')),
+                ('inactivo', context.tr('Bloqueados', 'Blocked')),
+              ])
+                ChoiceChip(
+                  key: Key('filtroEstadoUsuario_${opcionEstado.$1}'),
+                  label: Text(opcionEstado.$2),
+                  selected: _controlador.filtroEstadoUsuario == opcionEstado.$1,
+                  selectedColor: opcionEstado.$1 == 'inactivo'
+                      ? context.paleta.colorFondoError
+                      : context.paleta.colorMenta,
+                  onSelected: (_) {
+                    setState(() => _paginaUsuariosVisible = 0);
+                    _controlador.establecerFiltroEstadoUsuario(opcionEstado.$1);
+                  },
+                ),
+            ],
           ),
           const SizedBox(height: 10),
           if (_controlador.estaCargando && _controlador.usuarios.isEmpty)
@@ -1767,17 +2013,33 @@ class _PantallaInicioAdministradorState
                 child: CircularProgressIndicator(),
               ),
             )
-          else if (_controlador.usuarios.isEmpty)
+          else if (filtrados.isEmpty)
             _construirEstadoVacio(
               context.tr(
                 'No hay usuarios para el filtro actual.',
                 'No users match the selected filter.',
               ),
-              () => _controlador.cargarUsuarios(reiniciar: true),
+              () {
+                setState(() => _paginaUsuariosVisible = 0);
+                _controlador.cargarTodosUsuarios();
+              },
             )
           else
-            ..._controlador.usuarios.map(
-              (usuario) => Container(
+            PaginadorDeslizanteBloom<UsuarioAdministracion>(
+              claveBase: 'paginadorUsuariosAdmin',
+              etiquetaSemantica: context.tr(
+                'Listado de usuarios registrados',
+                'Registered users list',
+              ),
+              elementosPagina: usuariosPagina,
+              paginaActual: paginaSegura,
+              totalElementos: filtrados.length,
+              elementosPorPagina: _elementosPorPaginaAdmin,
+              estaCargando: _controlador.estaCargando,
+              alCambiarPagina: (nuevaPagina) {
+                setState(() => _paginaUsuariosVisible = nuevaPagina);
+              },
+              constructorElemento: (context, usuario, _) => Container(
                 key: Key('tarjetaUsuarioAdmin_${usuario.id}'),
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
@@ -1940,15 +2202,6 @@ class _PantallaInicioAdministradorState
                 ),
               ),
             ),
-          if (_controlador.hayMasUsuarios) ...[
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _controlador.estaCargando
-                  ? null
-                  : () => _controlador.cargarUsuarios(reiniciar: false),
-              child: Text(context.tr('Cargar más usuarios', 'Load more users')),
-            ),
-          ],
         ],
       ),
     );
@@ -2119,17 +2372,20 @@ class _PantallaInicioAdministradorState
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
-              Text(
-                context.tr(
-                  'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
-                  'Showing ${_profesionalesFiltrados.length} of ${_controlador.profesionales.length} specialists',
-                ),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: context.paleta.colorTextoSecundario,
+              Expanded(
+                child: Text(
+                  context.tr(
+                    'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
+                    'Showing ${_profesionalesFiltrados.length} of ${_controlador.profesionales.length} specialists',
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.paleta.colorTextoSecundario,
+                  ),
                 ),
               ),
-              const Spacer(),
               if (_busquedaProfesionalLocal.isNotEmpty)
                 TextButton.icon(
                   onPressed: () => _filtrarProfesionalesLocal(''),
@@ -2331,58 +2587,225 @@ class _PantallaInicioAdministradorState
     );
   }
 
-  Future<void> _exportarCitasCsv() async {
-    final csv = _controlador.generarCsvCitas();
-    unawaited(Clipboard.setData(ClipboardData(text: csv)).catchError((_) {}));
-    if (!mounted) return;
-    await showDialog<void>(
+  Future<void> _exportarUsuariosAdmin() async {
+    if (_exportandoArchivo) return;
+    final filtrados = _controlador.usuariosFiltradosPorEstado;
+    final seleccion =
+        await DialogosArchivosAgendaBloom.mostrarSelectorExportacionAdmin(
+          context: context,
+          titulo: context.tr(
+            'Exportar reporte de usuarios',
+            'Export users report',
+          ),
+          subtitulo: context.tr(
+            'Incluye conteo de activos, bloqueados, roles y motivos.',
+            'Includes active/blocked counts, roles, and reasons.',
+          ),
+          totalRegistros: filtrados.length,
+          prefijoClaveOpcion: 'opcionFormatoUsuariosAdmin',
+        );
+    if (seleccion == null || !mounted) return;
+
+    setState(() => _exportandoArchivo = true);
+    try {
+      final enIngles =
+          ControladorIdiomaPsicobloom.instancia.value ==
+          IdiomaPsicobloom.ingles;
+      final filtroEtiqueta =
+          '${_controlador.filtroRolUsuario} / ${_controlador.filtroEstadoUsuario}';
+      final archivo =
+          ServicioExportacionAgendaCitas.generarReporteUsuariosAdministracion(
+            formato: seleccion.formato,
+            usuarios: filtrados,
+            nombreAdministrador: _perfilActual.nombreCompleto,
+            filtroAplicado: filtroEtiqueta,
+            seudonimizado: seleccion.seudonimizado,
+            enIngles: enIngles,
+          );
+
+      final guardador =
+          widget.guardadorArchivoExportacion ??
+          ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo;
+      await guardador(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: context.tr(
+          'Guardar reporte de usuarios',
+          'Save users report',
+        ),
+      );
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Reporte generado: ${archivo.nombreArchivo} (${archivo.totalRegistros} usuarios).',
+          'Report generated: ${archivo.nombreArchivo} (${archivo.totalRegistros} users).',
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarError(
+        context,
+        mensaje: context.tr(
+          'No se pudo guardar el archivo de usuarios.',
+          'Could not save the users report file.',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportandoArchivo = false);
+    }
+  }
+
+  Future<void> _exportarCitasAdmin() async {
+    if (_exportandoArchivo) return;
+    final filtradas = _citasFiltradasPorBusqueda;
+    final seleccion =
+        await DialogosArchivosAgendaBloom.mostrarSelectorExportacionAdmin(
+          context: context,
+          titulo: context.tr(
+            'Exportar reporte de citas',
+            'Export appointments report',
+          ),
+          subtitulo: context.tr(
+            'Descarga completa en CSV, Excel o PDF (sin notas clínicas).',
+            'Complete download in CSV, Excel, or PDF (no clinical notes).',
+          ),
+          totalRegistros: filtradas.length,
+          prefijoClaveOpcion: 'opcionFormatoCitasAdmin',
+        );
+    if (seleccion == null || !mounted) return;
+
+    setState(() => _exportandoArchivo = true);
+    try {
+      final enIngles =
+          ControladorIdiomaPsicobloom.instancia.value ==
+          IdiomaPsicobloom.ingles;
+      final filtroEtiqueta = _construirEtiquetaFiltroCitas(enIngles);
+      final archivo =
+          ServicioExportacionAgendaCitas.generarReporteCitasAdministracion(
+            formato: seleccion.formato,
+            citas: filtradas,
+            adelantosPorCita: _adelantosCitas,
+            nombreAdministrador: _perfilActual.nombreCompleto,
+            filtroAplicado: filtroEtiqueta,
+            seudonimizado: seleccion.seudonimizado,
+            enIngles: enIngles,
+          );
+
+      final guardador =
+          widget.guardadorArchivoExportacion ??
+          ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo;
+      await guardador(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: archivo.formato.tipoMime,
+        tituloDialogo: context.tr(
+          'Guardar reporte de citas',
+          'Save appointments report',
+        ),
+      );
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Reporte generado: ${archivo.nombreArchivo} (${archivo.totalRegistros} citas).',
+          'Report generated: ${archivo.nombreArchivo} (${archivo.totalRegistros} appointments).',
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarError(
+        context,
+        mensaje: context.tr(
+          'No se pudo guardar el archivo de citas.',
+          'Could not save the appointments report file.',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportandoArchivo = false);
+    }
+  }
+
+  String _construirEtiquetaFiltroCitas(bool enIngles) {
+    final partes = <String>[_controlador.filtroEstadoCita];
+    if (_controlador.fechaDesdeCita != null) {
+      partes.add(
+        enIngles
+            ? 'from ${_controlador.fechaDesdeCita}'
+            : 'desde ${_controlador.fechaDesdeCita}',
+      );
+    }
+    if (_controlador.fechaHastaCita != null) {
+      partes.add(
+        enIngles
+            ? 'to ${_controlador.fechaHastaCita}'
+            : 'hasta ${_controlador.fechaHastaCita}',
+      );
+    }
+    return partes.join(' · ');
+  }
+
+  List<CitaAdministracion> get _citasFiltradasPorBusqueda {
+    final termino = _busquedaCita.trim().toLowerCase();
+    if (termino.isEmpty) return _controlador.citas;
+    return _controlador.citas
+        .where((cita) {
+          return cita.pacienteNombre.toLowerCase().contains(termino) ||
+              cita.profesionalNombre.toLowerCase().contains(termino) ||
+              cita.fecha.toLowerCase().contains(termino);
+        })
+        .toList(growable: false);
+  }
+
+  Future<void> _seleccionarFechaFiltroCita({required bool esDesde}) async {
+    final fechaInicialTexto = esDesde
+        ? _controlador.fechaDesdeCita
+        : _controlador.fechaHastaCita;
+    final inicial =
+        (fechaInicialTexto != null
+            ? DateTime.tryParse(fechaInicialTexto)
+            : null) ??
+        DateTime.now();
+
+    final elegida = await showDatePicker(
       context: context,
-      builder: (contextoDialogo) => AlertDialog(
-        backgroundColor: context.paleta.colorSuperficie,
-        title: Text(
-          contextoDialogo.tr('Exportación CSV lista', 'CSV export ready'),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                contextoDialogo.tr(
-                  'Se generó el CSV con ${_controlador.citas.length} citas y se intentó copiar al portapapeles.',
-                  'CSV generated with ${_controlador.citas.length} appointments and copied to clipboard.',
-                ),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: context.paleta.colorFondo,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: context.paleta.colorBorde),
-                ),
-                child: SelectableText(
-                  csv,
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(contextoDialogo),
-            child: Text(contextoDialogo.tr('Cerrar', 'Close')),
-          ),
-        ],
-      ),
+      initialDate: inicial,
+      firstDate: DateTime(2024, 1, 1),
+      lastDate: DateTime(2030, 12, 31),
+    );
+    if (elegida == null || !mounted) return;
+
+    final fechaIso =
+        '${elegida.year.toString().padLeft(4, '0')}-${elegida.month.toString().padLeft(2, '0')}-${elegida.day.toString().padLeft(2, '0')}';
+
+    setState(() => _paginaCitasVisible = 0);
+    await _controlador.cargarTodasCitas(
+      fechaDesde: esDesde ? fechaIso : null,
+      fechaHasta: esDesde ? null : fechaIso,
     );
   }
 
   Widget _construirPestanaCitas() {
+    final filtradas = _citasFiltradasPorBusqueda;
+    final totalPaginas = filtradas.isEmpty
+        ? 1
+        : ((filtradas.length - 1) ~/ _elementosPorPaginaAdmin) + 1;
+    final paginaSegura = _paginaCitasVisible.clamp(0, totalPaginas - 1);
+    final inicio = paginaSegura * _elementosPorPaginaAdmin;
+    final fin = (inicio + _elementosPorPaginaAdmin).clamp(0, filtradas.length);
+    final citasPagina = filtradas.isEmpty
+        ? const <CitaAdministracion>[]
+        : filtradas.sublist(inicio, fin);
+    final tieneRangoFechas =
+        _controlador.fechaDesdeCita != null ||
+        _controlador.fechaHastaCita != null;
+
     return ContenedorRecargaBloom(
-      alRecargar: _recargarCitasYAdelantosAdmin,
+      alRecargar: () async {
+        setState(() => _paginaCitasVisible = 0);
+        await _recargarCitasYAdelantosAdmin();
+      },
       child: ListView(
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
@@ -2403,24 +2826,25 @@ class _PantallaInicioAdministradorState
                     ),
                     Text(
                       context.tr(
-                        'Consulta y supervisa todas las citas registradas.',
-                        'Review and supervise all registered appointments.',
+                        'Supervisión operativa (toca una cita para ver su detalle).',
+                        'Operational oversight (tap an appointment for details).',
                       ),
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12.2,
                         color: context.paleta.colorTextoSecundario,
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               OutlinedButton.icon(
                 key: const Key('botonExportarCitasCsv'),
-                onPressed: _controlador.citas.isEmpty
+                onPressed: (filtradas.isEmpty || _exportandoArchivo)
                     ? null
-                    : _exportarCitasCsv,
+                    : _exportarCitasAdmin,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 40),
+                  minimumSize: const Size(0, 42),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
                 icon: const Icon(Icons.download_outlined, size: 18),
@@ -2429,6 +2853,80 @@ class _PantallaInicioAdministradorState
             ],
           ),
           const SizedBox(height: 10),
+          TextField(
+            key: const Key('buscadorCitasAdmin'),
+            controller: _controladorBusquedaCita,
+            onChanged: (valor) {
+              setState(() {
+                _busquedaCita = valor;
+                _paginaCitasVisible = 0;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: context.tr(
+                'Buscar por paciente, profesional o fecha',
+                'Search by patient, specialist, or date',
+              ),
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _busquedaCita.isNotEmpty
+                  ? IconButton(
+                      tooltip: context.tr('Limpiar', 'Clear'),
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        _controladorBusquedaCita.clear();
+                        setState(() {
+                          _busquedaCita = '';
+                          _paginaCitasVisible = 0;
+                        });
+                      },
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ActionChip(
+                key: const Key('filtroFechaDesdeCitaAdmin'),
+                avatar: const Icon(Icons.date_range_outlined, size: 16),
+                label: Text(
+                  _controlador.fechaDesdeCita != null
+                      ? context.tr(
+                          'Desde: ${_controlador.fechaDesdeCita}',
+                          'From: ${_controlador.fechaDesdeCita}',
+                        )
+                      : context.tr('Desde', 'From'),
+                ),
+                onPressed: () => _seleccionarFechaFiltroCita(esDesde: true),
+              ),
+              ActionChip(
+                key: const Key('filtroFechaHastaCitaAdmin'),
+                avatar: const Icon(Icons.event_outlined, size: 16),
+                label: Text(
+                  _controlador.fechaHastaCita != null
+                      ? context.tr(
+                          'Hasta: ${_controlador.fechaHastaCita}',
+                          'To: ${_controlador.fechaHastaCita}',
+                        )
+                      : context.tr('Hasta', 'To'),
+                ),
+                onPressed: () => _seleccionarFechaFiltroCita(esDesde: false),
+              ),
+              if (tieneRangoFechas)
+                ActionChip(
+                  key: const Key('botonLimpiarFechasCitaAdmin'),
+                  avatar: const Icon(Icons.clear_rounded, size: 16),
+                  label: Text(context.tr('Limpiar fechas', 'Clear dates')),
+                  onPressed: () {
+                    setState(() => _paginaCitasVisible = 0);
+                    _controlador.cargarTodasCitas(limpiarFechas: true);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -2446,23 +2944,12 @@ class _PantallaInicioAdministradorState
                   label: Text(estado.$2),
                   selected: _controlador.filtroEstadoCita == estado.$1,
                   selectedColor: context.paleta.colorLavanda,
-                  onSelected: (_) => _controlador.cargarCitas(
-                    estado: estado.$1,
-                    reiniciar: true,
-                  ),
+                  onSelected: (_) {
+                    setState(() => _paginaCitasVisible = 0);
+                    _controlador.cargarTodasCitas(estado: estado.$1);
+                  },
                 ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.tr(
-              'Mostrando ${_controlador.citas.length} de ${_controlador.totalCitas} citas',
-              'Showing ${_controlador.citas.length} of ${_controlador.totalCitas} appointments',
-            ),
-            style: TextStyle(
-              fontSize: 12.5,
-              color: context.paleta.colorTextoSecundario,
-            ),
           ),
           const SizedBox(height: 10),
           if (_controlador.estaCargando && _controlador.citas.isEmpty)
@@ -2472,107 +2959,158 @@ class _PantallaInicioAdministradorState
                 child: CircularProgressIndicator(),
               ),
             )
-          else if (_controlador.citas.isEmpty)
+          else if (filtradas.isEmpty)
             _construirEstadoVacio(
               context.tr(
                 'No hay citas para el filtro seleccionado.',
                 'No appointments match the selected filter.',
               ),
-              () => _controlador.cargarCitas(reiniciar: true),
+              () {
+                setState(() => _paginaCitasVisible = 0);
+                _controlador.cargarTodasCitas();
+              },
             )
           else
-            ..._controlador.citas.map(
-              (cita) => Container(
-                key: Key('tarjetaCitaAdmin_${cita.idCita}'),
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.paleta.colorSuperficie,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: context.paleta.colorBorde),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${cita.fecha} · ${cita.horaInicio} - ${cita.horaFin}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.paleta.colorTextoSecundario,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${cita.pacienteNombre} → ${cita.profesionalNombre}',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
-                              color: context.paleta.colorTexto,
-                            ),
-                          ),
-                          if (_errorAdelantosAdmin != null)
-                            Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: Text(
-                                'Adelanto: estado no disponible (desliza para reintentar)',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: context.paleta.colorAdvertencia,
-                                ),
+            PaginadorDeslizanteBloom<CitaAdministracion>(
+              claveBase: 'paginadorCitasAdmin',
+              etiquetaSemantica: context.tr(
+                'Listado de citas supervisadas',
+                'Supervised appointments list',
+              ),
+              elementosPagina: citasPagina,
+              paginaActual: paginaSegura,
+              totalElementos: filtradas.length,
+              elementosPorPagina: _elementosPorPaginaAdmin,
+              estaCargando: _controlador.estaCargando,
+              alCambiarPagina: (nuevaPagina) {
+                setState(() => _paginaCitasVisible = nuevaPagina);
+              },
+              constructorElemento: (context, cita, _) {
+                final adelanto = _adelantosCitas[cita.idCita];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: context.paleta.colorSuperficie,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      key: Key('tarjetaCitaAdmin_${cita.idCita}'),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => HojaDetalleCitaAdmin.mostrar(
+                        context,
+                        cita: cita,
+                        adelanto: adelanto,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: context.paleta.colorBorde),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${cita.fecha} · ${cita.horaInicio} - ${cita.horaFin}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color:
+                                          context.paleta.colorTextoSecundario,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${cita.pacienteNombre} → ${cita.profesionalNombre}',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: context.paleta.colorTexto,
+                                    ),
+                                  ),
+                                  if (_errorAdelantosAdmin != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        context.tr(
+                                          'Adelanto: estado no disponible (desliza para reintentar)',
+                                          'Deposit: status unavailable (pull to retry)',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color:
+                                              context.paleta.colorAdvertencia,
+                                        ),
+                                      ),
+                                    )
+                                  else if (adelanto != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        context.tr(
+                                          'Adelanto: ${adelanto.etiquetaEstado}',
+                                          'Deposit: ${adelanto.etiquetaEstado}',
+                                        ),
+                                        key: Key(
+                                          'estadoAdelantoAdmin_${cita.idCita}',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: adelanto.revisionDemorada
+                                              ? context.paleta.colorAdvertencia
+                                              : context
+                                                    .paleta
+                                                    .colorPrincipalOscuro,
+                                        ),
+                                      ),
+                                    ),
+                                  if (cita.motivoRespuesta != null &&
+                                      cita.motivoRespuesta!.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Text(
+                                        context.tr(
+                                          'Motivo: ${cita.motivoRespuesta}',
+                                          'Reason: ${cita.motivoRespuesta}',
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context
+                                              .paleta
+                                              .colorTextoSecundario,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                            )
-                          else if (_adelantosCitas[cita.idCita] != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                'Adelanto: ${_adelantosCitas[cita.idCita]!.etiquetaEstado}',
-                                key: Key('estadoAdelantoAdmin_${cita.idCita}'),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color:
-                                      _adelantosCitas[cita.idCita]!
-                                          .revisionDemorada
-                                      ? context.paleta.colorAdvertencia
-                                      : context.paleta.colorPrincipalOscuro,
-                                ),
-                              ),
                             ),
-                          if (cita.motivoRespuesta != null &&
-                              cita.motivoRespuesta!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(
-                                'Motivo: ${cita.motivoRespuesta}',
-                                style: TextStyle(
-                                  fontSize: 12,
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                EtiquetaEstadoAdministracion.desdeCita(
+                                  cita.estado,
+                                ),
+                                const SizedBox(height: 6),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
                                   color: context.paleta.colorTextoSecundario,
                                 ),
-                              ),
+                              ],
                             ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    EtiquetaEstadoAdministracion.desdeCita(cita.estado),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
-          if (_controlador.hayMasCitas) ...[
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _controlador.estaCargando
-                  ? null
-                  : () => _controlador.cargarCitas(reiniciar: false),
-              child: Text(
-                context.tr('Cargar más citas', 'Load more appointments'),
-              ),
-            ),
-          ],
         ],
       ),
     );
