@@ -765,16 +765,27 @@ class ServicioAdministracion {
     }
   }
 
-  /// Lista las cuentas activas con rol administrador (migracion 61).
+  /// Lista las cuentas activas con rol administrador.
+  /// Compatible tanto con formato `nombre_completo` (SQL 43/61) como `nombre` + `apellido`.
   Future<List<UsuarioAdministracion>> listarAdministradores() async {
     final respuesta = await _invocarRpc('listar_administradores_admin');
     if (respuesta is! List) return const [];
     return respuesta.whereType<Map>().map((fila) {
       final mapa = Map<String, dynamic>.from(fila);
+      var nombre = (mapa['nombre'] as String?)?.trim() ?? '';
+      var apellido = (mapa['apellido'] as String?)?.trim() ?? '';
+      if (nombre.isEmpty && apellido.isEmpty) {
+        final completo = (mapa['nombre_completo'] as String?)?.trim() ?? '';
+        if (completo.isNotEmpty) {
+          final partes = completo.split(RegExp(r'\s+'));
+          nombre = partes.first;
+          apellido = partes.length > 1 ? partes.sublist(1).join(' ') : '';
+        }
+      }
       return UsuarioAdministracion.desdeMapa(<String, dynamic>{
         'id': mapa['id_usuario'] ?? mapa['id'] ?? '',
-        'nombre': mapa['nombre'] ?? '',
-        'apellido': mapa['apellido'] ?? '',
+        'nombre': nombre,
+        'apellido': apellido,
         'correo': mapa['correo'] ?? '',
         'rol': 'administrador',
         'cuenta_activa': mapa['cuenta_activa'] ?? true,

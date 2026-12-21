@@ -2,18 +2,19 @@
 -- PSICOBLOOM - 61_roles_admin_foto_y_perfil_admin.sql
 -- =============================================================================
 -- Propósito:
---   1. Habilitar fotografía de perfil del administrador en public."Administradores"
---      (foto_url, foto_public_id, foto_actualizada_en) y las RPCs:
---      - public.obtener_perfil_administrador_propio()
---      - public.actualizar_foto_administrador_servidor(...) (solo service_role)
---   2. Proteger de forma concurrente al último administrador activo del sistema
---      (pg_advisory_xact_lock) para impedir quedarse sin administradores.
---   3. Habilitar gestión bidireccional y auditada de roles Admin <-> Paciente:
+--   Asegurar de forma idempotente y 100% compatible con las firmas existentes
+--   de producción (Scripts 43 y 49) que estén habilitadas:
+--   1. Columnas de fotografía y retiro en public."Administradores".
+--   2. public.obtener_perfil_administrador_propio() y
+--      public.actualizar_foto_administrador_servidor(...) (service_role).
+--   3. Protección concurrente del último administrador activo.
+--   4. Gestión bidireccional de roles:
 --      - public.listar_administradores_admin()
---      - public.asignar_rol_administrador(p_id_usuario UUID)
---      - public.cambiar_administrador_a_paciente(p_id_usuario UUID)
+--      - public.asignar_rol_administrador(UUID)
+--      - public.cambiar_administrador_a_paciente(UUID)
 --
--- Script aditivo e idempotente: no elimina tablas ni altera scripts previos.
+-- Conserva exactamente los mismos tipos de retorno que producción para evitar
+-- errores 42P13 (cannot change return type of existing function).
 -- =============================================================================
 
 BEGIN;
@@ -30,7 +31,7 @@ ALTER TABLE public."Administradores"
     ADD COLUMN IF NOT EXISTS fecha_retiro TIMESTAMPTZ NULL;
 
 -- ---------------------------------------------------------------------------
--- 2. CONSULTA Y ACTUALIZACION DE FOTO DEL ADMINISTRADOR
+-- 2. CONSULTA Y ACTUALIZACION DE FOTO DEL ADMINISTRADOR (FIRMA COMPATIBLE)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.obtener_perfil_administrador_propio()
 RETURNS TABLE(
@@ -38,7 +39,7 @@ RETURNS TABLE(
     nombre TEXT,
     apellido TEXT,
     correo TEXT,
-    rol TEXT,
+    rol public.rol_usuario,
     cuenta_activa BOOLEAN,
     foto_url TEXT,
     foto_public_id TEXT,
@@ -62,7 +63,7 @@ BEGIN
         p.nombre,
         p.apellido,
         p.correo,
-        p.rol::TEXT,
+        p.rol,
         p.cuenta_activa,
         a.foto_url,
         a.foto_public_id,
@@ -79,27 +80,31 @@ CREATE OR REPLACE FUNCTION public.actualizar_foto_administrador_servidor(
     p_foto_url TEXT,
     p_foto_public_id TEXT
 )
-RETURNS JSONB
+RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-    v_anterior TEXT;
     v_url_limpia TEXT := NULLIF(trim(COALESCE(p_foto_url, '')), '');
     v_public_id_limpio TEXT := NULLIF(trim(COALESCE(p_foto_public_id, '')), '');
+    v_filas INTEGER := 0;
 BEGIN
     IF p_id_usuario IS NULL THEN
         RAISE EXCEPTION 'Identificador de usuario requerido.' USING ERRCODE = '22023';
     END IF;
 
-    SELECT a.foto_public_id
-    INTO v_anterior
-    FROM public."Administradores" a
-    WHERE a.id_usuario = p_id_usuario
-    FOR UPDATE;
+    UPDATE public."Administradores"
+    SET foto_url = v_url_limpia,
+        foto_public_id = v_public_id_limpio,
+        foto_actualizada_en = CASE
+            WHEN v_url_limpia IS NULL THEN NULL
+            ELSE now()
+        END
+    WHERE id_usuario = p_id_usuario;
 
-    IF NOT FOUND THEN
+    GET DIAGNOSTICS v_filas = ROW_COUNT;
+    IF v_filas = 0 THEN
         INSERT INTO public."Administradores" (
             id_usuario,
             fecha_asignacion,
@@ -114,23 +119,7 @@ BEGIN
             v_public_id_limpio,
             CASE WHEN v_url_limpia IS NULL THEN NULL ELSE now() END
         );
-        v_anterior := NULL;
-    ELSE
-        UPDATE public."Administradores"
-        SET foto_url = v_url_limpia,
-            foto_public_id = v_public_id_limpio,
-            foto_actualizada_en = CASE
-                WHEN v_url_limpia IS NULL THEN NULL
-                ELSE now()
-            END
-        WHERE id_usuario = p_id_usuario;
     END IF;
-
-    RETURN jsonb_build_object(
-        'foto_url', v_url_limpia,
-        'foto_public_id', v_public_id_limpio,
-        'foto_public_id_anterior', v_anterior
-    );
 END;
 $$;
 
@@ -219,17 +208,16 @@ CREATE TRIGGER trg_proteger_ultimo_administrador_usuarios
     EXECUTE FUNCTION psicobloom_interno._trg_proteger_ultimo_administrador();
 
 -- ---------------------------------------------------------------------------
--- 4. GESTION BIDIRECCIONAL DE ROLES ADMIN <-> PACIENTE
+-- 4. GESTION BIDIRECCIONAL DE ROLES ADMIN <-> PACIENTE (FIRMA COMPATIBLE)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.listar_administradores_admin()
 RETURNS TABLE(
     id_usuario UUID,
-    nombre TEXT,
-    apellido TEXT,
+    nombre_completo TEXT,
     correo TEXT,
     cuenta_activa BOOLEAN,
-    foto_url TEXT,
-    fecha_asignacion TIMESTAMPTZ
+    fecha_asignacion TIMESTAMPTZ,
+    foto_url TEXT
 )
 LANGUAGE plpgsql
 STABLE
@@ -245,12 +233,11 @@ BEGIN
     RETURN QUERY
     SELECT
         p.id AS id_usuario,
-        p.nombre,
-        p.apellido,
+        trim(COALESCE(p.nombre, '') || ' ' || COALESCE(p.apellido, '')) AS nombre_completo,
         p.correo,
         p.cuenta_activa,
-        a.foto_url,
-        a.fecha_asignacion
+        a.fecha_asignacion,
+        a.foto_url
     FROM psicobloom_interno.perfiles_compat p
     LEFT JOIN public."Administradores" a ON a.id_usuario = p.id
     WHERE p.rol = 'administrador'
@@ -262,7 +249,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.asignar_rol_administrador(
     p_id_usuario UUID
 )
-RETURNS VOID
+RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -332,13 +319,19 @@ BEGIN
         p_id_usuario,
         'Ascendió a administrador a ' || trim(COALESCE(v_usuario.nombre, '') || ' ' || COALESCE(v_usuario.apellido, ''))
     );
+
+    RETURN jsonb_build_object(
+        'ok', TRUE,
+        'id_usuario', p_id_usuario,
+        'rol', 'administrador'
+    );
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.cambiar_administrador_a_paciente(
     p_id_usuario UUID
 )
-RETURNS VOID
+RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
@@ -417,6 +410,12 @@ BEGIN
         'Usuarios',
         p_id_usuario,
         'Cambió a rol paciente a ' || trim(COALESCE(v_usuario.nombre, '') || ' ' || COALESCE(v_usuario.apellido, ''))
+    );
+
+    RETURN jsonb_build_object(
+        'ok', TRUE,
+        'id_usuario', p_id_usuario,
+        'rol', 'paciente'
     );
 END;
 $$;
