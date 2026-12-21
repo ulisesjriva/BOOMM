@@ -31,6 +31,8 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
     required this.alAbrirProfesionalesPendientes,
     required this.alAbrirCuentasBloqueadas,
     required this.alAbrirBitacoraActividad,
+    this.alAbrirGestionRoles,
+    this.alAbrirValidacionDemo,
     required this.alAbrirMantenimiento,
     required this.alAbrirNotificaciones,
     required this.alAbrirApoyoCrisis,
@@ -51,6 +53,8 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
   final VoidCallback alAbrirProfesionalesPendientes;
   final VoidCallback alAbrirCuentasBloqueadas;
   final VoidCallback alAbrirBitacoraActividad;
+  final VoidCallback? alAbrirGestionRoles;
+  final VoidCallback? alAbrirValidacionDemo;
   final VoidCallback alAbrirMantenimiento;
   final VoidCallback alAbrirNotificaciones;
   final VoidCallback alAbrirApoyoCrisis;
@@ -223,6 +227,40 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                     paleta,
                     context.tr('Gestión y control', 'Management & control'),
                   ),
+                  if (alAbrirGestionRoles != null)
+                    _ElementoMenuAdministrador(
+                      clave: const Key('menuAdmin_gestionRoles'),
+                      icono: Icons.admin_panel_settings_outlined,
+                      titulo: context.tr(
+                        'Gestión de roles (Admin)',
+                        'Role management (Admin)',
+                      ),
+                      subtitulo: context.tr(
+                        'Ascender pacientes o retirar rol administrador',
+                        'Promote patients or switch admins to patient',
+                      ),
+                      alTocar: () {
+                        Navigator.of(context).pop();
+                        alAbrirGestionRoles!();
+                      },
+                    ),
+                  if (alAbrirValidacionDemo != null)
+                    _ElementoMenuAdministrador(
+                      clave: const Key('menuAdmin_validacionDemo'),
+                      icono: Icons.science_outlined,
+                      titulo: context.tr(
+                        'Validación automática (Demo)',
+                        'Automated validation (Demo)',
+                      ),
+                      subtitulo: context.tr(
+                        'Simulación con solicitudes ficticias y corrección',
+                        'Simulation with fictitious requests & override',
+                      ),
+                      alTocar: () {
+                        Navigator.of(context).pop();
+                        alAbrirValidacionDemo!();
+                      },
+                    ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_mantenimiento'),
                     icono: Icons.tune_rounded,

@@ -16,8 +16,10 @@ import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.da
 import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.dart';
 import 'package:boom/modulos/administrador/vistas/hoja_detalle_cita_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_bitacora_actividad_admin.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_gestion_roles_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_validacion_automatica_demo_admin.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
@@ -222,6 +224,18 @@ class _PantallaInicioAdministradorState
     if (ConfiguracionSupabase.estaConfigurado ||
         widget.servicioAdministracion.ejecutorRpc != null) {
       await _controlador.cargarResumen();
+      unawaited(_cargarFotoPerfilAdminSiAplica());
+    }
+  }
+
+  Future<void> _cargarFotoPerfilAdminSiAplica() async {
+    final fotoUrl = await widget.servicioAdministracion
+        .obtenerFotoPerfilAdministradorPropio();
+    if (!mounted || fotoUrl == null) return;
+    if (_perfilActual.fotoUrl != fotoUrl) {
+      setState(() {
+        _perfilActual = _perfilActual.copiarCon(fotoUrl: fotoUrl);
+      });
     }
   }
 
@@ -296,6 +310,21 @@ class _PantallaInicioAdministradorState
         builder: (_) => PantallaPerfilAdministrador(
           perfil: _perfilActual,
           alCambiarContrasena: _abrirCambiarClaveAdmin,
+          alActualizarFoto: (nuevaFotoUrl) {
+            if (!mounted) return;
+            setState(() {
+              _perfilActual = PerfilUsuario(
+                id: _perfilActual.id,
+                nombre: _perfilActual.nombre,
+                apellido: _perfilActual.apellido,
+                correo: _perfilActual.correo,
+                rol: _perfilActual.rol,
+                aprobacion: _perfilActual.aprobacion,
+                cuentaActiva: _perfilActual.cuentaActiva,
+                fotoUrl: nuevaFotoUrl,
+              );
+            });
+          },
           alGuardarNombre: ({required nombre, required apellido}) async {
             final error = await _controlador.actualizarPerfilAdministrador(
               nombre: nombre,
@@ -318,6 +347,30 @@ class _PantallaInicioAdministradorState
             return error;
           },
         ),
+      ),
+    );
+  }
+
+  void _abrirGestionRolesAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaGestionRolesAdmin(
+          idAdministradorActual: _perfilActual.id,
+          servicio: widget.servicioAdministracion,
+          alActualizarRoles: () {
+            if (!_debeCargar) return;
+            unawaited(_controlador.cargarTodosUsuarios());
+            unawaited(_controlador.cargarResumen());
+          },
+        ),
+      ),
+    );
+  }
+
+  void _abrirValidacionDemoAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const PantallaValidacionAutomaticaDemoAdmin(),
       ),
     );
   }
@@ -1190,6 +1243,8 @@ class _PantallaInicioAdministradorState
             _irAProfesionalesConFiltro('pendiente'),
         alAbrirCuentasBloqueadas: () => _irAUsuariosConFiltroEstado('inactivo'),
         alAbrirBitacoraActividad: _abrirBitacoraActividadAdmin,
+        alAbrirGestionRoles: _abrirGestionRolesAdmin,
+        alAbrirValidacionDemo: _abrirValidacionDemoAdmin,
         alAbrirMantenimiento: _abrirMantenimiento,
         alAbrirNotificaciones: _abrirCentroNotificacionesAdmin,
         alAbrirApoyoCrisis: _abrirApoyoCrisisAdmin,

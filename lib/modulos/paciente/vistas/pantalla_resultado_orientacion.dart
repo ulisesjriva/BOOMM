@@ -238,16 +238,34 @@ class _PantallaResultadoOrientacionState
                     children: [
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: context.paleta.colorLavanda,
-                              borderRadius: BorderRadius.circular(12),
+                          Semantics(
+                            image: true,
+                            label: context.tr(
+                              'Mascota de orientación IA PsicoBloom',
+                              'PsicoBloom AI guidance mascot',
                             ),
-                            child: Icon(
-                              Icons.psychology_outlined,
-                              color: context.paleta.colorPrincipal,
-                              size: 26,
+                            child: Container(
+                              key: const Key('mascotaResultadoOrientacionIa'),
+                              width: 58,
+                              height: 58,
+                              decoration: BoxDecoration(
+                                color: context.paleta.colorLavanda,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: context.paleta.colorPrincipal
+                                      .withValues(alpha: 0.22),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Image.asset(
+                                'assets/imagenes/mascota_orientacion_ia.png',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Icon(
+                                  Icons.psychology_outlined,
+                                  color: context.paleta.colorPrincipal,
+                                  size: 28,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),

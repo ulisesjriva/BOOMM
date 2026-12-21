@@ -412,6 +412,92 @@ class ServicioPerfilPaciente {
     }
   }
 
+  /// Sube y guarda la fotografia del administrador mediante `gestionar-foto-paciente`
+  /// sin consultar RPCs exclusivas de paciente.
+  Future<String> subirFotografiaAdministrador(
+    ArchivoFotoPacienteSeleccionada imagen,
+  ) async {
+    final uid = _obtenerUidActual();
+    if (uid == null || uid.trim().isEmpty) {
+      throw const ErrorPerfilPaciente(
+        'Sesión no válida para actualizar la fotografía.',
+      );
+    }
+
+    final validada = validarFotografiaLocal(
+      imagen.bytes,
+      nombreArchivo: imagen.nombreArchivo,
+    );
+
+    try {
+      final respuesta = await _invocarEdgeFoto(<String, dynamic>{
+        'accion': 'subir',
+        'archivoBase64': base64Encode(validada.bytes),
+      }).timeout(tiempoEsperaFoto);
+
+      if (respuesta.estado != 200) {
+        throw ErrorPerfilPaciente(
+          _mapearMensajeErrorEdge(respuesta.estado, respuesta.datos),
+        );
+      }
+
+      final datosMapa = _normalizarMapaRespuesta(respuesta.datos);
+      final urlSubida = (datosMapa?['fotoUrl'] as String?)?.trim() ?? '';
+      if (!urlSubida.startsWith('https://')) {
+        throw const ErrorPerfilPaciente(
+          'No se pudo obtener una URL válida para la fotografía subida.',
+        );
+      }
+      return urlSubida;
+    } on TimeoutException {
+      throw const ErrorPerfilPaciente(
+        'La actualización de la fotografía tardó demasiado.',
+      );
+    } on FunctionException catch (error) {
+      throw ErrorPerfilPaciente(
+        _mapearMensajeErrorEdge(error.status, error.details),
+      );
+    } on ErrorPerfilPaciente {
+      rethrow;
+    } catch (_) {
+      throw const ErrorPerfilPaciente('No se pudo actualizar la foto');
+    }
+  }
+
+  /// Elimina la fotografia del administrador mediante `gestionar-foto-paciente`.
+  Future<void> eliminarFotografiaAdministrador() async {
+    final uid = _obtenerUidActual();
+    if (uid == null || uid.trim().isEmpty) {
+      throw const ErrorPerfilPaciente(
+        'Sesión no válida para eliminar la fotografía.',
+      );
+    }
+
+    try {
+      final respuesta = await _invocarEdgeFoto(const <String, dynamic>{
+        'accion': 'eliminar',
+      }).timeout(tiempoEsperaFoto);
+
+      if (respuesta.estado != 200) {
+        throw ErrorPerfilPaciente(
+          _mapearMensajeErrorEdge(respuesta.estado, respuesta.datos),
+        );
+      }
+    } on TimeoutException {
+      throw const ErrorPerfilPaciente(
+        'La eliminación de la fotografía tardó demasiado.',
+      );
+    } on FunctionException catch (error) {
+      throw ErrorPerfilPaciente(
+        _mapearMensajeErrorEdge(error.status, error.details),
+      );
+    } on ErrorPerfilPaciente {
+      rethrow;
+    } catch (_) {
+      throw const ErrorPerfilPaciente('No se pudo eliminar la foto');
+    }
+  }
+
   /// Elimina la fotografia personalizada del paciente en Cloudinary y Supabase
   /// mediante la Edge Function `gestionar-foto-paciente`.
   Future<PerfilUsuario> eliminarFotografia() async {

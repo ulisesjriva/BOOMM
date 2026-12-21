@@ -745,6 +745,74 @@ class ServicioAdministracion {
     return acumulado;
   }
 
+  /// Consulta la fotografia y perfil propio del administrador cuando la
+  /// migracion 61 esta aplicada; devuelve null si aun no esta desplegada.
+  Future<String?> obtenerFotoPerfilAdministradorPropio() async {
+    try {
+      final respuesta = await _invocarRpc(
+        'obtener_perfil_administrador_propio',
+      );
+      Map<String, dynamic>? fila;
+      if (respuesta is List && respuesta.isNotEmpty && respuesta.first is Map) {
+        fila = Map<String, dynamic>.from(respuesta.first as Map);
+      } else if (respuesta is Map) {
+        fila = Map<String, dynamic>.from(respuesta);
+      }
+      final url = (fila?['foto_url'] as String?)?.trim();
+      return (url == null || url.isEmpty) ? null : url;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Lista las cuentas activas con rol administrador (migracion 61).
+  Future<List<UsuarioAdministracion>> listarAdministradores() async {
+    final respuesta = await _invocarRpc('listar_administradores_admin');
+    if (respuesta is! List) return const [];
+    return respuesta.whereType<Map>().map((fila) {
+      final mapa = Map<String, dynamic>.from(fila);
+      return UsuarioAdministracion.desdeMapa(<String, dynamic>{
+        'id': mapa['id_usuario'] ?? mapa['id'] ?? '',
+        'nombre': mapa['nombre'] ?? '',
+        'apellido': mapa['apellido'] ?? '',
+        'correo': mapa['correo'] ?? '',
+        'rol': 'administrador',
+        'cuenta_activa': mapa['cuenta_activa'] ?? true,
+        'foto_url': mapa['foto_url'],
+        'creado_en': mapa['fecha_asignacion'],
+      });
+    }).toList();
+  }
+
+  /// Promueve una cuenta activa de paciente al rol de administrador.
+  Future<void> promoverPacienteAAdministrador(String idUsuario) async {
+    final idLimpio = idUsuario.trim();
+    if (idLimpio.isEmpty) {
+      throw const ErrorAdministracion(
+        'Debes seleccionar una cuenta de paciente válida.',
+      );
+    }
+    await _invocarRpc(
+      'asignar_rol_administrador',
+      parametros: {'p_id_usuario': idLimpio},
+    );
+  }
+
+  /// Cambia otra cuenta administradora activa al rol de paciente, protegiendo
+  /// al administrador en sesion y al ultimo administrador activo del sistema.
+  Future<void> cambiarAdministradorAPaciente(String idUsuario) async {
+    final idLimpio = idUsuario.trim();
+    if (idLimpio.isEmpty) {
+      throw const ErrorAdministracion(
+        'Debes seleccionar una cuenta de administrador válida.',
+      );
+    }
+    await _invocarRpc(
+      'cambiar_administrador_a_paciente',
+      parametros: {'p_id_usuario': idLimpio},
+    );
+  }
+
   /// Genera un CSV RFC-4180 de las citas visibles y autorizadas sin modificar estados.
   String exportarCitasCsv(List<CitaAdministracion> citas) {
     String escapar(String valor) {

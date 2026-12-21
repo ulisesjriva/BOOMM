@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/administrador/vistas/componentes_administracion.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -19,6 +22,8 @@ class PantallaPerfilAdministrador extends StatefulWidget {
     required this.perfil,
     required this.alGuardarNombre,
     required this.alCambiarContrasena,
+    this.servicioFoto = const ServicioPerfilPaciente(),
+    this.alActualizarFoto,
   });
 
   final PerfilUsuario perfil;
@@ -34,6 +39,12 @@ class PantallaPerfilAdministrador extends StatefulWidget {
   /// Abre el flujo completo y seguro de cambio de contrasena.
   final VoidCallback alCambiarContrasena;
 
+  /// Servicio seguro de gestion de fotografia (Edge Function gestionar-foto-paciente).
+  final ServicioPerfilPaciente servicioFoto;
+
+  /// Notifica al contenedor padre cuando se sube o elimina la foto del administrador.
+  final ValueChanged<String?>? alActualizarFoto;
+
   @override
   State<PantallaPerfilAdministrador> createState() =>
       _PantallaPerfilAdministradorState();
@@ -45,14 +56,20 @@ class _PantallaPerfilAdministradorState
   late final TextEditingController _controladorNombre;
   late final TextEditingController _controladorApellido;
   bool _guardando = false;
+  bool _procesandoFoto = false;
   late String _nombreBase;
   late String _apellidoBase;
+  String? _fotoUrlActual;
 
   @override
   void initState() {
     super.initState();
     _nombreBase = widget.perfil.nombre.trim();
     _apellidoBase = widget.perfil.apellido.trim();
+    final fotoInicial = widget.perfil.fotoUrl?.trim();
+    _fotoUrlActual = (fotoInicial == null || fotoInicial.isEmpty)
+        ? null
+        : fotoInicial;
     _controladorNombre = TextEditingController(text: _nombreBase);
     _controladorApellido = TextEditingController(text: _apellidoBase);
     _controladorNombre.addListener(_actualizarEstadoBoton);
@@ -91,12 +108,7 @@ class _PantallaPerfilAdministradorState
     setState(() => _guardando = false);
 
     if (error != null && error.trim().isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: context.paleta.colorError,
-        ),
-      );
+      AvisoTemporalBloom.mostrarError(context, mensaje: error);
       return;
     }
 
@@ -105,17 +117,83 @@ class _PantallaPerfilAdministradorState
       _apellidoBase = nuevoApellido;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          context.tr(
-            'Perfil administrativo actualizado correctamente.',
-            'Administrator profile updated successfully.',
-          ),
-        ),
-        backgroundColor: context.paleta.colorExito,
+    AvisoTemporalBloom.mostrarExito(
+      context,
+      mensaje: context.tr(
+        'Perfil administrativo actualizado correctamente.',
+        'Administrator profile updated successfully.',
       ),
     );
+  }
+
+  Future<void> _seleccionarYSubirFoto() async {
+    if (_procesandoFoto) return;
+    setState(() => _procesandoFoto = true);
+    try {
+      final archivo = await widget.servicioFoto.seleccionarFotografia(
+        origen: ImageSource.gallery,
+      );
+      if (archivo == null || !mounted) return;
+      final nuevaUrl = (await widget.servicioFoto.subirFotografiaAdministrador(
+        archivo,
+      )).trim();
+      if (!mounted) return;
+      setState(() {
+        _fotoUrlActual = nuevaUrl.isEmpty ? null : nuevaUrl;
+      });
+      widget.alActualizarFoto?.call(_fotoUrlActual);
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Fotografía administrativa actualizada correctamente.',
+          'Administrator photo updated successfully.',
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarError(
+        context,
+        mensaje: error is ErrorPerfilPaciente
+            ? error.mensaje
+            : context.tr(
+                'No se pudo actualizar la fotografía en este momento.',
+                'Could not update the photo right now.',
+              ),
+      );
+    } finally {
+      if (mounted) setState(() => _procesandoFoto = false);
+    }
+  }
+
+  Future<void> _eliminarFoto() async {
+    if (_procesandoFoto || _fotoUrlActual == null) return;
+    setState(() => _procesandoFoto = true);
+    try {
+      await widget.servicioFoto.eliminarFotografiaAdministrador();
+      if (!mounted) return;
+      setState(() => _fotoUrlActual = null);
+      widget.alActualizarFoto?.call(null);
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: context.tr(
+          'Fotografía administrativa eliminada.',
+          'Administrator photo removed.',
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarError(
+        context,
+        mensaje: error is ErrorPerfilPaciente
+            ? error.mensaje
+            : context.tr(
+                'No se pudo eliminar la fotografía en este momento.',
+                'Could not remove the photo right now.',
+              ),
+      );
+    } finally {
+      if (mounted) setState(() => _procesandoFoto = false);
+    }
   }
 
   @override
@@ -158,7 +236,7 @@ class _PantallaPerfilAdministradorState
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            // Cabecera de identidad administrativa
+            // Cabecera de identidad administrativa con gestion de foto
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -166,59 +244,110 @@ class _PantallaPerfilAdministradorState
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: paleta.colorBorde),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AvatarInicialesOFotoAdmin(
-                    nombre: nombreMostrado,
-                    fotoUrl: widget.perfil.fotoUrl,
-                    diametro: 62,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          nombreMostrado,
-                          style: TextStyle(
-                            fontSize: 17.5,
-                            fontWeight: FontWeight.bold,
-                            color: paleta.colorTexto,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          widget.perfil.correo,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: paleta.colorTextoSecundario,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
+                  Row(
+                    children: [
+                      AvatarInicialesOFotoAdmin(
+                        nombre: nombreMostrado,
+                        fotoUrl: _fotoUrlActual,
+                        diametro: 62,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            EtiquetaEstadoAdministracion(
-                              texto: context.tr(
-                                'Administrador activo',
-                                'Active administrator',
+                            Text(
+                              nombreMostrado,
+                              style: TextStyle(
+                                fontSize: 17.5,
+                                fontWeight: FontWeight.bold,
+                                color: paleta.colorTexto,
                               ),
-                              colorTexto: paleta.colorExito,
-                              colorFondo: paleta.colorFondoExito,
                             ),
-                            EtiquetaEstadoAdministracion(
-                              texto: context.tr(
-                                'Solo supervisión',
-                                'Oversight only',
+                            const SizedBox(height: 3),
+                            Text(
+                              widget.perfil.correo,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: paleta.colorTextoSecundario,
                               ),
-                              colorTexto: paleta.colorPrincipalOscuro,
-                              colorFondo: paleta.colorLavanda,
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                EtiquetaEstadoAdministracion(
+                                  texto: context.tr(
+                                    'Administrador activo',
+                                    'Active administrator',
+                                  ),
+                                  colorTexto: paleta.colorExito,
+                                  colorFondo: paleta.colorFondoExito,
+                                ),
+                                EtiquetaEstadoAdministracion(
+                                  texto: context.tr(
+                                    'Solo supervisión',
+                                    'Oversight only',
+                                  ),
+                                  colorTexto: paleta.colorPrincipalOscuro,
+                                  colorFondo: paleta.colorLavanda,
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const Key('botonSubirFotoPerfilAdmin'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        onPressed: _procesandoFoto
+                            ? null
+                            : _seleccionarYSubirFoto,
+                        icon: _procesandoFoto
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: Text(
+                          _fotoUrlActual != null
+                              ? context.tr('Cambiar foto', 'Change photo')
+                              : context.tr('Subir foto', 'Upload photo'),
+                        ),
+                      ),
+                      if (_fotoUrlActual != null)
+                        TextButton.icon(
+                          key: const Key('botonEliminarFotoPerfilAdmin'),
+                          onPressed: _procesandoFoto ? null : _eliminarFoto,
+                          style: TextButton.styleFrom(
+                            foregroundColor: paleta.colorError,
+                          ),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            context.tr('Quitar foto', 'Remove photo'),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
