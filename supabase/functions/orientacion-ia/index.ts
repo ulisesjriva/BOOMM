@@ -1,10 +1,29 @@
 // Supabase Edge Function: orientacion-ia
-// Analiza de forma confidencial y en memoria volatil las respuestas del cuestionario
-// de salud mental mediante un modelo de lenguaje (Gemini / OpenAI / Groq)
-// sin almacenar informacion clinica privada en tablas de base de datos.
-// Realiza match con profesionales y centros de salud de Riobamba.
+// Analiza de forma confidencial, anonima y en memoria volatil las respuestas del
+// cuestionario de orientacion de PsicoBloom mediante Gemini API (con soporte
+// opcional de OpenAI/Groq y respaldo heuristico bilingue ES/EN).
+//
+// Garantias de seguridad y privacidad:
+// - Exige JWT valido del usuario autenticado (verify_jwt = true + auth.getUser).
+// - Filtra estrictamente las claves permitidas del cuestionario (cero PII).
+// - No persiste respuestas clinicas en base de datos ni las registra en logs.
+// - Envia la API key de Gemini mediante cabecera HTTP `x-goog-api-key`.
+// - Confirma explicitamente `origen: "ia"` y `usando_ia: true` solo cuando el
+//   proveedor responde con un JSON valido y completo.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  createClient,
+  type SupabaseClient,
+} from 'https://esm.sh/@supabase/supabase-js@2';
+
+const TIEMPO_ESPERA_IA_MS = 15000;
+const PATRON_CLAVE_CUESTIONARIO = /^(EA|AN|ET|AT|IC|CP|AS|OA)_[0-9]{2}$/;
+const MODELOS_GEMINI_RESPALDO = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-3.6-flash',
+  'gemini-2.0-flash',
+];
 
 const cabecerasCors = {
   'Access-Control-Allow-Origin': '*',
@@ -13,7 +32,10 @@ const cabecerasCors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-function respuestaJson(status: number, cuerpo: Record<string, unknown>): Response {
+function respuestaJson(
+  status: number,
+  cuerpo: Record<string, unknown>,
+): Response {
   return new Response(JSON.stringify(cuerpo), {
     status,
     headers: {
@@ -24,79 +46,530 @@ function respuestaJson(status: number, cuerpo: Record<string, unknown>): Respons
 }
 
 interface ProfesionalResumen {
-  nombre: string;
   especialidad: string;
   descripcion: string;
   modalidad?: string;
-  direccion?: string;
 }
 
 const centrosReferencialesRiobamba = [
   'Hospital General Docente de Riobamba - Área de Salud Mental',
-  'Centro de Salud Tipo B Lizarzaburu (Atención psicológica ambulatoria)',
-  'Centro de Salud Bellavista (Atención primaria en bienestar emocional)',
-  'Centro de Salud Tipo C Santa Rosa (Salud mental comunitaria)',
-  'Centro de Salud Nro. 1 (La Policlínica, Riobamba)',
+  'Centro de Salud Tipo C Espoch - Lizarzaburu (Riobamba)',
+  'Centro de Salud Nro. 1 (Sector La Policlínica, Riobamba)',
 ];
 
-const profesionalesCatalogoBase: ProfesionalResumen[] = [
-  {
-    nombre: 'Dra. Ana Demo Prueba Clínica',
-    especialidad: 'Psicología Clínica',
-    descripcion:
-      'Especialista en psicoterapia cognitivo-conductual, depresión, estados de ánimo alterados y crisis emocionales.',
-    modalidad: 'Presencial',
-    direccion: 'Av. Daniel León Borja y Carlos Zambrano, Riobamba',
-  },
-  {
-    nombre: 'Dr. Carlos Pérez',
-    especialidad: 'Psicología General',
-    descripcion:
-      'Orientación y apoyo en manejo del estrés cotidiano, autoimagen, ansiedad leve y habilidades de afrontamiento.',
-    modalidad: 'Presencial',
-    direccion: 'Calle 10 de Agosto y Rocafuerte, Riobamba',
-  },
-  {
-    nombre: 'Dra. María López',
-    especialidad: 'Psicoterapia y Trauma',
-    descripcion:
-      'Intervención en experiencias traumáticas, duelo, estrés postraumático y contención en crisis afectivas.',
-    modalidad: 'Presencial y Virtual',
-    direccion: 'Av. Unidad Nacional y Carabobo, Riobamba',
-  },
-  {
-    nombre: 'Dr. Juan Morales',
-    especialidad: 'Neuropsicología y Atención',
-    descripcion:
-      'Evaluación neuropsicológica, dificultades de concentración, déficit de atención y rendimiento académico/laboral.',
-    modalidad: 'Presencial',
-    direccion: 'Av. Antonio José de Sucre y Primera Constituyente, Riobamba',
-  },
-];
+/**
+ * Filtra el mapa recibido para conservar unicamente respuestas anonimas del
+ * cuestionario y descartar cualquier campo personal o inesperado.
+ */
+function sanitizarRespuestas(crudo: unknown): Record<string, string | string[]> {
+  if (!crudo || typeof crudo !== 'object' || Array.isArray(crudo)) {
+    return {};
+  }
+  const limpio: Record<string, string | string[]> = {};
+  for (const [clave, valor] of Object.entries(crudo as Record<string, unknown>)) {
+    const claveLimpia = clave.trim();
+    if (!PATRON_CLAVE_CUESTIONARIO.test(claveLimpia)) {
+      continue;
+    }
+    if (typeof valor === 'string') {
+      const texto = valor.trim().slice(0, 120);
+      if (texto.length > 0) {
+        limpio[claveLimpia] = texto;
+      }
+    } else if (Array.isArray(valor)) {
+      const lista = valor
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim().slice(0, 120))
+        .filter((item) => item.length > 0)
+        .slice(0, 15);
+      if (lista.length > 0) {
+        limpio[claveLimpia] = lista;
+      }
+    }
+  }
+  return limpio;
+}
 
-async function obtenerProfesionalesRegistrados(
-  url: string,
-  key: string,
+/**
+ * Consulta especialidades reales publicadas en el directorio usando el JWT del
+ * paciente, sin incluir datos personales ni inventar profesionales demo.
+ */
+async function obtenerResumenEspecialidadesReales(
+  supabase: SupabaseClient,
 ): Promise<ProfesionalResumen[]> {
   try {
-    const supabase = createClient(url, key);
     const { data, error } = await supabase.rpc(
       'directorio_profesionales_completo',
     );
-
     if (!error && Array.isArray(data) && data.length > 0) {
-      return data.map((item: any) => ({
-        nombre: `${item.nombre ?? ''} ${item.apellido ?? ''}`.trim() || 'Profesional de la salud',
-        especialidad: item.especialidad ?? 'Psicología General',
-        descripcion: item.descripcion ?? 'Atención psicológica y acompañamiento terapéutico.',
-        modalidad: item.modalidad ?? 'Presencial',
-        direccion: item.direccion_consultorio ?? 'Riobamba, Ecuador',
-      }));
+      return data
+        .slice(0, 20)
+        .map((item: Record<string, unknown>) => ({
+          especialidad: String(item.especialidad ?? 'Psicología General').trim(),
+          descripcion: String(
+            item.descripcion ?? 'Acompañamiento psicológico general.',
+          )
+            .trim()
+            .slice(0, 180),
+          modalidad: String(item.modalidad ?? 'Presencial').trim(),
+        }));
     }
   } catch (_) {
-    // Si la llamada RPC no está disponible, usamos los profesionales referenciales
+    // Si la RPC no esta disponible, continua sin inventar profesionales demo.
   }
-  return profesionalesCatalogoBase;
+  return [];
+}
+
+function extraerJsonLimpio(texto: string): Record<string, unknown> | null {
+  const limpio = texto
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const inicio = limpio.indexOf('{');
+  const fin = limpio.lastIndexOf('}');
+  if (inicio === -1 || fin === -1 || fin <= inicio) {
+    return null;
+  }
+  try {
+    const objeto = JSON.parse(limpio.slice(inicio, fin + 1));
+    if (objeto && typeof objeto === 'object' && !Array.isArray(objeto)) {
+      return objeto as Record<string, unknown>;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function normalizarRespuestaIa(
+  crudo: Record<string, unknown>,
+  requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
+  proveedor: string,
+  modelo: string,
+): Record<string, unknown> | null {
+  const especialidad = String(crudo.especialidad_recomendada ?? '').trim();
+  const descripcion = String(crudo.descripcion ?? '').trim();
+  if (!especialidad || !descripcion) {
+    return null;
+  }
+
+  const especialidadBusquedaEs =
+    String(crudo.especialidad_busqueda_es ?? '').trim() || especialidad;
+
+  const categorias = Array.isArray(crudo.categorias_detectadas)
+    ? crudo.categorias_detectadas
+        .map((item) => String(item ?? '').trim())
+        .filter((item) => item.length > 0)
+        .slice(0, 6)
+    : [];
+
+  const centros = Array.isArray(crudo.centros_recomendados)
+    ? crudo.centros_recomendados
+        .map((item) => String(item ?? '').trim())
+        .filter((item) => item.length > 0)
+        .slice(0, 4)
+    : centrosReferencialesRiobamba;
+
+  return {
+    origen: 'ia',
+    usando_ia: true,
+    proveedor,
+    modelo,
+    especialidad_recomendada: especialidad,
+    especialidad_busqueda_es: especialidadBusquedaEs,
+    descripcion,
+    categorias_detectadas:
+      categorias.length > 0
+        ? categorias
+        : [idioma === 'en' ? 'General Emotional Well-being' : 'Orientación General'],
+    centros_recomendados:
+      centros.length > 0 ? centros : centrosReferencialesRiobamba,
+    // La alerta prioritaria se garantiza de forma deterministica en servidor.
+    requiere_atencion_prioritaria:
+      requiereAtencionPrioritaria || crudo.requiere_atencion_prioritaria === true,
+  };
+}
+
+function construirPromptOrientacion(
+  respuestas: Record<string, string | string[]>,
+  especialidadesDisponibles: ProfesionalResumen[],
+  requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
+): string {
+  const instruccionIdioma =
+    idioma === 'en'
+      ? 'LANGUAGE RULE (MANDATORY): Write "especialidad_recomendada", "descripcion", and "categorias_detectadas" in warm, clear, empathetic English. Keep JSON keys in Spanish and always fill "especialidad_busqueda_es" with the canonical Spanish psychology specialty name (e.g., "Psicología Clínica", "Psicoterapia Cognitiva", "Neuropsicología", "Psicología General"). Keep Riobamba public health center names unchanged.'
+      : 'REGLA DE IDIOMA (OBLIGATORIA): Redacta "especialidad_recomendada", "descripcion", "especialidad_busqueda_es" y "categorias_detectadas" en español claro, empático y con ortografía correcta.';
+
+  return `Actúa como PsicoBloom IA, un asistente de orientación psicológica preventiva para la ciudad de Riobamba, Ecuador.
+Tu tarea es analizar respuestas anónimas de un cuestionario preliminar de bienestar emocional y ofrecer una orientación inicial comprensible.
+
+${instruccionIdioma}
+
+REGLAS OBLIGATORIAS:
+1. NO emitas diagnósticos médicos ni psiquiátricos definitivos. Habla de inquietudes reportadas, patrones observados y posibles áreas de acompañamiento profesional.
+2. NO inventes nombres de profesionales ni prometas resultados clínicos.
+3. Redacta una descripción empática, breve (3 a 5 oraciones) y orientada a dar el primer paso hacia apoyo profesional.
+4. Si requiere atención prioritaria (${requiereAtencionPrioritaria ? 'SÍ, SE DETECTÓ MALESTAR INTENSO' : 'No'}), incluye con calma y respeto el recordatorio de las líneas gratuitas de apoyo en Ecuador: línea 171 (Opción 6) y ECU 911.
+5. Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni texto adicional) con esta estructura exacta:
+
+{
+  "especialidad_recomendada": "Especialidad sugerida en el idioma del usuario",
+  "especialidad_busqueda_es": "Especialidad equivalente en español para filtrar el directorio (ej. Psicología Clínica, Psicoterapia Cognitiva, Neuropsicología, Psicología General)",
+  "descripcion": "Explicación empática y clara de lo observado y recomendación inicial sin emitir diagnóstico clínico.",
+  "categorias_detectadas": ["Área prioritaria 1", "Área prioritaria 2"],
+  "centros_recomendados": ["Centro público 1", "Centro público 2"],
+  "requiere_atencion_prioritaria": ${requiereAtencionPrioritaria}
+}
+
+RESPUESTAS ANÓNIMAS DEL CUESTIONARIO:
+${JSON.stringify(respuestas)}
+
+ESPECIALIDADES REALES DISPONIBLES EN EL DIRECTORIO:
+${JSON.stringify(especialidadesDisponibles)}
+
+CENTROS DE SALUD PÚBLICOS EN RIOBAMBA:
+${JSON.stringify(centrosReferencialesRiobamba)}`;
+}
+
+async function fetchConTiempoEspera(
+  url: string,
+  opciones: RequestInit,
+  tiempoMs = TIEMPO_ESPERA_IA_MS,
+): Promise<Response> {
+  const controlador = new AbortController();
+  const temporizador = setTimeout(() => controlador.abort(), tiempoMs);
+  try {
+    return await fetch(url, { ...opciones, signal: controlador.signal });
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+function obtenerCandidatosModeloGemini(): string[] {
+  const configurado = (Deno.env.get('GEMINI_MODEL') ?? '').trim();
+  const lista = configurado
+    ? [configurado, ...MODELOS_GEMINI_RESPALDO]
+    : [...MODELOS_GEMINI_RESPALDO];
+  return Array.from(new Set(lista.filter((m) => m.length > 0)));
+}
+
+async function consultarGemini(
+  apiKey: string,
+  respuestas: Record<string, string | string[]>,
+  especialidadesDisponibles: ProfesionalResumen[],
+  requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
+): Promise<Record<string, unknown> | null> {
+  const prompt = construirPromptOrientacion(
+    respuestas,
+    especialidadesDisponibles,
+    requiereAtencionPrioritaria,
+    idioma,
+  );
+  const modelos = obtenerCandidatosModeloGemini();
+
+  for (const modelo of modelos) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`;
+      const respuesta = await fetchConTiempoEspera(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.3,
+            maxOutputTokens: 700,
+          },
+        }),
+      });
+
+      if (!respuesta.ok) {
+        const codigo = respuesta.status;
+        console.warn(`[orientacion-ia] Gemini (${modelo}) respondió HTTP ${codigo}.`);
+        // Si el modelo no existe o fue retirado (404/400), probamos el siguiente modelo candidato.
+        if (codigo === 404 || codigo === 400) {
+          continue;
+        }
+        // Ante clave invalida (401/403) o cuota agotada (429), no insistimos en bucle.
+        return null;
+      }
+
+      const datos = await respuesta.json();
+      const candidato = datos?.candidates?.[0];
+      const razonFin = String(candidato?.finishReason ?? '');
+      if (razonFin === 'SAFETY' || razonFin === 'RECITATION') {
+        console.warn(`[orientacion-ia] Gemini (${modelo}) detuvo respuesta por ${razonFin}.`);
+        return null;
+      }
+
+      const partes = Array.isArray(candidato?.content?.parts)
+        ? candidato.content.parts
+        : [];
+      const textoRespuesta = partes
+        .map((p: Record<string, unknown>) => String(p?.text ?? ''))
+        .join('')
+        .trim();
+
+      if (!textoRespuesta) {
+        continue;
+      }
+
+      const objeto = extraerJsonLimpio(textoRespuesta);
+      if (!objeto) {
+        console.warn(`[orientacion-ia] Gemini (${modelo}) devolvió JSON no interpretable.`);
+        continue;
+      }
+
+      const normalizado = normalizarRespuestaIa(
+        objeto,
+        requiereAtencionPrioritaria,
+        idioma,
+        'gemini',
+        modelo,
+      );
+      if (normalizado) {
+        return normalizado;
+      }
+    } catch (error) {
+      const nombreError = error instanceof Error ? error.name : 'ErrorDesconocido';
+      console.warn(`[orientacion-ia] Fallo de red/tiempo con Gemini (${modelo}): ${nombreError}.`);
+    }
+  }
+
+  return null;
+}
+
+async function consultarOpenAi(
+  apiKey: string,
+  respuestas: Record<string, string | string[]>,
+  especialidadesDisponibles: ProfesionalResumen[],
+  requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
+): Promise<Record<string, unknown> | null> {
+  try {
+    const modelo = (Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini').trim();
+    const prompt = construirPromptOrientacion(
+      respuestas,
+      especialidadesDisponibles,
+      requiereAtencionPrioritaria,
+      idioma,
+    );
+    const respuesta = await fetchConTiempoEspera(
+      'https://api.openai.com/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: modelo,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Eres PsicoBloom IA, asistente de orientación psicológica preventiva en Riobamba. Responde únicamente con un objeto JSON válido.',
+            },
+            { role: 'user', content: prompt },
+          ],
+          response_format: { type: 'json_object' },
+          temperature: 0.3,
+        }),
+      },
+    );
+
+    if (!respuesta.ok) return null;
+    const datos = await respuesta.json();
+    const contenido = String(datos?.choices?.[0]?.message?.content ?? '').trim();
+    const objeto = contenido ? extraerJsonLimpio(contenido) : null;
+    if (!objeto) return null;
+    return normalizarRespuestaIa(
+      objeto,
+      requiereAtencionPrioritaria,
+      idioma,
+      'openai',
+      modelo,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+async function consultarGroq(
+  apiKey: string,
+  respuestas: Record<string, string | string[]>,
+  especialidadesDisponibles: ProfesionalResumen[],
+  requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
+): Promise<Record<string, unknown> | null> {
+  try {
+    const modelo = (
+      Deno.env.get('GROQ_MODEL') ?? 'llama-3.3-70b-versatile'
+    ).trim();
+    const prompt = construirPromptOrientacion(
+      respuestas,
+      especialidadesDisponibles,
+      requiereAtencionPrioritaria,
+      idioma,
+    );
+    const respuesta = await fetchConTiempoEspera(
+      'https://api.groq.com/openai/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: modelo,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Eres PsicoBloom IA, asistente de orientación psicológica preventiva en Riobamba. Responde únicamente con un objeto JSON válido.',
+            },
+            { role: 'user', content: prompt },
+          ],
+          response_format: { type: 'json_object' },
+          temperature: 0.3,
+        }),
+      },
+    );
+
+    if (!respuesta.ok) return null;
+    const datos = await respuesta.json();
+    const contenido = String(datos?.choices?.[0]?.message?.content ?? '').trim();
+    const objeto = contenido ? extraerJsonLimpio(contenido) : null;
+    if (!objeto) return null;
+    return normalizarRespuestaIa(
+      objeto,
+      requiereAtencionPrioritaria,
+      idioma,
+      'groq',
+      modelo,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+function generarOrientacionContingencia(
+  respuestas: Record<string, string | string[]>,
+  requiereAtencionPrioritaria: boolean,
+  idioma: 'es' | 'en',
+): Record<string, unknown> {
+  const en = idioma === 'en';
+  const categorias: string[] = [];
+  let sintomasAnimo = 0;
+  let sintomasAnsiedad = 0;
+  const sintomasTrauma = respuestas['ET_01'] === 'Sí';
+  let sintomasAtencion = 0;
+  let sintomasComida = 0;
+  let sintomasSustancias = 0;
+
+  if (requiereAtencionPrioritaria) {
+    categorias.push(
+      en ? 'Priority Support & Care' : 'Atención y Acompañamiento Prioritario',
+    );
+  }
+
+  for (let i = 1; i <= 10; i++) {
+    if (respuestas[`EA_${String(i).padStart(2, '0')}`] === 'Sí') sintomasAnimo++;
+  }
+  for (let i = 1; i <= 12; i++) {
+    if (respuestas[`AN_${String(i).padStart(2, '0')}`] === 'Sí') sintomasAnsiedad++;
+  }
+  for (let i = 1; i <= 5; i++) {
+    if (respuestas[`AT_${String(i).padStart(2, '0')}`] === 'Sí') sintomasAtencion++;
+  }
+  for (let i = 1; i <= 6; i++) {
+    if (respuestas[`IC_${String(i).padStart(2, '0')}`] === 'Sí') sintomasComida++;
+  }
+  for (let i = 1; i <= 8; i++) {
+    if (respuestas[`AS_${String(i).padStart(2, '0')}`] === 'Sí') sintomasSustancias++;
+  }
+
+  if (sintomasAnimo >= 3) {
+    categorias.push(
+      en ? 'Mood & Emotional Balance' : 'Estado de Ánimo y Afectividad',
+    );
+  }
+  if (sintomasAnsiedad >= 3) {
+    categorias.push(
+      en ? 'Stress & Anxiety Management' : 'Manejo del Estrés y Ansiedad',
+    );
+  }
+  if (sintomasTrauma) {
+    categorias.push(
+      en ? 'Trauma Support' : 'Abordaje de Experiencias Traumáticas',
+    );
+  }
+  if (sintomasAtencion >= 3) {
+    categorias.push(en ? 'Focus & Attention' : 'Concentración y Atención');
+  }
+  if (sintomasComida >= 2) {
+    categorias.push(
+      en
+        ? 'Eating Behavior & Self-Image'
+        : 'Conducta Alimentaria y Autoimagen',
+    );
+  }
+  if (sintomasSustancias >= 2) {
+    categorias.push(
+      en ? 'Substance Use & Prevention' : 'Uso de Sustancias y Prevención',
+    );
+  }
+
+  let especialidad = en ? 'Clinical Psychology' : 'Psicología Clínica';
+  let especialidadBusquedaEs = 'Psicología Clínica';
+  let descripcion = en
+    ? 'Your answers reflect emotional concerns that could benefit from an initial guidance session with a mental health professional. This summary is informational and does not constitute a clinical diagnosis.'
+    : 'Tus respuestas reflejan inquietudes emocionales que podrían beneficiarse de una sesión inicial de orientación psicológica profesional. Este resultado es informativo y no sustituye un diagnóstico clínico.';
+
+  if (sintomasTrauma) {
+    especialidad = en ? 'Psychotherapy & Trauma' : 'Psicoterapia y Trauma';
+    especialidadBusquedaEs = 'Psicoterapia';
+  } else if (sintomasAtencion >= 3 && sintomasAnimo < 3) {
+    especialidad = en
+      ? 'Educational Psychology / Neuropsychology'
+      : 'Psicología Educativa / Neuropsicología';
+    especialidadBusquedaEs = 'Psicología Educativa Neuropsicología';
+  } else if (sintomasComida >= 2 && sintomasAnimo < 3) {
+    especialidad = en
+      ? 'Eating & Self-Image Psychology'
+      : 'Psicología de la Alimentación y Autoimagen';
+    especialidadBusquedaEs = 'Psicología Clínica';
+  } else if (sintomasAnsiedad >= 3 && sintomasAnimo < 3) {
+    especialidad = en ? 'Cognitive Psychotherapy' : 'Psicoterapia Cognitiva';
+    especialidadBusquedaEs = 'Psicoterapia';
+  } else if (sintomasAnimo < 3 && sintomasAnsiedad < 3) {
+    especialidad = en
+      ? 'General Psychology & Well-being'
+      : 'Psicología General y Bienestar';
+    especialidadBusquedaEs = 'Psicología General';
+    descripcion = en
+      ? 'This questionnaire serves as an informational starting point. An initial session with an accredited specialist can help you explore your goals and daily well-being.'
+      : 'Este cuestionario sirve como punto de partida informativo. Una sesión de orientación inicial con un profesional acreditado te permitirá profundizar en tus inquietudes.';
+  }
+
+  return {
+    origen: 'contingencia_local',
+    usando_ia: false,
+    especialidad_recomendada: especialidad,
+    especialidad_busqueda_es: especialidadBusquedaEs,
+    descripcion,
+    categorias_detectadas:
+      categorias.length > 0
+        ? categorias
+        : [en ? 'General Guidance' : 'Orientación General'],
+    centros_recomendados: centrosReferencialesRiobamba,
+    requiere_atencion_prioritaria: requiereAtencionPrioritaria,
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -108,333 +581,99 @@ Deno.serve(async (req: Request) => {
     return respuestaJson(405, { error: 'Método no permitido. Utiliza POST.' });
   }
 
+  const authHeader = req.headers.get('Authorization') ?? '';
+  if (!authHeader.toLowerCase().startsWith('bearer ')) {
+    return respuestaJson(401, {
+      error: 'Debes iniciar sesión para utilizar la orientación.',
+    });
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return respuestaJson(500, {
+      error: 'Configuración incompleta del servidor.',
+    });
+  }
+
+  const supabaseUsuario = createClient(supabaseUrl, supabaseAnonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+
+  const { data: datosUsuario, error: errorAuth } =
+    await supabaseUsuario.auth.getUser();
+  if (errorAuth || !datosUsuario?.user) {
+    return respuestaJson(401, {
+      error: 'Sesión inválida o expirada. Vuelve a iniciar sesión.',
+    });
+  }
+
   try {
     const cuerpo = await req.json();
-    const respuestas = (cuerpo?.respuestas as Record<string, unknown>) ?? {};
+    const respuestas = sanitizarRespuestas(cuerpo?.respuestas);
     const idiomaCrudo = String(cuerpo?.idioma ?? 'es').trim().toLowerCase();
     const idioma: 'es' | 'en' = idiomaCrudo.startsWith('en') ? 'en' : 'es';
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-
-    // Claves de proveedores de IA configuradas en Supabase Secrets
-    const geminiKey =
+    const geminiKey = (
       Deno.env.get('GEMINI_API_KEY') ??
       Deno.env.get('AI_API_KEY') ??
-      Deno.env.get('GOOGLE_AI_API_KEY');
-    const openAiKey = Deno.env.get('OPENAI_API_KEY');
-    const groqKey = Deno.env.get('GROQ_API_KEY');
+      Deno.env.get('GOOGLE_AI_API_KEY') ??
+      ''
+    ).trim();
+    const openAiKey = (Deno.env.get('OPENAI_API_KEY') ?? '').trim();
+    const groqKey = (Deno.env.get('GROQ_API_KEY') ?? '').trim();
 
-    const listaProfesionales = await obtenerProfesionalesRegistrados(
-      supabaseUrl,
-      supabaseAnonKey,
+    const especialidadesDisponibles = await obtenerResumenEspecialidadesReales(
+      supabaseUsuario,
     );
 
-    // Detección de alerta prioritaria (ideación suicida en EA_05)
+    // Deteccion deterministica de alerta prioritaria (EA_05)
     const requiereAtencionPrioritaria = respuestas['EA_05'] === 'Sí';
 
-    // Si hay una API Key configurada, invocamos el modelo de IA
     if (geminiKey) {
       const resultadoIa = await consultarGemini(
         geminiKey,
         respuestas,
-        listaProfesionales,
-        requiereAtencionPrioritaria,
-        idioma,
-      );
-      if (resultadoIa) return respuestaJson(200, resultadoIa);
-    } else if (openAiKey) {
-      const resultadoIa = await consultarOpenAi(
-        openAiKey,
-        respuestas,
-        listaProfesionales,
-        requiereAtencionPrioritaria,
-        idioma,
-      );
-      if (resultadoIa) return respuestaJson(200, resultadoIa);
-    } else if (groqKey) {
-      const resultadoIa = await consultarGroq(
-        groqKey,
-        respuestas,
-        listaProfesionales,
+        especialidadesDisponibles,
         requiereAtencionPrioritaria,
         idioma,
       );
       if (resultadoIa) return respuestaJson(200, resultadoIa);
     }
 
-    // Análisis heurístico de contingencia local si la IA no está configurada o falló
+    if (openAiKey) {
+      const resultadoIa = await consultarOpenAi(
+        openAiKey,
+        respuestas,
+        especialidadesDisponibles,
+        requiereAtencionPrioritaria,
+        idioma,
+      );
+      if (resultadoIa) return respuestaJson(200, resultadoIa);
+    }
+
+    if (groqKey) {
+      const resultadoIa = await consultarGroq(
+        groqKey,
+        respuestas,
+        especialidadesDisponibles,
+        requiereAtencionPrioritaria,
+        idioma,
+      );
+      if (resultadoIa) return respuestaJson(200, resultadoIa);
+    }
+
     const resultadoContingencia = generarOrientacionContingencia(
       respuestas,
-      listaProfesionales,
       requiereAtencionPrioritaria,
       idioma,
     );
     return respuestaJson(200, resultadoContingencia);
   } catch (error) {
+    const tipoError = error instanceof Error ? error.name : 'ErrorInterno';
+    console.error(`[orientacion-ia] Error interno (${tipoError}).`);
     return respuestaJson(500, {
-      error: 'Error interno al procesar la orientación.',
-      detalle: error instanceof Error ? error.message : String(error),
+      error: 'No se pudo procesar la orientación en este momento.',
     });
   }
 });
-
-function construirPromptOrientacion(
-  respuestas: Record<string, unknown>,
-  profesionales: ProfesionalResumen[],
-  requiereAtencionPrioritaria: boolean,
-  idioma: 'es' | 'en',
-): string {
-  const instruccionIdioma =
-    idioma === 'en'
-      ? 'LANGUAGE RULE (MANDATORY): Write ALL JSON string values ("especialidad_recomendada", "descripcion", "categorias_detectadas", "profesional_sugerido", "razon_match") in natural, empathetic English. Keep JSON keys in Spanish exactly as specified and keep proper names of people and Riobamba health centers unchanged.'
-      : 'REGLA DE IDIOMA (OBLIGATORIA): Redacta todos los textos del JSON en español natural, empático y con ortografía correcta.';
-
-  return `Actúa como PsicoBloom IA, un sistema de triage y orientación psicológica preventiva para la ciudad de Riobamba, Ecuador.
-Tu tarea es analizar las respuestas a un cuestionario de cribado de salud mental y sugerir el camino de apoyo profesional más adecuado.
-
-${instruccionIdioma}
-
-REGLAS OBLIGATORIAS:
-1. NO emitas diagnósticos médicos o psiquiátricos definitivos. Habla de síntomas observados, patrones de afectación y focos de atención prioritarios.
-2. Explica de forma clara, empática y comprensible qué puede estar experimentando la persona en su día a día (feedback detallado).
-3. Revisa la lista de profesionales y centros disponibles y selecciona el que tenga mayor afinidad o "match" con el cuadro del paciente, justificando la elección en "razon_match".
-4. Si requiere atención prioritaria (${requiereAtencionPrioritaria ? 'SÍ, SE DETECTÓ RIESGO' : 'No'}), resáltalo con delicadeza recordando la línea 171 (Opción 6) y ECU 911.
-5. Devuelve ÚNICAMENTE un objeto JSON sin markdown exterior con el siguiente formato exacto:
-
-{
-  "especialidad_recomendada": "Nombre de la especialidad (ej. Psicología Clínica, Neuropsicología, etc.)",
-  "descripcion": "Feedback empático y comprensible explicando lo que puede estar ocurriendo y recomendaciones iniciales.",
-  "categorias_detectadas": ["Área 1", "Área 2"],
-  "profesional_sugerido": "Nombre y especialidad del profesional más afín",
-  "razon_match": "Justificación concisa de por qué este profesional o centro se adapta a su caso según su descripción y especialidad.",
-  "centros_recomendados": ["Centro 1", "Centro 2"],
-  "requiere_atencion_prioritaria": ${requiereAtencionPrioritaria}
-}
-
-RESPUESTAS DEL CUESTIONARIO DEL PACIENTE:
-${JSON.stringify(respuestas, null, 2)}
-
-PROFESIONALES Y CENTROS DISPONIBLES:
-${JSON.stringify(profesionales, null, 2)}
-
-CENTROS DE SALUD PÚBLICOS EN RIOBAMBA:
-${JSON.stringify(centrosReferencialesRiobamba, null, 2)}`;
-}
-
-async function consultarGemini(
-  apiKey: string,
-  respuestas: Record<string, unknown>,
-  profesionales: ProfesionalResumen[],
-  requiereAtencionPrioritaria: boolean,
-  idioma: 'es' | 'en',
-): Promise<Record<string, unknown> | null> {
-  try {
-    const prompt = construirPromptOrientacion(
-      respuestas,
-      profesionales,
-      requiereAtencionPrioritaria,
-      idioma,
-    );
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-
-    const respuesta = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          response_mime_type: 'application/json',
-          temperature: 0.3,
-        },
-      }),
-    });
-
-    if (!respuesta.ok) return null;
-    const datos = await respuesta.json();
-    const textoRespuesta =
-      datos?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-    if (textoRespuesta) {
-      return JSON.parse(textoRespuesta);
-    }
-  } catch (_) {}
-  return null;
-}
-
-async function consultarOpenAi(
-  apiKey: string,
-  respuestas: Record<string, unknown>,
-  profesionales: ProfesionalResumen[],
-  requiereAtencionPrioritaria: boolean,
-  idioma: 'es' | 'en',
-): Promise<Record<string, unknown> | null> {
-  try {
-    const prompt = construirPromptOrientacion(
-      respuestas,
-      profesionales,
-      requiereAtencionPrioritaria,
-      idioma,
-    );
-    const respuesta = await fetch(
-      'https://api.openai.com/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Eres PsicoBloom IA, asistente de orientación psicológica en Riobamba. Responde únicamente en JSON válido.',
-            },
-            { role: 'user', content: prompt },
-          ],
-          response_format: { type: 'json_object' },
-          temperature: 0.3,
-        }),
-      },
-    );
-
-    if (!respuesta.ok) return null;
-    const datos = await respuesta.json();
-    const contenido = datos?.choices?.[0]?.message?.content;
-    if (contenido) {
-      return JSON.parse(contenido);
-    }
-  } catch (_) {}
-  return null;
-}
-
-async function consultarGroq(
-  apiKey: string,
-  respuestas: Record<string, unknown>,
-  profesionales: ProfesionalResumen[],
-  requiereAtencionPrioritaria: boolean,
-  idioma: 'es' | 'en',
-): Promise<Record<string, unknown> | null> {
-  try {
-    const prompt = construirPromptOrientacion(
-      respuestas,
-      profesionales,
-      requiereAtencionPrioritaria,
-      idioma,
-    );
-    const respuesta = await fetch(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Eres PsicoBloom IA, asistente de orientación psicológica en Riobamba. Responde únicamente en JSON válido.',
-            },
-            { role: 'user', content: prompt },
-          ],
-          response_format: { type: 'json_object' },
-          temperature: 0.3,
-        }),
-      },
-    );
-
-    if (!respuesta.ok) return null;
-    const datos = await respuesta.json();
-    const contenido = datos?.choices?.[0]?.message?.content;
-    if (contenido) {
-      return JSON.parse(contenido);
-    }
-  } catch (_) {}
-  return null;
-}
-
-function generarOrientacionContingencia(
-  respuestas: Record<string, unknown>,
-  profesionales: ProfesionalResumen[],
-  requiereAtencionPrioritaria: boolean,
-  idioma: 'es' | 'en',
-): Record<string, unknown> {
-  const en = idioma === 'en';
-  const categorias: string[] = [];
-  let sintomasAnimo = 0;
-  let sintomasAnsiedad = 0;
-  let sintomasTrauma = respuestas['ET_01'] === 'Sí';
-  let sintomasAtencion = 0;
-
-  for (let i = 1; i <= 10; i++) {
-    const k = `EA_${String(i).padStart(2, '0')}`;
-    if (respuestas[k] === 'Sí') sintomasAnimo++;
-  }
-  for (let i = 1; i <= 12; i++) {
-    const k = `AN_${String(i).padStart(2, '0')}`;
-    if (respuestas[k] === 'Sí') sintomasAnsiedad++;
-  }
-  for (let i = 1; i <= 5; i++) {
-    const k = `AT_${String(i).padStart(2, '0')}`;
-    if (respuestas[k] === 'Sí') sintomasAtencion++;
-  }
-
-  if (sintomasAnimo >= 3) {
-    categorias.push(en ? 'Mood & Emotional Balance' : 'Estado de Ánimo y Afectividad');
-  }
-  if (sintomasAnsiedad >= 3) {
-    categorias.push(en ? 'Stress & Anxiety Management' : 'Manejo del Estrés y Ansiedad');
-  }
-  if (sintomasTrauma) {
-    categorias.push(en ? 'Trauma Support' : 'Abordaje de Experiencias Traumáticas');
-  }
-  if (sintomasAtencion >= 3) {
-    categorias.push(en ? 'Focus & Attention' : 'Concentración y Atención');
-  }
-
-  let especialidad = en ? 'Clinical Psychology' : 'Psicología Clínica';
-  let profesionalElegido = profesionales[0];
-
-  if (sintomasTrauma) {
-    especialidad = en ? 'Psychotherapy & Trauma' : 'Psicoterapia y Trauma';
-    profesionalElegido =
-      profesionales.find((p) => p.especialidad.toLowerCase().includes('trauma')) ??
-      profesionales[0];
-  } else if (sintomasAtencion >= 3 && sintomasAnimo < 3) {
-    especialidad = en ? 'Neuropsychology' : 'Neuropsicología';
-    profesionalElegido =
-      profesionales.find((p) =>
-        p.especialidad.toLowerCase().includes('neuro') ||
-        p.especialidad.toLowerCase().includes('atención'),
-      ) ?? profesionales[0];
-  } else if (sintomasAnsiedad > sintomasAnimo) {
-    especialidad = en
-      ? 'General Psychology & Stress Management'
-      : 'Psicología General y Manejo de Estrés';
-    profesionalElegido =
-      profesionales.find((p) => p.especialidad.toLowerCase().includes('general')) ??
-      profesionales[0];
-  }
-
-  return {
-    especialidad_recomendada: especialidad,
-    descripcion: en
-      ? 'Your answers reflect an emotional load that could benefit from professional psychological support to help manage daily thoughts and emotions.'
-      : 'Tus respuestas reflejan una carga emocional que podría beneficiarse de acompañamiento psicológico profesional para el manejo de tus pensamientos y emociones cotidianas.',
-    categorias_detectadas:
-      categorias.length > 0
-        ? categorias
-        : [en ? 'General Emotional Well-being' : 'Bienestar Emocional General'],
-    profesional_sugerido: `${profesionalElegido.nombre} (${profesionalElegido.especialidad})`,
-    razon_match: en
-      ? `Their profile and clinical experience align closely with the priority areas detected in your responses.`
-      : `Su perfil y experiencia en ${profesionalElegido.descripcion} se alinean estrechamente con las áreas prioritarias detectadas.`,
-    centros_recomendados: centrosReferencialesRiobamba.slice(0, 3),
-    requiere_atencion_prioritaria: requiereAtencionPrioritaria,
-  };
-}

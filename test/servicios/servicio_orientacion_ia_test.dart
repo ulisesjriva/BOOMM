@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/modelos/filtro_profesional.dart';
@@ -8,6 +9,7 @@ import 'package:boom/modulos/paciente/modelos/cuestionario_orientacion.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_orientacion_ia.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_resultado_orientacion.dart';
+import 'package:boom/nucleo/idioma/controlador_idioma_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 
@@ -337,4 +339,191 @@ void main() {
       );
     },
   );
+
+  group('ServicioOrientacionIa - soporte bilingue ES/EN y matching BD', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      ControladorIdiomaPsicobloom.instancia.restablecerParaPruebas();
+    });
+
+    tearDown(() {
+      ControladorIdiomaPsicobloom.instancia.restablecerParaPruebas();
+    });
+
+    test('respuesta IA en ingles con especialidad_busqueda_es coincide con profesionales reales en espanol', () async {
+      await ControladorIdiomaPsicobloom.instancia.cambiarIdioma(
+        IdiomaPsicobloom.ingles,
+      );
+
+      final servicio = ServicioOrientacionIa(
+        invocadorFuncion: (_, {required body}) async {
+          expect(body['idioma'], equals('en'));
+          return const RespuestaFuncionOrientacion(
+            status: 200,
+            data: <String, dynamic>{
+              'origen': 'ia',
+              'usando_ia': true,
+              'proveedor': 'gemini',
+              'especialidad_recomendada': 'Clinical Psychology',
+              'especialidad_busqueda_es': 'Psicología Clínica',
+              'descripcion': 'Your responses suggest mood concerns worth exploring with a specialist.',
+              'categorias_detectadas': <String>['Mood & Emotional Balance'],
+              'centros_recomendados': <String>[
+                'Hospital General Docente de Riobamba',
+              ],
+              'requiere_atencion_prioritaria': false,
+            },
+          );
+        },
+      );
+
+      final resultado = await servicio.analizarRespuestas(
+        const <String, dynamic>{'EA_01': 'Sí', 'EA_02': 'Sí', 'EA_03': 'Sí'},
+      );
+
+      expect(resultado.esOrientacionIa, isTrue);
+      expect(resultado.especialidadRecomendada, equals('Clinical Psychology'));
+      expect(resultado.especialidadBusquedaEs, equals('Psicología Clínica'));
+
+      final recomendados =
+          ServicioOrientacionIa.filtrarProfesionalesRealesRecomendados(
+            profesionalesDirectorio: const [
+              profesionalRealClinica,
+              profesionalRealNoDisponible,
+            ],
+            resultado: resultado,
+          );
+
+      expect(recomendados.length, equals(1));
+      expect(recomendados.single.id, equals('usr-real-01'));
+    });
+
+    test('respaldo local en ingles devuelve textos en ingles y conserva matching con especialidades en espanol', () async {
+      await ControladorIdiomaPsicobloom.instancia.cambiarIdioma(
+        IdiomaPsicobloom.ingles,
+      );
+
+      final servicioOffline = ServicioOrientacionIa(
+        invocadorFuncion: (_, {required body}) async {
+          throw FunctionException(status: 429, details: 'Rate limit');
+        },
+      );
+
+      final resultado = await servicioOffline.analizarRespuestas(
+        const <String, dynamic>{'EA_01': 'Sí', 'EA_02': 'Sí', 'EA_03': 'Sí'},
+      );
+
+      expect(resultado.esOrientacionIa, isFalse);
+      expect(resultado.especialidadRecomendada, equals('Clinical Psychology'));
+      expect(resultado.descripcion, contains('Clinical Psychology'));
+
+      final recomendados =
+          ServicioOrientacionIa.filtrarProfesionalesRealesRecomendados(
+            profesionalesDirectorio: const [profesionalRealClinica],
+            resultado: resultado,
+          );
+      expect(recomendados.length, equals(1));
+      expect(recomendados.single.nombre, equals('Dra. Sofía Andrade'));
+    });
+  });
+
+  group('ServicioOrientacionIa - soporte bilingue ES/EN y matching BD', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      ControladorIdiomaPsicobloom.instancia.restablecerParaPruebas();
+    });
+
+    tearDown(() {
+      ControladorIdiomaPsicobloom.instancia.restablecerParaPruebas();
+    });
+
+    test(
+      'respuesta IA en ingles con especialidad_busqueda_es coincide con profesionales reales en espanol',
+      () async {
+        await ControladorIdiomaPsicobloom.instancia.cambiarIdioma(
+          IdiomaPsicobloom.ingles,
+        );
+
+        final servicio = ServicioOrientacionIa(
+          invocadorFuncion: (_, {required body}) async {
+            expect(body['idioma'], equals('en'));
+            return const RespuestaFuncionOrientacion(
+              status: 200,
+              data: <String, dynamic>{
+                'origen': 'ia',
+                'usando_ia': true,
+                'proveedor': 'gemini',
+                'especialidad_recomendada': 'Clinical Psychology',
+                'especialidad_busqueda_es': 'Psicología Clínica',
+                'descripcion':
+                    'Your responses suggest mood concerns worth exploring with a specialist.',
+                'categorias_detectadas': <String>['Mood & Emotional Balance'],
+                'centros_recomendados': <String>[
+                  'Hospital General Docente de Riobamba',
+                ],
+                'requiere_atencion_prioritaria': false,
+              },
+            );
+          },
+        );
+
+        final resultado = await servicio.analizarRespuestas(const <String, dynamic>{
+          'EA_01': 'Sí',
+          'EA_02': 'Sí',
+          'EA_03': 'Sí',
+        });
+
+        expect(resultado.esOrientacionIa, isTrue);
+        expect(resultado.especialidadRecomendada, equals('Clinical Psychology'));
+        expect(resultado.especialidadBusquedaEs, equals('Psicología Clínica'));
+
+        final recomendados =
+            ServicioOrientacionIa.filtrarProfesionalesRealesRecomendados(
+              profesionalesDirectorio: const [
+                profesionalRealClinica,
+                profesionalRealNoDisponible,
+              ],
+              resultado: resultado,
+            );
+
+        expect(recomendados.length, equals(1));
+        expect(recomendados.single.id, equals('usr-real-01'));
+      },
+    );
+
+    test(
+      'respaldo local en ingles devuelve textos en ingles y conserva matching con especialidades en espanol',
+      () async {
+        await ControladorIdiomaPsicobloom.instancia.cambiarIdioma(
+          IdiomaPsicobloom.ingles,
+        );
+
+        final servicioOffline = ServicioOrientacionIa(
+          invocadorFuncion: (_, {required body}) async {
+            throw FunctionException(status: 429, details: 'Rate limit');
+          },
+        );
+
+        final resultado = await servicioOffline.analizarRespuestas(
+          const <String, dynamic>{
+            'EA_01': 'Sí',
+            'EA_02': 'Sí',
+            'EA_03': 'Sí',
+          },
+        );
+
+        expect(resultado.esOrientacionIa, isFalse);
+        expect(resultado.especialidadRecomendada, equals('Clinical Psychology'));
+        expect(resultado.descripcion, contains('Clinical Psychology'));
+
+        final recomendados =
+            ServicioOrientacionIa.filtrarProfesionalesRealesRecomendados(
+              profesionalesDirectorio: const [profesionalRealClinica],
+              resultado: resultado,
+            );
+        expect(recomendados.length, equals(1));
+        expect(recomendados.single.nombre, equals('Dra. Sofía Andrade'));
+      },
+    );
+  });
 }

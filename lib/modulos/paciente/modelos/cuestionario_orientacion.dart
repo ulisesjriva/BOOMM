@@ -74,6 +74,7 @@ enum OrigenResultadoOrientacion { iaConfirmada, reglasLocales }
 /// sin respaldo en el directorio real.
 class ResultadoOrientacion {
   final String especialidadRecomendada;
+  final String? especialidadBusquedaEs;
   final String descripcion;
   final List<String> categoriasDetectadas;
   final List<String> centrosRecomendadosRiobamba;
@@ -82,6 +83,7 @@ class ResultadoOrientacion {
 
   const ResultadoOrientacion({
     required this.especialidadRecomendada,
+    this.especialidadBusquedaEs,
     required this.descripcion,
     required this.categoriasDetectadas,
     required this.centrosRecomendadosRiobamba,
@@ -96,4 +98,12 @@ class ResultadoOrientacion {
   String get etiquetaOrigen => esOrientacionIa
       ? 'Orientación con IA'
       : 'Orientación local basada en reglas';
+
+  /// Etiqueta de origen localizada segun el idioma activo del usuario.
+  String etiquetaOrigenLocalizada(BuildContext context) => esOrientacionIa
+      ? context.tr('Orientación con IA', 'AI-assisted guidance')
+      : context.tr(
+          'Orientación local basada en reglas',
+          'Local rule-based guidance',
+        );
 }

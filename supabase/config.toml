@@ -16,3 +16,6 @@ verify_jwt = true
 
 [functions.eliminar-cuenta]
 verify_jwt = true
+
+[functions.orientacion-ia]
+verify_jwt = true

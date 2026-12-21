@@ -280,7 +280,7 @@ class _PantallaResultadoOrientacionState
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
-                                    resultado.etiquetaOrigen,
+                                    resultado.etiquetaOrigenLocalizada(context),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: esIa

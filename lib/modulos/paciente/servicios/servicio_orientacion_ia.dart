@@ -68,22 +68,35 @@ class ServicioOrientacionIa {
               : 'orientacion-ia respondió HTTP 200 sin confirmación de IA (contingencia/reglas locales).',
         );
 
+        final en = ControladorIdiomaPsicobloom.instancia.esIngles;
         final especialidad = _textoValido(
           datos['especialidad_recomendada'],
-          respaldo: 'Psicología General y Bienestar',
+          respaldo: en
+              ? 'General Psychology & Well-being'
+              : 'Psicología General y Bienestar',
         );
+        final especialidadBusquedaEsRaw =
+            (datos['especialidad_busqueda_es'] as String?)?.trim();
+        final especialidadBusquedaEs =
+            (especialidadBusquedaEsRaw != null &&
+                especialidadBusquedaEsRaw.isNotEmpty)
+            ? especialidadBusquedaEsRaw
+            : null;
         final descripcion = _textoValido(
           datos['descripcion'],
-          respaldo: 'Esta orientación preliminar sugiere consultar con un profesional de la salud mental para una valoración inicial.',
+          respaldo: en
+              ? 'This preliminary guidance suggests consulting a mental health professional for an initial evaluation.'
+              : 'Esta orientación preliminar sugiere consultar con un profesional de la salud mental para una valoración inicial.',
         );
         final categorias = _listaTextosValidos(datos['categorias_detectadas']);
         final centros = _listaTextosValidos(datos['centros_recomendados']);
 
         return ResultadoOrientacion(
           especialidadRecomendada: especialidad,
+          especialidadBusquedaEs: especialidadBusquedaEs,
           descripcion: descripcion,
           categoriasDetectadas: categorias.isEmpty
-              ? const <String>['Orientación General']
+              ? <String>[en ? 'General Guidance' : 'Orientación General']
               : categorias,
           centrosRecomendadosRiobamba: centros.isEmpty
               ? _centrosPublicosReferencialesRiobamba
@@ -209,6 +222,8 @@ class ServicioOrientacionIa {
 
     final terminosObjetivo = _extraerTerminosSignificativos([
       resultado.especialidadRecomendada,
+      if (resultado.especialidadBusquedaEs != null)
+        resultado.especialidadBusquedaEs!,
       ...resultado.categoriasDetectadas,
     ]);
 
@@ -246,6 +261,28 @@ class ServicioOrientacionIa {
     return puntuados.take(maximo).map((e) => e.profesional).toList();
   }
 
+  static const Map<String, List<String>> _equivalenciasInglesEspanol =
+      <String, List<String>>{
+        'clinical': <String>['clinica'],
+        'psychotherapy': <String>['psicoterapia'],
+        'cognitive': <String>['cognitiva', 'psicoterapia'],
+        'neuropsychology': <String>['neuropsicologia'],
+        'educational': <String>['educativa'],
+        'family': <String>['familiar'],
+        'child': <String>['infantil'],
+        'adolescent': <String>['adolescente'],
+        'anxiety': <String>['ansiedad'],
+        'stress': <String>['estres'],
+        'mood': <String>['animo', 'clinica'],
+        'trauma': <String>['trauma', 'psicoterapia'],
+        'general': <String>['general'],
+        'eating': <String>['alimentaria', 'clinica'],
+        'substance': <String>['sustancias', 'adicciones'],
+        'addiction': <String>['adicciones'],
+        'attention': <String>['atencion', 'neuropsicologia'],
+        'focus': <String>['atencion', 'educativa'],
+      };
+
   static Set<String> _extraerTerminosSignificativos(List<String> textos) {
     const palabrasIgnoradas = <String>{
       'de',
@@ -274,6 +311,17 @@ class ServicioOrientacionIa {
       'bienestar',
       'prevencion',
       'psicologia',
+      'psychology',
+      'support',
+      'care',
+      'guidance',
+      'management',
+      'well',
+      'being',
+      'and',
+      'the',
+      'for',
+      'with',
     };
 
     final terminos = <String>{};
@@ -282,13 +330,19 @@ class ServicioOrientacionIa {
       for (final palabra in normalizado.split(RegExp(r'[^a-z0-9]+'))) {
         if (palabra.length >= 4 && !palabrasIgnoradas.contains(palabra)) {
           terminos.add(palabra);
+          final equivalentes = _equivalenciasInglesEspanol[palabra];
+          if (equivalentes != null) {
+            terminos.addAll(equivalentes);
+          }
         }
       }
-      // Si la orientacion menciona psicologia general, permite coincidir con "general".
-      if (normalizado.contains('psicologia general')) {
+      // Si la orientacion menciona psicologia general/clinica (ES o EN), permite coincidir en BD.
+      if (normalizado.contains('psicologia general') ||
+          normalizado.contains('general psychology')) {
         terminos.add('general');
       }
-      if (normalizado.contains('psicologia clinica')) {
+      if (normalizado.contains('psicologia clinica') ||
+          normalizado.contains('clinical psychology')) {
         terminos.add('clinica');
       }
     }
@@ -310,6 +364,7 @@ class ServicioOrientacionIa {
   /// Analiza de forma determinista las respuestas en memoria para sugerir
   /// areas de orientacion, especialidad sugerida y centros publicos de referencia.
   ResultadoOrientacion _analizarLocalmente(Map<String, dynamic> respuestas) {
+    final en = ControladorIdiomaPsicobloom.instancia.esIngles;
     final categorias = <String>[];
     var puntuacionAnimo = 0;
     var puntuacionAnsiedad = 0;
@@ -321,7 +376,11 @@ class ServicioOrientacionIa {
     // Evaluacion de alerta prioritaria (EA_05)
     if (respuestas['EA_05'] == 'Sí') {
       requiereAtencionPrioritaria = true;
-      categorias.add('Atención y Acompañamiento Prioritario');
+      categorias.add(
+        en
+            ? 'Priority Support & Care'
+            : 'Atención y Acompañamiento Prioritario',
+      );
     }
 
     // Estado de animo (EA)
@@ -330,7 +389,9 @@ class ServicioOrientacionIa {
       if (respuestas[clave] == 'Sí') puntuacionAnimo++;
     }
     if (puntuacionAnimo >= 3) {
-      categorias.add('Estado de Ánimo y Afectividad');
+      categorias.add(
+        en ? 'Mood & Emotional Balance' : 'Estado de Ánimo y Afectividad',
+      );
     }
 
     // Ansiedad (AN)
@@ -339,12 +400,16 @@ class ServicioOrientacionIa {
       if (respuestas[clave] == 'Sí') puntuacionAnsiedad++;
     }
     if (puntuacionAnsiedad >= 3) {
-      categorias.add('Manejo del Estrés y Ansiedad');
+      categorias.add(
+        en ? 'Stress & Anxiety Management' : 'Manejo del Estrés y Ansiedad',
+      );
     }
 
     // Experiencias traumaticas (ET)
     if (respuestas['ET_01'] == 'Sí') {
-      categorias.add('Abordaje de Experiencias Traumáticas');
+      categorias.add(
+        en ? 'Trauma Support' : 'Abordaje de Experiencias Traumáticas',
+      );
     }
 
     // Atencion (AT)
@@ -353,7 +418,7 @@ class ServicioOrientacionIa {
       if (respuestas[clave] == 'Sí') puntuacionAtencion++;
     }
     if (puntuacionAtencion >= 3) {
-      categorias.add('Concentración y Atención');
+      categorias.add(en ? 'Focus & Attention' : 'Concentración y Atención');
     }
 
     // Alimentacion (IC)
@@ -362,7 +427,11 @@ class ServicioOrientacionIa {
       if (respuestas[clave] == 'Sí') puntuacionComida++;
     }
     if (puntuacionComida >= 2) {
-      categorias.add('Conducta Alimentaria y Autoimagen');
+      categorias.add(
+        en
+            ? 'Eating Behavior & Self-Image'
+            : 'Conducta Alimentaria y Autoimagen',
+      );
     }
 
     // Sustancias y adicciones (AS)
@@ -377,37 +446,67 @@ class ServicioOrientacionIa {
       puntuacionSustancias += 2;
     }
     if (puntuacionSustancias >= 2) {
-      categorias.add('Uso de Sustancias y Prevención');
+      categorias.add(
+        en ? 'Substance Use & Prevention' : 'Uso de Sustancias y Prevención',
+      );
     }
 
     String especialidad;
+    String especialidadBusquedaEs;
     String descripcion;
 
     if (puntuacionAnimo >= 3 && puntuacionAnsiedad >= 3) {
-      especialidad = 'Psicología Clínica y Psicoterapia';
-      descripcion = 'Tus respuestas señalan inquietudes compartidas entre el estado de ánimo y la tensión cotidiana. Consultar con un especialista en Psicología Clínica o Psicoterapia puede brindarte orientación inicial adaptada a tus necesidades.';
+      especialidad = en
+          ? 'Clinical Psychology & Psychotherapy'
+          : 'Psicología Clínica y Psicoterapia';
+      especialidadBusquedaEs = 'Psicología Clínica Psicoterapia';
+      descripcion = en
+          ? 'Your answers indicate shared concerns between mood and daily tension. Consulting a Clinical Psychology or Psychotherapy specialist can provide initial guidance tailored to your needs.'
+          : 'Tus respuestas señalan inquietudes compartidas entre el estado de ánimo y la tensión cotidiana. Consultar con un especialista en Psicología Clínica o Psicoterapia puede brindarte orientación inicial adaptada a tus necesidades.';
     } else if (puntuacionAnsiedad >= 3) {
-      especialidad = 'Psicoterapia Cognitiva';
-      descripcion = 'Se observan inquietudes frecuentes relacionadas con preocupación o tensión. Una sesión de orientación en Psicoterapia puede ayudarte a explorar estrategias prácticas para manejar el estrés diario.';
+      especialidad = en ? 'Cognitive Psychotherapy' : 'Psicoterapia Cognitiva';
+      especialidadBusquedaEs = 'Psicoterapia';
+      descripcion = en
+          ? 'Frequent concerns related to worry or tension are observed. An initial Psychotherapy session can help you explore practical strategies to manage daily stress.'
+          : 'Se observan inquietudes frecuentes relacionadas con preocupación o tensión. Una sesión de orientación en Psicoterapia puede ayudarte a explorar estrategias prácticas para manejar el estrés diario.';
     } else if (puntuacionAnimo >= 3) {
-      especialidad = 'Psicología Clínica';
-      descripcion = 'Tus respuestas sugieren variaciones en el interés, la motivación o el ánimo. Te recomendamos consultar con un profesional en Psicología Clínica para recibir una valoración inicial.';
+      especialidad = en ? 'Clinical Psychology' : 'Psicología Clínica';
+      especialidadBusquedaEs = 'Psicología Clínica';
+      descripcion = en
+          ? 'Your answers suggest changes in interest, motivation, or mood. We recommend consulting a Clinical Psychology specialist for an initial assessment.'
+          : 'Tus respuestas sugieren variaciones en el interés, la motivación o el ánimo. Te recomendamos consultar con un profesional en Psicología Clínica para recibir una valoración inicial.';
     } else if (puntuacionComida >= 2) {
-      especialidad = 'Psicología de la Alimentación y Autoimagen';
-      descripcion = 'Tus respuestas reflejan inquietudes en torno a la alimentación o la imagen corporal. Un profesional del área puede acompañarte con una orientación respetuosa y personalizada.';
+      especialidad = en
+          ? 'Eating & Self-Image Psychology'
+          : 'Psicología de la Alimentación y Autoimagen';
+      especialidadBusquedaEs = 'Psicología Clínica';
+      descripcion = en
+          ? 'Your answers reflect concerns around eating habits or body image. A specialist in this area can support you with respectful, personalized guidance.'
+          : 'Tus respuestas reflejan inquietudes en torno a la alimentación o la imagen corporal. Un profesional del área puede acompañarte con una orientación respetuosa y personalizada.';
     } else if (puntuacionAtencion >= 3) {
-      especialidad = 'Psicología Educativa / Neuropsicología';
-      descripcion = 'Se identifican dificultades frecuentes de concentración u organización. Un profesional en orientación psicológica o neuropsicología puede ayudarte a evaluar estas inquietudes.';
+      especialidad = en
+          ? 'Educational Psychology / Neuropsychology'
+          : 'Psicología Educativa / Neuropsicología';
+      especialidadBusquedaEs = 'Psicología Educativa Neuropsicología';
+      descripcion = en
+          ? 'Frequent difficulties with focus or organization were identified. An educational psychology or neuropsychology specialist can help you evaluate these concerns.'
+          : 'Se identifican dificultades frecuentes de concentración u organización. Un profesional en orientación psicológica o neuropsicología puede ayudarte a evaluar estas inquietudes.';
     } else {
-      especialidad = 'Psicología General y Bienestar';
-      descripcion = 'Este cuestionario sirve como punto de partida informativo. Una sesión de orientación inicial con un profesional acreditado te permitirá profundizar en tus inquietudes.';
+      especialidad = en
+          ? 'General Psychology & Well-being'
+          : 'Psicología General y Bienestar';
+      especialidadBusquedaEs = 'Psicología General';
+      descripcion = en
+          ? 'This questionnaire serves as an informational starting point. An initial guidance session with an accredited specialist can help you explore your concerns further.'
+          : 'Este cuestionario sirve como punto de partida informativo. Una sesión de orientación inicial con un profesional acreditado te permitirá profundizar en tus inquietudes.';
     }
 
     return ResultadoOrientacion(
       especialidadRecomendada: especialidad,
+      especialidadBusquedaEs: especialidadBusquedaEs,
       descripcion: descripcion,
       categoriasDetectadas: categorias.isEmpty
-          ? const <String>['Orientación General']
+          ? <String>[en ? 'General Guidance' : 'Orientación General']
           : categorias,
       centrosRecomendadosRiobamba: _centrosPublicosReferencialesRiobamba,
       requiereAtencionPrioritaria: requiereAtencionPrioritaria,
