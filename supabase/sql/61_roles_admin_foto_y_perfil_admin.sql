@@ -257,6 +257,8 @@ AS $$
 DECLARE
     v_id_rol_admin UUID;
     v_id_rol_paciente UUID;
+    v_id_rol_profesional UUID;
+    v_rol_previo TEXT;
     v_usuario RECORD;
 BEGIN
     IF public._rol_activo() IS DISTINCT FROM 'administrador' THEN
@@ -276,6 +278,9 @@ BEGIN
     SELECT r.id_rol INTO v_id_rol_paciente
     FROM public."Roles" r WHERE r.nombre_rol = 'paciente' LIMIT 1;
 
+    SELECT r.id_rol INTO v_id_rol_profesional
+    FROM public."Roles" r WHERE r.nombre_rol = 'profesional' LIMIT 1;
+
     SELECT u.id_usuario, u.id_rol, u.activo, u.nombre, u.apellido, u.correo
     INTO v_usuario
     FROM public."Usuarios" u
@@ -294,10 +299,16 @@ BEGIN
         RAISE EXCEPTION 'Esta cuenta ya tiene el rol de administrador.' USING ERRCODE = '22023';
     END IF;
 
-    IF v_usuario.id_rol IS DISTINCT FROM v_id_rol_paciente THEN
-        RAISE EXCEPTION 'Solo las cuentas con rol paciente pueden ascender a administrador.'
+    IF v_usuario.id_rol IS DISTINCT FROM v_id_rol_paciente
+       AND v_usuario.id_rol IS DISTINCT FROM v_id_rol_profesional THEN
+        RAISE EXCEPTION 'Solo las cuentas activas de paciente o profesional pueden ascender a administrador.'
             USING ERRCODE = '22023';
     END IF;
+
+    v_rol_previo := CASE
+        WHEN v_usuario.id_rol = v_id_rol_profesional THEN 'profesional'
+        ELSE 'paciente'
+    END;
 
     UPDATE public."Usuarios"
     SET id_rol = v_id_rol_admin
@@ -317,13 +328,14 @@ BEGIN
         'Rol administrador asignado',
         'Usuarios',
         p_id_usuario,
-        'Ascendió a administrador a ' || trim(COALESCE(v_usuario.nombre, '') || ' ' || COALESCE(v_usuario.apellido, ''))
+        'Ascendió a administrador a ' || trim(COALESCE(v_usuario.nombre, '') || ' ' || COALESCE(v_usuario.apellido, '')) || ' (rol previo: ' || v_rol_previo || ')'
     );
 
     RETURN jsonb_build_object(
         'ok', TRUE,
         'id_usuario', p_id_usuario,
-        'rol', 'administrador'
+        'rol', 'administrador',
+        'rol_previo', v_rol_previo
     );
 END;
 $$;

@@ -89,6 +89,7 @@ class _PantallaInicioAdministradorState
   int _indicePestana = 0;
   int _paginaActividadInicio = 0;
   int _paginaUsuariosVisible = 0;
+  int _paginaProfesionalesVisible = 0;
   int _paginaCitasVisible = 0;
   String _busquedaCita = '';
   bool _estaCerrandoSesion = false;
@@ -2299,6 +2300,7 @@ class _PantallaInicioAdministradorState
   Widget _construirPestanaProfesionales() {
     return ContenedorRecargaBloom(
       alRecargar: () async {
+        setState(() => _paginaProfesionalesVisible = 0);
         await Future.wait([
           _controlador.cargarProfesionales(),
           _cargarResumenesCalificacionesAdmin(),
@@ -2370,8 +2372,10 @@ class _PantallaInicioAdministradorState
                   label: Text(filtro.$2),
                   selected: _controlador.filtroEstadoProfesional == filtro.$1,
                   selectedColor: context.paleta.colorLavanda,
-                  onSelected: (_) =>
-                      _controlador.cargarProfesionales(estado: filtro.$1),
+                  onSelected: (_) {
+                    setState(() => _paginaProfesionalesVisible = 0);
+                    _controlador.cargarProfesionales(estado: filtro.$1);
+                  },
                 ),
             ],
           ),
@@ -2425,10 +2429,24 @@ class _PantallaInicioAdministradorState
   String _busquedaProfesionalLocal = '';
 
   void _filtrarProfesionalesLocal(String valor) {
-    setState(() => _busquedaProfesionalLocal = valor);
+    setState(() {
+      _busquedaProfesionalLocal = valor;
+      _paginaProfesionalesVisible = 0;
+    });
   }
 
   Widget _construirListaProfesionales() {
+    final filtrados = _profesionalesFiltrados;
+    final totalPaginas = filtrados.isEmpty
+        ? 1
+        : ((filtrados.length - 1) ~/ _elementosPorPaginaAdmin) + 1;
+    final paginaSegura = _paginaProfesionalesVisible.clamp(0, totalPaginas - 1);
+    final inicio = paginaSegura * _elementosPorPaginaAdmin;
+    final fin = (inicio + _elementosPorPaginaAdmin).clamp(0, filtrados.length);
+    final profesionalesPagina = filtrados.isEmpty
+        ? const <ProfesionalAdministracion>[]
+        : filtrados.sublist(inicio, fin);
+
     return Column(
       children: [
         // Contador
@@ -2439,8 +2457,8 @@ class _PantallaInicioAdministradorState
               Expanded(
                 child: Text(
                   context.tr(
-                    'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
-                    'Showing ${_profesionalesFiltrados.length} of ${_controlador.profesionales.length} specialists',
+                    'Mostrando ${filtrados.length} de ${_controlador.profesionales.length} profesionales',
+                    'Showing ${filtrados.length} of ${_controlador.profesionales.length} specialists',
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -2463,9 +2481,24 @@ class _PantallaInicioAdministradorState
           ),
         ),
 
-        // Lista de tarjetas mejoradas con calificaciones reales
-        ..._profesionalesFiltrados.map(
-          (prof) => _TarjetaProfesionalAdmin(
+        // Lista paginada cada 5 perfiles con circulos numerados y deslizamiento horizontal
+        PaginadorDeslizanteBloom<ProfesionalAdministracion>(
+          claveBase: 'paginadorProfesionalesAdmin',
+          etiquetaSemantica: context.tr(
+            'Lista de profesionales',
+            'Specialists list',
+          ),
+          etiquetaElementosEs: 'Profesionales',
+          etiquetaElementosEn: 'Specialists',
+          elementosPagina: profesionalesPagina,
+          paginaActual: paginaSegura,
+          totalElementos: filtrados.length,
+          elementosPorPagina: _elementosPorPaginaAdmin,
+          estaCargando: _controlador.estaCargando,
+          alCambiarPagina: (nuevaPagina) {
+            setState(() => _paginaProfesionalesVisible = nuevaPagina);
+          },
+          constructorElemento: (context, prof, _) => _TarjetaProfesionalAdmin(
             key: Key('tarjetaProfesionalAdmin_${prof.idUsuario}'),
             profesional: prof,
             resumenCalificacion: _calificacionDeProfesional(prof),
@@ -2947,73 +2980,160 @@ class _PantallaInicioAdministradorState
                   : null,
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
+          const SizedBox(height: 10),
+          // Rango de fechas en barra equilibrada de 2 columnas (44px WCAG 2.5.8)
+          Row(
             children: [
-              ActionChip(
-                key: const Key('filtroFechaDesdeCitaAdmin'),
-                avatar: const Icon(Icons.date_range_outlined, size: 16),
-                label: Text(
-                  _controlador.fechaDesdeCita != null
-                      ? context.tr(
-                          'Desde: ${_controlador.fechaDesdeCita}',
-                          'From: ${_controlador.fechaDesdeCita}',
-                        )
-                      : context.tr('Desde', 'From'),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('filtroFechaDesdeCitaAdmin'),
+                  onPressed: () => _seleccionarFechaFiltroCita(esDesde: true),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: _controlador.fechaDesdeCita != null
+                        ? context.paleta.colorLavanda.withValues(alpha: 0.65)
+                        : context.paleta.colorSuperficie,
+                    foregroundColor: _controlador.fechaDesdeCita != null
+                        ? context.paleta.colorPrincipalOscuro
+                        : context.paleta.colorTexto,
+                    side: BorderSide(
+                      color: _controlador.fechaDesdeCita != null
+                          ? context.paleta.colorPrincipal
+                          : context.paleta.colorBorde,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.date_range_outlined,
+                    size: 17,
+                    color: context.paleta.colorPrincipal,
+                  ),
+                  label: Text(
+                    _controlador.fechaDesdeCita != null
+                        ? _controlador.fechaDesdeCita!
+                        : context.tr('Desde', 'From'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                onPressed: () => _seleccionarFechaFiltroCita(esDesde: true),
               ),
-              ActionChip(
-                key: const Key('filtroFechaHastaCitaAdmin'),
-                avatar: const Icon(Icons.event_outlined, size: 16),
-                label: Text(
-                  _controlador.fechaHastaCita != null
-                      ? context.tr(
-                          'Hasta: ${_controlador.fechaHastaCita}',
-                          'To: ${_controlador.fechaHastaCita}',
-                        )
-                      : context.tr('Hasta', 'To'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('filtroFechaHastaCitaAdmin'),
+                  onPressed: () => _seleccionarFechaFiltroCita(esDesde: false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: _controlador.fechaHastaCita != null
+                        ? context.paleta.colorLavanda.withValues(alpha: 0.65)
+                        : context.paleta.colorSuperficie,
+                    foregroundColor: _controlador.fechaHastaCita != null
+                        ? context.paleta.colorPrincipalOscuro
+                        : context.paleta.colorTexto,
+                    side: BorderSide(
+                      color: _controlador.fechaHastaCita != null
+                          ? context.paleta.colorPrincipal
+                          : context.paleta.colorBorde,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.event_outlined,
+                    size: 17,
+                    color: context.paleta.colorPrincipal,
+                  ),
+                  label: Text(
+                    _controlador.fechaHastaCita != null
+                        ? _controlador.fechaHastaCita!
+                        : context.tr('Hasta', 'To'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                onPressed: () => _seleccionarFechaFiltroCita(esDesde: false),
               ),
-              if (tieneRangoFechas)
-                ActionChip(
+              if (tieneRangoFechas) ...[
+                const SizedBox(width: 6),
+                IconButton(
                   key: const Key('botonLimpiarFechasCitaAdmin'),
-                  avatar: const Icon(Icons.clear_rounded, size: 16),
-                  label: Text(context.tr('Limpiar fechas', 'Clear dates')),
+                  tooltip: context.tr('Limpiar fechas', 'Clear dates'),
+                  style: IconButton.styleFrom(
+                    backgroundColor: context.paleta.colorSuperficie,
+                    side: BorderSide(color: context.paleta.colorBorde),
+                    minimumSize: const Size(44, 44),
+                  ),
                   onPressed: () {
                     setState(() => _paginaCitasVisible = 0);
                     _controlador.cargarTodasCitas(limpiarFechas: true);
                   },
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: context.paleta.colorTextoSecundario,
+                  ),
                 ),
+              ],
             ],
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final estado in [
-                ('todas', context.tr('Todas', 'All')),
-                ('pendiente', context.tr('Pendiente', 'Pending')),
-                ('confirmada', context.tr('Confirmada', 'Confirmed')),
-                ('finalizada', context.tr('Finalizada', 'Completed')),
-                ('cancelada', context.tr('Cancelada', 'Cancelled')),
-                ('rechazada', context.tr('Rechazada', 'Declined')),
-              ])
-                ChoiceChip(
-                  key: Key('filtroCitaAdmin_${estado.$1}'),
-                  label: Text(estado.$2),
-                  selected: _controlador.filtroEstadoCita == estado.$1,
-                  selectedColor: context.paleta.colorLavanda,
-                  onSelected: (_) {
-                    setState(() => _paginaCitasVisible = 0);
-                    _controlador.cargarTodasCitas(estado: estado.$1);
-                  },
-                ),
-            ],
+          const SizedBox(height: 10),
+          // Barra horizontal limpia de estados en una sola fila (sin chips huerfanos)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final estado in [
+                  ('todas', context.tr('Todas', 'All')),
+                  ('pendiente', context.tr('Pendiente', 'Pending')),
+                  ('confirmada', context.tr('Confirmada', 'Confirmed')),
+                  ('finalizada', context.tr('Finalizada', 'Completed')),
+                  ('cancelada', context.tr('Cancelada', 'Cancelled')),
+                  ('rechazada', context.tr('Rechazada', 'Declined')),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: Key('filtroCitaAdmin_${estado.$1}'),
+                      label: Text(estado.$2),
+                      selected: _controlador.filtroEstadoCita == estado.$1,
+                      selectedColor: context.paleta.colorPrincipal,
+                      backgroundColor: context.paleta.colorSuperficie,
+                      checkmarkColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color: _controlador.filtroEstadoCita == estado.$1
+                              ? context.paleta.colorPrincipal
+                              : context.paleta.colorBorde,
+                        ),
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _controlador.filtroEstadoCita == estado.$1
+                            ? Colors.white
+                            : context.paleta.colorTexto,
+                      ),
+                      onSelected: (_) {
+                        setState(() => _paginaCitasVisible = 0);
+                        _controlador.cargarTodasCitas(estado: estado.$1);
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           if (_controlador.estaCargando && _controlador.citas.isEmpty)
@@ -3444,12 +3564,19 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                               color: context.paleta.colorTextoSecundario,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'Descripción profesional',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: context.paleta.colorTextoSecundario,
+                            Expanded(
+                              child: Text(
+                                context.tr(
+                                  'Descripción profesional',
+                                  'Professional bio',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.paleta.colorTextoSecundario,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],

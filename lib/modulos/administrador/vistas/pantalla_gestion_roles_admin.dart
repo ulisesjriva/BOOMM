@@ -34,8 +34,9 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
   bool _cargando = true;
   bool _procesando = false;
   String? _error;
+  String _filtroRolElegible = 'todos';
   List<UsuarioAdministracion> _administradores = const [];
-  List<UsuarioAdministracion> _pacientesActivos = const [];
+  List<UsuarioAdministracion> _cuentasElegibles = const [];
 
   @override
   void initState() {
@@ -56,16 +57,22 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
     });
     try {
       final admins = await widget.servicio.listarAdministradores();
-      final pacientes = await widget.servicio.listarUsuarios(
+      final usuarios = await widget.servicio.listarUsuarios(
         busqueda: _controladorBusqueda.text.trim(),
-        rol: 'paciente',
+        rol: _filtroRolElegible,
         pagina: 0,
-        tamano: 40,
+        tamano: 50,
       );
       if (!mounted) return;
       setState(() {
         _administradores = admins;
-        _pacientesActivos = pacientes.where((u) => u.cuentaActiva).toList();
+        _cuentasElegibles = usuarios
+            .where(
+              (u) =>
+                  u.cuentaActiva &&
+                  (u.rol == 'paciente' || u.rol == 'profesional'),
+            )
+            .toList();
         _cargando = false;
       });
     } catch (error) {
@@ -77,18 +84,24 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
     }
   }
 
-  Future<void> _buscarPacientes() async {
+  Future<void> _buscarCuentasElegibles() async {
     setState(() => _procesando = true);
     try {
-      final pacientes = await widget.servicio.listarUsuarios(
+      final usuarios = await widget.servicio.listarUsuarios(
         busqueda: _controladorBusqueda.text.trim(),
-        rol: 'paciente',
+        rol: _filtroRolElegible,
         pagina: 0,
-        tamano: 40,
+        tamano: 50,
       );
       if (!mounted) return;
       setState(() {
-        _pacientesActivos = pacientes.where((u) => u.cuentaActiva).toList();
+        _cuentasElegibles = usuarios
+            .where(
+              (u) =>
+                  u.cuentaActiva &&
+                  (u.rol == 'paciente' || u.rol == 'profesional'),
+            )
+            .toList();
         _procesando = false;
       });
     } catch (error) {
@@ -302,8 +315,8 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                           Expanded(
                             child: Text(
                               context.tr(
-                                'Siempre debe permanecer al menos un administrador activo. No puedes cambiar tu propio rol ni afectar cuentas profesionales.',
-                                'At least one active administrator must always remain. You cannot change your own role or alter specialist accounts.',
+                                'Siempre debe permanecer al menos un administrador activo. Puedes ascender cuentas activas de paciente o profesional; no puedes cambiar tu propio rol.',
+                                'At least one active administrator must always remain. You can promote active patient or specialist accounts; you cannot change your own role.',
                               ),
                               style: TextStyle(
                                 fontSize: 12.5,
@@ -490,11 +503,11 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
 
                     const SizedBox(height: 18),
 
-                    // Seccion 2: Promover paciente a administrador
+                    // Seccion 2: Promover paciente o profesional a administrador
                     Text(
                       context.tr(
-                        'Ascender paciente a administrador',
-                        'Promote patient to administrator',
+                        'Ascender usuario a administrador',
+                        'Promote user to administrator',
                       ),
                       style: TextStyle(
                         fontSize: 16,
@@ -510,11 +523,11 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                             key: const Key('campoBuscarPacientePromoverAdmin'),
                             controller: _controladorBusqueda,
                             textInputAction: TextInputAction.search,
-                            onSubmitted: (_) => _buscarPacientes(),
+                            onSubmitted: (_) => _buscarCuentasElegibles(),
                             decoration: InputDecoration(
                               hintText: context.tr(
-                                'Buscar paciente por nombre o correo',
-                                'Search patient by name or email',
+                                'Buscar paciente o profesional por nombre o correo',
+                                'Search patient or specialist by name or email',
                               ),
                               prefixIcon: const Icon(Icons.search_rounded),
                               isDense: true,
@@ -528,13 +541,53 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                             minimumSize: const Size(88, 48),
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                           ),
-                          onPressed: _procesando ? null : _buscarPacientes,
+                          onPressed: _procesando
+                              ? null
+                              : _buscarCuentasElegibles,
                           child: Text(context.tr('Buscar', 'Search')),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final opcion in [
+                            ('todos', context.tr('Todos', 'All')),
+                            ('paciente', context.tr('Pacientes', 'Patients')),
+                            (
+                              'profesional',
+                              context.tr('Profesionales', 'Specialists'),
+                            ),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                key: Key('filtroRolPromover_${opcion.$1}'),
+                                label: Text(opcion.$2),
+                                selected: _filtroRolElegible == opcion.$1,
+                                selectedColor: paleta.colorPrincipal,
+                                checkmarkColor: Colors.white,
+                                labelStyle: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: _filtroRolElegible == opcion.$1
+                                      ? Colors.white
+                                      : paleta.colorTexto,
+                                ),
+                                onSelected: (_) {
+                                  setState(
+                                    () => _filtroRolElegible = opcion.$1,
+                                  );
+                                  _buscarCuentasElegibles();
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 12),
-                    if (_pacientesActivos.isEmpty)
+                    if (_cuentasElegibles.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -544,18 +597,17 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                         ),
                         child: Text(
                           context.tr(
-                            'No hay pacientes activos que coincidan con la búsqueda.',
-                            'No active patients match your search.',
+                            'No hay pacientes o profesionales activos que coincidan con la búsqueda.',
+                            'No active patients or specialists match your search.',
                           ),
                           style: TextStyle(color: paleta.colorTextoSecundario),
                         ),
                       )
                     else
-                      ..._pacientesActivos.map((paciente) {
+                      ..._cuentasElegibles.map((cuenta) {
+                        final esProfesional = cuenta.rol == 'profesional';
                         return Container(
-                          key: Key(
-                            'tarjetaPacienteElegibleAdmin_${paciente.id}',
-                          ),
+                          key: Key('tarjetaPacienteElegibleAdmin_${cuenta.id}'),
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
@@ -566,8 +618,8 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                           child: Row(
                             children: [
                               AvatarInicialesOFotoAdmin(
-                                nombre: paciente.nombreCompleto,
-                                fotoUrl: paciente.fotoUrl,
+                                nombre: cuenta.nombreCompleto,
+                                fotoUrl: cuenta.fotoUrl,
                                 diametro: 42,
                               ),
                               const SizedBox(width: 12),
@@ -576,7 +628,7 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      paciente.nombreCompleto,
+                                      cuenta.nombreCompleto,
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 14,
@@ -585,18 +637,33 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      paciente.correo,
+                                      cuenta.correo,
                                       style: TextStyle(
                                         fontSize: 12.2,
                                         color: paleta.colorTextoSecundario,
                                       ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    EtiquetaEstadoAdministracion(
+                                      texto: esProfesional
+                                          ? context.tr(
+                                              'Profesional',
+                                              'Specialist',
+                                            )
+                                          : context.tr('Paciente', 'Patient'),
+                                      colorTexto: esProfesional
+                                          ? paleta.colorSecundario
+                                          : paleta.colorPrincipalOscuro,
+                                      colorFondo: esProfesional
+                                          ? paleta.colorMenta
+                                          : paleta.colorLavanda,
                                     ),
                                   ],
                                 ),
                               ),
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
-                                key: Key('botonPromoverAdmin_${paciente.id}'),
+                                key: Key('botonPromoverAdmin_${cuenta.id}'),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 44),
                                   padding: const EdgeInsets.symmetric(
@@ -605,8 +672,7 @@ class _PantallaGestionRolesAdminState extends State<PantallaGestionRolesAdmin> {
                                 ),
                                 onPressed: _procesando
                                     ? null
-                                    : () =>
-                                          _confirmarPromoverPaciente(paciente),
+                                    : () => _confirmarPromoverPaciente(cuenta),
                                 icon: const Icon(
                                   Icons.shield_outlined,
                                   size: 17,

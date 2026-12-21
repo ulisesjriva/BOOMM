@@ -10,6 +10,7 @@ import 'package:boom/modulos/administrador/componentes/panel_menu_desplegable_ad
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_bitacora_actividad_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_gestion_roles_admin.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_inicio_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_validacion_automatica_demo_admin.dart';
 import 'package:boom/modulos/paciente/modelos/cuestionario_orientacion.dart';
@@ -152,12 +153,12 @@ void main() {
     );
 
     testWidgets(
-      'PantallaGestionRolesAdmin asciende paciente y degrada otro administrador protegiendo la cuenta propia',
+      'PantallaGestionRolesAdmin asciende paciente y profesional, filtra por rol y degrada otro administrador protegiendo la cuenta propia',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        String? promovidoId;
+        final promovidosIds = <String>[];
         String? degradadoId;
 
         final servicio = ServicioAdministracion(
@@ -181,7 +182,8 @@ void main() {
               ];
             }
             if (nombre == 'listar_usuarios_administracion') {
-              return <Map<String, dynamic>>[
+              final rolSolicitado = parametros?['p_rol'] as String?;
+              final todos = <Map<String, dynamic>>[
                 <String, dynamic>{
                   'id': 'pac-1',
                   'nombre': 'John',
@@ -189,17 +191,45 @@ void main() {
                   'correo': 'john@psicobloom.ec',
                   'rol': 'paciente',
                   'cuenta_activa': true,
-                  'total_registros': 1,
+                  'total_registros': 2,
+                },
+                <String, dynamic>{
+                  'id': 'prof-1',
+                  'nombre': 'Dra. Elena',
+                  'apellido': 'Torres',
+                  'correo': 'elena@psicobloom.ec',
+                  'rol': 'profesional',
+                  'cuenta_activa': true,
+                  'total_registros': 2,
                 },
               ];
+              if (rolSolicitado == null ||
+                  rolSolicitado.isEmpty ||
+                  rolSolicitado == 'todos') {
+                return todos;
+              }
+              return todos
+                  .where((item) => item['rol'] == rolSolicitado)
+                  .toList();
             }
             if (nombre == 'asignar_rol_administrador') {
-              promovidoId = parametros?['p_id_usuario'] as String?;
-              return null;
+              final id = parametros?['p_id_usuario'] as String?;
+              if (id != null) {
+                promovidosIds.add(id);
+              }
+              return <String, dynamic>{
+                'ok': true,
+                'id_usuario': id,
+                'rol': 'administrador',
+              };
             }
             if (nombre == 'cambiar_administrador_a_paciente') {
               degradadoId = parametros?['p_id_usuario'] as String?;
-              return null;
+              return <String, dynamic>{
+                'ok': true,
+                'id_usuario': degradadoId,
+                'rol': 'paciente',
+              };
             }
             return const <Map<String, dynamic>>[];
           },
@@ -230,18 +260,45 @@ void main() {
         await tester.pumpAndSettle();
         expect(degradadoId, equals('adm-2'));
 
+        // Esperar a que desaparezca el aviso flotante superior
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
         // Promover paciente con confirmacion
-        final btnPromover = find.byKey(const Key('botonPromoverAdmin_pac-1'));
-        await tester.scrollUntilVisible(
-          btnPromover,
-          200,
-          scrollable: find.byType(Scrollable).first,
+        final btnPromoverPaciente = find.byKey(
+          const Key('botonPromoverAdmin_pac-1'),
         );
-        await tester.tap(btnPromover);
+        await tester.ensureVisible(btnPromoverPaciente);
+        await tester.pumpAndSettle();
+        await tester.tap(btnPromoverPaciente);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('botonConfirmarPromoverAdmin')));
         await tester.pumpAndSettle();
-        expect(promovidoId, equals('pac-1'));
+        expect(promovidosIds, contains('pac-1'));
+
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        // Filtrar por Profesionales y ascender a un profesional
+        final chipProfesionales = find.byKey(
+          const Key('filtroRolPromover_profesional'),
+        );
+        await tester.ensureVisible(chipProfesionales);
+        await tester.tap(chipProfesionales);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('botonPromoverAdmin_pac-1')), findsNothing);
+        final btnPromoverProf = find.byKey(
+          const Key('botonPromoverAdmin_prof-1'),
+        );
+        expect(btnPromoverProf, findsOneWidget);
+        await tester.ensureVisible(btnPromoverProf);
+        await tester.tap(btnPromoverProf);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonConfirmarPromoverAdmin')));
+        await tester.pumpAndSettle();
+
+        expect(promovidosIds, containsAll(<String>['pac-1', 'prof-1']));
         expect(tester.takeException(), isNull);
       },
     );
@@ -470,6 +527,151 @@ void main() {
         expect(validacionTile, findsOneWidget);
         expect(find.byIcon(Icons.fact_check_outlined), findsOneWidget);
         expect(find.text('Administradores'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Equipo admin pagina cada 5 perfiles con circulos numerados y Citas renderiza filtros UX de fechas y estados sin desbordamiento',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final profesionales = List<Map<String, dynamic>>.generate(7, (i) {
+          final numero = i + 1;
+          return <String, dynamic>{
+            'id_usuario': 'usr-prof-$numero',
+            'id_profesional': 'prof-$numero',
+            'nombre': 'Especialista',
+            'apellido': 'Prueba $numero',
+            'correo': 'prof$numero@psicobloom.ec',
+            'aprobacion': 'aprobado',
+            'cuenta_activa': true,
+            'especialidad': 'Psicología Clínica',
+            'numero_registro': 'PSI-10$numero',
+            'modalidad': 'Virtual',
+            'telefono_contacto': '099000000$numero',
+            'direccion_consultorio': 'Riobamba, Ecuador',
+            'descripcion': 'Atención clínica general.',
+            'anios_experiencia': 3 + i,
+          };
+        });
+
+        final servicio = ServicioAdministracion(
+          ejecutorRpc: (nombre, {parametros}) async {
+            if (nombre == 'resumen_administracion') {
+              return <String, dynamic>{
+                'usuarios_registrados': 12,
+                'profesionales_activos_aprobados': 7,
+                'profesionales_pendientes': 0,
+                'citas_pendientes': 1,
+                'citas_confirmadas': 2,
+                'citas_canceladas': 0,
+                'citas_rechazadas': 0,
+                'citas_finalizadas': 1,
+                'actividad_reciente': const <Map<String, dynamic>>[],
+              };
+            }
+            if (nombre == 'listar_profesionales_administracion') {
+              return profesionales;
+            }
+            if (nombre == 'listar_citas_administracion') {
+              return <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id_cita': 'cita-1',
+                  'fecha_cita': '2026-12-22',
+                  'hora_inicio': '09:00',
+                  'hora_fin': '10:00',
+                  'estado': 'pendiente',
+                  'paciente_nombre': 'John Paciente',
+                  'profesional_nombre': 'Especialista Prueba 1',
+                  'total_registros': 1,
+                },
+              ];
+            }
+            return const <Map<String, dynamic>>[];
+          },
+        );
+
+        const adminPerfil = PerfilUsuario(
+          id: 'adm-1',
+          nombre: 'Usuario',
+          apellido: 'Administrador 1',
+          correo: 'admin@psicobloom.ec',
+          rol: 'administrador',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+
+        await tester.pumpWidget(
+          _envolverApp(
+            PantallaInicioAdministrador(
+              perfilInicial: adminPerfil,
+              servicioAdministracion: servicio,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Ir a la pestaña Equipo (indice 2 en NavigationBar)
+        await tester.tap(find.text('Equipo'));
+        await tester.pumpAndSettle();
+
+        // Pagina 1 muestra 5 perfiles (1..5), no muestra 6 ni 7
+        expect(find.text('Especialista Prueba 1'), findsOneWidget);
+        expect(find.text('Especialista Prueba 5'), findsOneWidget);
+        expect(find.text('Especialista Prueba 6'), findsNothing);
+
+        // Desplazar hasta el paginador circular numerado y pasar a la pagina 2
+        final botonPagina2 = find.byKey(
+          const Key('paginadorProfesionalesAdmin_pagina_2'),
+        );
+        expect(botonPagina2, findsOneWidget);
+        await tester.ensureVisible(botonPagina2);
+        await tester.pumpAndSettle();
+        await tester.tap(botonPagina2);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Especialista Prueba 6'), findsOneWidget);
+        expect(find.text('Especialista Prueba 7'), findsOneWidget);
+        expect(find.text('Especialista Prueba 1'), findsNothing);
+
+        // Ir a la pestaña Citas y validar filtros UX de fechas y chips horizontales
+        await tester.tap(find.text('Citas'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('filtroFechaDesdeCitaAdmin')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('filtroFechaHastaCitaAdmin')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('filtroCitaAdmin_todas')), findsOneWidget);
+        expect(
+          find.byKey(const Key('filtroCitaAdmin_rechazada')),
+          findsOneWidget,
+        );
+
+        // Verificar que los dos botones de fechas estan alineados en la misma fila
+        final posDesde = tester.getTopLeft(
+          find.byKey(const Key('filtroFechaDesdeCitaAdmin')),
+        );
+        final posHasta = tester.getTopLeft(
+          find.byKey(const Key('filtroFechaHastaCitaAdmin')),
+        );
+        expect((posDesde.dy - posHasta.dy).abs(), lessThan(2.0));
+
+        // Verificar que los chips de estado estan alineados en una sola fila horizontal
+        final posTodas = tester.getTopLeft(
+          find.byKey(const Key('filtroCitaAdmin_todas')),
+        );
+        final posRechazada = tester.getTopLeft(
+          find.byKey(const Key('filtroCitaAdmin_rechazada')),
+        );
+        expect((posTodas.dy - posRechazada.dy).abs(), lessThan(2.0));
+
         expect(tester.takeException(), isNull);
       },
     );
