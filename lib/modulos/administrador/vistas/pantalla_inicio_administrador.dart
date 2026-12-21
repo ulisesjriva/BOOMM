@@ -530,22 +530,62 @@ class _PantallaInicioAdministradorState
   }
 
   void _abrirMantenimiento() {
+    final resumen = _controlador.resumen;
+    final adelantosPorRevisar = _adelantosCitas.values
+        .where(
+          (adelanto) =>
+              adelanto.estadoAdelanto == 'comprobante_en_revision' ||
+              adelanto.estadoAdelanto == 'observado',
+        )
+        .length;
+
     Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => PantallaMantenimientoAdministracion(
           servicioNotificaciones: widget.servicioNotificaciones,
-          alAbrirEspecialidades: () => _cambiarPestana(3),
-          alAbrirProfesionalesDeshabilitados: () {
-            setState(() => _indicePestana = 2);
-            unawaited(
-              _controlador.cargarProfesionales(estado: 'deshabilitado'),
-            );
+          baseDatosOperativa: _debeCargar,
+          usuariosRegistrados: resumen?.usuariosRegistrados ?? 0,
+          profesionalesActivos: resumen?.profesionalesActivosAprobados ?? 0,
+          profesionalesPendientes: _controlador.pendientes.length,
+          citasPendientes: resumen?.citasPendientes ?? 0,
+          citasFinalizadas: resumen?.citasFinalizadas ?? 0,
+          adelantosPorRevisar: adelantosPorRevisar,
+          cuentasBloqueadas: _controlador.totalUsuariosBloqueadosCargados,
+          alAbrirSolicitudesPendientes: () =>
+              _irAProfesionalesConFiltro('pendiente'),
+          alAbrirCitasPendientes: () {
+            setState(() {
+              _indicePestana = 4;
+              _paginaCitasVisible = 0;
+            });
+            unawaited(_controlador.cargarTodasCitas(estado: 'pendiente'));
+            unawaited(_cargarResumenAdelantosAdmin());
           },
-          alAbrirUsuariosParaCorreccion: () => _cambiarPestana(1),
+          alAbrirCuentasBloqueadas: () =>
+              _irAUsuariosConFiltroEstado('inactivo'),
+          alExportarCitas: () => unawaited(_exportarCitasDesdePoliticas()),
+          alExportarUsuarios: () =>
+              unawaited(_exportarUsuariosDesdePoliticas()),
         ),
       ),
     );
+  }
+
+  Future<void> _exportarCitasDesdePoliticas() async {
+    if (_controlador.citas.isEmpty) {
+      await _controlador.cargarTodasCitas();
+      if (!mounted) return;
+    }
+    await _exportarCitasAdmin();
+  }
+
+  Future<void> _exportarUsuariosDesdePoliticas() async {
+    if (_controlador.usuarios.isEmpty) {
+      await _controlador.cargarUsuarios(reiniciar: true);
+      if (!mounted) return;
+    }
+    await _exportarUsuariosAdmin();
   }
 
   Future<void> _cargarNotificacionesAdmin() async {

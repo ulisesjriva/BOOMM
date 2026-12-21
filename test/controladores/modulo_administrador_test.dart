@@ -325,18 +325,49 @@ void main() {
         await probador.pumpAndSettle();
         expect(find.text('Psicología Clínica'), findsOneWidget);
 
-        // Pantalla Mantenimiento (desde menú hamburguesa izquierdo) + Registros de prueba honesto
+        // Pantalla Estado y políticas (desde menú hamburguesa izquierdo) sin duplicados
         await probador.tap(find.byKey(const Key('botonMenuAdministrador')));
         await probador.pumpAndSettle();
+        final listaDrawer = find.descendant(
+          of: find.byKey(const Key('panelMenuDesplegableAdministrador')),
+          matching: find.byType(Scrollable),
+        );
+        await probador.scrollUntilVisible(
+          find.byKey(const Key('menuAdmin_mantenimiento')),
+          160,
+          scrollable: listaDrawer,
+        );
         await probador.tap(find.byKey(const Key('menuAdmin_mantenimiento')));
         await probador.pumpAndSettle();
-        expect(find.text('Mantenimiento de información'), findsOneWidget);
-        await probador.tap(
-          find.byKey(const Key('mantenimiento_registrosPrueba')),
+        expect(find.text('Estado y políticas'), findsOneWidget);
+        expect(
+          find.byKey(const Key('seccionEstadoServiciosAdmin')),
+          findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('seccionIntegridadOperativaAdmin')),
+          findsOneWidget,
+        );
+        expect(find.text('Preferencias de notificaciones'), findsNothing);
+        final politicaPrivacidad = find.byKey(
+          const Key('politica_privacidadAuditoria'),
+        );
+        await probador.scrollUntilVisible(
+          politicaPrivacidad,
+          180,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const Key('pantallaEstadoYPoliticasAdmin')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await probador.ensureVisible(politicaPrivacidad);
+        await probador.pumpAndSettle();
+        await probador.tap(politicaPrivacidad);
         await probador.pumpAndSettle();
         expect(
-          find.textContaining('no incluye una marca explícita'),
+          find.textContaining('sin marca explícita en servidor'),
           findsOneWidget,
         );
       },

@@ -11,6 +11,7 @@ import 'package:boom/modulos/administrador/servicios/servicio_administracion.dar
 import 'package:boom/modulos/administrador/vistas/pantalla_bitacora_actividad_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_gestion_roles_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_inicio_administrador.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_validacion_automatica_demo_admin.dart';
 import 'package:boom/modulos/paciente/modelos/cuestionario_orientacion.dart';
@@ -527,6 +528,80 @@ void main() {
         expect(validacionTile, findsOneWidget);
         expect(find.byIcon(Icons.fact_check_outlined), findsOneWidget);
         expect(find.text('Administradores'), findsOneWidget);
+        final estadoPoliticasTile = find.text('Estado y políticas');
+        await tester.scrollUntilVisible(
+          estadoPoliticasTile,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(estadoPoliticasTile, findsOneWidget);
+        expect(find.byIcon(Icons.policy_outlined), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Pantalla Estado y politicas muestra estado real, alertas, respaldo y politicas sin duplicar preferencias de notificaciones',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        var exportoCitas = false;
+        var abrioPendientes = false;
+
+        await tester.pumpWidget(
+          _envolverApp(
+            PantallaMantenimientoAdministracion(
+              baseDatosOperativa: true,
+              usuariosRegistrados: 28,
+              profesionalesActivos: 6,
+              profesionalesPendientes: 2,
+              citasPendientes: 4,
+              citasFinalizadas: 15,
+              adelantosPorRevisar: 1,
+              cuentasBloqueadas: 0,
+              alAbrirSolicitudesPendientes: () => abrioPendientes = true,
+              alAbrirCitasPendientes: () {},
+              alAbrirCuentasBloqueadas: () {},
+              alExportarCitas: () => exportoCitas = true,
+              alExportarUsuarios: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Estado y políticas'), findsOneWidget);
+        expect(find.text('Preferencias de notificaciones'), findsNothing);
+        expect(find.text('Gestión de especialidades'), findsNothing);
+        expect(find.text('Registros de prueba'), findsNothing);
+        expect(find.text('Operativo'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('28 usuarios'),
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('28 usuarios'), findsOneWidget);
+
+        // Verificar acordeon de politicas desplegable sin overflow
+        final politicaCitas = find.byKey(const Key('politica_flujoCitas'));
+        await tester.scrollUntilVisible(
+          politicaCitas,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(politicaCitas);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Pendiente → Confirmada'), findsOneWidget);
+
+        // Verificar botones de respaldo rapido y alerta interactiva
+        final btnExportarCitas = find.byKey(
+          const Key('botonRespaldoCitasEstadoPoliticas'),
+        );
+        await tester.ensureVisible(btnExportarCitas);
+        await tester.tap(btnExportarCitas);
+        await tester.pumpAndSettle();
+        expect(exportoCitas, isTrue);
+        expect(abrioPendientes, isFalse);
         expect(tester.takeException(), isNull);
       },
     );

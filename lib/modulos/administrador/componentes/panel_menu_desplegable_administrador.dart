@@ -273,14 +273,14 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                   ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_mantenimiento'),
-                    icono: Icons.tune_rounded,
+                    icono: Icons.policy_outlined,
                     titulo: context.tr(
-                      'Mantenimiento del sistema',
-                      'System maintenance',
+                      'Estado y políticas',
+                      'Status & policies',
                     ),
                     subtitulo: context.tr(
-                      'Estados válidos y correcciones',
-                      'Valid states and fixes',
+                      'Servicios, alertas, respaldo y reglas',
+                      'Services, alerts, backups & rules',
                     ),
                     alTocar: () {
                       Navigator.of(context).pop();
