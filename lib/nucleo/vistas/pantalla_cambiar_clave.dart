@@ -169,24 +169,23 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
       await widget.servicio.enviarEnlaceEmergenciaRecuperacion();
       if (!mounted) return;
       final correo = widget.servicio.obtenerCorreoUsuarioActual();
+      final mensaje = correo.isNotEmpty
+          ? context.tr(
+              'Enviamos un enlace de recuperación a $correo. Revisa tu bandeja de entrada o correo no deseado.',
+              'We sent a recovery link to $correo. Check your inbox or spam folder.',
+            )
+          : context.tr(
+              'Enviamos un enlace de recuperación a tu correo electrónico.',
+              'We sent a recovery link to your email address.',
+            );
       setState(() {
         _estaEnviandoEmergencia = false;
-        _mensajeInformativo = correo.isNotEmpty
-            ? context.tr(
-                'Enviamos un enlace de recuperación a $correo. Revisa tu bandeja de entrada o correo no deseado.',
-                'We sent a recovery link to $correo. Check your inbox or spam folder.',
-              )
-            : context.tr(
-                'Enviamos un enlace de recuperación a tu correo electrónico.',
-                'We sent a recovery link to your email address.',
-              );
       });
       AvisoTemporalBloom.mostrarExito(
         context,
-        mensaje: context.tr(
-          'Enlace de recuperación enviado a tu correo.',
-          'Recovery link sent to your email.',
-        ),
+        clave: const Key('notificacionFlotanteEnlaceRecuperacion'),
+        duracion: const Duration(seconds: 5),
+        mensaje: mensaje,
       );
     } catch (error) {
       if (!mounted) return;

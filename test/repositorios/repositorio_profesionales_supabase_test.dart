@@ -116,15 +116,25 @@ void main() {
       expect(todos.first.tieneCoordenadasValidas, isTrue);
       expect(todos.last.tieneCoordenadasValidas, isFalse);
 
-      // No inventa distancias en km ni disponibilidad de agenda inexistente
+      // Sin resumen de disponibilidad cargado no inventa distancias en km ni cupos
       expect(todos.first.distanciaTexto, isNot(contains('km')));
       expect(
         todos.first.disponibilidadTexto,
         equals('Consulta de perfil disponible'),
       );
+      expect(todos.first.tieneHorariosDisponibles, isNull);
       final disponibilidadesReales = await repositorio
           .obtenerDisponibilidades();
-      expect(disponibilidadesReales, isNot(contains('Hoy')));
+      expect(
+        disponibilidadesReales,
+        equals(const [
+          'Todas',
+          'Con horarios disponibles',
+          'Hoy',
+          'Mañana',
+          'Esta semana',
+        ]),
+      );
 
       // Busqueda por servicio ignorando tildes y mayusculas (usa cache en memoria)
       final porServicio = await repositorio.buscarProfesionales(
@@ -222,6 +232,205 @@ void main() {
       expect(profesionalRemoto.nombre, equals('Elena Montalvo'));
       expect(profesionalRemoto.tieneCoordenadasValidas, isTrue);
     });
+
+    test('RF-04: distingue profesional con turno futuro libre de otro sin cupos y actualiza al reservar, cancelar o bloquear', () async {
+      var cuposProf1 = 1;
+      var tieneMananaProf1 = true;
+
+      final repositorio = RepositorioProfesionalesSupabase(
+        repositorioEspecialidades: _RepositorioEspecialidadesPrueba(),
+        proveedorFilasDirectorio: () async => filasDirectorioSimuladas,
+        proveedorResumenDisponibilidad: () async => [
+          {
+            'id_profesional': 'prof-real-1',
+            'id_usuario': 'prof-real-1',
+            'tiene_horarios_disponibles': cuposProf1 > 0,
+            'tiene_hoy': false,
+            'tiene_manana': cuposProf1 > 0 && tieneMananaProf1,
+            'tiene_esta_semana': cuposProf1 > 0,
+            'cantidad_horarios_disponibles': cuposProf1,
+          },
+          {
+            'id_profesional': 'prof-real-2',
+            'id_usuario': 'prof-real-2',
+            'tiene_horarios_disponibles': false,
+            'tiene_hoy': false,
+            'tiene_manana': false,
+            'tiene_esta_semana': false,
+            'cantidad_horarios_disponibles': 0,
+          },
+        ],
+      );
+
+      // En "Todas" ambos perfiles aprobados son consultables (ficha consultable != poder agendar)
+      final todos = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial(),
+      );
+      expect(todos.length, equals(2));
+      final profConCupo = todos.firstWhere((p) => p.id == 'prof-real-1');
+      final profSinCupo = todos.firstWhere((p) => p.id == 'prof-real-2');
+      expect(profConCupo.disponibilidadTexto, equals('Mañana'));
+      expect(profConCupo.tieneHorariosDisponibles, isTrue);
+      expect(
+        profSinCupo.disponibilidadTexto,
+        equals('Sin horarios disponibles'),
+      );
+      expect(profSinCupo.tieneHorariosDisponibles, isFalse);
+
+      // Filtrar por "Con horarios disponibles" y "Mañana" devuelve solo al profesional con cupo
+      final conHorarios = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(
+          disponibilidad: 'Con horarios disponibles',
+        ),
+      );
+      expect(conHorarios.map((p) => p.id), equals(['prof-real-1']));
+
+      final manana = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(disponibilidad: 'Mañana'),
+      );
+      expect(manana.map((p) => p.id), equals(['prof-real-1']));
+
+      final hoy = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(disponibilidad: 'Hoy'),
+      );
+      expect(hoy, isEmpty);
+
+      // Al reservar o bloquear el último cupo y refrescar cache, ambos quedan fuera del filtro de horarios
+      cuposProf1 = 0;
+      tieneMananaProf1 = false;
+      repositorio.limpiarCache();
+      final trasReserva = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(
+          disponibilidad: 'Con horarios disponibles',
+        ),
+      );
+      expect(trasReserva, isEmpty);
+
+      // Sus fichas siguen consultables en "Todas"
+      final todosTrasReserva = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial(),
+      );
+      expect(todosTrasReserva.length, equals(2));
+
+      // Al cancelar la cita y liberar el cupo, vuelve a aparecer en el filtro
+      cuposProf1 = 1;
+      tieneMananaProf1 = true;
+      repositorio.limpiarCache();
+      final trasCancelacion = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(disponibilidad: 'Esta semana'),
+      );
+      expect(trasCancelacion.map((p) => p.id), equals(['prof-real-1']));
+    });
+
+    test('RF-04: etiqueta Proximos 7 dias conserva valor tecnico Esta semana y error de conexion no se confunde con cero cupos', () async {
+      expect(
+        Profesional.textoDisponibilidadDesdeResumen(
+          tieneHorariosDisponibles: true,
+          tieneHoy: false,
+          tieneManana: false,
+          tieneEstaSemana: true,
+        ),
+        equals('Próximos 7 días'),
+      );
+
+      var fallarConexion = true;
+      final repositorio = RepositorioProfesionalesSupabase(
+        repositorioEspecialidades: _RepositorioEspecialidadesPrueba(),
+        proveedorFilasDirectorio: () async => filasDirectorioSimuladas,
+        proveedorResumenDisponibilidad: () async {
+          if (fallarConexion) {
+            throw Exception('SocketException: sin conexion');
+          }
+          return [
+            {
+              'id_profesional': 'prof-real-1',
+              'id_usuario': 'prof-real-1',
+              'tiene_horarios_disponibles': true,
+              'tiene_hoy': false,
+              'tiene_manana': false,
+              'tiene_esta_semana': true,
+              'cantidad_horarios_disponibles': 1,
+            },
+          ];
+        },
+      );
+
+      // Ante fallo de red en resumen: el directorio sigue consultable, pero expone error real
+      final conFallo = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial(),
+      );
+      expect(conFallo.length, equals(2));
+      expect(repositorio.ultimoErrorResumenDisponibilidad, isNotNull);
+      expect(conFallo.first.tieneHorariosDisponibles, isNull);
+
+      // Tras recuperar conexion: muestra Proximos 7 dias y coincide con clave tecnica Esta semana
+      fallarConexion = false;
+      repositorio.limpiarCache();
+      final recuperados = await repositorio.buscarProfesionales(
+        FiltroProfesional.inicial().copiarCon(disponibilidad: 'Esta semana'),
+      );
+      expect(repositorio.ultimoErrorResumenDisponibilidad, isNull);
+      expect(recuperados.map((p) => p.id), equals(['prof-real-1']));
+      expect(recuperados.first.disponibilidadTexto, equals('Próximos 7 días'));
+    });
+
+    test(
+      'RF-04: etiqueta Proximos 7 dias conserva valor tecnico Esta semana y error de conexion no se confunde con cero cupos',
+      () async {
+        expect(
+          Profesional.textoDisponibilidadDesdeResumen(
+            tieneHorariosDisponibles: true,
+            tieneHoy: false,
+            tieneManana: false,
+            tieneEstaSemana: true,
+          ),
+          equals('Próximos 7 días'),
+        );
+
+        var fallarConexion = true;
+        final repositorio = RepositorioProfesionalesSupabase(
+          repositorioEspecialidades: _RepositorioEspecialidadesPrueba(),
+          proveedorFilasDirectorio: () async => filasDirectorioSimuladas,
+          proveedorResumenDisponibilidad: () async {
+            if (fallarConexion) {
+              throw Exception('SocketException: sin conexion');
+            }
+            return [
+              {
+                'id_profesional': 'prof-real-1',
+                'id_usuario': 'prof-real-1',
+                'tiene_horarios_disponibles': true,
+                'tiene_hoy': false,
+                'tiene_manana': false,
+                'tiene_esta_semana': true,
+                'cantidad_horarios_disponibles': 1,
+              },
+            ];
+          },
+        );
+
+        // Ante fallo de red en resumen: el directorio sigue consultable, pero expone error real
+        final conFallo = await repositorio.buscarProfesionales(
+          FiltroProfesional.inicial(),
+        );
+        expect(conFallo.length, equals(2));
+        expect(repositorio.ultimoErrorResumenDisponibilidad, isNotNull);
+        expect(conFallo.first.tieneHorariosDisponibles, isNull);
+
+        // Tras recuperar conexion: muestra Proximos 7 dias y coincide con clave tecnica Esta semana
+        fallarConexion = false;
+        repositorio.limpiarCache();
+        final recuperados = await repositorio.buscarProfesionales(
+          FiltroProfesional.inicial().copiarCon(disponibilidad: 'Esta semana'),
+        );
+        expect(repositorio.ultimoErrorResumenDisponibilidad, isNull);
+        expect(recuperados.map((p) => p.id), equals(['prof-real-1']));
+        expect(
+          recuperados.first.disponibilidadTexto,
+          equals('Próximos 7 días'),
+        );
+      },
+    );
   });
 
   group(

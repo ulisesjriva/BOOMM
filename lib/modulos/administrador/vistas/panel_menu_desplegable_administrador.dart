@@ -149,8 +149,8 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                     key: const Key('menuAdmin_gestionUsuarios'),
                     icono: Icons.group_outlined,
                     titulo: context.tr(
-                      'Gestión de usuarios',
-                      'User management',
+                      'Gestión de pacientes',
+                      'Patient management',
                     ),
                     paleta: paleta,
                     alPresionar: () =>
@@ -183,12 +183,8 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                     key: const Key('menuAdmin_validacionDemo'),
                     icono: Icons.fact_check_outlined,
                     titulo: context.tr(
-                      'Validación automática — Demostración',
-                      'Automatic validation — Demo',
-                    ),
-                    subtitulo: context.tr(
-                      'Entorno ficticio aislado',
-                      'Isolated fictional environment',
+                      'Validación automática',
+                      'Automatic validation',
                     ),
                     paleta: paleta,
                     alPresionar: () =>

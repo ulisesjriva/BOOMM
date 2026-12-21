@@ -308,35 +308,37 @@ void main() {
         await probador.pumpAndSettle();
         expect(actividad, findsOneWidget);
 
-        // Tab Usuarios
+        // Tab Pacientes
         await probador.tap(find.byKey(const Key('navAdmin_usuarios')));
         await probador.pumpAndSettle();
-        expect(find.text('Gestión de usuarios'), findsOneWidget);
+        expect(find.text('Gestión de Pacientes'), findsOneWidget);
         expect(find.text('Camila Ruiz'), findsOneWidget);
+        expect(find.text('Editar'), findsOneWidget);
+        expect(find.text('Historial de cuenta'), findsOneWidget);
 
         // Tab Profesionales
         await probador.tap(find.byKey(const Key('navAdmin_profesionales')));
         await probador.pumpAndSettle();
+        expect(find.text('Gestión de Profesionales'), findsOneWidget);
+        expect(find.text('Acciones automáticas'), findsOneWidget);
         // Botón de estado de cuenta (ahora dice "Desactivar" o "Reactivar" según estado)
         expect(find.text('Desactivar'), findsOneWidget);
 
         // Tab Especialidades
         await probador.tap(find.byKey(const Key('navAdmin_especialidades')));
         await probador.pumpAndSettle();
+        expect(find.text('Administra las especialidades'), findsOneWidget);
         expect(find.text('Psicología Clínica'), findsOneWidget);
 
-        // Pantalla Mantenimiento + Registros de prueba honesto
-        await probador.tap(find.byKey(const Key('botonMantenimientoAdmin')));
-        await probador.pumpAndSettle();
-        expect(find.text('Mantenimiento de información'), findsOneWidget);
-        await probador.tap(
-          find.byKey(const Key('mantenimiento_registrosPrueba')),
-        );
+        // El botón de mantenimiento ya no está en la cabecera; Ajustes se abre desde el menú
+        expect(find.byKey(const Key('botonMantenimientoAdmin')), findsNothing);
+        await probador.tap(find.byKey(const Key('botonMenuAdministrador')));
         await probador.pumpAndSettle();
         expect(
-          find.textContaining('no incluye una marca explícita'),
+          find.byKey(const Key('menuAdmin_validacionDemo')),
           findsOneWidget,
         );
+        expect(find.byKey(const Key('menuAdmin_ajustes')), findsOneWidget);
       },
     );
   });

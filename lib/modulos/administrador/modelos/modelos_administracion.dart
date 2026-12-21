@@ -1,3 +1,5 @@
+import 'package:boom/modelos/profesional.dart';
+
 /// Evento real reciente mostrado en el panel general del administrador.
 class EventoActividadAdmin {
   final String tipo;
@@ -408,6 +410,7 @@ class RegistroEstadoCuentaAdmin {
   final String idUsuarioAfectado;
   final String nombreUsuarioAfectado;
   final String correoUsuarioAfectado;
+  final String entidad;
   final String accion;
   final String motivo;
   final String detalle;
@@ -420,6 +423,7 @@ class RegistroEstadoCuentaAdmin {
     required this.idUsuarioAfectado,
     required this.nombreUsuarioAfectado,
     required this.correoUsuarioAfectado,
+    this.entidad = '',
     required this.accion,
     required this.motivo,
     required this.detalle,
@@ -453,6 +457,7 @@ class RegistroEstadoCuentaAdmin {
           (datos['nombre_usuario_afectado'] as String? ?? 'Cuenta').trim(),
       correoUsuarioAfectado: (datos['correo_usuario_afectado'] as String? ?? '')
           .trim(),
+      entidad: (datos['entidad'] as String? ?? '').trim(),
       accion: (datos['accion'] as String? ?? '').trim(),
       motivo: motivoBruto.isNotEmpty ? motivoBruto : detalle,
       detalle: detalle,
@@ -601,7 +606,7 @@ class AdministradorResumen {
   }
 }
 
-/// Solicitud ficticia dentro de "Validacion automatica — Demostracion".
+/// Solicitud dentro de "Validacion automatica" / "Acciones automaticas".
 class SolicitudValidacionDemo {
   final String id;
   final String numeroIdentificacion;
@@ -609,6 +614,11 @@ class SolicitudValidacionDemo {
   final String numeroRegistro;
   final String titulo;
   final String estado;
+  final String? estadoOriginal;
+  final bool decisionManualAplicada;
+  final String? motivoManual;
+  final DateTime? corregidaEn;
+  final String nombreAdminCorrector;
   final bool esAutomatica;
   final String? motivoResultado;
   final DateTime? evaluadaEn;
@@ -624,6 +634,11 @@ class SolicitudValidacionDemo {
     required this.numeroRegistro,
     required this.titulo,
     required this.estado,
+    this.estadoOriginal,
+    this.decisionManualAplicada = false,
+    this.motivoManual,
+    this.corregidaEn,
+    this.nombreAdminCorrector = '',
     required this.esAutomatica,
     required this.motivoResultado,
     required this.evaluadaEn,
@@ -635,6 +650,12 @@ class SolicitudValidacionDemo {
 
   factory SolicitudValidacionDemo.desdeMapa(Map<String, dynamic> datos) {
     final motivoBruto = (datos['motivo_resultado'] as String?)?.trim();
+    final motivosLista = datos['motivos_revision'] is List
+        ? (datos['motivos_revision'] as List)
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .join(' ')
+        : '';
     final evalBruto = datos['evaluada_en'];
     DateTime? evaluadaEn;
     if (evalBruto is String && evalBruto.trim().isNotEmpty) {
@@ -642,18 +663,47 @@ class SolicitudValidacionDemo {
     } else if (evalBruto is DateTime) {
       evaluadaEn = evalBruto;
     }
+    final corrBruto = datos['corregida_en'];
+    DateTime? corregidaEn;
+    if (corrBruto is String && corrBruto.trim().isNotEmpty) {
+      corregidaEn = DateTime.tryParse(corrBruto.trim());
+    } else if (corrBruto is DateTime) {
+      corregidaEn = corrBruto;
+    }
+    final estado = (datos['estado'] as String? ?? '').trim();
+    final estadoOriginalBruto = (datos['estado_original'] as String?)?.trim();
+    final motivoManualBruto = (datos['motivo_manual'] as String?)?.trim();
+
     return SolicitudValidacionDemo(
-      id: (datos['id'] as String? ?? '').trim(),
-      numeroIdentificacion: (datos['numero_identificacion'] as String? ?? '')
+      id: (datos['id_solicitud'] as String? ?? datos['id'] as String? ?? '')
           .trim(),
+      numeroIdentificacion:
+          (datos['identificacion'] as String? ??
+                  datos['numero_identificacion'] as String? ??
+                  '')
+              .trim(),
       nombreCompleto: (datos['nombre_completo'] as String? ?? '').trim(),
       numeroRegistro: (datos['numero_registro'] as String? ?? '').trim(),
       titulo: (datos['titulo'] as String? ?? '').trim(),
-      estado: (datos['estado'] as String? ?? '').trim(),
-      esAutomatica: datos['es_automatica'] as bool? ?? false,
+      estado: estado,
+      estadoOriginal:
+          estadoOriginalBruto != null && estadoOriginalBruto.isNotEmpty
+          ? estadoOriginalBruto
+          : null,
+      decisionManualAplicada:
+          datos['decision_manual_aplicada'] as bool? ?? false,
+      motivoManual: motivoManualBruto != null && motivoManualBruto.isNotEmpty
+          ? motivoManualBruto
+          : null,
+      corregidaEn: corregidaEn,
+      nombreAdminCorrector: (datos['nombre_admin_corrector'] as String? ?? '')
+          .trim(),
+      esAutomatica:
+          datos['es_automatica'] as bool? ??
+          (evaluadaEn != null || estado != 'pendiente'),
       motivoResultado: motivoBruto != null && motivoBruto.isNotEmpty
           ? motivoBruto
-          : null,
+          : (motivosLista.isNotEmpty ? motivosLista : null),
       evaluadaEn: evaluadaEn,
       coincideIdentificacion: datos['coincide_identificacion'] as bool?,
       coincideNombre: datos['coincide_nombre'] as bool?,
@@ -699,5 +749,133 @@ class EstadoValidacionDemo {
       actualizadoEn: actualizadoEn,
       solicitudes: List.unmodifiable(solicitudes),
     );
+  }
+}
+
+/// Periodo de consulta para el historial de acciones administrativas.
+enum PeriodoHistorialAdmin {
+  hoy,
+  ultimos7Dias,
+  ultimos30Dias,
+  todasLasFechas,
+  personalizado,
+}
+
+/// Categoria funcional de auditoria administrativa.
+enum CategoriaHistorialAdmin {
+  todas,
+  profesionales,
+  pacientes,
+  administradores,
+  demostracion,
+}
+
+extension CategoriaHistorialAdminExt on CategoriaHistorialAdmin {
+  String get valorRpc {
+    switch (this) {
+      case CategoriaHistorialAdmin.todas:
+        return 'todas';
+      case CategoriaHistorialAdmin.profesionales:
+        return 'profesionales';
+      case CategoriaHistorialAdmin.pacientes:
+        return 'pacientes';
+      case CategoriaHistorialAdmin.administradores:
+        return 'administradores';
+      case CategoriaHistorialAdmin.demostracion:
+        return 'demostracion';
+    }
+  }
+}
+
+/// Datos autorizados para que el administrador previsualice un perfil profesional
+/// sin importar si esta aprobado, pendiente, rechazado o inactivo.
+class VistaPreviaProfesionalAdmin {
+  final String idUsuario;
+  final String idProfesional;
+  final String nombre;
+  final String apellido;
+  final String aprobacion;
+  final bool cuentaActiva;
+  final String especialidad;
+  final String? descripcion;
+  final int? aniosExperiencia;
+  final String modalidad;
+  final String? direccionConsultorio;
+  final double? latitud;
+  final double? longitud;
+  final String? fotoUrl;
+  final double? calificacionPromedio;
+  final int cantidadCalificaciones;
+
+  const VistaPreviaProfesionalAdmin({
+    required this.idUsuario,
+    required this.idProfesional,
+    required this.nombre,
+    required this.apellido,
+    required this.aprobacion,
+    required this.cuentaActiva,
+    required this.especialidad,
+    this.descripcion,
+    this.aniosExperiencia,
+    required this.modalidad,
+    this.direccionConsultorio,
+    this.latitud,
+    this.longitud,
+    this.fotoUrl,
+    this.calificacionPromedio,
+    this.cantidadCalificaciones = 0,
+  });
+
+  bool get esVisibleParaPacientes =>
+      cuentaActiva && aprobacion.trim().toLowerCase() == 'aprobado';
+
+  factory VistaPreviaProfesionalAdmin.desdeMapa(Map<String, dynamic> datos) {
+    final idUsuario = (datos['id_usuario'] as String? ?? '').trim();
+    final idProfesional = (datos['id_profesional'] as String? ?? '').trim();
+    final latRaw = datos['latitud'];
+    final lngRaw = datos['longitud'];
+    final califRaw = datos['calificacion_promedio'];
+    final cantRaw = datos['cantidad_calificaciones'];
+
+    return VistaPreviaProfesionalAdmin(
+      idUsuario: idUsuario,
+      idProfesional: idProfesional.isNotEmpty ? idProfesional : idUsuario,
+      nombre: (datos['nombre'] as String? ?? '').trim(),
+      apellido: (datos['apellido'] as String? ?? '').trim(),
+      aprobacion: (datos['aprobacion'] as String? ?? 'pendiente').trim(),
+      cuentaActiva: datos['cuenta_activa'] as bool? ?? true,
+      especialidad: (datos['especialidad'] as String? ?? 'Psicología General')
+          .trim(),
+      descripcion: (datos['descripcion'] as String?)?.trim(),
+      aniosExperiencia: (datos['anios_experiencia'] as num?)?.toInt(),
+      modalidad: (datos['modalidad'] as String? ?? 'Presencial').trim(),
+      direccionConsultorio: (datos['direccion_consultorio'] as String?)?.trim(),
+      latitud: latRaw is num ? latRaw.toDouble() : null,
+      longitud: lngRaw is num ? lngRaw.toDouble() : null,
+      fotoUrl: (datos['foto_url'] as String?)?.trim(),
+      calificacionPromedio: califRaw is num ? califRaw.toDouble() : null,
+      cantidadCalificaciones: cantRaw is num ? cantRaw.toInt() : 0,
+    );
+  }
+
+  Profesional aProfesionalPublico() {
+    return Profesional.desdeMapa({
+      'id': idUsuario,
+      'id_profesional': idProfesional,
+      'nombre': nombre,
+      'apellido': apellido,
+      'especialidad': especialidad,
+      'descripcion': descripcion,
+      'anios_experiencia': aniosExperiencia,
+      'foto_url': fotoUrl,
+      'modalidad': modalidad,
+      'direccion_consultorio': direccionConsultorio,
+      'latitud': latitud,
+      'longitud': longitud,
+      'calificacion_promedio': calificacionPromedio,
+      'cantidad_calificaciones': cantidadCalificaciones,
+      'esta_disponible': esVisibleParaPacientes,
+      'es_destacado': false,
+    });
   }
 }

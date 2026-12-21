@@ -13,12 +13,12 @@ import 'package:boom/modulos/administrador/servicios/servicio_administracion.dar
 import 'package:boom/modulos/administrador/vistas/componentes_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_editar_profesional.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.dart';
+import 'package:boom/modulos/administrador/vistas/dialogo_validacion_automatica_admin.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.dart';
 import 'package:boom/modulos/administrador/vistas/panel_menu_desplegable_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_administradores_admin.dart';
-import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_historial_acciones_admin.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_perfil_administrador.dart';
-import 'package:boom/modulos/administrador/vistas/pantalla_validacion_demo_admin.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
@@ -69,6 +69,8 @@ class _PantallaInicioAdministradorState
 
   int _indicePestana = 0;
   bool _estaCerrandoSesion = false;
+  bool _viendoAccionesAutomaticas = false;
+  String _filtroAccionesAutomaticas = 'todas';
   Map<String, ResumenAdelantoCita> _adelantosCitas = const {};
   String? _errorAdelantosAdmin;
   String? _ultimoMensajeExitoMostrado;
@@ -136,10 +138,10 @@ class _PantallaInicioAdministradorState
   Future<void> _cargarDatosPestana(int indice) async {
     switch (indice) {
       case 1:
-        await _controlador.cargarUsuarios(reiniciar: true);
+        await _controlador.cargarUsuarios(rol: 'paciente', reiniciar: true);
         break;
       case 2:
-        await _controlador.cargarProfesionales();
+        await _cargarProfesionalesYValidacionAutomatica();
         break;
       case 3:
         await _controlador.cargarEspecialidades();
@@ -217,13 +219,13 @@ class _PantallaInicioAdministradorState
         break;
       case 1:
         if (_controlador.usuarios.isEmpty) {
-          unawaited(_controlador.cargarUsuarios(reiniciar: true));
+          unawaited(
+            _controlador.cargarUsuarios(rol: 'paciente', reiniciar: true),
+          );
         }
         break;
       case 2:
-        if (_controlador.profesionales.isEmpty) {
-          unawaited(_controlador.cargarProfesionales());
-        }
+        unawaited(_cargarProfesionalesYValidacionAutomatica(soloSiVacio: true));
         break;
       case 3:
         if (_controlador.especialidades.isEmpty) {
@@ -239,21 +241,24 @@ class _PantallaInicioAdministradorState
     }
   }
 
-  void _abrirMantenimiento() {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => PantallaMantenimientoAdministracion(
-          servicioNotificaciones: widget.servicioNotificaciones,
-          alAbrirEspecialidades: () => _cambiarPestana(3),
-          alAbrirProfesionalesDeshabilitados: () {
-            setState(() => _indicePestana = 2);
-            unawaited(
-              _controlador.cargarProfesionales(estado: 'deshabilitado'),
-            );
-          },
-          alAbrirUsuariosParaCorreccion: () => _cambiarPestana(1),
-        ),
+  Future<void> _cargarProfesionalesYValidacionAutomatica({
+    bool soloSiVacio = false,
+  }) async {
+    if (!soloSiVacio || _controlador.profesionales.isEmpty) {
+      await _controlador.cargarProfesionales();
+    }
+    if (!mounted) return;
+    if (!soloSiVacio || _controlador.estadoValidacionDemo == null) {
+      await _controlador.cargarValidacionDemo();
+    }
+  }
+
+  void _abrirDialogoValidacionAutomatica() {
+    unawaited(
+      DialogoValidacionAutomaticaAdmin.mostrar(
+        context,
+        controlador: _controlador,
+        debeCargar: _debeCargar,
       ),
     );
   }
@@ -398,6 +403,33 @@ class _PantallaInicioAdministradorState
     }
   }
 
+  Future<void> _revisarDecisionProfesional(
+    ProfesionalAdministracion profesional,
+  ) async {
+    final resultado = await showDialog<({String decision, String motivo})>(
+      context: context,
+      builder: (_) =>
+          _DialogoRevisarDecisionProfesional(profesional: profesional),
+    );
+    if (resultado == null || !mounted) return;
+    if (resultado.decision == 'mantener' ||
+        resultado.decision == profesional.aprobacion) {
+      return;
+    }
+
+    final ok = await _controlador.decidirSolicitud(
+      profesionalId: profesional.idUsuario,
+      aprobar: resultado.decision == 'aprobado',
+      motivo: resultado.motivo,
+    );
+    if (ok && mounted && _controlador.resumen != null) {
+      unawaited(_controlador.cargarResumen());
+    }
+    if (ok && mounted && widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarNotificacionesAdmin());
+    }
+  }
+
   Future<void> _rechazar({
     required String idUsuario,
     required String nombreCompleto,
@@ -486,9 +518,11 @@ class _PantallaInicioAdministradorState
     Future<({List<RegistroEstadoCuentaAdmin> registros, String? error})>
     cargarHistorial() async {
       try {
-        final lista = await _controlador.consultarHistorialEstadoCuenta(
-          usuarioId: usuarioId,
-        );
+        final lista = usuarioId == null
+            ? await _controlador.consultarAccionesAdministrativas()
+            : await _controlador.consultarHistorialEstadoCuenta(
+                usuarioId: usuarioId,
+              );
         return (registros: lista, error: null);
       } catch (error) {
         return (
@@ -979,33 +1013,30 @@ class _PantallaInicioAdministradorState
         },
         alAbrirSolicitudesProfesionales: () => _cambiarPestana(2),
         alAbrirGestionUsuarios: () => _cambiarPestana(1),
-        alAbrirHistorialAcciones: () => _mostrarHistorialEstadoCuenta(
-          usuarioId: null,
-          nombreCuenta: context.tr('Todas las cuentas', 'All accounts'),
-          correoCuenta: '',
-        ),
+        alAbrirHistorialAcciones: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PantallaHistorialAccionesAdmin(
+                controlador: _controlador,
+                debeCargar: _debeCargar,
+              ),
+            ),
+          );
+        },
         alAbrirAdministradores: () {
           Navigator.push(
             context,
             MaterialPageRoute<void>(
               builder: (_) => PantallaAdministradoresAdmin(
                 controlador: _controlador,
+                idUsuarioActual: widget.perfilInicial.id,
                 debeCargar: _debeCargar,
               ),
             ),
           );
         },
-        alAbrirValidacionDemo: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => PantallaValidacionDemoAdmin(
-                controlador: _controlador,
-                debeCargar: _debeCargar,
-              ),
-            ),
-          );
-        },
+        alAbrirValidacionDemo: _abrirDialogoValidacionAutomatica,
         alAbrirNotificaciones: _abrirCentroNotificacionesAdmin,
         alAbrirAjustes: () {
           Navigator.push(
@@ -1044,124 +1075,142 @@ class _PantallaInicioAdministradorState
           ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _indicePestana,
-        onDestinationSelected: _cambiarPestana,
-        backgroundColor: context.paleta.colorSuperficie,
-        indicatorColor: context.paleta.colorLavanda,
-        destinations: [
-          NavigationDestination(
-            key: const Key('navAdmin_inicio'),
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: context.tr('Inicio', 'Home'),
-          ),
-          NavigationDestination(
-            key: const Key('navAdmin_usuarios'),
-            icon: const Icon(Icons.people_outline_rounded),
-            selectedIcon: const Icon(Icons.people_rounded),
-            label: context.tr('Usuarios', 'Users'),
-          ),
-          NavigationDestination(
-            key: const Key('navAdmin_profesionales'),
-            icon: const Icon(Icons.medical_services_outlined),
-            selectedIcon: const Icon(Icons.medical_services_rounded),
-            label: context.tr('Profes.', 'Profs.'),
-          ),
-          NavigationDestination(
-            key: const Key('navAdmin_especialidades'),
-            icon: const Icon(Icons.menu_book_outlined),
-            selectedIcon: const Icon(Icons.menu_book_rounded),
-            label: context.tr('Especial.', 'Spec.'),
-          ),
-          NavigationDestination(
-            key: const Key('navAdmin_citas'),
-            icon: const Icon(Icons.calendar_today_outlined),
-            selectedIcon: const Icon(Icons.calendar_today_rounded),
-            label: context.tr('Citas', 'Appts'),
-          ),
-        ],
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((estados) {
+            final estaSeleccionado = estados.contains(WidgetState.selected);
+            final anchoPantalla = MediaQuery.sizeOf(context).width;
+            return TextStyle(
+              fontSize: anchoPantalla < 390 ? 10.5 : 11.5,
+              fontWeight: estaSeleccionado ? FontWeight.w600 : FontWeight.w500,
+              overflow: TextOverflow.ellipsis,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: _indicePestana,
+          onDestinationSelected: _cambiarPestana,
+          backgroundColor: context.paleta.colorSuperficie,
+          indicatorColor: context.paleta.colorLavanda,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: [
+            NavigationDestination(
+              key: const Key('navAdmin_inicio'),
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: context.tr('Inicio', 'Home'),
+            ),
+            NavigationDestination(
+              key: const Key('navAdmin_usuarios'),
+              icon: const Icon(Icons.people_outline_rounded),
+              selectedIcon: const Icon(Icons.people_rounded),
+              label: context.tr('Pacientes', 'Patients'),
+            ),
+            NavigationDestination(
+              key: const Key('navAdmin_profesionales'),
+              icon: const Icon(Icons.medical_services_outlined),
+              selectedIcon: const Icon(Icons.medical_services_rounded),
+              label: context.tr('Profesionales', 'Professionals'),
+            ),
+            NavigationDestination(
+              key: const Key('navAdmin_especialidades'),
+              icon: const Icon(Icons.menu_book_outlined),
+              selectedIcon: const Icon(Icons.menu_book_rounded),
+              label: context.tr('Especial.', 'Spec.'),
+            ),
+            NavigationDestination(
+              key: const Key('navAdmin_citas'),
+              icon: const Icon(Icons.calendar_today_outlined),
+              selectedIcon: const Icon(Icons.calendar_today_rounded),
+              label: context.tr('Citas', 'Appts'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _construirCabecera() {
-    final perfilCabecera = _controlador.perfilPropio;
-    final nombreCabecera = perfilCabecera?.nombreCompleto.isNotEmpty == true
-        ? perfilCabecera!.nombreCompleto
-        : widget.perfilInicial.nombreCompleto;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 16, 6),
-      child: Row(
-        children: [
-          Builder(
-            builder: (contextoBoton) => IconButton(
-              key: const Key('botonMenuAdministrador'),
-              tooltip: context.tr('Menú', 'Menu'),
-              onPressed: () => Scaffold.of(contextoBoton).openDrawer(),
-              icon: const Icon(Icons.menu_rounded),
-            ),
+    return LayoutBuilder(
+      builder: (context, restricciones) {
+        final esCompacta = restricciones.maxWidth < 380;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            esCompacta ? 8 : 12,
+            10,
+            esCompacta ? 8 : 16,
+            6,
           ),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: context.paleta.colorLavanda,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.admin_panel_settings_outlined,
-              color: context.paleta.colorPrincipal,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr(
-                    'Administración PsicoBloom',
-                    'PsicoBloom Administration',
+          child: Row(
+            children: [
+              Builder(
+                builder: (contextoBoton) => IconButton(
+                  key: const Key('botonMenuAdministrador'),
+                  tooltip: context.tr('Menú', 'Menu'),
+                  padding: EdgeInsets.all(esCompacta ? 6 : 8),
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 40,
                   ),
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
+                  onPressed: () => Scaffold.of(contextoBoton).openDrawer(),
+                  icon: const Icon(Icons.menu_rounded),
+                ),
+              ),
+              if (!esCompacta) ...[
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: context.paleta.colorLavanda,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.admin_panel_settings_outlined,
                     color: context.paleta.colorPrincipal,
+                    size: 20,
                   ),
                 ),
-                Text(
-                  nombreCabecera,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.paleta.colorTextoSecundario,
-                  ),
-                ),
+                const SizedBox(width: 10),
               ],
-            ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PsicoBloom',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: context.paleta.colorPrincipal,
+                      ),
+                    ),
+                    Text(
+                      context.tr('Administración', 'Administration'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.paleta.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _construirBotonNotificacionesAdmin(),
+              IconButton(
+                key: const Key('botonCerrarSesionAdministrador'),
+                tooltip: context.tr('Cerrar sesión', 'Sign out'),
+                padding: EdgeInsets.all(esCompacta ? 6 : 8),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                onPressed: _estaCerrandoSesion ? null : _cerrarSesion,
+                icon: const Icon(Icons.logout_rounded),
+              ),
+            ],
           ),
-          _construirBotonNotificacionesAdmin(),
-          IconButton(
-            key: const Key('botonMantenimientoAdmin'),
-            tooltip: context.tr(
-              'Mantenimiento de información',
-              'Data maintenance',
-            ),
-            onPressed: _abrirMantenimiento,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          IconButton(
-            key: const Key('botonCerrarSesionAdministrador'),
-            tooltip: context.tr('Cerrar sesión', 'Sign out'),
-            onPressed: _estaCerrandoSesion ? null : _cerrarSesion,
-            icon: const Icon(Icons.logout_rounded),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1501,15 +1550,25 @@ class _PantallaInicioAdministradorState
     );
   }
 
+  Future<void> _copiarCorreoUsuario(String correo) async {
+    await Clipboard.setData(ClipboardData(text: correo));
+    if (!mounted) return;
+    AvisoTemporalBloom.mostrarExito(
+      context,
+      mensaje: 'Correo copiado: $correo',
+    );
+  }
+
   Widget _construirPestanaUsuarios() {
     return ContenedorRecargaBloom(
-      alRecargar: () => _controlador.cargarUsuarios(reiniciar: true),
+      alRecargar: () =>
+          _controlador.cargarUsuarios(rol: 'paciente', reiniciar: true),
       child: ListView(
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           Text(
-            'Gestión de usuarios',
+            'Gestión de Pacientes',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -1520,8 +1579,11 @@ class _PantallaInicioAdministradorState
           TextField(
             key: const Key('buscadorUsuariosAdmin'),
             controller: _controladorBusquedaUsuario,
-            onSubmitted: (valor) =>
-                _controlador.cargarUsuarios(busqueda: valor, reiniciar: true),
+            onSubmitted: (valor) => _controlador.cargarUsuarios(
+              busqueda: valor,
+              rol: 'paciente',
+              reiniciar: true,
+            ),
             decoration: InputDecoration(
               hintText: 'Buscar por nombre o correo',
               prefixIcon: const Icon(Icons.search_rounded),
@@ -1530,35 +1592,15 @@ class _PantallaInicioAdministradorState
                 tooltip: 'Buscar',
                 onPressed: () => _controlador.cargarUsuarios(
                   busqueda: _controladorBusquedaUsuario.text,
+                  rol: 'paciente',
                   reiniciar: true,
                 ),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final opcion in const [
-                ('todos', 'Todos'),
-                ('paciente', 'Pacientes'),
-                ('profesional', 'Profesionales'),
-              ])
-                ChoiceChip(
-                  key: Key('filtroRolUsuario_${opcion.$1}'),
-                  label: Text(opcion.$2),
-                  selected: _controlador.filtroRolUsuario == opcion.$1,
-                  selectedColor: context.paleta.colorLavanda,
-                  onSelected: (_) => _controlador.cargarUsuarios(
-                    rol: opcion.$1,
-                    reiniciar: true,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
           Text(
-            '${_controlador.totalUsuarios} usuarios registrados',
+            '${_controlador.totalUsuarios} pacientes registrados',
             style: TextStyle(
               fontSize: 12.5,
               color: context.paleta.colorTextoSecundario,
@@ -1574,8 +1616,9 @@ class _PantallaInicioAdministradorState
             )
           else if (_controlador.usuarios.isEmpty)
             _construirEstadoVacio(
-              'No hay usuarios para el filtro actual.',
-              () => _controlador.cargarUsuarios(reiniciar: true),
+              'No hay pacientes para mostrar.',
+              () =>
+                  _controlador.cargarUsuarios(rol: 'paciente', reiniciar: true),
             )
           else
             ..._controlador.usuarios.map(
@@ -1609,12 +1652,39 @@ class _PantallaInicioAdministradorState
                                   fontSize: 14.5,
                                 ),
                               ),
-                              Text(
-                                usuario.correo,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: context.paleta.colorTextoSecundario,
-                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SelectableText(
+                                      usuario.correo,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color:
+                                            context.paleta.colorTextoSecundario,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: Key(
+                                      'botonCopiarCorreoUsuario_${usuario.id}',
+                                    ),
+                                    tooltip: 'Copiar correo',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 32,
+                                    ),
+                                    onPressed: () =>
+                                        _copiarCorreoUsuario(usuario.correo),
+                                    icon: Icon(
+                                      Icons.copy_rounded,
+                                      size: 16,
+                                      color:
+                                          context.paleta.colorTextoSecundario,
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 4),
                               Wrap(
@@ -1664,67 +1734,70 @@ class _PantallaInicioAdministradorState
                       ),
                     ],
                     const SizedBox(height: 10),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _controlador.ocupado
-                                ? null
-                                : () =>
-                                      _mostrarDialogoCorreccionUsuario(usuario),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 38),
-                            ),
-                            child: const Text('Corregir datos'),
+                        OutlinedButton(
+                          key: Key('botonEditarUsuario_${usuario.id}'),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _mostrarDialogoCorreccionUsuario(usuario),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          child: const Text(
+                            'Editar',
+                            maxLines: 1,
+                            softWrap: false,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton(
-                            key: Key('botonEstadoCuenta_${usuario.id}'),
-                            onPressed: _controlador.ocupado
-                                ? null
-                                : () => _confirmarCambioEstadoCuenta(
-                                    usuarioId: usuario.id,
-                                    nombreCuenta: usuario.nombreCompleto,
-                                    correoCuenta: usuario.correo,
-                                    activar: !usuario.cuentaActiva,
-                                  ),
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(0, 38),
-                              backgroundColor: usuario.cuentaActiva
-                                  ? context.paleta.colorError
-                                  : context.paleta.colorSecundario,
-                            ),
-                            child: Text(
-                              usuario.cuentaActiva ? 'Desactivar' : 'Reactivar',
-                            ),
+                        ElevatedButton(
+                          key: Key('botonEstadoCuenta_${usuario.id}'),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _confirmarCambioEstadoCuenta(
+                                  usuarioId: usuario.id,
+                                  nombreCuenta: usuario.nombreCompleto,
+                                  correoCuenta: usuario.correo,
+                                  activar: !usuario.cuentaActiva,
+                                ),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            backgroundColor: usuario.cuentaActiva
+                                ? context.paleta.colorError
+                                : context.paleta.colorSecundario,
+                          ),
+                          child: Text(
+                            usuario.cuentaActiva ? 'Desactivar' : 'Reactivar',
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ),
+                        TextButton.icon(
+                          key: Key('botonHistorialCuenta_${usuario.id}'),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _mostrarHistorialEstadoCuenta(
+                                  usuarioId: usuario.id,
+                                  nombreCuenta: usuario.nombreCompleto,
+                                  correoCuenta: usuario.correo,
+                                ),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon: const Icon(Icons.history_rounded, size: 17),
+                          label: const Text(
+                            'Historial de cuenta',
+                            maxLines: 1,
+                            softWrap: false,
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        key: Key('botonHistorialCuenta_${usuario.id}'),
-                        onPressed: _controlador.ocupado
-                            ? null
-                            : () => _mostrarHistorialEstadoCuenta(
-                                usuarioId: usuario.id,
-                                nombreCuenta: usuario.nombreCompleto,
-                                correoCuenta: usuario.correo,
-                              ),
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                        ),
-                        icon: const Icon(Icons.history_rounded, size: 17),
-                        label: const Text('Ver historial de estado'),
-                      ),
                     ),
                   ],
                 ),
@@ -1735,8 +1808,11 @@ class _PantallaInicioAdministradorState
             OutlinedButton(
               onPressed: _controlador.estaCargando
                   ? null
-                  : () => _controlador.cargarUsuarios(reiniciar: false),
-              child: const Text('Cargar más usuarios'),
+                  : () => _controlador.cargarUsuarios(
+                      rol: 'paciente',
+                      reiniciar: false,
+                    ),
+              child: const Text('Cargar más pacientes'),
             ),
           ],
         ],
@@ -1771,69 +1847,91 @@ class _PantallaInicioAdministradorState
 
   Widget _construirPestanaProfesionales() {
     return ContenedorRecargaBloom(
-      alRecargar: () => _controlador.cargarProfesionales(),
+      alRecargar: () => _viendoAccionesAutomaticas
+          ? _controlador.cargarValidacionDemo()
+          : _controlador.cargarProfesionales(),
       child: ListView(
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           // --- CABECERA CON TÍTULO Y BUSCADOR ---
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Profesionales',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorTexto,
-                      ),
+          LayoutBuilder(
+            builder: (context, restricciones) {
+              final bloqueTitulo = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Gestión de Profesionales',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: context.paleta.colorTexto,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Gestiona aprobación, activación y datos de profesionales.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.paleta.colorTextoSecundario,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 280,
-                child: TextField(
-                  key: const Key('buscadorProfesionalesAdmin'),
-                  decoration: InputDecoration(
-                    hintText: 'Buscar por nombre, correo, registro...',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    isDense: true,
                   ),
-                  onSubmitted: (valor) =>
-                      _filtrarProfesionalesLocal(valor.trim()),
-                  onChanged: (valor) {
-                    if (valor.trim().isEmpty) {
-                      _filtrarProfesionalesLocal('');
-                    }
-                  },
+                  const SizedBox(height: 2),
+                  Text(
+                    _viendoAccionesAutomaticas
+                        ? 'Casos de demostración de validación automática.'
+                        : 'Gestiona aprobación, activación y datos de profesionales.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.paleta.colorTextoSecundario,
+                    ),
+                  ),
+                ],
+              );
+
+              if (_viendoAccionesAutomaticas) {
+                return bloqueTitulo;
+              }
+
+              final campoBuscador = TextField(
+                key: const Key('buscadorProfesionalesAdmin'),
+                decoration: InputDecoration(
+                  hintText: 'Buscar por nombre, correo, registro...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  isDense: true,
                 ),
-              ),
-            ],
+                onSubmitted: (valor) =>
+                    _filtrarProfesionalesLocal(valor.trim()),
+                onChanged: (valor) {
+                  if (valor.trim().isEmpty) {
+                    _filtrarProfesionalesLocal('');
+                  }
+                },
+              );
+
+              if (restricciones.maxWidth < 600) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    bloqueTitulo,
+                    const SizedBox(height: 10),
+                    campoBuscador,
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: bloqueTitulo),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 280, child: campoBuscador),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
 
-          // --- FILTROS DE ESTADO ---
+          // --- FILTROS DE ESTADO Y ACCIONES AUTOMÁTICAS ---
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -1848,17 +1946,35 @@ class _PantallaInicioAdministradorState
                 ChoiceChip(
                   key: Key('filtroProfesional_${filtro.$1}'),
                   label: Text(filtro.$2),
-                  selected: _controlador.filtroEstadoProfesional == filtro.$1,
+                  selected:
+                      !_viendoAccionesAutomaticas &&
+                      _controlador.filtroEstadoProfesional == filtro.$1,
                   selectedColor: context.paleta.colorLavanda,
-                  onSelected: (_) =>
-                      _controlador.cargarProfesionales(estado: filtro.$1),
+                  onSelected: (_) {
+                    setState(() => _viendoAccionesAutomaticas = false);
+                    _controlador.cargarProfesionales(estado: filtro.$1);
+                  },
                 ),
+              ChoiceChip(
+                key: const Key('filtroProfesional_accionesAutomaticas'),
+                label: const Text('Acciones automáticas'),
+                selected: _viendoAccionesAutomaticas,
+                selectedColor: context.paleta.colorLavanda,
+                onSelected: (_) {
+                  setState(() => _viendoAccionesAutomaticas = true);
+                  if (_controlador.estadoValidacionDemo == null) {
+                    unawaited(_controlador.cargarValidacionDemo());
+                  }
+                },
+              ),
             ],
           ),
           const SizedBox(height: 12),
 
-          // --- CONTADOR Y ESTADO DE CARGA ---
-          if (_controlador.estaCargando && _profesionalesFiltrados.isEmpty)
+          // --- ÁREA PRINCIPAL: DEMOSTRACIÓN O PROFESIONALES REALES ---
+          if (_viendoAccionesAutomaticas)
+            _construirSeccionAccionesAutomaticas()
+          else if (_controlador.estaCargando && _profesionalesFiltrados.isEmpty)
             const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
@@ -1875,6 +1991,281 @@ class _PantallaInicioAdministradorState
           else
             _construirListaProfesionales(),
         ],
+      ),
+    );
+  }
+
+  Widget _construirSeccionAccionesAutomaticas() {
+    final resumen = _controlador.estadoValidacionDemo;
+    final solicitudes =
+        resumen?.solicitudes ?? const <SolicitudValidacionDemo>[];
+    final solicitudesFiltradas = solicitudes.where((solicitud) {
+      switch (_filtroAccionesAutomaticas) {
+        case 'pendientes':
+          return !solicitud.decisionManualAplicada &&
+              (solicitud.estado == 'pendiente' ||
+                  solicitud.estado == 'Requiere revisión');
+        case 'corregidas':
+          return solicitud.decisionManualAplicada;
+        case 'reales':
+          return false;
+        case 'demo':
+        case 'todas':
+        default:
+          return true;
+      }
+    }).toList();
+
+    return Container(
+      key: const Key('seccionAccionesAutomaticasProfesionales'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.paleta.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Acciones automáticas',
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.bold,
+                        color: context.paleta.colorTexto,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Historial de evaluaciones. Los casos de demostración no modifican cuentas reales.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.paleta.colorTextoSecundario,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: const Key('botonRecargarAccionesAutomaticas'),
+                tooltip: 'Actualizar acciones automáticas',
+                onPressed: _controlador.estaCargando
+                    ? null
+                    : () => _controlador.cargarValidacionDemo(),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final filtro in const [
+                ('todas', 'Todas'),
+                ('pendientes', 'Pendientes'),
+                ('corregidas', 'Corregidas'),
+                ('demo', 'Demostración'),
+                ('reales', 'Solicitudes reales'),
+              ])
+                ChoiceChip(
+                  key: Key('filtroAccionAutomatica_${filtro.$1}'),
+                  label: Text(filtro.$2),
+                  selected: _filtroAccionesAutomaticas == filtro.$1,
+                  selectedColor: context.paleta.colorLavanda,
+                  onSelected: (_) {
+                    setState(() => _filtroAccionesAutomaticas = filtro.$1);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (resumen == null && _controlador.estaCargando)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (resumen == null)
+            OutlinedButton.icon(
+              key: const Key('botonCargarAccionesAutomaticas'),
+              onPressed: () => _controlador.cargarValidacionDemo(),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Cargar resultados'),
+            )
+          else if (_filtroAccionesAutomaticas == 'reales')
+            Text(
+              'No hay evaluaciones automáticas vinculadas a solicitudes reales.',
+              style: TextStyle(
+                fontSize: 13,
+                color: context.paleta.colorTextoSecundario,
+              ),
+            )
+          else if (solicitudesFiltradas.isEmpty)
+            Text(
+              'No hay evaluaciones para el filtro seleccionado.',
+              style: TextStyle(
+                fontSize: 13,
+                color: context.paleta.colorTextoSecundario,
+              ),
+            )
+          else
+            ...solicitudesFiltradas.map((solicitud) {
+              final motivoMostrar =
+                  (solicitud.motivoManual != null &&
+                      solicitud.motivoManual!.isNotEmpty)
+                  ? solicitud.motivoManual!
+                  : (solicitud.motivoResultado ?? '');
+              final fechaReferencia =
+                  solicitud.corregidaEn ?? solicitud.evaluadaEn;
+              return Container(
+                key: Key('tarjetaAccionAutomatica_${solicitud.id}'),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: context.paleta.colorFondo,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: context.paleta.colorBorde),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          solicitud.nombreCompleto,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        EtiquetaEstadoAdministracion(
+                          key: Key('etiquetaOrigenAccion_${solicitud.id}'),
+                          texto: 'Demostración',
+                          colorTexto: context.paleta.colorTextoSecundario,
+                          colorFondo: context.paleta.colorSuperficie,
+                        ),
+                        EtiquetaEstadoAdministracion(
+                          texto: solicitud.estado,
+                          colorTexto: context.paleta.colorPrincipalOscuro,
+                          colorFondo: context.paleta.colorLavanda,
+                        ),
+                        EtiquetaEstadoAdministracion(
+                          texto: solicitud.decisionManualAplicada
+                              ? 'Intervención administrativa'
+                              : 'Resultado automático',
+                          colorTexto: solicitud.decisionManualAplicada
+                              ? context.paleta.colorPrincipalOscuro
+                              : context.paleta.colorTextoSecundario,
+                          colorFondo: solicitud.decisionManualAplicada
+                              ? context.paleta.colorLavanda
+                              : context.paleta.colorSuperficie,
+                        ),
+                      ],
+                    ),
+                    if (solicitud.decisionManualAplicada &&
+                        solicitud.estadoOriginal != null &&
+                        solicitud.estadoOriginal!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Resultado original: ${solicitud.estadoOriginal}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.paleta.colorTextoSecundario,
+                        ),
+                      ),
+                    ],
+                    if (solicitud.decisionManualAplicada) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        solicitud.estado == 'Aprobada en demostración'
+                            ? 'Decisión manual del administrador (demostración); no es coincidencia automática ni verificación oficial.'
+                            : 'Decisión manual del administrador (demostración); reemplaza el resultado automático previo.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontStyle: FontStyle.italic,
+                          color: context.paleta.colorTextoSecundario,
+                        ),
+                      ),
+                    ],
+                    if (motivoMostrar.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Motivo: $motivoMostrar',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.paleta.colorTexto,
+                        ),
+                      ),
+                    ],
+                    if (fechaReferencia != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Fecha: ${_formatearFechaHoraCortaAdmin(fechaReferencia)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.paleta.colorTextoSecundario,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        key: Key('botonCorregirResultado_${solicitud.id}'),
+                        onPressed: _controlador.ocupado
+                            ? null
+                            : () => _abrirDialogoCorregirValidacionAutomatica(
+                                solicitud,
+                              ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        icon: const Icon(Icons.edit_note_rounded, size: 18),
+                        label: const Text(
+                          'Corregir resultado',
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  String _formatearFechaHoraCortaAdmin(DateTime fecha) {
+    final local = fecha.toLocal();
+    final dia = local.day.toString().padLeft(2, '0');
+    final mes = local.month.toString().padLeft(2, '0');
+    final hora = local.hour.toString().padLeft(2, '0');
+    final minuto = local.minute.toString().padLeft(2, '0');
+    return '$dia/$mes/${local.year} $hora:$minuto';
+  }
+
+  Future<void> _abrirDialogoCorregirValidacionAutomatica(
+    SolicitudValidacionDemo solicitud,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _DialogoCorregirValidacionAutomatica(
+        solicitud: solicitud,
+        controlador: _controlador,
       ),
     );
   }
@@ -1908,26 +2299,32 @@ class _PantallaInicioAdministradorState
         // Contador
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: [
-              Text(
-                'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: context.paleta.colorTextoSecundario,
-                ),
-              ),
-              const Spacer(),
-              if (_busquedaProfesionalLocal.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => _filtrarProfesionalesLocal(''),
-                  icon: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Limpiar búsqueda'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.paleta.colorTextoSecundario,
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
-            ],
+                if (_busquedaProfesionalLocal.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => _filtrarProfesionalesLocal(''),
+                    icon: const Icon(Icons.clear_rounded, size: 16),
+                    label: const Text('Limpiar búsqueda'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.paleta.colorTextoSecundario,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
 
@@ -1944,6 +2341,7 @@ class _PantallaInicioAdministradorState
               idUsuario: prof.idUsuario,
               nombreCompleto: prof.nombreCompleto,
             ),
+            onRevisarDecision: () => _revisarDecisionProfesional(prof),
             onCambiarEstadoCuenta: () => _confirmarCambioEstadoCuenta(
               usuarioId: prof.idUsuario,
               nombreCuenta: prof.nombreCompleto,
@@ -1984,7 +2382,7 @@ class _PantallaInicioAdministradorState
                       ),
                     ),
                     Text(
-                      'Gestiona las especialidades disponibles en la aplicación.',
+                      'Administra las especialidades',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.paleta.colorTextoSecundario,
@@ -2023,84 +2421,16 @@ class _PantallaInicioAdministradorState
             )
           else
             ..._controlador.especialidades.map(
-              (esp) => Container(
+              (esp) => _TarjetaEspecialidadAdmin(
                 key: Key('tarjetaEspecialidadAdmin_${esp.id}'),
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: context.paleta.colorSuperficie,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: context.paleta.colorBorde),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: context.paleta.colorLavanda,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.menu_book_outlined,
-                        color: context.paleta.colorPrincipal,
-                        size: 20,
-                      ),
+                especialidad: esp,
+                ocupado: _controlador.ocupado,
+                alEditar: () => _mostrarDialogoEspecialidad(esp),
+                alCambiarEstado: (nuevo) =>
+                    _controlador.cambiarEstadoEspecialidad(
+                      idEspecialidad: esp.id,
+                      activa: nuevo,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            esp.nombre,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                          if (esp.descripcion.isNotEmpty)
-                            Text(
-                              esp.descripcion,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: context.paleta.colorTextoSecundario,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    EtiquetaEstadoAdministracion(
-                      texto: esp.activa ? 'Activo' : 'Desactivado',
-                      colorTexto: esp.activa
-                          ? context.paleta.colorExito
-                          : context.paleta.colorError,
-                      colorFondo: esp.activa
-                          ? context.paleta.colorFondoExito
-                          : context.paleta.colorFondoError,
-                    ),
-                    IconButton(
-                      tooltip: 'Editar especialidad',
-                      onPressed: _controlador.ocupado
-                          ? null
-                          : () => _mostrarDialogoEspecialidad(esp),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                    ),
-                    Switch(
-                      key: Key('switchEspecialidad_${esp.id}'),
-                      value: esp.activa,
-                      onChanged: _controlador.ocupado
-                          ? null
-                          : (nuevo) => _controlador.cambiarEstadoEspecialidad(
-                              idEspecialidad: esp.id,
-                              activa: nuevo,
-                            ),
-                    ),
-                  ],
-                ),
               ),
             ),
         ],
@@ -2383,6 +2713,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
   final ServicioAdministracion servicioAdministracion;
   final VoidCallback onAprobar;
   final VoidCallback onRechazar;
+  final VoidCallback onRevisarDecision;
   final VoidCallback onCambiarEstadoCuenta;
   final VoidCallback onEditar;
   final VoidCallback onHistorialEstadoCuenta;
@@ -2395,6 +2726,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
     required this.servicioAdministracion,
     required this.onAprobar,
     required this.onRechazar,
+    required this.onRevisarDecision,
     required this.onCambiarEstadoCuenta,
     required this.onEditar,
     required this.onHistorialEstadoCuenta,
@@ -2602,6 +2934,39 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     ),
                   ),
                 ],
+                const SizedBox(height: 12),
+                Container(
+                  key: Key('estadoEvaluacionReal_${profesional.idUsuario}'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.paleta.colorFondo,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: context.paleta.colorBorde),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.fact_check_outlined,
+                        size: 16,
+                        color: context.paleta.colorTextoSecundario,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Evaluación automática: Sin evaluación automática',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: context.paleta.colorTextoSecundario,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (profesional.motivoEstadoCuenta != null &&
                     profesional.motivoEstadoCuenta!.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -2697,6 +3062,20 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     minimumSize: const Size(120, 40),
                   ),
                 ),
+                if (profesional.cuentaActiva)
+                  OutlinedButton.icon(
+                    key: Key(
+                      'botonRevisarDecisionProf_${profesional.idUsuario}',
+                    ),
+                    onPressed: controlador.ocupado ? null : onRevisarDecision,
+                    icon: const Icon(Icons.rule_folder_outlined, size: 18),
+                    label: const Text('Revisar decisión'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: context.paleta.colorPrincipal,
+                      side: BorderSide(color: context.paleta.colorPrincipal),
+                      minimumSize: const Size(130, 40),
+                    ),
+                  ),
                 if (profesional.cuentaActiva &&
                     profesional.aprobacion != 'aprobado')
                   ElevatedButton.icon(
@@ -3129,6 +3508,453 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
           key: const Key('botonGuardarEspecialidad'),
           onPressed: _guardar,
           child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _TarjetaEspecialidadAdmin extends StatefulWidget {
+  final Especialidad especialidad;
+  final bool ocupado;
+  final VoidCallback alEditar;
+  final ValueChanged<bool> alCambiarEstado;
+
+  const _TarjetaEspecialidadAdmin({
+    super.key,
+    required this.especialidad,
+    required this.ocupado,
+    required this.alEditar,
+    required this.alCambiarEstado,
+  });
+
+  @override
+  State<_TarjetaEspecialidadAdmin> createState() =>
+      _TarjetaEspecialidadAdminState();
+}
+
+class _TarjetaEspecialidadAdminState extends State<_TarjetaEspecialidadAdmin> {
+  bool _expandida = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final esp = widget.especialidad;
+    final tieneDescripcionLarga = esp.descripcion.length > 90;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: context.paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.paleta.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: context.paleta.colorLavanda,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.menu_book_outlined,
+                  color: context.paleta.colorPrincipal,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  esp.nombre,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (esp.descripcion.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              esp.descripcion,
+              maxLines: tieneDescripcionLarga && !_expandida ? 2 : null,
+              overflow: tieneDescripcionLarga && !_expandida
+                  ? TextOverflow.ellipsis
+                  : TextOverflow.visible,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: context.paleta.colorTextoSecundario,
+              ),
+            ),
+            if (tieneDescripcionLarga)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: Key('botonVerMasEspecialidad_${esp.id}'),
+                  onPressed: () => setState(() => _expandida = !_expandida),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                  ),
+                  child: Text(_expandida ? 'Ver menos' : 'Ver más'),
+                ),
+              ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              EtiquetaEstadoAdministracion(
+                texto: esp.activa ? 'Activo' : 'Desactivado',
+                colorTexto: esp.activa
+                    ? context.paleta.colorExito
+                    : context.paleta.colorError,
+                colorFondo: esp.activa
+                    ? context.paleta.colorFondoExito
+                    : context.paleta.colorFondoError,
+              ),
+              IconButton(
+                tooltip: 'Editar especialidad',
+                onPressed: widget.ocupado ? null : widget.alEditar,
+                icon: const Icon(Icons.edit_outlined, size: 20),
+              ),
+              Switch(
+                key: Key('switchEspecialidad_${esp.id}'),
+                value: esp.activa,
+                onChanged: widget.ocupado ? null : widget.alCambiarEstado,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DialogoCorregirValidacionAutomatica extends StatefulWidget {
+  final SolicitudValidacionDemo solicitud;
+  final ControladorAdministracion controlador;
+
+  const _DialogoCorregirValidacionAutomatica({
+    required this.solicitud,
+    required this.controlador,
+  });
+
+  @override
+  State<_DialogoCorregirValidacionAutomatica> createState() =>
+      _DialogoCorregirValidacionAutomaticaState();
+}
+
+class _DialogoCorregirValidacionAutomaticaState
+    extends State<_DialogoCorregirValidacionAutomatica> {
+  static const _estadosDisponibles = <String>[
+    'Aprobada en demostración',
+    'Requiere revisión',
+    'pendiente',
+  ];
+
+  late String _estadoSeleccionado;
+  late final TextEditingController _controladorMotivo;
+  String? _errorLocal;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _estadoSeleccionado = _estadosDisponibles.contains(widget.solicitud.estado)
+        ? widget.solicitud.estado
+        : _estadosDisponibles.first;
+    _controladorMotivo = TextEditingController(
+      text: widget.solicitud.motivoManual ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _controladorMotivo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    final motivo = _controladorMotivo.text.trim();
+    if (motivo.length < 5) {
+      setState(
+        () => _errorLocal = 'Ingresa un motivo de al menos 5 caracteres.',
+      );
+      return;
+    }
+    setState(() {
+      _errorLocal = null;
+      _guardando = true;
+    });
+    final ok = await widget.controlador.corregirResultadoValidacionAutomatica(
+      idSolicitud: widget.solicitud.id,
+      nuevoEstado: _estadoSeleccionado,
+      motivo: motivo,
+    );
+    if (!mounted) return;
+    setState(() => _guardando = false);
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _errorLocal =
+            widget.controlador.mensajeError ??
+            'No se pudo guardar la corrección.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const Key('dialogoCorregirValidacionAutomatica'),
+      backgroundColor: context.paleta.colorSuperficie,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      title: const Text('Corregir resultado'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.solicitud.nombreCompleto,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const Key('selectorEstadoCorreccionAutomatica'),
+                  initialValue: _estadoSeleccionado,
+                  isExpanded: true,
+                  itemHeight: null,
+                  decoration: const InputDecoration(
+                    labelText: 'Nuevo resultado',
+                  ),
+                  selectedItemBuilder: (_) => _estadosDisponibles
+                      .map(
+                        (estado) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(estado, softWrap: true, maxLines: 2),
+                        ),
+                      )
+                      .toList(),
+                  items: _estadosDisponibles
+                      .map(
+                        (estado) => DropdownMenuItem<String>(
+                          value: estado,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(estado, softWrap: true),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _guardando
+                      ? null
+                      : (valor) {
+                          if (valor != null) {
+                            setState(() => _estadoSeleccionado = valor);
+                          }
+                        },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('campoMotivoCorreccionAutomatica'),
+                  controller: _controladorMotivo,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Motivo de la corrección',
+                  ),
+                ),
+                if (_errorLocal != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorLocal!,
+                    style: TextStyle(
+                      color: context.paleta.colorError,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _guardando ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          key: const Key('botonGuardarCorreccionAutomatica'),
+          onPressed: _guardando ? null : _guardar,
+          child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DialogoRevisarDecisionProfesional extends StatefulWidget {
+  final ProfesionalAdministracion profesional;
+
+  const _DialogoRevisarDecisionProfesional({required this.profesional});
+
+  @override
+  State<_DialogoRevisarDecisionProfesional> createState() =>
+      _DialogoRevisarDecisionProfesionalState();
+}
+
+class _DialogoRevisarDecisionProfesionalState
+    extends State<_DialogoRevisarDecisionProfesional> {
+  String _decisionSeleccionada = 'mantener';
+  final TextEditingController _controladorMotivo = TextEditingController();
+  String? _errorLocal;
+
+  @override
+  void dispose() {
+    _controladorMotivo.dispose();
+    super.dispose();
+  }
+
+  String _etiquetaAprobacion(String estado) {
+    switch (estado) {
+      case 'aprobado':
+        return 'Aprobado';
+      case 'rechazado':
+        return 'Rechazado';
+      default:
+        return 'Pendiente';
+    }
+  }
+
+  void _confirmar() {
+    if (_decisionSeleccionada == 'mantener' ||
+        _decisionSeleccionada == widget.profesional.aprobacion) {
+      Navigator.pop(context);
+      return;
+    }
+    final motivo = _controladorMotivo.text.trim();
+    if (motivo.length < 5) {
+      setState(() {
+        _errorLocal = 'Ingresa un motivo de al menos 5 caracteres.';
+      });
+      return;
+    }
+    Navigator.pop(context, (decision: _decisionSeleccionada, motivo: motivo));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prof = widget.profesional;
+    final requiereMotivo =
+        _decisionSeleccionada != 'mantener' &&
+        _decisionSeleccionada != prof.aprobacion;
+
+    return AlertDialog(
+      key: const Key('dialogoRevisarDecisionProfesional'),
+      backgroundColor: context.paleta.colorSuperficie,
+      title: const Text('Revisar decisión'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              prof.nombreCompleto,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Estado actual: ${_etiquetaAprobacion(prof.aprobacion)}',
+              style: TextStyle(
+                fontSize: 13,
+                color: context.paleta.colorTextoSecundario,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Evaluación automática: Sin evaluación automática',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: context.paleta.colorTextoSecundario,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: const Key('selectorDecisionRealProfesional'),
+              initialValue: _decisionSeleccionada,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Acción'),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: 'mantener',
+                  child: Text('Mantener decisión actual'),
+                ),
+                if (prof.aprobacion != 'aprobado')
+                  const DropdownMenuItem<String>(
+                    value: 'aprobado',
+                    child: Text('Aprobar solicitud'),
+                  ),
+                if (prof.aprobacion != 'rechazado')
+                  const DropdownMenuItem<String>(
+                    value: 'rechazado',
+                    child: Text('Rechazar solicitud'),
+                  ),
+              ],
+              onChanged: (valor) {
+                if (valor != null) {
+                  setState(() {
+                    _decisionSeleccionada = valor;
+                    _errorLocal = null;
+                  });
+                }
+              },
+            ),
+            if (requiereMotivo) ...[
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('campoMotivoDecisionRealProfesional'),
+                controller: _controladorMotivo,
+                maxLines: 3,
+                onChanged: (_) {
+                  if (_errorLocal != null) {
+                    setState(() => _errorLocal = null);
+                  }
+                },
+                decoration: InputDecoration(
+                  labelText: 'Motivo del cambio (mínimo 5 caracteres)',
+                  errorText: _errorLocal,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          key: const Key('botonConfirmarDecisionRealProfesional'),
+          onPressed: _confirmar,
+          child: Text(requiereMotivo ? 'Confirmar' : 'Cerrar'),
         ),
       ],
     );

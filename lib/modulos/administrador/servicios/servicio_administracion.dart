@@ -263,6 +263,65 @@ class ServicioAdministracion {
         .toList();
   }
 
+  /// Consulta el historial general de acciones administrativas del sistema.
+  Future<List<RegistroEstadoCuentaAdmin>> listarAccionesAdministrativas({
+    int limite = 100,
+  }) async {
+    final respuesta = await _invocarRpc(
+      'listar_acciones_administrativas_admin',
+      parametros: {'p_limite': limite.clamp(1, 200)},
+    );
+    if (respuesta is! List) return const [];
+    return respuesta
+        .whereType<Map>()
+        .map(
+          (fila) => RegistroEstadoCuentaAdmin.desdeMapa(
+            Map<String, dynamic>.from(fila),
+          ),
+        )
+        .toList();
+  }
+
+  /// Consulta paginada por cursor compuesto del historial de acciones administrativas.
+  Future<List<RegistroEstadoCuentaAdmin>>
+  listarAccionesAdministrativasPaginado({
+    String? busqueda,
+    CategoriaHistorialAdmin categoria = CategoriaHistorialAdmin.todas,
+    DateTime? desdeUtc,
+    DateTime? hastaExclusivaUtc,
+    DateTime? cursorFecha,
+    String? cursorId,
+    int limite = 20,
+  }) async {
+    final busquedaLimpia = busqueda?.trim();
+    final cursorIdLimpio = cursorId?.trim();
+    final respuesta = await _invocarRpc(
+      'listar_acciones_administrativas_paginado_admin',
+      parametros: {
+        'p_busqueda': (busquedaLimpia == null || busquedaLimpia.isEmpty)
+            ? null
+            : busquedaLimpia,
+        'p_categoria': categoria.valorRpc,
+        'p_desde': desdeUtc?.toUtc().toIso8601String(),
+        'p_hasta_exclusiva': hastaExclusivaUtc?.toUtc().toIso8601String(),
+        'p_cursor_fecha': cursorFecha?.toUtc().toIso8601String(),
+        'p_cursor_id': (cursorIdLimpio == null || cursorIdLimpio.isEmpty)
+            ? null
+            : cursorIdLimpio,
+        'p_limite': limite.clamp(1, 100),
+      },
+    );
+    if (respuesta is! List) return const [];
+    return respuesta
+        .whereType<Map>()
+        .map(
+          (fila) => RegistroEstadoCuentaAdmin.desdeMapa(
+            Map<String, dynamic>.from(fila),
+          ),
+        )
+        .toList();
+  }
+
   Future<List<Especialidad>> listarEspecialidades() async {
     final respuesta = await _invocarRpc('listar_especialidades_administracion');
     if (respuesta is! List) return const [];
@@ -470,6 +529,38 @@ class ServicioAdministracion {
       );
     }
     return url;
+  }
+
+  /// Consulta autorizada para previsualizar el perfil de un profesional
+  /// en cualquier estado (aprobado, pendiente, rechazado o inactivo).
+  Future<VistaPreviaProfesionalAdmin> obtenerVistaPreviaProfesional(
+    String usuarioId,
+  ) async {
+    final idLimpio = usuarioId.trim();
+    if (idLimpio.isEmpty) {
+      throw const ErrorAdministracion('Selecciona un profesional válido.');
+    }
+    try {
+      final respuesta = await _invocarRpc(
+        'obtener_vista_previa_profesional_admin',
+        parametros: {'p_id_usuario': idLimpio},
+      );
+      if (respuesta is List && respuesta.isNotEmpty && respuesta.first is Map) {
+        return VistaPreviaProfesionalAdmin.desdeMapa(
+          Map<String, dynamic>.from(respuesta.first as Map),
+        );
+      }
+      if (respuesta is Map && respuesta.isNotEmpty) {
+        return VistaPreviaProfesionalAdmin.desdeMapa(
+          Map<String, dynamic>.from(respuesta),
+        );
+      }
+      throw const ErrorAdministracion(
+        'No se encontró el perfil del profesional.',
+      );
+    } catch (error) {
+      throw ErrorAdministracion(explicarError(error));
+    }
   }
 
   /// Actualiza la dirección y coordenadas del consultorio de un profesional.
@@ -693,6 +784,18 @@ class ServicioAdministracion {
     );
   }
 
+  /// Retira los permisos administrativos de una cuenta y la convierte en paciente.
+  Future<void> cambiarAdministradorAPaciente(String usuarioId) async {
+    final limpio = usuarioId.trim();
+    if (limpio.isEmpty) {
+      throw const ErrorAdministracion('Selecciona una cuenta válida.');
+    }
+    await _invocarRpc(
+      'cambiar_administrador_a_paciente',
+      parametros: {'p_id_usuario': limpio},
+    );
+  }
+
   /// Obtiene el estado y casos de la seccion "Validacion automatica — Demostracion".
   Future<EstadoValidacionDemo> obtenerEstadoValidacionDemo() async {
     final respuesta = await _invocarRpc('obtener_estado_validacion_demo');
@@ -750,7 +853,7 @@ class ServicioAdministracion {
     );
   }
 
-  /// Restablece los cuatro casos ficticios iniciales de demostracion.
+  /// Restablece los cuatro casos iniciales.
   Future<EstadoValidacionDemo> reiniciarCasosDemoValidacion() async {
     final respuesta = await _invocarRpc('reiniciar_casos_demo_validacion');
     if (respuesta is Map) {
@@ -759,7 +862,41 @@ class ServicioAdministracion {
       );
     }
     throw const ErrorAdministracion(
-      'No se pudieron restablecer los casos de demostración.',
+      'No se pudieron restablecer los casos de validación.',
+    );
+  }
+
+  /// Corrige manualmente el resultado de una accion automatica conservando el original.
+  Future<EstadoValidacionDemo> corregirResultadoValidacionAutomatica({
+    required String idSolicitud,
+    required String nuevoEstado,
+    required String motivo,
+  }) async {
+    final idLimpio = idSolicitud.trim();
+    final motivoLimpio = motivo.trim();
+    if (idLimpio.isEmpty) {
+      throw const ErrorAdministracion('Selecciona un registro válido.');
+    }
+    if (motivoLimpio.length < 5) {
+      throw const ErrorAdministracion(
+        'Ingresa un motivo de al menos 5 caracteres.',
+      );
+    }
+    final respuesta = await _invocarRpc(
+      'corregir_resultado_validacion_automatica_admin',
+      parametros: {
+        'p_id_solicitud': idLimpio,
+        'p_nuevo_estado': nuevoEstado.trim(),
+        'p_motivo': motivoLimpio,
+      },
+    );
+    if (respuesta is Map) {
+      return EstadoValidacionDemo.desdeMapa(
+        Map<String, dynamic>.from(respuesta),
+      );
+    }
+    throw const ErrorAdministracion(
+      'No se pudo registrar la corrección manual.',
     );
   }
 
@@ -772,7 +909,7 @@ class ServicioAdministracion {
             : 'Acceso denegado: esta operación requiere una cuenta de administrador activa.';
       }
       if (error.code == 'PGRST202' || error.code == '42883') {
-        return 'Esta función administrativa aún no está habilitada en el servidor. Inténtalo más tarde.';
+        return 'Esta función administrativa aún no está habilitada en el servidor (${error.code}). Inténtalo más tarde.';
       }
       if (error.code == '23505') {
         return 'Ya existe un registro con ese nombre.';

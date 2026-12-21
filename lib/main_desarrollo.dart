@@ -32,7 +32,7 @@ class AplicacionPsicoBloomDesarrollo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PsicoBloom (Modo Desarrollo)',
+      title: 'PsicoBloom',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const ComportamientoDesplazamientoBloom(),
       theme: TemaPsicobloom.obtenerTema(),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:boom/modelos/especialidad.dart';
@@ -17,10 +19,10 @@ class ControladorAdministracion extends ChangeNotifier {
   // Panel general
   ResumenAdministracion? _resumen;
 
-  // Usuarios (paginado)
+  // Pacientes (paginado)
   List<UsuarioAdministracion> _usuarios = const [];
   String _busquedaUsuario = '';
-  String _filtroRolUsuario = 'todos';
+  String _filtroRolUsuario = 'paciente';
   int _paginaUsuarios = 0;
   int _totalUsuarios = 0;
   static const int tamanoPaginaUsuarios = 20;
@@ -55,6 +57,21 @@ class ControladorAdministracion extends ChangeNotifier {
   bool _busquedaCandidatoActiva = false;
   EstadoValidacionDemo? _estadoValidacionDemo;
 
+  // Historial general de acciones administrativas (paginado por cursor)
+  static const int tamanoPaginaHistorial = 20;
+  List<RegistroEstadoCuentaAdmin> _accionesHistorial = const [];
+  String _busquedaHistorial = '';
+  PeriodoHistorialAdmin _periodoHistorial = PeriodoHistorialAdmin.ultimos7Dias;
+  DateTime? _rangoInicioHistorial;
+  DateTime? _rangoFinHistorial;
+  CategoriaHistorialAdmin _categoriaHistorial = CategoriaHistorialAdmin.todas;
+  bool _cargandoHistorial = false;
+  bool _cargandoMasHistorial = false;
+  bool _hayMasHistorial = false;
+  String? _errorHistorial;
+  int _epocaConsultaHistorial = 0;
+  Timer? _temporizadorBusquedaHistorial;
+
   List<ProfesionalPendienteRevision> get pendientes => _pendientes;
   ResumenAdministracion? get resumen => _resumen;
 
@@ -75,6 +92,21 @@ class ControladorAdministracion extends ChangeNotifier {
   CuentaCandidataAdmin? get candidatoAdmin => _candidatoAdmin;
   bool get busquedaCandidatoActiva => _busquedaCandidatoActiva;
   EstadoValidacionDemo? get estadoValidacionDemo => _estadoValidacionDemo;
+
+  List<RegistroEstadoCuentaAdmin> get accionesHistorial => _accionesHistorial;
+  String get busquedaHistorial => _busquedaHistorial;
+  PeriodoHistorialAdmin get periodoHistorial => _periodoHistorial;
+  DateTime? get rangoInicioHistorial => _rangoInicioHistorial;
+  DateTime? get rangoFinHistorial => _rangoFinHistorial;
+  CategoriaHistorialAdmin get categoriaHistorial => _categoriaHistorial;
+  bool get cargandoHistorial => _cargandoHistorial;
+  bool get cargandoMasHistorial => _cargandoMasHistorial;
+  bool get hayMasHistorial => _hayMasHistorial;
+  String? get errorHistorial => _errorHistorial;
+  bool get tieneFiltrosHistorialPersonalizados =>
+      _busquedaHistorial.trim().isNotEmpty ||
+      _periodoHistorial != PeriodoHistorialAdmin.ultimos7Dias ||
+      _categoriaHistorial != CategoriaHistorialAdmin.todas;
   String get filtroEstadoCita => _filtroEstadoCita;
   String? get fechaDesdeCita => _fechaDesdeCita;
   String? get fechaHastaCita => _fechaHastaCita;
@@ -470,6 +502,219 @@ class ControladorAdministracion extends ChangeNotifier {
     } catch (error) {
       throw ErrorAdministracion(ServicioAdministracion.explicarError(error));
     }
+  }
+
+  /// Consulta el historial general de todas las acciones administrativas.
+  Future<List<RegistroEstadoCuentaAdmin>> consultarAccionesAdministrativas({
+    int limite = 100,
+  }) async {
+    try {
+      return await servicio.listarAccionesAdministrativas(limite: limite);
+    } catch (error) {
+      throw ErrorAdministracion(ServicioAdministracion.explicarError(error));
+    }
+  }
+
+  /// Calcula limites [desdeUtc, hastaExclusivaUtc) segun Ecuador continental (UTC-5).
+  static ({DateTime? desdeUtc, DateTime? hastaExclusivaUtc})
+  calcularLimitesEcuador(
+    PeriodoHistorialAdmin periodo, {
+    DateTime? ahoraUtc,
+    DateTime? inicioPersonalizado,
+    DateTime? finPersonalizado,
+  }) {
+    final referenciaUtc = (ahoraUtc ?? DateTime.now().toUtc()).toUtc();
+    final hoyEcuador = referenciaUtc.subtract(const Duration(hours: 5));
+    DateTime inicioDiaEcuador(DateTime fecha) => DateTime.utc(
+      fecha.year,
+      fecha.month,
+      fecha.day,
+    ).add(const Duration(hours: 5));
+
+    final mananaEcuador = DateTime.utc(
+      hoyEcuador.year,
+      hoyEcuador.month,
+      hoyEcuador.day,
+    ).add(const Duration(days: 1, hours: 5));
+
+    switch (periodo) {
+      case PeriodoHistorialAdmin.hoy:
+        return (
+          desdeUtc: inicioDiaEcuador(hoyEcuador),
+          hastaExclusivaUtc: mananaEcuador,
+        );
+      case PeriodoHistorialAdmin.ultimos7Dias:
+        final inicio7 = DateTime.utc(
+          hoyEcuador.year,
+          hoyEcuador.month,
+          hoyEcuador.day,
+        ).subtract(const Duration(days: 6));
+        return (
+          desdeUtc: inicioDiaEcuador(inicio7),
+          hastaExclusivaUtc: mananaEcuador,
+        );
+      case PeriodoHistorialAdmin.ultimos30Dias:
+        final inicio30 = DateTime.utc(
+          hoyEcuador.year,
+          hoyEcuador.month,
+          hoyEcuador.day,
+        ).subtract(const Duration(days: 29));
+        return (
+          desdeUtc: inicioDiaEcuador(inicio30),
+          hastaExclusivaUtc: mananaEcuador,
+        );
+      case PeriodoHistorialAdmin.todasLasFechas:
+        return (desdeUtc: null, hastaExclusivaUtc: null);
+      case PeriodoHistorialAdmin.personalizado:
+        final inicio = inicioPersonalizado ?? hoyEcuador;
+        final fin = finPersonalizado ?? inicio;
+        final finExclusivo = DateTime.utc(
+          fin.year,
+          fin.month,
+          fin.day,
+        ).add(const Duration(days: 1, hours: 5));
+        return (
+          desdeUtc: inicioDiaEcuador(inicio),
+          hastaExclusivaUtc: finExclusivo,
+        );
+    }
+  }
+
+  /// Carga el historial administrativo paginado por cursor compuesto.
+  Future<void> cargarHistorialAcciones({bool reiniciar = true}) async {
+    if (_cerrado) return;
+    if (!reiniciar) {
+      if (_cargandoHistorial ||
+          _cargandoMasHistorial ||
+          !_hayMasHistorial ||
+          _accionesHistorial.isEmpty) {
+        return;
+      }
+    }
+
+    final int epoca = reiniciar
+        ? ++_epocaConsultaHistorial
+        : _epocaConsultaHistorial;
+
+    DateTime? cursorFecha;
+    String? cursorId;
+    if (reiniciar) {
+      _accionesHistorial = const [];
+      _cargandoHistorial = true;
+      _cargandoMasHistorial = false;
+      _errorHistorial = null;
+      _hayMasHistorial = false;
+    } else {
+      final ultimo = _accionesHistorial.last;
+      cursorFecha = ultimo.fechaEvento?.toUtc();
+      cursorId = ultimo.idAuditoria;
+      _cargandoMasHistorial = true;
+      _errorHistorial = null;
+    }
+    _notifySafe();
+
+    try {
+      final limites = calcularLimitesEcuador(
+        _periodoHistorial,
+        inicioPersonalizado: _rangoInicioHistorial,
+        finPersonalizado: _rangoFinHistorial,
+      );
+      final pagina = await servicio.listarAccionesAdministrativasPaginado(
+        busqueda: _busquedaHistorial,
+        categoria: _categoriaHistorial,
+        desdeUtc: limites.desdeUtc,
+        hastaExclusivaUtc: limites.hastaExclusivaUtc,
+        cursorFecha: cursorFecha,
+        cursorId: cursorId,
+        limite: tamanoPaginaHistorial,
+      );
+      if (_cerrado || epoca != _epocaConsultaHistorial) return;
+
+      if (reiniciar) {
+        _accionesHistorial = List.unmodifiable(pagina);
+      } else {
+        final existentes = _accionesHistorial.map((e) => e.idAuditoria).toSet();
+        final combinados = <RegistroEstadoCuentaAdmin>[
+          ..._accionesHistorial,
+          ...pagina.where(
+            (item) =>
+                item.idAuditoria.isEmpty || existentes.add(item.idAuditoria),
+          ),
+        ];
+        _accionesHistorial = List.unmodifiable(combinados);
+      }
+      _hayMasHistorial = pagina.length >= tamanoPaginaHistorial;
+    } catch (error) {
+      if (_cerrado || epoca != _epocaConsultaHistorial) return;
+      _errorHistorial = ServicioAdministracion.explicarError(error);
+    } finally {
+      if (!_cerrado && epoca == _epocaConsultaHistorial) {
+        _cargandoHistorial = false;
+        _cargandoMasHistorial = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Actualiza la busqueda de historial aplicando debounce y reiniciando paginacion.
+  void actualizarBusquedaHistorial(
+    String texto, {
+    Duration debounce = const Duration(milliseconds: 350),
+  }) {
+    if (_cerrado) return;
+    _busquedaHistorial = texto;
+    _temporizadorBusquedaHistorial?.cancel();
+    _notifySafe();
+    if (debounce == Duration.zero) {
+      unawaited(cargarHistorialAcciones(reiniciar: true));
+      return;
+    }
+    _temporizadorBusquedaHistorial = Timer(debounce, () {
+      if (!_cerrado) {
+        unawaited(cargarHistorialAcciones(reiniciar: true));
+      }
+    });
+  }
+
+  /// Cambia el periodo del historial y reinicia la paginacion.
+  Future<void> cambiarPeriodoHistorial(
+    PeriodoHistorialAdmin periodo, {
+    DateTime? inicioPersonalizado,
+    DateTime? finPersonalizado,
+  }) async {
+    if (_cerrado) return;
+    _temporizadorBusquedaHistorial?.cancel();
+    _periodoHistorial = periodo;
+    if (periodo == PeriodoHistorialAdmin.personalizado) {
+      _rangoInicioHistorial = inicioPersonalizado;
+      _rangoFinHistorial = finPersonalizado ?? inicioPersonalizado;
+    } else {
+      _rangoInicioHistorial = null;
+      _rangoFinHistorial = null;
+    }
+    await cargarHistorialAcciones(reiniciar: true);
+  }
+
+  /// Cambia la categoria del historial y reinicia la paginacion.
+  Future<void> cambiarCategoriaHistorial(
+    CategoriaHistorialAdmin categoria,
+  ) async {
+    if (_cerrado) return;
+    _temporizadorBusquedaHistorial?.cancel();
+    _categoriaHistorial = categoria;
+    await cargarHistorialAcciones(reiniciar: true);
+  }
+
+  /// Restaura filtros predeterminados del historial y recarga.
+  Future<void> limpiarFiltrosHistorial() async {
+    if (_cerrado) return;
+    _temporizadorBusquedaHistorial?.cancel();
+    _busquedaHistorial = '';
+    _periodoHistorial = PeriodoHistorialAdmin.ultimos7Dias;
+    _rangoInicioHistorial = null;
+    _rangoFinHistorial = null;
+    _categoriaHistorial = CategoriaHistorialAdmin.todas;
+    await cargarHistorialAcciones(reiniciar: true);
   }
 
   Future<bool> guardarEspecialidad({
@@ -961,6 +1206,38 @@ class ControladorAdministracion extends ChangeNotifier {
     }
   }
 
+  /// Retira los permisos administrativos de una cuenta y la convierte en paciente.
+  Future<bool> cambiarAdministradorAPaciente(String usuarioId) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      await servicio.cambiarAdministradorAPaciente(usuarioId);
+      if (_cerrado) return false;
+      final lista = await servicio.listarAdministradores();
+      if (_cerrado) return false;
+      _administradores = List.unmodifiable(lista);
+      if (_candidatoAdmin != null && _candidatoAdmin!.idUsuario == usuarioId) {
+        _candidatoAdmin = null;
+      }
+      _mensajeExito = 'La cuenta cambió a paciente. Deberá iniciar sesión nuevamente para actualizar su acceso.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
   /// Carga el estado y los casos de Validacion automatica — Demostracion.
   Future<void> cargarValidacionDemo() async {
     if (_cerrado || _estaCargando) return;
@@ -1050,7 +1327,7 @@ class ControladorAdministracion extends ChangeNotifier {
     }
   }
 
-  /// Restablece los cuatro casos ficticios iniciales de demostracion.
+  /// Restablece los cuatro casos iniciales.
   Future<bool> reiniciarCasosDemoValidacion() async {
     if (_cerrado || ocupado) return false;
     _estaProcesando = true;
@@ -1062,7 +1339,42 @@ class ControladorAdministracion extends ChangeNotifier {
       final estado = await servicio.reiniciarCasosDemoValidacion();
       if (_cerrado) return false;
       _estadoValidacionDemo = estado;
-      _mensajeExito = 'Casos de demostración restablecidos.';
+      _mensajeExito = 'Casos restablecidos.';
+      return true;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return false;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
+    }
+  }
+
+  /// Corrige manualmente el resultado de una accion automatica.
+  Future<bool> corregirResultadoValidacionAutomatica({
+    required String idSolicitud,
+    required String nuevoEstado,
+    required String motivo,
+  }) async {
+    if (_cerrado || ocupado) return false;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final estado = await servicio.corregirResultadoValidacionAutomatica(
+        idSolicitud: idSolicitud,
+        nuevoEstado: nuevoEstado,
+        motivo: motivo,
+      );
+      if (_cerrado) return false;
+      _estadoValidacionDemo = estado;
+      _mensajeExito = 'Resultado corregido y auditado correctamente.';
       return true;
     } catch (error) {
       if (!_cerrado) {
@@ -1080,6 +1392,7 @@ class ControladorAdministracion extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
+    _temporizadorBusquedaHistorial?.cancel();
     // Evitar que dispose() lance excepciones si hay listeners colgados
     try {
       super.dispose();

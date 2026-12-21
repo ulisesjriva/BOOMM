@@ -237,6 +237,27 @@ BEGIN
     END IF;
     SET LOCAL ROLE authenticated;
 
+    -- 5b. Verificar consulta de acciones administrativas y rechazo a no-admin
+    SELECT count(*) INTO v_conteo
+    FROM public.listar_acciones_administrativas_admin(50) laa
+    WHERE laa.id_usuario_afectado = v_uid_pac_nuevo
+      AND laa.accion = 'Asignación de rol administrador';
+    IF v_conteo IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'listar_acciones_administrativas_admin debio devolver el evento de asignacion.';
+    END IF;
+
+    PERFORM public.listar_historial_estado_cuenta_administracion(NULL, 50);
+
+    PERFORM set_config('request.jwt.claim.sub', v_uid_prof::text, TRUE);
+    BEGIN
+        PERFORM public.listar_acciones_administrativas_admin(10);
+        RAISE EXCEPTION 'Profesional no debe consultar historial administrativo global.';
+    EXCEPTION WHEN OTHERS THEN
+        GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE;
+        IF v_sqlstate IS DISTINCT FROM '42501' THEN RAISE; END IF;
+    END;
+    PERFORM set_config('request.jwt.claim.sub', v_uid_admin::text, TRUE);
+
     -- Nuevo inicio de sesion de la cuenta destinataria verifica rol administrador
     PERFORM set_config('request.jwt.claim.sub', v_uid_pac_nuevo::text, TRUE);
     SELECT p.rol::text INTO v_rol_nuevo FROM public.perfil_del_usuario_actual() p;

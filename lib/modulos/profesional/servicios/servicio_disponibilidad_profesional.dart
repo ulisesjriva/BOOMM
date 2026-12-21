@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../repositorios/repositorio_profesionales_supabase.dart';
 import '../modelos/horario_disponibilidad.dart';
 
 typedef EjecutorRpcDisponibilidad = Future<dynamic> Function(
@@ -257,7 +258,9 @@ class ServicioDisponibilidadProfesional {
       },
     );
 
-    return _extraerHorarioUnico(respuesta);
+    final creado = _extraerHorarioUnico(respuesta);
+    RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
+    return creado;
   }
 
   Future<List<HorarioDisponibilidad>> crearIntervalosJornadaPropia({
@@ -331,6 +334,7 @@ class ServicioDisponibilidadProfesional {
         'El servidor no devolvió los horarios creados en la jornada.',
       );
     }
+    RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
     return creados;
   }
 
@@ -373,7 +377,9 @@ class ServicioDisponibilidadProfesional {
       },
     );
 
-    return _extraerHorarioUnico(respuesta);
+    final actualizado = _extraerHorarioUnico(respuesta);
+    RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
+    return actualizado;
   }
 
   Future<HorarioDisponibilidad> cambiarEstadoHorarioPropio({
@@ -411,7 +417,9 @@ class ServicioDisponibilidadProfesional {
       },
     );
 
-    return _extraerHorarioUnico(respuesta);
+    final actualizado = _extraerHorarioUnico(respuesta);
+    RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
+    return actualizado;
   }
 
   Future<void> eliminarHorarioPropio(String idDisponibilidad) async {
@@ -436,6 +444,7 @@ class ServicioDisponibilidadProfesional {
         'El servidor no confirmó la eliminación del horario seleccionado.',
       );
     }
+    RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
   }
 
   Future<List<DiaNoLaborableProfesional>>
@@ -487,11 +496,13 @@ class ServicioDisponibilidadProfesional {
     );
 
     if (respuesta is List && respuesta.isNotEmpty && respuesta.first is Map) {
+      RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
       return DiaNoLaborableProfesional.desdeMapa(
         Map<String, dynamic>.from(respuesta.first as Map),
       );
     }
     if (respuesta is Map) {
+      RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
       return DiaNoLaborableProfesional.desdeMapa(
         Map<String, dynamic>.from(respuesta),
       );
@@ -523,6 +534,7 @@ class ServicioDisponibilidadProfesional {
         'El servidor no confirmó el retiro del día no laborable.',
       );
     }
+    RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
   }
 
   Future<VistaPreviaRepeticionSemana> previsualizarRepeticionSemanaPropia({

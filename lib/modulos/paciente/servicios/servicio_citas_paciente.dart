@@ -1,4 +1,5 @@
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../modelos/cita_paciente.dart';
@@ -270,11 +271,15 @@ class ServicioCitasPaciente {
     if (respuesta is List && respuesta.isNotEmpty) {
       final primero = respuesta.first;
       if (primero is Map) {
-        return CitaPaciente.desdeMapa(Map<String, dynamic>.from(primero));
+        final cita = CitaPaciente.desdeMapa(Map<String, dynamic>.from(primero));
+        RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
+        return cita;
       }
     }
     if (respuesta is Map) {
-      return CitaPaciente.desdeMapa(Map<String, dynamic>.from(respuesta));
+      final cita = CitaPaciente.desdeMapa(Map<String, dynamic>.from(respuesta));
+      RepositorioProfesionalesSupabase.notificarActualizacionDisponibilidad();
+      return cita;
     }
 
     throw const ErrorCitasPaciente(

@@ -19,6 +19,8 @@ class ControladorBuscarProfesionales extends ChangeNotifier {
     RepositorioProfesionalesSupabase.versionResumenesCalificaciones.addListener(
       _alActualizarResumenesCalificaciones,
     );
+    RepositorioProfesionalesSupabase.versionDisponibilidadDirectorio
+        .addListener(_alActualizarResumenesCalificaciones);
   }
 
   void _alActualizarResumenesCalificaciones() {
@@ -71,7 +73,21 @@ class ControladorBuscarProfesionales extends ChangeNotifier {
     return null;
   }
 
-  Future<void> reintentarResumenCalificaciones() {
+  String? get errorResumenDisponibilidad {
+    final repositorio = _repositorio;
+    if (repositorio is RepositorioProfesionalesSupabase) {
+      return repositorio.ultimoErrorResumenDisponibilidad;
+    }
+    return null;
+  }
+
+  Future<void> reintentarResumenCalificaciones() => refrescarDesdeServidor();
+
+  Future<void> reintentarResumenDisponibilidad() => refrescarDesdeServidor();
+
+  /// Limpia la cache del repositorio y vuelve a consultar al servidor manteniendo filtros activos.
+  Future<void> refrescarDesdeServidor() {
+    if (_cerrado) return Future<void>.value();
     final repositorio = _repositorio;
     if (repositorio is RepositorioProfesionalesSupabase) {
       repositorio.limpiarCache();
@@ -344,6 +360,8 @@ class ControladorBuscarProfesionales extends ChangeNotifier {
     _cerrado = true;
     _versionBusqueda++;
     RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarResumenesCalificaciones);
+    RepositorioProfesionalesSupabase.versionDisponibilidadDirectorio
         .removeListener(_alActualizarResumenesCalificaciones);
     super.dispose();
   }

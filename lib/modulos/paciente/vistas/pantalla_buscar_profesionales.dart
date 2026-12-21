@@ -52,7 +52,8 @@ class PantallaBuscarProfesionales extends StatefulWidget {
 }
 
 class _PantallaBuscarProfesionalesState
-    extends State<PantallaBuscarProfesionales> {
+    extends State<PantallaBuscarProfesionales>
+    with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late final ControladorBuscarProfesionales _controlador;
   final TextEditingController _controladorBusqueda = TextEditingController();
@@ -61,6 +62,7 @@ class _PantallaBuscarProfesionalesState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controlador = ControladorBuscarProfesionales(
       repositorio:
           widget.repositorio ??
@@ -101,7 +103,15 @@ class _PantallaBuscarProfesionalesState
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_controlador.refrescarDesdeServidor());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controlador.removeListener(_actualizarVista);
     _controlador.dispose();
     _controladorBusqueda.dispose();
@@ -124,6 +134,9 @@ class _PantallaBuscarProfesionalesState
   }
 
   String _etiquetaFiltroVisible(String valor) {
+    if (valor == 'Esta semana') {
+      return context.tr('Próximos 7 días', 'Next 7 days');
+    }
     if (!context.esIngles) return valor;
     switch (valor) {
       case 'Todas':
@@ -135,10 +148,16 @@ class _PantallaBuscarProfesionalesState
         return 'Online';
       case 'Híbrida':
         return 'Hybrid';
+      case 'Con horarios disponibles':
+        return 'With available slots';
+      case 'Hoy':
       case 'Disponible hoy':
         return 'Available today';
-      case 'Esta semana':
-        return 'This week';
+      case 'Mañana':
+        return 'Tomorrow';
+      case 'Próximos 7 días':
+        return 'Next 7 days';
+      case 'Sin horarios disponibles':
       case 'Sin disponibilidad':
         return 'Unavailable';
       case 'Más cercanos':
@@ -1117,7 +1136,50 @@ class _PantallaBuscarProfesionalesState
       );
     }
 
+    final errorDisponibilidad = _controlador.errorResumenDisponibilidad;
+
     if (profesionalesMostrados.isEmpty) {
+      if (errorDisponibilidad != null &&
+          _controlador.filtro.disponibilidad != 'Todas') {
+        return Container(
+          key: const Key('estadoErrorDisponibilidadDirectorio'),
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+          decoration: BoxDecoration(
+            color: context.paleta.colorFondoAdvertencia,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: context.paleta.colorAdvertencia.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                Icons.wifi_off_rounded,
+                size: 32,
+                color: context.paleta.colorAdvertencia,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                errorDisponibilidad,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: context.paleta.colorTexto,
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                key: const Key('botonReintentarDisponibilidadDirectorio'),
+                onPressed: () =>
+                    unawaited(_controlador.reintentarResumenDisponibilidad()),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(context.tr('Reintentar', 'Retry')),
+              ),
+            ],
+          ),
+        );
+      }
       return _construirEstadoVacio();
     }
 
@@ -1125,6 +1187,46 @@ class _PantallaBuscarProfesionalesState
 
     return Column(
       children: [
+        if (errorDisponibilidad != null)
+          Container(
+            key: const Key('avisoErrorResumenDisponibilidad'),
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: context.paleta.colorFondoAdvertencia,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: context.paleta.colorAdvertencia.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.wifi_off_rounded,
+                  size: 18,
+                  color: context.paleta.colorAdvertencia,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    errorDisponibilidad,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.paleta.colorAdvertencia,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('botonReintentarResumenDisponibilidad'),
+                  onPressed: () =>
+                      unawaited(_controlador.reintentarResumenDisponibilidad()),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: Text(context.tr('Reintentar', 'Retry')),
+                ),
+              ],
+            ),
+          ),
         if (errorCalificaciones != null)
           Container(
             key: const Key('avisoErrorResumenCalificaciones'),
@@ -1188,8 +1290,8 @@ class _PantallaBuscarProfesionalesState
                 profesional.id,
               ),
               alAlternarFavorito: () => _alternarFavorito(profesional),
-              alVerPerfil: () {
-                Navigator.push(
+              alVerPerfil: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute<void>(
                     builder: (_) => PantallaPerfilPublicoProfesional(
@@ -1201,6 +1303,9 @@ class _PantallaBuscarProfesionalesState
                     ),
                   ),
                 );
+                if (mounted) {
+                  unawaited(_controlador.refrescarDesdeServidor());
+                }
               },
             ),
           );

@@ -45,6 +45,7 @@ class DialogoVistaPreviaPaciente extends StatefulWidget {
 
 class _DialogoVistaPreviaPacienteState
     extends State<DialogoVistaPreviaPaciente> {
+  VistaPreviaProfesionalAdmin? _vistaPrevia;
   Profesional? _perfilPublico;
   bool _cargando = true;
   String? _error;
@@ -56,120 +57,204 @@ class _DialogoVistaPreviaPacienteState
   }
 
   Future<void> _cargarPerfilPublico() async {
+    if (mounted) {
+      setState(() {
+        _cargando = true;
+        _error = null;
+      });
+    }
     try {
-      // Usar la RPC del directorio completo para obtener el perfil público
-      final respuesta = await widget.servicio.listarProfesionales(
-        estado: 'aprobado',
+      final vistaPrevia = await widget.servicio.obtenerVistaPreviaProfesional(
+        widget.profesional.idUsuario,
       );
       if (!mounted) return;
-
-      // Buscar el profesional específico por ID
-      final encontrado = respuesta.firstWhere(
-        (p) => p.idUsuario == widget.profesional.idUsuario,
-        orElse: () => throw StateError('No encontrado en directorio público'),
-      );
-
-      // Convertir a modelo Profesional (vista pública)
-      final mapa = {
-        'id': widget.profesional.idUsuario,
-        'id_profesional':
-            widget.profesional.idProfesional ?? widget.profesional.idUsuario,
-        'nombre': widget.profesional.nombre,
-        'apellido': widget.profesional.apellido,
-        'especialidad': encontrado.especialidad,
-        'descripcion': encontrado.descripcion,
-        'anios_experiencia': encontrado.aniosExperiencia,
-        'foto_url': encontrado.fotoUrl,
-        'modalidad': encontrado.modalidad,
-        'direccion_consultorio': encontrado.direccionConsultorio,
-        'latitud': 0.0,
-        'longitud': 0.0,
-        'disponibilidad_texto': 'Disponible para citas',
-        'distancia_texto': 'Ubicación disponible',
-        'calificacion': 5.0,
-        'esta_disponible': true,
-        'es_destacado': false,
-      };
-
       setState(() {
-        _perfilPublico = Profesional.desdeMapa(mapa);
+        _vistaPrevia = vistaPrevia;
+        _perfilPublico = vistaPrevia.aProfesionalPublico();
         _cargando = false;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _cargando = false;
-        _error = 'No se pudo cargar la vista previa: el profesional puede no estar aprobado/activo.';
+        _error = ServicioAdministracion.explicarError(error);
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    final tamano = MediaQuery.sizeOf(context);
+    final maxAncho = (tamano.width - 24).clamp(280.0, 480.0);
+    final maxAlto = (tamano.height * 0.85).clamp(320.0, 680.0);
+
+    return Dialog(
       backgroundColor: context.paleta.colorSuperficie,
-      title: Row(
-        children: [
-          Icon(Icons.visibility_outlined, color: context.paleta.colorPrincipal),
-          const SizedBox(width: 8),
-          const Expanded(
-            child: Text(
-              'Vista previa: Perfil público',
-              style: TextStyle(fontSize: 17),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: context.paleta.colorFondoExito,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              'Paciente',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: context.paleta.colorExito,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxAncho, maxHeight: maxAlto),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.visibility_outlined,
+                      color: context.paleta.colorPrincipal,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Vista previa: Perfil público',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: context.paleta.colorTexto,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.paleta.colorFondoExito,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Paciente',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: context.paleta.colorExito,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 400,
-        height: 550,
-        child: _cargando
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 48,
-                        color: context.paleta.colorError,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: context.paleta.colorError),
-                      ),
-                    ],
+              Divider(height: 1, color: context.paleta.colorBorde),
+              Flexible(
+                child: _cargando
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(28),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    : _error != null
+                    ? SingleChildScrollView(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 48,
+                              color: context.paleta.colorError,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: context.paleta.colorError,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            OutlinedButton.icon(
+                              key: const Key('botonReintentarVistaPrevia'),
+                              onPressed: _cargarPerfilPublico,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : _perfilPublico == null
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text('Perfil no disponible'),
+                        ),
+                      )
+                    : _buildPerfilPublico(_perfilPublico!),
+              ),
+              Divider(height: 1, color: context.paleta.colorBorde),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    key: const Key('botonCerrarVistaPrevia'),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cerrar'),
                   ),
                 ),
-              )
-            : _perfilPublico == null
-            ? const Center(child: Text('Perfil no disponible'))
-            : _buildPerfilPublico(_perfilPublico!),
+              ),
+            ],
+          ),
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cerrar'),
+    );
+  }
+
+  Widget _construirEstadoVisibilidad(BuildContext context) {
+    final vista = _vistaPrevia;
+    final aprobacion = (vista?.aprobacion ?? widget.profesional.aprobacion)
+        .trim()
+        .toLowerCase();
+    final activa = vista?.cuentaActiva ?? widget.profesional.cuentaActiva;
+
+    final Color color;
+    final IconData icono;
+    final String texto;
+
+    if (!activa) {
+      color = context.paleta.colorError;
+      icono = Icons.block_rounded;
+      texto = 'Cuenta inactiva — No visible para pacientes';
+    } else if (aprobacion == 'pendiente') {
+      color = context.paleta.colorAdvertencia;
+      icono = Icons.hourglass_top_rounded;
+      texto = 'Pendiente de aprobación — No visible aún para pacientes';
+    } else if (aprobacion == 'rechazado') {
+      color = context.paleta.colorError;
+      icono = Icons.cancel_outlined;
+      texto = 'Solicitud rechazada — No visible para pacientes';
+    } else {
+      color = context.paleta.colorExito;
+      icono = Icons.verified_rounded;
+      texto = 'Profesional verificado';
+    }
+
+    return Row(
+      children: [
+        Icon(icono, size: 16, color: color),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ],
     );
@@ -177,6 +262,7 @@ class _DialogoVistaPreviaPacienteState
 
   Widget _buildPerfilPublico(Profesional prof) {
     return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -229,24 +315,7 @@ class _DialogoVistaPreviaPacienteState
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 16,
-                            color: context.paleta.colorExito,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Profesional verificado',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: context.paleta.colorExito,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+                      _construirEstadoVisibilidad(context),
                     ],
                   ),
                 ),
@@ -257,26 +326,23 @@ class _DialogoVistaPreviaPacienteState
           const SizedBox(height: 16),
 
           // --- ESPECIALIDAD Y MODALIDAD ---
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: _InfoChip(
-                  icono: Icons.menu_book_outlined,
-                  etiqueta: prof.especialidad,
-                  color: context.paleta.colorPrincipal,
-                ),
+              _InfoChip(
+                icono: Icons.menu_book_outlined,
+                etiqueta: prof.especialidad,
+                color: context.paleta.colorPrincipal,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _InfoChip(
-                  icono: prof.modalidad == 'Virtual'
-                      ? Icons.videocam_outlined
-                      : prof.modalidad == 'Híbrido'
-                      ? Icons.devices_outlined
-                      : Icons.location_on_outlined,
-                  etiqueta: prof.modalidad,
-                  color: context.paleta.colorSecundario,
-                ),
+              _InfoChip(
+                icono: prof.modalidad == 'Virtual'
+                    ? Icons.videocam_outlined
+                    : prof.modalidad == 'Híbrido'
+                    ? Icons.devices_outlined
+                    : Icons.location_on_outlined,
+                etiqueta: prof.modalidad,
+                color: context.paleta.colorSecundario,
               ),
             ],
           ),
@@ -365,30 +431,30 @@ class _DialogoVistaPreviaPacienteState
           ],
 
           // --- EXPERIENCIA Y SERVICIOS ---
-          Row(
-            children: [
-              if (prof.aniosExperiencia != null && prof.aniosExperiencia! > 0)
-                Expanded(
-                  child: _InfoChip(
+          if ((prof.aniosExperiencia != null && prof.aniosExperiencia! > 0) ||
+              prof.servicios.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (prof.aniosExperiencia != null && prof.aniosExperiencia! > 0)
+                  _InfoChip(
                     icono: Icons.work_history_outlined,
                     etiqueta: '${prof.aniosExperiencia} años de experiencia',
                     color: context.paleta.colorAdvertencia,
                   ),
-                ),
-              if (prof.servicios.isNotEmpty)
-                Expanded(
-                  child: _InfoChip(
+                if (prof.servicios.isNotEmpty)
+                  _InfoChip(
                     icono: Icons.medical_services_outlined,
                     etiqueta: 'Servicios: ${prof.servicios}',
                     color: context.paleta.colorInformacion,
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
 
-          const SizedBox(height: 16),
-
-          // --- BOTÓN SIMULADO DE CITA ---
+          // --- ACCION DEMOSTRATIVA DE CITA ---
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -399,21 +465,41 @@ class _DialogoVistaPreviaPacienteState
                 color: context.paleta.colorPrincipal.withValues(alpha: 0.5),
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.calendar_month_outlined,
-                  color: context.paleta.colorPrincipal,
-                ),
-                const SizedBox(width: 8),
                 Text(
-                  'El paciente vería: "Solicitar cita"',
+                  'Acción disponible para el paciente',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: context.paleta.colorPrincipal,
+                    color: context.paleta.colorTextoSecundario,
                   ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.calendar_month_outlined,
+                      size: 18,
+                      color: context.paleta.colorPrincipal,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Solicitar cita',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: context.paleta.colorPrincipal,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -493,12 +579,14 @@ class _DialogoVistaPreviaPacienteState
       children: [
         Icon(icono, size: 18, color: context.paleta.colorPrincipal),
         const SizedBox(width: 6),
-        Text(
-          titulo,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: context.paleta.colorTexto,
+        Expanded(
+          child: Text(
+            titulo,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: context.paleta.colorTexto,
+            ),
           ),
         ),
       ],
@@ -528,19 +616,22 @@ class _InfoChip extends StatelessWidget {
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icono, size: 16, color: color),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icono, size: 16, color: color),
+          ),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               etiqueta,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

@@ -36,39 +36,6 @@ class PantallaAparienciaPsicobloom extends StatelessWidget {
               const TarjetaSelectorAparienciaBloom(
                 key: Key('tarjetaSelectorApariencia'),
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: paleta.colorSuperficieElevada,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: paleta.colorBorde),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 18,
-                      color: paleta.colorPrincipalOscuro,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        context.tr(
-                          'Tu tema se guarda solo para tu cuenta. Al cerrar sesión, la pantalla de acceso vuelve automáticamente al tema Clásico de PsicoBloom.',
-                          'Your theme is saved only for your account. When you log out, the welcome screen automatically returns to the Classic PsicoBloom theme.',
-                        ),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.35,
-                          color: paleta.colorTextoSecundario,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

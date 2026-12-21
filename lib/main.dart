@@ -176,12 +176,13 @@ class _AplicacionPsicoBloomState extends State<AplicacionPsicoBloom> {
       ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
       return;
     }
-    if (estado.event != AuthChangeEvent.signedIn) {
+    if (estado.event != AuthChangeEvent.signedIn &&
+        estado.event != AuthChangeEvent.tokenRefreshed) {
       return;
     }
     if (!_arranqueCompletado) {
-      // Si el intercambio OAuth finalizo mientras se mostraba la carga inicial,
-      // refresca la resolucion para entrar directo al rol correspondiente.
+      // Si el intercambio OAuth o el refresh inicial finalizo mientras se
+      // mostraba la carga inicial, refresca la resolucion para entrar directo.
       _resolucionSesion = widget.servicioSesion.resolverSesionActual();
       return;
     }

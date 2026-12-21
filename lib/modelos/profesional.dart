@@ -20,6 +20,11 @@ class Profesional {
   final bool tieneUbicacion;
   final double? calificacion;
   final int? cantidadCalificaciones;
+  final bool? tieneHorariosDisponibles;
+  final bool tieneHorariosHoy;
+  final bool tieneHorariosManana;
+  final bool tieneHorariosEstaSemana;
+  final int? cantidadHorariosDisponibles;
   final bool estaDisponible;
   final bool esDestacado;
 
@@ -42,6 +47,11 @@ class Profesional {
     this.tieneUbicacion = true,
     this.calificacion,
     this.cantidadCalificaciones,
+    this.tieneHorariosDisponibles,
+    this.tieneHorariosHoy = false,
+    this.tieneHorariosManana = false,
+    this.tieneHorariosEstaSemana = false,
+    this.cantidadHorariosDisponibles,
     this.estaDisponible = true,
     this.esDestacado = false,
   });
@@ -49,11 +59,32 @@ class Profesional {
   bool get tieneCalificaciones =>
       calificacion != null && (cantidadCalificaciones ?? 0) > 0;
 
+  static String textoDisponibilidadDesdeResumen({
+    required bool tieneHorariosDisponibles,
+    required bool tieneHoy,
+    required bool tieneManana,
+    required bool tieneEstaSemana,
+  }) {
+    if (!tieneHorariosDisponibles) {
+      return 'Sin horarios disponibles';
+    }
+    if (tieneHoy) return 'Hoy';
+    if (tieneManana) return 'Mañana';
+    if (tieneEstaSemana) return 'Próximos 7 días';
+    return 'Con horarios disponibles';
+  }
+
   Profesional copiarCon({
+    String? disponibilidadTexto,
     double? calificacion,
     bool limpiarCalificacion = false,
     int? cantidadCalificaciones,
     bool limpiarCantidadCalificaciones = false,
+    bool? tieneHorariosDisponibles,
+    bool? tieneHorariosHoy,
+    bool? tieneHorariosManana,
+    bool? tieneHorariosEstaSemana,
+    int? cantidadHorariosDisponibles,
   }) {
     return Profesional(
       id: id,
@@ -66,7 +97,7 @@ class Profesional {
       servicios: servicios,
       aniosExperiencia: aniosExperiencia,
       fotoUrl: fotoUrl,
-      disponibilidadTexto: disponibilidadTexto,
+      disponibilidadTexto: disponibilidadTexto ?? this.disponibilidadTexto,
       distanciaTexto: distanciaTexto,
       direccionConsultorio: direccionConsultorio,
       latitud: latitud,
@@ -78,6 +109,14 @@ class Profesional {
       cantidadCalificaciones: limpiarCantidadCalificaciones
           ? null
           : (cantidadCalificaciones ?? this.cantidadCalificaciones),
+      tieneHorariosDisponibles:
+          tieneHorariosDisponibles ?? this.tieneHorariosDisponibles,
+      tieneHorariosHoy: tieneHorariosHoy ?? this.tieneHorariosHoy,
+      tieneHorariosManana: tieneHorariosManana ?? this.tieneHorariosManana,
+      tieneHorariosEstaSemana:
+          tieneHorariosEstaSemana ?? this.tieneHorariosEstaSemana,
+      cantidadHorariosDisponibles:
+          cantidadHorariosDisponibles ?? this.cantidadHorariosDisponibles,
       estaDisponible: estaDisponible,
       esDestacado: esDestacado,
     );
@@ -140,11 +179,25 @@ class Profesional {
                     ? 'Riobamba (ubicación en mapa)'
                     : 'Ubicación de consultorio por confirmar'));
 
+    final tieneHorariosMapa = mapa['tiene_horarios_disponibles'] as bool?;
+    final tieneHoyMapa = mapa['tiene_hoy'] as bool? ?? false;
+    final tieneMananaMapa = mapa['tiene_manana'] as bool? ?? false;
+    final tieneSemanaMapa = mapa['tiene_esta_semana'] as bool? ?? false;
+    final cantidadHorariosMapa = (mapa['cantidad_horarios_disponibles'] as num?)
+        ?.toInt();
+
     final disponibilidadMapa =
         (mapa['disponibilidad_texto'] as String?)?.trim() ?? '';
     final disponibilidadMostrada = disponibilidadMapa.isNotEmpty
         ? disponibilidadMapa
-        : 'Consulta de perfil disponible';
+        : (tieneHorariosMapa != null
+              ? textoDisponibilidadDesdeResumen(
+                  tieneHorariosDisponibles: tieneHorariosMapa,
+                  tieneHoy: tieneHoyMapa,
+                  tieneManana: tieneMananaMapa,
+                  tieneEstaSemana: tieneSemanaMapa,
+                )
+              : 'Consulta de perfil disponible');
 
     final idResuelto =
         (mapa['id'] ?? mapa['id_profesional'] ?? mapa['id_usuario'])
@@ -178,6 +231,11 @@ class Profesional {
       calificacion: (mapa['calificacion'] as num?)?.toDouble(),
       cantidadCalificaciones: (mapa['cantidad_calificaciones'] as num?)
           ?.toInt(),
+      tieneHorariosDisponibles: tieneHorariosMapa,
+      tieneHorariosHoy: tieneHoyMapa,
+      tieneHorariosManana: tieneMananaMapa,
+      tieneHorariosEstaSemana: tieneSemanaMapa,
+      cantidadHorariosDisponibles: cantidadHorariosMapa,
       estaDisponible: mapa['esta_disponible'] as bool? ?? true,
       esDestacado: mapa['es_destacado'] as bool? ?? false,
     );

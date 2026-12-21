@@ -125,38 +125,6 @@ class PantallaIdiomaPsicobloom extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: paleta.colorSuperficieElevada,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: paleta.colorBorde),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: paleta.colorPrincipalOscuro,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            enIngles
-                                ? 'Your language choice is saved on this device even when you log out. You can also switch between ES and EN on the welcome screen. Professional bios and clinic addresses remain as written by each specialist.'
-                                : 'Tu idioma preferido se guarda en este dispositivo incluso al cerrar sesión. También puedes cambiar entre ES y EN en la pantalla de bienvenida. Las biografías y direcciones de consultorio conservan el texto escrito por cada profesional.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.38,
-                              color: paleta.colorTextoSecundario,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -242,17 +210,6 @@ class PantallaIdiomaPsicobloom extends StatelessWidget {
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: paleta.colorTexto,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            enIngles
-                ? 'Navigation, menus, dates, error messages, and AI guidance update immediately.'
-                : 'La navegación, los menús, las fechas, los mensajes y la orientación IA se actualizan al instante.',
-            style: TextStyle(
-              fontSize: 12.8,
-              height: 1.35,
-              color: paleta.colorTextoSecundario,
             ),
           ),
         ],

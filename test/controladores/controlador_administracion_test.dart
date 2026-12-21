@@ -595,8 +595,8 @@ void main() {
         );
         await probador.pumpAndSettle();
 
-        // Ir a la pestana Usuarios
-        await probador.tap(find.text('Usuarios'));
+        // Ir a la pestana Pacientes
+        await probador.tap(find.byKey(const Key('navAdmin_usuarios')));
         await probador.pumpAndSettle();
 
         expect(find.text('Valeria Naranjo'), findsOneWidget);
