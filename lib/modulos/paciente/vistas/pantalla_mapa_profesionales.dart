@@ -246,6 +246,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       servicioRutas: widget.servicioRutas,
     )..addListener(_actualizarVistaRuta);
     unawaited(_cargarProfesionalesDisponibles());
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones.addListener(
+      _alActualizarCalificacionesMapa,
+    );
     GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.addListener(
       _alCambiarPreferenciaUbicacionSesion,
     );
@@ -304,8 +307,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     }
   }
 
+  void _alActualizarCalificacionesMapa() {
+    if (!mounted) return;
+    unawaited(_cargarProfesionalesDisponibles());
+  }
+
   @override
   void dispose() {
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarCalificacionesMapa);
     GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.removeListener(
       _alCambiarPreferenciaUbicacionSesion,
     );

@@ -43,6 +43,7 @@ import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
+import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 /// Contenedor principal del modulo Profesional con barra inferior persistente
 /// de cuatro secciones: Inicio | Solicitudes | Agenda | Perfil.
@@ -130,14 +131,23 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     _mesVisibleInicio = CalendarioMensualBloom.obtenerPrimerDiaDelMes(
       hoyEcuador,
     );
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones.addListener(
+      _alActualizarResumenCalificacionGlobal,
+    );
 
     _cargarDatosInicialesResumen();
+  }
+
+  void _alActualizarResumenCalificacionGlobal() {
+    if (!mounted) return;
+    unawaited(_cargarResumenCalificacionPropia());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _revisarActualizacionDeFechaActual(recargarCitas: true);
+      unawaited(_cargarResumenCalificacionPropia());
       if (_indicePestana == 2 &&
           _tieneServicioDisponibilidadDisponible &&
           !_controladorDisponibilidad.estaCargando &&
@@ -187,6 +197,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
   @override
   void dispose() {
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarResumenCalificacionGlobal);
     WidgetsBinding.instance.removeObserver(this);
     _controladorCitas.removeListener(_actualizarVista);
     _controladorDisponibilidad.removeListener(_actualizarVista);
@@ -295,9 +307,12 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     });
     if (indiceNormalizado == 0) {
       _revisarActualizacionDeFechaActual();
+      unawaited(_cargarResumenCalificacionPropia());
       if (pestanaAnterior == 3) {
         unawaited(_cargarPerfilProfesionalDetalladoSiCorresponde());
       }
+    } else if (indiceNormalizado == 3) {
+      unawaited(_cargarResumenCalificacionPropia());
     }
     if ((indiceNormalizado == 0 || indiceNormalizado == 1) &&
         _tieneServicioCitasDisponible &&
@@ -643,6 +658,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     final especialidades = detalle?.especialidadesNombres ?? const <String>[];
     final vistaPrevia = Profesional(
       id: detalle?.id ?? _perfil.id,
+      idProfesional: detalle?.idProfesional,
       nombre: detalle?.nombreCompleto.trim().isNotEmpty == true
           ? detalle!.nombreCompleto.trim()
           : _perfil.nombreCompleto,
@@ -657,6 +673,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       servicios: detalle?.servicios ?? '',
       aniosExperiencia: detalle?.aniosExperiencia,
       fotoUrl: detalle?.fotoUrl,
+      calificacion: _resumenCalificacionPropia?.promedioCalificacion,
+      cantidadCalificaciones:
+          _resumenCalificacionPropia?.cantidadCalificaciones,
       disponibilidadTexto: 'Vista previa de tu perfil',
       distanciaTexto: detalle?.direccionConsultorio?.trim().isNotEmpty == true
           ? detalle!.direccionConsultorio!.trim()
@@ -669,8 +688,10 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
 
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            PantallaPerfilPublicoProfesional(profesional: vistaPrevia),
+        builder: (_) => PantallaPerfilPublicoProfesional(
+          profesional: vistaPrevia,
+          esVistaPreviaProfesional: true,
+        ),
       ),
     );
   }

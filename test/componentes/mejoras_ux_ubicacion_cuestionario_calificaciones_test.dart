@@ -11,14 +11,18 @@ import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente
 import 'package:boom/modulos/paciente/vistas/pantalla_cuestionario_orientacion.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
+import 'package:boom/modulos/profesional/modelos/perfil_profesional.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_perfil_profesional.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
+import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/idioma/controlador_idioma_psicobloom.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 
 Widget _envolverApp(Widget hijo) {
   return ValueListenableBuilder<IdiomaPsicobloom>(
@@ -55,6 +59,14 @@ class _ServicioUbicacionFalso extends ServicioUbicacionConsultorio {
       resultado;
 }
 
+class _ServicioPerfilProfesionalFalso extends ServicioPerfilProfesional {
+  const _ServicioPerfilProfesionalFalso(this.perfil);
+  final PerfilProfesional perfil;
+
+  @override
+  Future<PerfilProfesional> obtenerPerfilPropio() async => perfil;
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -71,7 +83,7 @@ void main() {
 
   group('Mejoras integrales UX/i18n/Calificaciones/Ubicación', () {
     testWidgets(
-      'Paciente pregunta ubicacion al iniciar sesion en ingles y respeta decision de denegar',
+      'No muestra dialogo de ubicacion al iniciar sesion y ofrece boton activar/desactivar GPS en Profesional y Ajustes',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -81,10 +93,43 @@ void main() {
         );
 
         await tester.pumpWidget(
+          _envolverApp(const PantallaInicioPaciente(nombrePaciente: 'John')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('dialogoPermisoUbicacionSesion')),
+          findsNothing,
+        );
+
+        // Ajustes del profesional incluye el control de GPS
+        await tester.pumpWidget(
+          _envolverApp(const PantallaAjustesPsicobloom(rol: 'profesional')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('tarjetaUbicacionAjustesPaciente')),
+          findsOneWidget,
+        );
+
+        // Perfil profesional -> Modalidad y consultorio incluye boton activar/desactivar GPS
+        const perfilProf = PerfilProfesional(
+          id: 'usr-prof-gps',
+          idProfesional: 'prof-gps',
+          nombre: 'Carlos',
+          apellido: 'Perez',
+          correo: 'carlos@psicobloom.ec',
+          modalidad: 'Presencial',
+          aprobacion: 'aprobado',
+          cuentaActiva: true,
+        );
+        await tester.pumpWidget(
           _envolverApp(
-            const PantallaInicioPaciente(
-              nombrePaciente: 'John',
-              solicitarUbicacionAlIniciar: true,
+            PantallaPerfilProfesional(
+              perfilInicial: perfilProf,
+              servicio: const _ServicioPerfilProfesionalFalso(perfilProf),
+              mostrarMapaInteractivo: false,
               servicioUbicacion: _ServicioUbicacionFalso(
                 ResultadoUbicacionDispositivo.obtenida(
                   latitud: -1.67098,
@@ -96,23 +141,34 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const Key('dialogoPermisoUbicacionSesion')),
-          findsOneWidget,
+        // Entrar a la subseccion "Format & office"
+        final botonModalidad = find.text('Format & office');
+        await tester.scrollUntilVisible(
+          botonModalidad,
+          200,
+          scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Enable location?'), findsOneWidget);
-
-        await tester.tap(find.byKey(const Key('botonDenegarUbicacionSesion')));
+        await tester.tap(botonModalidad);
         await tester.pumpAndSettle();
 
-        expect(
-          GestorUbicacionSesionPaciente.instancia.yaSePreguntoEnSesion,
-          isTrue,
+        final botonGpsProf = find.byKey(
+          const Key('botonAlternarGpsProfesional'),
         );
+        await tester.scrollUntilVisible(
+          botonGpsProf,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(botonGpsProf, findsOneWidget);
+        expect(find.text('GPS active'), findsOneWidget);
+
+        await tester.tap(botonGpsProf);
+        await tester.pumpAndSettle();
         expect(
           GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value,
           isFalse,
         );
+        expect(find.text('Enable GPS'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -424,6 +480,40 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('2 calificaciones'), findsOneWidget);
+
+        // Si el paciente aun no tiene cita finalizada con otro profesional, el boton Calificar sigue visible y explica el flujo
+        final servicioSinElegibles = ServicioCalificacionesPaciente(
+          lectorUsuarioActualId: () => 'usr-pac-1',
+          ejecutorRpc: (nombre, [parametros]) async =>
+              const <Map<String, dynamic>>[],
+        );
+        await tester.pumpWidget(
+          _envolverApp(
+            PantallaPerfilPublicoProfesional(
+              profesional: profesionalPublico,
+              mostrarMapaInteractivo: false,
+              servicioCalificaciones: servicioSinElegibles,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('botonCalificarDesdePerfilPublico')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('botonCalificarDesdePerfilPublico')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('dialogoRequisitosCalificacionPerfilPublico')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonIrMisCitasDesdeCalificarPerfil')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );

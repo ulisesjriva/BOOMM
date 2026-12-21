@@ -32,6 +32,7 @@ import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -542,13 +543,34 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
   }
 
   Future<void> _obtenerUbicacionDispositivo() async {
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(true);
     final obtenida = await _controlador.usarUbicacionActualDispositivo();
     if (!mounted) {
       return;
     }
+    if (!obtenida) {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+    }
     if (_controlador.avisoUbicacion != null) {
       _mostrarSnackBar(_controlador.avisoUbicacion!, esError: !obtenida);
     }
+  }
+
+  Future<void> _alternarGpsConsultorio() async {
+    final activo =
+        GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value;
+    if (activo) {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+      _mostrarSnackBar(
+        context.tr(
+          'GPS desactivado. Puedes marcar tu consultorio en el mapa o volver a activarlo cuando quieras.',
+          'GPS turned off. You can pick your office on the map or enable it again anytime.',
+        ),
+        esError: false,
+      );
+      return;
+    }
+    await _obtenerUbicacionDispositivo();
   }
 
   Future<void> _buscarDireccion() async {
@@ -634,6 +656,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
 
     final vistaPrevia = Profesional(
       id: _controlador.perfil?.id ?? 'vista-previa',
+      idProfesional: _controlador.perfil?.idProfesional,
       nombre:
           '${_controladorNombre.text.trim()} ${_controladorApellido.text.trim()}'
               .trim(),
@@ -646,6 +669,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       servicios: _controladorServicios.text.trim(),
       aniosExperiencia: int.tryParse(_controladorAniosExperiencia.text.trim()),
       fotoUrl: _controlador.perfil?.fotoUrl,
+      calificacion: widget.resumenCalificacion?.promedioCalificacion,
+      cantidadCalificaciones:
+          widget.resumenCalificacion?.cantidadCalificaciones,
       disponibilidadTexto: 'Vista previa de tu perfil',
       distanciaTexto: _controladorDireccion.text.trim().isNotEmpty
           ? _controladorDireccion.text.trim()
@@ -662,6 +688,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
         builder: (_) => PantallaPerfilPublicoProfesional(
           profesional: vistaPrevia,
           mostrarMapaInteractivo: widget.mostrarMapaInteractivo,
+          esVistaPreviaProfesional: true,
         ),
       ),
     );
@@ -2280,26 +2307,73 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const Key('botonUsarUbicacionActual'),
-            onPressed: _controlador.ocupado
-                ? null
-                : _obtenerUbicacionDispositivo,
-            icon: _controlador.estaObteniendoUbicacion
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.my_location_rounded),
-            label: Text(
-              _controlador.estaObteniendoUbicacion
-                  ? context.tr('Obteniendo ubicación...', 'Getting location...')
-                  : context.tr(
-                      'Usar mi ubicación actual',
-                      'Use my current location',
+          ValueListenableBuilder<bool>(
+            valueListenable:
+                GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada,
+            builder: (context, gpsActivo, _) {
+              final paleta = context.paleta;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('botonAlternarGpsProfesional'),
+                    onPressed: _controlador.ocupado
+                        ? null
+                        : _alternarGpsConsultorio,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: gpsActivo
+                          ? paleta.colorLavanda.withValues(alpha: 0.55)
+                          : paleta.colorSuperficie,
+                      foregroundColor: gpsActivo
+                          ? paleta.colorPrincipalOscuro
+                          : paleta.colorTextoSecundario,
+                      side: BorderSide(
+                        color: gpsActivo
+                            ? paleta.colorPrincipal
+                            : paleta.colorBorde,
+                      ),
                     ),
-            ),
+                    icon: Icon(
+                      gpsActivo
+                          ? Icons.gps_fixed_rounded
+                          : Icons.gps_off_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      gpsActivo
+                          ? context.tr('GPS activo', 'GPS active')
+                          : context.tr('Activar GPS', 'Enable GPS'),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('botonUsarUbicacionActual'),
+                    onPressed: _controlador.ocupado
+                        ? null
+                        : _obtenerUbicacionDispositivo,
+                    icon: _controlador.estaObteniendoUbicacion
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location_rounded),
+                    label: Text(
+                      _controlador.estaObteniendoUbicacion
+                          ? context.tr(
+                              'Obteniendo ubicación...',
+                              'Getting location...',
+                            )
+                          : context.tr(
+                              'Usar mi ubicación actual',
+                              'Use my current location',
+                            ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           if (_controlador.avisoUbicacion != null) ...[
             const SizedBox(height: 10),

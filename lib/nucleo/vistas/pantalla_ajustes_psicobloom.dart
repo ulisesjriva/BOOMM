@@ -74,8 +74,8 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
                 seccionAdicionalRol!,
                 const SizedBox(height: 16),
               ],
-              if (rol == 'paciente') ...[
-                _TarjetaControlUbicacionPaciente(paleta: paleta),
+              if (rol == 'paciente' || rol == 'profesional') ...[
+                _TarjetaControlUbicacionPaciente(paleta: paleta, rol: rol),
                 const SizedBox(height: 16),
               ],
               TarjetaPreferenciasNotificaciones(
@@ -684,12 +684,16 @@ class _FilaAjusteBloom extends StatelessWidget {
   }
 }
 
-/// Permite al paciente activar o desactivar el uso de su ubicacion (GPS) en
-/// cualquier momento desde Ajustes, independientemente de su eleccion al iniciar sesion.
+/// Permite activar o desactivar el uso de la ubicacion (GPS) en cualquier
+/// momento desde Ajustes (Paciente y Profesional).
 class _TarjetaControlUbicacionPaciente extends StatelessWidget {
-  const _TarjetaControlUbicacionPaciente({required this.paleta});
+  const _TarjetaControlUbicacionPaciente({
+    required this.paleta,
+    required this.rol,
+  });
 
   final PaletaPsicobloom paleta;
+  final String rol;
 
   Future<void> _cambiarUbicacion(BuildContext context, bool activar) async {
     const servicio = ServicioUbicacionConsultorio();
@@ -793,14 +797,24 @@ class _TarjetaControlUbicacionPaciente extends StatelessWidget {
               ),
               subtitle: Text(
                 habilitada
-                    ? context.tr(
-                        'Activa para encontrar especialistas cercanos en el mapa.',
-                        'Active to find nearby specialists on the map.',
-                      )
-                    : context.tr(
-                        'Desactivada. Actívala cuando quieras buscar cerca de ti.',
-                        'Turned off. Enable anytime to search near you.',
-                      ),
+                    ? (rol == 'profesional'
+                          ? context.tr(
+                              'Activa para ubicar tu consultorio con GPS.',
+                              'Active to locate your office with GPS.',
+                            )
+                          : context.tr(
+                              'Activa para encontrar especialistas cercanos en el mapa.',
+                              'Active to find nearby specialists on the map.',
+                            ))
+                    : (rol == 'profesional'
+                          ? context.tr(
+                              'Desactivada. Actívala cuando quieras usar GPS en tu consultorio.',
+                              'Turned off. Enable anytime to use GPS for your office.',
+                            )
+                          : context.tr(
+                              'Desactivada. Actívala cuando quieras buscar cerca de ti.',
+                              'Turned off. Enable anytime to search near you.',
+                            )),
                 style: TextStyle(
                   fontSize: 12.2,
                   color: paleta.colorTextoSecundario,
