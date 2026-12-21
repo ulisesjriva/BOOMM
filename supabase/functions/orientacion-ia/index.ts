@@ -20,6 +20,7 @@ const TIEMPO_ESPERA_IA_MS = 20000;
 const PATRON_CLAVE_CUESTIONARIO = /^(EA|AN|ET|AT|IC|CP|AS|OA)_[0-9]{2}$/;
 const MODELOS_GEMINI_RESPALDO = [
   'gemini-4-hydrogen',
+  'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
   'gemini-3.7-flash',
   'gemini-3.6-flash',
