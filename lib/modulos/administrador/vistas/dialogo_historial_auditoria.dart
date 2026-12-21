@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modulos/administrador/controladores/controlador_administracion.dart';
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Helpers para UI de auditoría (iconos y colores según acción)
@@ -140,7 +141,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
     return AlertDialog(
       backgroundColor: context.paleta.colorSuperficie,
       title: Text(
-        'Historial de auditoría: ${widget.profesional.nombreCompleto}',
+        context.tr(
+          'Historial de auditoría: ${widget.profesional.nombreCompleto}',
+          'Audit log: ${widget.profesional.nombreCompleto}',
+        ),
       ),
       content: SizedBox(
         width: 600,
@@ -153,7 +157,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
               child: Row(
                 children: [
                   Text(
-                    '${_historial.length} registros',
+                    context.tr(
+                      '${_historial.length} registros',
+                      '${_historial.length} records',
+                    ),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: context.paleta.colorTextoSecundario,
@@ -162,7 +169,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                   const Spacer(),
                   if (_historial.isNotEmpty)
                     Text(
-                      'Más recientes primero',
+                      context.tr('Más recientes primero', 'Newest first'),
                       style: TextStyle(
                         fontSize: 11,
                         color: context.paleta.colorTextoSecundario,
@@ -190,7 +197,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Sin historial de auditoría',
+                            context.tr(
+                              'Sin historial de auditoría',
+                              'No audit history',
+                            ),
                             style: TextStyle(
                               fontSize: 14,
                               color: context.paleta.colorTextoSecundario,
@@ -198,7 +208,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'No se han registrado cambios administrativos para este profesional.',
+                            context.tr(
+                              'No se han registrado cambios administrativos para este profesional.',
+                              'No administrative changes have been recorded for this specialist.',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12.5,
@@ -226,7 +239,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cerrar'),
+          child: Text(context.tr('Cerrar', 'Close')),
         ),
       ],
     );
@@ -275,7 +288,10 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
                     ),
                     if (entrada.nombreAdministrador.isNotEmpty)
                       Text(
-                        'por ${entrada.nombreAdministrador}',
+                        context.tr(
+                          'por ${entrada.nombreAdministrador}',
+                          'by ${entrada.nombreAdministrador}',
+                        ),
                         style: TextStyle(
                           fontSize: 11.5,
                           color: context.paleta.colorTextoSecundario,
@@ -327,7 +343,7 @@ class _DialogoHistorialAuditoriaState extends State<DialogoHistorialAuditoria> {
             : OutlinedButton.icon(
                 onPressed: () => _cargarHistorial(mas: true),
                 icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                label: const Text('Cargar más'),
+                label: Text(context.tr('Cargar más', 'Load more')),
               ),
       ),
     );

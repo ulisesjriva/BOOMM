@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -26,43 +27,63 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
       context: context,
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
-        title: const Text('Estados válidos del sistema'),
-        content: const SingleChildScrollView(
+        title: Text(
+          contextoDialogo.tr(
+            'Estados válidos del sistema',
+            'Valid system states',
+          ),
+        ),
+        content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Flujo de citas:',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                contextoDialogo.tr('Flujo de citas:', 'Appointment flow:'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                '• pendiente → confirmada / rechazada / cancelada\n'
-                '• confirmada → cancelada / finalizada\n'
-                '• rechazada, cancelada y finalizada son estados finales.',
-                style: TextStyle(fontSize: 13, height: 1.4),
+                contextoDialogo.tr(
+                  '• pendiente → confirmada / rechazada / cancelada\n'
+                      '• confirmada → cancelada / finalizada\n'
+                      '• rechazada, cancelada y finalizada son estados finales.',
+                  '• pending → confirmed / declined / cancelled\n'
+                      '• confirmed → cancelled / completed\n'
+                      '• declined, cancelled, and completed are final states.',
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.4),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
-                'Aprobación profesional (separada de activación):',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                contextoDialogo.tr(
+                  'Aprobación profesional (separada de activación):',
+                  'Specialist approval (separate from activation):',
+                ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                '• pendiente → aprobado / rechazado (con motivo).\n'
-                '• Reactivar una cuenta deshabilitada no aprueba automáticamente su perfil.',
-                style: TextStyle(fontSize: 13, height: 1.4),
+                contextoDialogo.tr(
+                  '• pendiente → aprobado / rechazado (con motivo).\n'
+                      '• Reactivar una cuenta deshabilitada no aprueba automáticamente su perfil.',
+                  '• pending → approved / declined (with reason).\n'
+                      '• Reactivating a disabled account does not automatically approve their profile.',
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.4),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
-                'Control de cuentas:',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                contextoDialogo.tr('Control de cuentas:', 'Account control:'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                '• El modelo actual distingue únicamente cuenta activa o inactiva (cuenta_activa), conservando historiales y protegiendo al último administrador.',
-                style: TextStyle(fontSize: 13, height: 1.4),
+                contextoDialogo.tr(
+                  '• El modelo actual distingue únicamente cuenta activa o inactiva (cuenta_activa), conservando historiales y protegiendo al último administrador.',
+                  '• The current model distinguishes active or inactive accounts (cuenta_activa), preserving histories and protecting the last active administrator.',
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.4),
               ),
             ],
           ),
@@ -70,7 +91,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(contextoDialogo),
-            child: const Text('Entendido'),
+            child: Text(contextoDialogo.tr('Entendido', 'Got it')),
           ),
         ],
       ),
@@ -82,22 +103,29 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
       context: context,
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
-        title: const Text('Registros de prueba'),
-        content: const SingleChildScrollView(
+        title: Text(contextoDialogo.tr('Registros de prueba', 'Test records')),
+        content: SingleChildScrollView(
           child: Text(
-            'El esquema actual de PsicoBloom no incluye una marca explícita '
-            'y fiable (como un campo booleano dedicado en base de datos) para '
-            'distinguir registros de prueba de cuentas reales.\n\n'
-            'Por seguridad e integridad, no se deducen registros por nombre, '
-            'correo o fecha ni se habilita una eliminación masiva sin esa '
-            'identificación explícita en el servidor.',
-            style: TextStyle(fontSize: 13.5, height: 1.4),
+            contextoDialogo.tr(
+              'El esquema actual de PsicoBloom no incluye una marca explícita '
+                  'y fiable (como un campo booleano dedicado en base de datos) para '
+                  'distinguir registros de prueba de cuentas reales.\n\n'
+                  'Por seguridad e integridad, no se deducen registros por nombre, '
+                  'correo o fecha ni se habilita una eliminación masiva sin esa '
+                  'identificación explícita en el servidor.',
+              'PsicoBloom\'s current schema does not include an explicit, reliable '
+                  'flag (such as a dedicated boolean column in the database) to '
+                  'distinguish test records from real accounts.\n\n'
+                  'For safety and integrity, records are not guessed by name, email, '
+                  'or date, and bulk deletion is disabled without explicit server marking.',
+            ),
+            style: const TextStyle(fontSize: 13.5, height: 1.4),
           ),
         ),
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(contextoDialogo),
-            child: const Text('Cerrar'),
+            child: Text(contextoDialogo.tr('Cerrar', 'Close')),
           ),
         ],
       ),
@@ -108,12 +136,19 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.paleta.colorFondo,
-      appBar: AppBar(title: const Text('Mantenimiento de información')),
+      appBar: AppBar(
+        title: Text(
+          context.tr('Mantenimiento de información', 'System maintenance'),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Administra la información general de la aplicación.',
+            context.tr(
+              'Administra la información general de la aplicación.',
+              'Manage general platform settings and reference rules.',
+            ),
             style: TextStyle(
               fontSize: 13.5,
               color: context.paleta.colorTextoSecundario,
@@ -125,8 +160,14 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             icono: Icons.menu_book_outlined,
             colorIcono: context.paleta.colorPrincipal,
             colorFondo: context.paleta.colorLavanda.withValues(alpha: 0.65),
-            titulo: 'Gestión de especialidades',
-            subtitulo: 'Crear, editar, activar o desactivar especialidades.',
+            titulo: context.tr(
+              'Gestión de especialidades',
+              'Specialty management',
+            ),
+            subtitulo: context.tr(
+              'Crear, editar, activar o desactivar especialidades.',
+              'Create, edit, activate, or deactivate specialties.',
+            ),
             alPresionar: () {
               Navigator.pop(context);
               alAbrirEspecialidades();
@@ -138,8 +179,11 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             icono: Icons.flag_outlined,
             colorIcono: context.paleta.colorSecundario,
             colorFondo: context.paleta.colorMenta.withValues(alpha: 0.75),
-            titulo: 'Gestión de estados',
-            subtitulo: 'Consultar las transiciones válidas de citas y cuentas.',
+            titulo: context.tr('Gestión de estados', 'State transitions'),
+            subtitulo: context.tr(
+              'Consultar las transiciones válidas de citas y cuentas.',
+              'View valid appointment and account state transitions.',
+            ),
             alPresionar: () => _mostrarGestionEstados(context),
           ),
           const SizedBox(height: 12),
@@ -148,8 +192,11 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             icono: Icons.science_outlined,
             colorIcono: context.paleta.colorAdvertencia,
             colorFondo: context.paleta.colorFondoAdvertencia,
-            titulo: 'Registros de prueba',
-            subtitulo: 'Requiere marca explícita en servidor antes de depurar.',
+            titulo: context.tr('Registros de prueba', 'Test records'),
+            subtitulo: context.tr(
+              'Requiere marca explícita en servidor antes de depurar.',
+              'Requires an explicit server flag before cleanup.',
+            ),
             alPresionar: () => _mostrarRegistrosDePrueba(context),
           ),
           const SizedBox(height: 12),
@@ -158,8 +205,14 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             icono: Icons.medical_services_outlined,
             colorIcono: context.paleta.colorError,
             colorFondo: context.paleta.colorFondoError.withValues(alpha: 0.8),
-            titulo: 'Profesionales deshabilitados',
-            subtitulo: 'Revisar y reactivar cuentas deshabilitadas.',
+            titulo: context.tr(
+              'Profesionales deshabilitados',
+              'Disabled specialists',
+            ),
+            subtitulo: context.tr(
+              'Revisar y reactivar cuentas deshabilitadas.',
+              'Review and reactivate disabled specialist accounts.',
+            ),
             alPresionar: () {
               Navigator.pop(context);
               alAbrirProfesionalesDeshabilitados();
@@ -171,8 +224,14 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             icono: Icons.edit_note_rounded,
             colorIcono: context.paleta.colorPrincipalOscuro,
             colorFondo: context.paleta.colorLavanda.withValues(alpha: 0.5),
-            titulo: 'Correcciones de información',
-            subtitulo: 'Ajustar nombre, apellido o registro desde Usuarios.',
+            titulo: context.tr(
+              'Correcciones de información',
+              'Account data fixes',
+            ),
+            subtitulo: context.tr(
+              'Ajustar nombre, apellido o registro desde Usuarios.',
+              'Update name, surname, or license number from Users.',
+            ),
             alPresionar: () {
               Navigator.pop(context);
               alAbrirUsuariosParaCorreccion();

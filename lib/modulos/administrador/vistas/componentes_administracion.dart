@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Tarjeta compacta de indicador para el Panel general del administrador.
@@ -33,40 +34,47 @@ class TarjetaKpiAdministracion extends StatelessWidget {
         onTap: alTocar,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: colorFondoIcono,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icono, color: colorIcono, size: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: colorFondoIcono,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icono, color: colorIcono, size: 19),
+                  ),
+                  Text(
+                    '$valor',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                      color: context.paleta.colorTexto,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 etiqueta,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                   color: context.paleta.colorTextoSecundario,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$valor',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: context.paleta.colorTexto,
                 ),
               ),
             ],
@@ -87,27 +95,27 @@ class GraficoDonutCitas extends StatelessWidget {
   Widget build(BuildContext context) {
     final segmentos = <_SegmentoDonut>[
       _SegmentoDonut(
-        etiqueta: 'Confirmadas',
+        etiqueta: context.tr('Confirmadas', 'Confirmed'),
         cantidad: resumen.citasConfirmadas,
         color: context.paleta.colorExito,
       ),
       _SegmentoDonut(
-        etiqueta: 'Pendientes',
+        etiqueta: context.tr('Pendientes', 'Pending'),
         cantidad: resumen.citasPendientes,
         color: const Color(0xFFE5A93B),
       ),
       _SegmentoDonut(
-        etiqueta: 'Rechazadas',
+        etiqueta: context.tr('Rechazadas', 'Declined'),
         cantidad: resumen.citasRechazadas,
         color: context.paleta.colorError,
       ),
       _SegmentoDonut(
-        etiqueta: 'Canceladas',
+        etiqueta: context.tr('Canceladas', 'Cancelled'),
         cantidad: resumen.citasCanceladas,
         color: const Color(0xFFD85B8E),
       ),
       _SegmentoDonut(
-        etiqueta: 'Finalizadas',
+        etiqueta: context.tr('Finalizadas', 'Completed'),
         cantidad: resumen.citasFinalizadas,
         color: context.paleta.colorInformacion,
       ),
@@ -125,7 +133,7 @@ class GraficoDonutCitas extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Citas por estado',
+            context.tr('Citas por estado', 'Appointments by status'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -162,7 +170,7 @@ class GraficoDonutCitas extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'citas',
+                          context.tr('citas', 'appts'),
                           style: TextStyle(
                             fontSize: 11.5,
                             color: context.paleta.colorTextoSecundario,
@@ -430,7 +438,7 @@ class EtiquetaEstadoAdministracion extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        texto,
+        _textoLocalizado(context, texto),
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
@@ -438,6 +446,39 @@ class EtiquetaEstadoAdministracion extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _textoLocalizado(BuildContext context, String etiqueta) {
+    if (!context.esIngles) return etiqueta;
+    switch (etiqueta.trim().toLowerCase()) {
+      case 'activo':
+        return 'Active';
+      case 'inactivo':
+        return 'Inactive';
+      case 'desactivado':
+        return 'Disabled';
+      case 'pendiente':
+        return 'Pending';
+      case 'aprobado':
+        return 'Approved';
+      case 'rechazado':
+      case 'rechazada':
+        return 'Declined';
+      case 'confirmada':
+        return 'Confirmed';
+      case 'finalizada':
+        return 'Completed';
+      case 'cancelada':
+        return 'Cancelled';
+      case 'paciente':
+        return 'Patient';
+      case 'profesional':
+        return 'Specialist';
+      case 'administrador':
+        return 'Administrator';
+      default:
+        return TraduccionesPsicobloom.etiquetaEstadoCita(etiqueta);
+    }
   }
 }
 

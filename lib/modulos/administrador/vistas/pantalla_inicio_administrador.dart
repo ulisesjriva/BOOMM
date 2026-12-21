@@ -7,6 +7,7 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/administrador/componentes/panel_menu_desplegable_administrador.dart';
 import 'package:boom/modulos/administrador/controladores/controlador_administracion.dart';
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
@@ -17,6 +18,8 @@ import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
@@ -27,6 +30,11 @@ import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
 /// Inicio (Panel general), Usuarios, Profesionales, Especialidades y Citas.
@@ -37,6 +45,7 @@ class PantallaInicioAdministrador extends StatefulWidget {
   final ServicioAdelantosCitas servicioAdelantos;
   final int pestanaInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioCalificacionesPaciente servicioCalificaciones;
 
   const PantallaInicioAdministrador({
     super.key,
@@ -46,6 +55,7 @@ class PantallaInicioAdministrador extends StatefulWidget {
     this.servicioAdelantos = const ServicioAdelantosCitas(),
     this.pestanaInicial = 0,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioCalificaciones = const ServicioCalificacionesPaciente(),
   });
 
   @override
@@ -55,6 +65,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
 
 class _PantallaInicioAdministradorState
     extends State<PantallaInicioAdministrador> {
+  final GlobalKey<ScaffoldState> _claveScaffoldAdmin =
+      GlobalKey<ScaffoldState>();
   late final ControladorAdministracion _controlador;
   final TextEditingController _controladorBusquedaUsuario =
       TextEditingController();
@@ -63,10 +75,48 @@ class _PantallaInicioAdministradorState
   bool _estaCerrandoSesion = false;
   Map<String, ResumenAdelantoCita> _adelantosCitas = const {};
   String? _errorAdelantosAdmin;
+  Map<String, ResumenCalificacionProfesionalDto> _resumenesCalificaciones =
+      const {};
+  bool _errorCargaCalificacionesAdmin = false;
   String? _ultimoMensajeExitoMostrado;
   List<NotificacionSistema> _notificacionesServidor =
       const <NotificacionSistema>[];
   final Set<String> _idsAvisosLocalesLeidos = <String>{};
+
+  Future<void> _cargarResumenesCalificacionesAdmin() async {
+    final puedeConsultar =
+        ConfiguracionSupabase.estaConfigurado ||
+        widget.servicioCalificaciones.ejecutorRpc != null;
+    if (!puedeConsultar) return;
+    try {
+      final mapa = await widget.servicioCalificaciones
+          .obtenerResumenesCalificaciones();
+      if (mounted) {
+        setState(() {
+          _resumenesCalificaciones = mapa;
+          _errorCargaCalificacionesAdmin = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorCargaCalificacionesAdmin = true;
+        });
+      }
+    }
+  }
+
+  ResumenCalificacionProfesionalDto? _calificacionDeProfesional(
+    ProfesionalAdministracion prof,
+  ) {
+    final idProf = prof.idProfesional?.trim();
+    if (idProf != null &&
+        idProf.isNotEmpty &&
+        _resumenesCalificaciones.containsKey(idProf)) {
+      return _resumenesCalificaciones[idProf];
+    }
+    return _resumenesCalificaciones[prof.idUsuario];
+  }
 
   Future<void> _cargarResumenAdelantosAdmin() async {
     try {
@@ -130,7 +180,10 @@ class _PantallaInicioAdministradorState
         await _controlador.cargarUsuarios(reiniciar: true);
         break;
       case 2:
-        await _controlador.cargarProfesionales();
+        await Future.wait([
+          _controlador.cargarProfesionales(),
+          _cargarResumenesCalificacionesAdmin(),
+        ]);
         break;
       case 3:
         await _controlador.cargarEspecialidades();
@@ -177,6 +230,83 @@ class _PantallaInicioAdministradorState
     super.dispose();
   }
 
+  Future<void> _confirmarYCerrarSesion() async {
+    if (_estaCerrandoSesion || _controlador.ocupado) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contextoDialogo) => AlertDialog(
+        key: const Key('dialogoConfirmarCierreSesionAdmin'),
+        backgroundColor: context.paleta.colorSuperficie,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(contextoDialogo.tr('Cerrar sesión', 'Log out')),
+        content: Text(
+          contextoDialogo.tr(
+            '¿Seguro que deseas salir de tu sesión de administrador?',
+            'Are you sure you want to log out of your administrator session?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(contextoDialogo).pop(false),
+            child: Text(contextoDialogo.tr('Cancelar', 'Cancel')),
+          ),
+          ElevatedButton(
+            key: const Key('botonConfirmarCerrarSesionAdmin'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: context.paleta.colorError,
+              foregroundColor: context.paleta.colorSobrePrincipal,
+            ),
+            onPressed: () => Navigator.of(contextoDialogo).pop(true),
+            child: Text(contextoDialogo.tr('Cerrar sesión', 'Log out')),
+          ),
+        ],
+      ),
+    );
+    if (confirmar == true && mounted) {
+      await _cerrarSesion();
+    }
+  }
+
+  void _abrirAparienciaAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const PantallaAparienciaPsicobloom(),
+      ),
+    );
+  }
+
+  void _abrirIdiomaAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PantallaIdiomaPsicobloom()),
+    );
+  }
+
+  void _abrirCambiarClaveAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PantallaCambiarClave()),
+    );
+  }
+
+  void _abrirApoyoCrisisAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PantallaApoyoCrisis()),
+    );
+  }
+
+  void _abrirAjustesAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaAjustesPsicobloom(
+          rol: 'administrador',
+          titulo: 'Ajustes de administración',
+          perfil: widget.perfilInicial,
+          servicioNotificaciones: widget.servicioNotificaciones,
+          mostrarZonaCuenta: false,
+        ),
+      ),
+    );
+  }
+
   Future<void> _cerrarSesion() async {
     if (_estaCerrandoSesion || _controlador.ocupado) return;
     setState(() => _estaCerrandoSesion = true);
@@ -214,6 +344,9 @@ class _PantallaInicioAdministradorState
       case 2:
         if (_controlador.profesionales.isEmpty) {
           unawaited(_controlador.cargarProfesionales());
+        }
+        if (_resumenesCalificaciones.isEmpty) {
+          unawaited(_cargarResumenesCalificacionesAdmin());
         }
         break;
       case 3:
@@ -400,14 +533,19 @@ class _PantallaInicioAdministradorState
       builder: (contextoDialogo) => StatefulBuilder(
         builder: (contextoEstado, actualizarEstadoDialogo) => AlertDialog(
           backgroundColor: context.paleta.colorSuperficie,
-          title: const Text('Rechazar solicitud'),
+          title: Text(
+            contextoEstado.tr('Rechazar solicitud', 'Decline request'),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Profesional: $nombreCompleto',
+                  contextoEstado.tr(
+                    'Profesional: $nombreCompleto',
+                    'Specialist: $nombreCompleto',
+                  ),
                   style: TextStyle(
                     fontSize: 13,
                     color: context.paleta.colorTextoSecundario,
@@ -424,7 +562,10 @@ class _PantallaInicioAdministradorState
                     }
                   },
                   decoration: InputDecoration(
-                    labelText: 'Motivo de rechazo (mínimo 5 caracteres)',
+                    labelText: contextoEstado.tr(
+                      'Motivo de rechazo (mínimo 5 caracteres)',
+                      'Reason for declining (min. 5 characters)',
+                    ),
                     errorText: errorValidacionMotivo,
                   ),
                 ),
@@ -434,21 +575,25 @@ class _PantallaInicioAdministradorState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(contextoDialogo),
-              child: const Text('Cancelar'),
+              child: Text(contextoEstado.tr('Cancelar', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () {
                 final texto = textoMotivo.trim();
                 if (texto.length < 5) {
                   actualizarEstadoDialogo(() {
-                    errorValidacionMotivo =
-                        'Indica un motivo de rechazo de al menos 5 caracteres.';
+                    errorValidacionMotivo = contextoEstado.tr(
+                      'Indica un motivo de rechazo de al menos 5 caracteres.',
+                      'Enter a reason of at least 5 characters.',
+                    );
                   });
                   return;
                 }
                 Navigator.pop(contextoDialogo, texto);
               },
-              child: const Text('Confirmar rechazo'),
+              child: Text(
+                contextoEstado.tr('Confirmar rechazo', 'Confirm decline'),
+              ),
             ),
           ],
         ),
@@ -914,7 +1059,25 @@ class _PantallaInicioAdministradorState
     }
 
     return Scaffold(
+      key: _claveScaffoldAdmin,
       backgroundColor: context.paleta.colorFondo,
+      drawer: PanelMenuDesplegableAdministrador(
+        perfil: widget.perfilInicial,
+        totalProfesionalesPendientes:
+            _controlador.resumen?.profesionalesPendientes ??
+            _controlador.pendientes.length,
+        totalCitasPendientes: _controlador.resumen?.citasPendientes ?? 0,
+        notificacionesNoLeidas: _totalNotificacionesNoLeidasAdmin,
+        estaCerrandoSesion: _estaCerrandoSesion,
+        alAbrirApariencia: _abrirAparienciaAdmin,
+        alAbrirIdioma: _abrirIdiomaAdmin,
+        alCambiarContrasena: _abrirCambiarClaveAdmin,
+        alAbrirMantenimiento: _abrirMantenimiento,
+        alAbrirNotificaciones: _abrirCentroNotificacionesAdmin,
+        alAbrirApoyoCrisis: _abrirApoyoCrisisAdmin,
+        alAbrirAjustes: _abrirAjustesAdmin,
+        alSolicitarCierreSesion: _confirmarYCerrarSesion,
+      ),
       body: FondoDecorativoBloom(
         child: SafeArea(
           child: Column(
@@ -963,13 +1126,13 @@ class _PantallaInicioAdministradorState
             key: const Key('navAdmin_profesionales'),
             icon: const Icon(Icons.medical_services_outlined),
             selectedIcon: const Icon(Icons.medical_services_rounded),
-            label: context.tr('Profes.', 'Profs.'),
+            label: context.tr('Equipo', 'Team'),
           ),
           NavigationDestination(
             key: const Key('navAdmin_especialidades'),
             icon: const Icon(Icons.menu_book_outlined),
             selectedIcon: const Icon(Icons.menu_book_rounded),
-            label: context.tr('Especial.', 'Spec.'),
+            label: context.tr('Áreas', 'Areas'),
           ),
           NavigationDestination(
             key: const Key('navAdmin_citas'),
@@ -984,20 +1147,48 @@ class _PantallaInicioAdministradorState
 
   Widget _construirCabecera() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
       child: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: context.paleta.colorLavanda,
-              borderRadius: BorderRadius.circular(10),
+          Semantics(
+            button: true,
+            label: context.tr(
+              'Abrir menú de administración',
+              'Open administration menu',
             ),
-            child: Icon(
-              Icons.admin_panel_settings_outlined,
-              color: context.paleta.colorPrincipal,
-              size: 20,
+            child: IconButton(
+              key: const Key('botonMenuAdministrador'),
+              tooltip: context.tr('Abrir menú', 'Open menu'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => _claveScaffoldAdmin.currentState?.openDrawer(),
+              icon: Icon(
+                Icons.menu_rounded,
+                color: context.paleta.colorPrincipalOscuro,
+                size: 26,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/imagenes/icono_psicobloom_definitivo.png',
+              width: 34,
+              height: 34,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: context.paleta.colorLavanda,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: context.paleta.colorPrincipal,
+                  size: 20,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -1006,14 +1197,13 @@ class _PantallaInicioAdministradorState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr(
-                    'Administración PsicoBloom',
-                    'PsicoBloom Administration',
-                  ),
+                  context.tr('Administración PsicoBloom', 'PsicoBloom Admin'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: context.paleta.colorPrincipal,
+                    color: context.paleta.colorPrincipalOscuro,
                   ),
                 ),
                 Text(
@@ -1029,21 +1219,6 @@ class _PantallaInicioAdministradorState
             ),
           ),
           _construirBotonNotificacionesAdmin(),
-          IconButton(
-            key: const Key('botonMantenimientoAdmin'),
-            tooltip: context.tr(
-              'Mantenimiento de información',
-              'Data maintenance',
-            ),
-            onPressed: _abrirMantenimiento,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          IconButton(
-            key: const Key('botonCerrarSesionAdministrador'),
-            tooltip: context.tr('Cerrar sesión', 'Sign out'),
-            onPressed: _estaCerrandoSesion ? null : _cerrarSesion,
-            icon: const Icon(Icons.logout_rounded),
-          ),
         ],
       ),
     );
@@ -1052,17 +1227,27 @@ class _PantallaInicioAdministradorState
   Widget _construirBotonNotificacionesAdmin() {
     final noLeidas = _totalNotificacionesNoLeidasAdmin;
     final etiquetaAccesible = noLeidas == 0
-        ? 'Notificaciones, sin avisos pendientes'
+        ? context.tr(
+            'Notificaciones, sin avisos pendientes',
+            'Notifications, no unread alerts',
+          )
         : noLeidas == 1
-        ? 'Notificaciones, 1 aviso pendiente'
-        : 'Notificaciones, $noLeidas avisos pendientes';
+        ? context.tr(
+            'Notificaciones, 1 aviso pendiente',
+            'Notifications, 1 unread alert',
+          )
+        : context.tr(
+            'Notificaciones, $noLeidas avisos pendientes',
+            'Notifications, $noLeidas unread alerts',
+          );
 
     return Semantics(
       button: true,
       label: etiquetaAccesible,
       child: IconButton(
         key: const Key('botonNotificacionesAdmin'),
-        tooltip: 'Notificaciones',
+        tooltip: context.tr('Notificaciones', 'Notifications'),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: _abrirCentroNotificacionesAdmin,
         icon: Stack(
           clipBehavior: Clip.none,
@@ -1130,6 +1315,9 @@ class _PantallaInicioAdministradorState
 
   Widget _construirPestanaInicio() {
     final resumen = _controlador.resumen;
+    final totalPendientesRevision = _controlador.pendientes.isNotEmpty
+        ? _controlador.pendientes.length
+        : (resumen?.profesionalesPendientes ?? 0);
 
     return ContenedorRecargaBloom(
       alRecargar: _inicializarInicio,
@@ -1138,7 +1326,7 @@ class _PantallaInicioAdministradorState
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           Text(
-            'Panel de administración',
+            context.tr('Panel de administración', 'Administration dashboard'),
             style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.bold,
@@ -1147,27 +1335,116 @@ class _PantallaInicioAdministradorState
           ),
           const SizedBox(height: 2),
           Text(
-            'Resumen general del sistema',
+            context.tr(
+              'Resumen general del sistema',
+              'System overview & priority actions',
+            ),
             style: TextStyle(
               fontSize: 13.5,
               color: context.paleta.colorTextoSecundario,
             ),
           ),
+          if (totalPendientesRevision > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('bannerAccionPrioritariaAdmin'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: context.paleta.colorFondoAdvertencia,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: context.paleta.colorAdvertencia.withValues(
+                    alpha: 0.45,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorSuperficie,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.pending_actions_rounded,
+                      color: context.paleta.colorAdvertencia,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr('Acción requerida', 'Action required'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: context.paleta.colorAdvertencia,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          totalPendientesRevision == 1
+                              ? context.tr(
+                                  '1 profesional espera aprobación',
+                                  '1 specialist awaits approval',
+                                )
+                              : context.tr(
+                                  '$totalPendientesRevision profesionales esperan aprobación',
+                                  '$totalPendientesRevision specialists await approval',
+                                ),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.paleta.colorTexto,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    key: const Key('botonRevisarPendientesAdmin'),
+                    onPressed: () {
+                      setState(() => _indicePestana = 2);
+                      unawaited(
+                        _controlador.cargarProfesionales(estado: 'pendiente'),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.paleta.colorAdvertencia,
+                      foregroundColor: context.paleta.colorSobrePrincipal,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: Text(context.tr('Revisar', 'Review')),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           if (resumen != null) ...[
             GridView.count(
               crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.25,
+              childAspectRatio: 1.55,
               children: [
                 TarjetaKpiAdministracion(
                   icono: Icons.people_outline_rounded,
                   colorIcono: context.paleta.colorPrincipal,
                   colorFondoIcono: context.paleta.colorLavanda,
-                  etiqueta: 'Usuarios registrados',
+                  etiqueta: context.tr(
+                    'Usuarios registrados',
+                    'Registered users',
+                  ),
                   valor: resumen.usuariosRegistrados,
                   alTocar: () => _cambiarPestana(1),
                 ),
@@ -1175,7 +1452,10 @@ class _PantallaInicioAdministradorState
                   icono: Icons.verified_user_outlined,
                   colorIcono: context.paleta.colorSecundario,
                   colorFondoIcono: context.paleta.colorMenta,
-                  etiqueta: 'Profesionales activos',
+                  etiqueta: context.tr(
+                    'Profesionales activos',
+                    'Active specialists',
+                  ),
                   valor: resumen.profesionalesActivosAprobados,
                   alTocar: () => _cambiarPestana(2),
                 ),
@@ -1183,7 +1463,10 @@ class _PantallaInicioAdministradorState
                   icono: Icons.pending_actions_outlined,
                   colorIcono: context.paleta.colorAdvertencia,
                   colorFondoIcono: context.paleta.colorFondoAdvertencia,
-                  etiqueta: 'Prof. pendientes',
+                  etiqueta: context.tr(
+                    'Prof. pendientes',
+                    'Pending specialists',
+                  ),
                   valor: resumen.profesionalesPendientes,
                   alTocar: () => _cambiarPestana(2),
                 ),
@@ -1191,7 +1474,10 @@ class _PantallaInicioAdministradorState
                   icono: Icons.flag_outlined,
                   colorIcono: context.paleta.colorPrincipalOscuro,
                   colorFondoIcono: context.paleta.colorLavanda,
-                  etiqueta: 'Solicitudes de cita',
+                  etiqueta: context.tr(
+                    'Solicitudes de cita',
+                    'Pending requests',
+                  ),
                   valor: resumen.citasPendientes,
                   alTocar: () => _cambiarPestana(4),
                 ),
@@ -1199,25 +1485,126 @@ class _PantallaInicioAdministradorState
                   icono: Icons.check_rounded,
                   colorIcono: context.paleta.colorExito,
                   colorFondoIcono: context.paleta.colorFondoExito,
-                  etiqueta: 'Citas confirmadas',
+                  etiqueta: context.tr('Citas confirmadas', 'Confirmed appts'),
                   valor: resumen.citasConfirmadas,
                   alTocar: () => _cambiarPestana(4),
                 ),
                 TarjetaKpiAdministracion(
-                  icono: Icons.close_rounded,
-                  colorIcono: context.paleta.colorError,
-                  colorFondoIcono: context.paleta.colorFondoError,
-                  etiqueta: 'Citas canceladas',
-                  valor: resumen.citasCanceladas,
+                  icono: Icons.task_alt_rounded,
+                  colorIcono: context.paleta.colorInformacion,
+                  colorFondoIcono: context.paleta.colorFondoInformacion,
+                  etiqueta: context.tr('Citas finalizadas', 'Completed appts'),
+                  valor: resumen.citasFinalizadas,
                   alTocar: () => _cambiarPestana(4),
                 ),
               ],
             ),
+          ],
+          if (_controlador.pendientes.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              context.tr(
+                'Profesionales pendientes de revisión',
+                'Specialists pending review',
+              ),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: context.paleta.colorTexto,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ..._controlador.pendientes.map(
+              (solicitud) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: context.paleta.colorSuperficie,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: context.paleta.colorBorde),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      solicitud.nombreCompleto,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: context.paleta.colorTexto,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      solicitud.correo,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.paleta.colorTextoSecundario,
+                      ),
+                    ),
+                    if (solicitud.especialidad != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        context.tr(
+                          'Especialidad: ${solicitud.especialidad}',
+                          'Specialty: ${solicitud.especialidad}',
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ],
+                    if (solicitud.numeroRegistro != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        context.tr(
+                          'Registro profesional: ${solicitud.numeroRegistro}',
+                          'Professional license: ${solicitud.numeroRegistro}',
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _controlador.ocupado
+                                ? null
+                                : () => _rechazar(
+                                    idUsuario: solicitud.idUsuario,
+                                    nombreCompleto: solicitud.nombreCompleto,
+                                  ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: context.paleta.colorError,
+                              minimumSize: const Size(0, 44),
+                            ),
+                            child: Text(context.tr('Rechazar', 'Decline')),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _controlador.ocupado
+                                ? null
+                                : () => _aprobar(solicitud.idUsuario),
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            child: Text(context.tr('Aprobar', 'Approve')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (resumen != null) ...[
             const SizedBox(height: 14),
             GraficoDonutCitas(resumen: resumen),
             const SizedBox(height: 16),
             Text(
-              'Actividad reciente',
+              context.tr('Actividad reciente', 'Recent activity'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
@@ -1227,7 +1614,10 @@ class _PantallaInicioAdministradorState
             const SizedBox(height: 10),
             if (resumen.actividadReciente.isEmpty)
               Text(
-                'Sin actividad reciente registrada.',
+                context.tr(
+                  'Sin actividad reciente registrada.',
+                  'No recent activity recorded.',
+                ),
                 style: TextStyle(color: context.paleta.colorTextoSecundario),
               )
             else
@@ -1276,99 +1666,14 @@ class _PantallaInicioAdministradorState
                 ),
               ),
           ],
-          if (_controlador.pendientes.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Profesionales pendientes de revisión',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: context.paleta.colorTexto,
-              ),
-            ),
-            const SizedBox(height: 10),
-            ..._controlador.pendientes.map(
-              (solicitud) => Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: context.paleta.colorSuperficie,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: context.paleta.colorBorde),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      solicitud.nombreCompleto,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorTexto,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      solicitud.correo,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.paleta.colorTextoSecundario,
-                      ),
-                    ),
-                    if (solicitud.especialidad != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Especialidad: ${solicitud.especialidad}',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ],
-                    if (solicitud.numeroRegistro != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'Registro profesional: ${solicitud.numeroRegistro}',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _controlador.ocupado
-                                ? null
-                                : () => _rechazar(
-                                    idUsuario: solicitud.idUsuario,
-                                    nombreCompleto: solicitud.nombreCompleto,
-                                  ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: context.paleta.colorError,
-                              minimumSize: const Size(0, 42),
-                            ),
-                            child: const Text('Rechazar'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _controlador.ocupado
-                                ? null
-                                : () => _aprobar(solicitud.idUsuario),
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(0, 42),
-                            ),
-                            child: const Text('Aprobar'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ] else if (!_controlador.estaCargando) ...[
+          if (_controlador.pendientes.isEmpty &&
+              !_controlador.estaCargando) ...[
             const SizedBox(height: 12),
             Text(
-              'No hay solicitudes profesionales pendientes de revisión en este momento.',
+              context.tr(
+                'No hay solicitudes profesionales pendientes de revisión en este momento.',
+                'There are no specialist applications pending review right now.',
+              ),
               style: TextStyle(color: context.paleta.colorTextoSecundario),
             ),
             if (resumen == null) ...[
@@ -1376,7 +1681,7 @@ class _PantallaInicioAdministradorState
               ElevatedButton.icon(
                 onPressed: _inicializarInicio,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Reintentar'),
+                label: Text(context.tr('Reintentar', 'Retry')),
               ),
             ],
           ],
@@ -1393,7 +1698,7 @@ class _PantallaInicioAdministradorState
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           Text(
-            'Gestión de usuarios',
+            context.tr('Gestión de usuarios', 'User management'),
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -1407,11 +1712,14 @@ class _PantallaInicioAdministradorState
             onSubmitted: (valor) =>
                 _controlador.cargarUsuarios(busqueda: valor, reiniciar: true),
             decoration: InputDecoration(
-              hintText: 'Buscar por nombre o correo',
+              hintText: context.tr(
+                'Buscar por nombre o correo',
+                'Search by name or email',
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.arrow_forward_rounded),
-                tooltip: 'Buscar',
+                tooltip: context.tr('Buscar', 'Search'),
                 onPressed: () => _controlador.cargarUsuarios(
                   busqueda: _controladorBusquedaUsuario.text,
                   reiniciar: true,
@@ -1423,10 +1731,10 @@ class _PantallaInicioAdministradorState
           Wrap(
             spacing: 8,
             children: [
-              for (final opcion in const [
-                ('todos', 'Todos'),
-                ('paciente', 'Pacientes'),
-                ('profesional', 'Profesionales'),
+              for (final opcion in [
+                ('todos', context.tr('Todos', 'All')),
+                ('paciente', context.tr('Pacientes', 'Patients')),
+                ('profesional', context.tr('Profesionales', 'Specialists')),
               ])
                 ChoiceChip(
                   key: Key('filtroRolUsuario_${opcion.$1}'),
@@ -1442,7 +1750,10 @@ class _PantallaInicioAdministradorState
           ),
           const SizedBox(height: 10),
           Text(
-            '${_controlador.totalUsuarios} usuarios registrados',
+            context.tr(
+              '${_controlador.totalUsuarios} usuarios registrados',
+              '${_controlador.totalUsuarios} registered users',
+            ),
             style: TextStyle(
               fontSize: 12.5,
               color: context.paleta.colorTextoSecundario,
@@ -1458,7 +1769,10 @@ class _PantallaInicioAdministradorState
             )
           else if (_controlador.usuarios.isEmpty)
             _construirEstadoVacio(
-              'No hay usuarios para el filtro actual.',
+              context.tr(
+                'No hay usuarios para el filtro actual.',
+                'No users match the selected filter.',
+              ),
               () => _controlador.cargarUsuarios(reiniciar: true),
             )
           else
@@ -1539,7 +1853,10 @@ class _PantallaInicioAdministradorState
                           border: Border.all(color: context.paleta.colorBorde),
                         ),
                         child: Text(
-                          'Motivo registrado: ${usuario.motivoEstadoCuenta}',
+                          context.tr(
+                            'Motivo registrado: ${usuario.motivoEstadoCuenta}',
+                            'Recorded reason: ${usuario.motivoEstadoCuenta}',
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: context.paleta.colorTextoSecundario,
@@ -1557,9 +1874,11 @@ class _PantallaInicioAdministradorState
                                 : () =>
                                       _mostrarDialogoCorreccionUsuario(usuario),
                             style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 38),
+                              minimumSize: const Size(0, 42),
                             ),
-                            child: const Text('Corregir datos'),
+                            child: Text(
+                              context.tr('Corregir datos', 'Edit details'),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1575,13 +1894,15 @@ class _PantallaInicioAdministradorState
                                     activar: !usuario.cuentaActiva,
                                   ),
                             style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(0, 38),
+                              minimumSize: const Size(0, 42),
                               backgroundColor: usuario.cuentaActiva
                                   ? context.paleta.colorError
                                   : context.paleta.colorSecundario,
                             ),
                             child: Text(
-                              usuario.cuentaActiva ? 'Desactivar' : 'Reactivar',
+                              usuario.cuentaActiva
+                                  ? context.tr('Desactivar', 'Deactivate')
+                                  : context.tr('Reactivar', 'Reactivate'),
                             ),
                           ),
                         ),
@@ -1607,7 +1928,12 @@ class _PantallaInicioAdministradorState
                           ),
                         ),
                         icon: const Icon(Icons.history_rounded, size: 17),
-                        label: const Text('Ver historial de estado'),
+                        label: Text(
+                          context.tr(
+                            'Ver historial de estado',
+                            'View status history',
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1620,7 +1946,7 @@ class _PantallaInicioAdministradorState
               onPressed: _controlador.estaCargando
                   ? null
                   : () => _controlador.cargarUsuarios(reiniciar: false),
-              child: const Text('Cargar más usuarios'),
+              child: Text(context.tr('Cargar más usuarios', 'Load more users')),
             ),
           ],
         ],
@@ -1655,65 +1981,58 @@ class _PantallaInicioAdministradorState
 
   Widget _construirPestanaProfesionales() {
     return ContenedorRecargaBloom(
-      alRecargar: () => _controlador.cargarProfesionales(),
+      alRecargar: () async {
+        await Future.wait([
+          _controlador.cargarProfesionales(),
+          _cargarResumenesCalificacionesAdmin(),
+        ]);
+      },
       child: ListView(
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          // --- CABECERA CON TÍTULO Y BUSCADOR ---
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Profesionales',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorTexto,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Gestiona aprobación, activación y datos de profesionales.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.paleta.colorTextoSecundario,
-                      ),
-                    ),
-                  ],
-                ),
+          // --- CABECERA RESPONSIVA (WCAG 1.4.10) ---
+          Text(
+            context.tr('Profesionales', 'Specialists'),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: context.paleta.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            context.tr(
+              'Gestiona aprobación, activación y datos de profesionales.',
+              'Manage approval, activation, and specialist profiles.',
+            ),
+            style: TextStyle(
+              fontSize: 13,
+              color: context.paleta.colorTextoSecundario,
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('buscadorProfesionalesAdmin'),
+            decoration: InputDecoration(
+              hintText: context.tr(
+                'Buscar por nombre, correo, registro...',
+                'Search by name, email, or license...',
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 280,
-                child: TextField(
-                  key: const Key('buscadorProfesionalesAdmin'),
-                  decoration: InputDecoration(
-                    hintText: 'Buscar por nombre, correo, registro...',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    isDense: true,
-                  ),
-                  onSubmitted: (valor) =>
-                      _filtrarProfesionalesLocal(valor.trim()),
-                  onChanged: (valor) {
-                    if (valor.trim().isEmpty) {
-                      _filtrarProfesionalesLocal('');
-                    }
-                  },
-                ),
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-            ],
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              isDense: true,
+            ),
+            onSubmitted: (valor) => _filtrarProfesionalesLocal(valor.trim()),
+            onChanged: (valor) {
+              _filtrarProfesionalesLocal(valor.trim());
+            },
           ),
           const SizedBox(height: 12),
 
@@ -1722,12 +2041,12 @@ class _PantallaInicioAdministradorState
             spacing: 8,
             runSpacing: 6,
             children: [
-              for (final filtro in const [
-                ('todos', 'Todos'),
-                ('pendiente', 'Pendientes'),
-                ('aprobado', 'Aprobados'),
-                ('rechazado', 'Rechazados'),
-                ('deshabilitado', 'Deshabilitados'),
+              for (final filtro in [
+                ('todos', context.tr('Todos', 'All')),
+                ('pendiente', context.tr('Pendientes', 'Pending')),
+                ('aprobado', context.tr('Aprobados', 'Approved')),
+                ('rechazado', context.tr('Rechazados', 'Declined')),
+                ('deshabilitado', context.tr('Deshabilitados', 'Disabled')),
               ])
                 ChoiceChip(
                   key: Key('filtroProfesional_${filtro.$1}'),
@@ -1752,8 +2071,14 @@ class _PantallaInicioAdministradorState
           else if (_profesionalesFiltrados.isEmpty)
             _construirEstadoVacio(
               _controlador.profesionales.isEmpty
-                  ? 'No hay profesionales para este filtro.'
-                  : 'No hay profesionales que coincidan con la búsqueda.',
+                  ? context.tr(
+                      'No hay profesionales para este filtro.',
+                      'No specialists match this filter.',
+                    )
+                  : context.tr(
+                      'No hay profesionales que coincidan con la búsqueda.',
+                      'No specialists match your search.',
+                    ),
               () => _controlador.cargarProfesionales(),
             )
           else
@@ -1795,7 +2120,10 @@ class _PantallaInicioAdministradorState
           child: Row(
             children: [
               Text(
-                'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
+                context.tr(
+                  'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
+                  'Showing ${_profesionalesFiltrados.length} of ${_controlador.profesionales.length} specialists',
+                ),
                 style: TextStyle(
                   fontSize: 12.5,
                   color: context.paleta.colorTextoSecundario,
@@ -1806,7 +2134,7 @@ class _PantallaInicioAdministradorState
                 TextButton.icon(
                   onPressed: () => _filtrarProfesionalesLocal(''),
                   icon: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Limpiar búsqueda'),
+                  label: Text(context.tr('Limpiar búsqueda', 'Clear search')),
                   style: TextButton.styleFrom(
                     foregroundColor: context.paleta.colorTextoSecundario,
                   ),
@@ -1815,11 +2143,13 @@ class _PantallaInicioAdministradorState
           ),
         ),
 
-        // Lista de tarjetas mejoradas
+        // Lista de tarjetas mejoradas con calificaciones reales
         ..._profesionalesFiltrados.map(
           (prof) => _TarjetaProfesionalAdmin(
             key: Key('tarjetaProfesionalAdmin_${prof.idUsuario}'),
             profesional: prof,
+            resumenCalificacion: _calificacionDeProfesional(prof),
+            errorCargaCalificaciones: _errorCargaCalificacionesAdmin,
             especialidadesDisponibles: _controlador.especialidades,
             controlador: _controlador,
             servicioAdministracion: widget.servicioAdministracion,
@@ -1860,7 +2190,7 @@ class _PantallaInicioAdministradorState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Especialidades',
+                      context.tr('Especialidades', 'Specialties'),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -1868,7 +2198,10 @@ class _PantallaInicioAdministradorState
                       ),
                     ),
                     Text(
-                      'Gestiona las especialidades disponibles en la aplicación.',
+                      context.tr(
+                        'Gestiona las especialidades disponibles en la aplicación.',
+                        'Manage the clinical specialties available in the app.',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.paleta.colorTextoSecundario,
@@ -1888,7 +2221,7 @@ class _PantallaInicioAdministradorState
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Nueva'),
+                label: Text(context.tr('Nueva', 'New')),
               ),
             ],
           ),
@@ -1902,7 +2235,10 @@ class _PantallaInicioAdministradorState
             )
           else if (_controlador.especialidades.isEmpty)
             _construirEstadoVacio(
-              'No hay especialidades registradas.',
+              context.tr(
+                'No hay especialidades registradas.',
+                'No specialties registered.',
+              ),
               () => _controlador.cargarEspecialidades(),
             )
           else
@@ -1967,7 +2303,10 @@ class _PantallaInicioAdministradorState
                           : context.paleta.colorFondoError,
                     ),
                     IconButton(
-                      tooltip: 'Editar especialidad',
+                      tooltip: context.tr(
+                        'Editar especialidad',
+                        'Edit specialty',
+                      ),
                       onPressed: _controlador.ocupado
                           ? null
                           : () => _mostrarDialogoEspecialidad(esp),
@@ -2000,14 +2339,19 @@ class _PantallaInicioAdministradorState
       context: context,
       builder: (contextoDialogo) => AlertDialog(
         backgroundColor: context.paleta.colorSuperficie,
-        title: const Text('Exportación CSV lista'),
+        title: Text(
+          contextoDialogo.tr('Exportación CSV lista', 'CSV export ready'),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Se generó el CSV con ${_controlador.citas.length} citas y se intentó copiar al portapapeles.',
+                contextoDialogo.tr(
+                  'Se generó el CSV con ${_controlador.citas.length} citas y se intentó copiar al portapapeles.',
+                  'CSV generated with ${_controlador.citas.length} appointments and copied to clipboard.',
+                ),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 10),
@@ -2029,7 +2373,7 @@ class _PantallaInicioAdministradorState
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(contextoDialogo),
-            child: const Text('Cerrar'),
+            child: Text(contextoDialogo.tr('Cerrar', 'Close')),
           ),
         ],
       ),
@@ -2050,7 +2394,7 @@ class _PantallaInicioAdministradorState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Citas',
+                      context.tr('Citas', 'Appointments'),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -2058,7 +2402,10 @@ class _PantallaInicioAdministradorState
                       ),
                     ),
                     Text(
-                      'Consulta y supervisa todas las citas registradas.',
+                      context.tr(
+                        'Consulta y supervisa todas las citas registradas.',
+                        'Review and supervise all registered appointments.',
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.paleta.colorTextoSecundario,
@@ -2077,7 +2424,7 @@ class _PantallaInicioAdministradorState
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
                 icon: const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Exportar'),
+                label: Text(context.tr('Exportar', 'Export')),
               ),
             ],
           ),
@@ -2086,13 +2433,13 @@ class _PantallaInicioAdministradorState
             spacing: 8,
             runSpacing: 6,
             children: [
-              for (final estado in const [
-                ('todas', 'Todas'),
-                ('pendiente', 'Pendiente'),
-                ('confirmada', 'Confirmada'),
-                ('finalizada', 'Finalizada'),
-                ('cancelada', 'Cancelada'),
-                ('rechazada', 'Rechazada'),
+              for (final estado in [
+                ('todas', context.tr('Todas', 'All')),
+                ('pendiente', context.tr('Pendiente', 'Pending')),
+                ('confirmada', context.tr('Confirmada', 'Confirmed')),
+                ('finalizada', context.tr('Finalizada', 'Completed')),
+                ('cancelada', context.tr('Cancelada', 'Cancelled')),
+                ('rechazada', context.tr('Rechazada', 'Declined')),
               ])
                 ChoiceChip(
                   key: Key('filtroCitaAdmin_${estado.$1}'),
@@ -2108,7 +2455,10 @@ class _PantallaInicioAdministradorState
           ),
           const SizedBox(height: 8),
           Text(
-            'Mostrando ${_controlador.citas.length} de ${_controlador.totalCitas} citas',
+            context.tr(
+              'Mostrando ${_controlador.citas.length} de ${_controlador.totalCitas} citas',
+              'Showing ${_controlador.citas.length} of ${_controlador.totalCitas} appointments',
+            ),
             style: TextStyle(
               fontSize: 12.5,
               color: context.paleta.colorTextoSecundario,
@@ -2124,7 +2474,10 @@ class _PantallaInicioAdministradorState
             )
           else if (_controlador.citas.isEmpty)
             _construirEstadoVacio(
-              'No hay citas para el filtro seleccionado.',
+              context.tr(
+                'No hay citas para el filtro seleccionado.',
+                'No appointments match the selected filter.',
+              ),
               () => _controlador.cargarCitas(reiniciar: true),
             )
           else
@@ -2215,7 +2568,9 @@ class _PantallaInicioAdministradorState
               onPressed: _controlador.estaCargando
                   ? null
                   : () => _controlador.cargarCitas(reiniciar: false),
-              child: const Text('Cargar más citas'),
+              child: Text(
+                context.tr('Cargar más citas', 'Load more appointments'),
+              ),
             ),
           ],
         ],
@@ -2241,7 +2596,7 @@ class _PantallaInicioAdministradorState
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: alReintentar,
-            child: const Text('Reintentar'),
+            child: Text(context.tr('Reintentar', 'Retry')),
           ),
         ],
       ),
@@ -2262,6 +2617,8 @@ class _PantallaInicioAdministradorState
 /// con mejor organización visual, indicador de completitud y edición completa.
 class _TarjetaProfesionalAdmin extends StatelessWidget {
   final ProfesionalAdministracion profesional;
+  final ResumenCalificacionProfesionalDto? resumenCalificacion;
+  final bool errorCargaCalificaciones;
   final List<Especialidad> especialidadesDisponibles;
   final ControladorAdministracion controlador;
   final ServicioAdministracion servicioAdministracion;
@@ -2274,6 +2631,8 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
   const _TarjetaProfesionalAdmin({
     super.key,
     required this.profesional,
+    this.resumenCalificacion,
+    this.errorCargaCalificaciones = false,
     required this.especialidadesDisponibles,
     required this.controlador,
     required this.servicioAdministracion,
@@ -2368,6 +2727,19 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                           _IndicadorCompletitud(completo: tieneDatosCompletos),
                         ],
                       ),
+                      if (profesional.aprobacion == 'aprobado') ...[
+                        const SizedBox(height: 6),
+                        ResumenCalificacionProfesional(
+                          key: Key(
+                            'calificacionAdmin_${profesional.idUsuario}',
+                          ),
+                          promedio: resumenCalificacion?.promedioCalificacion,
+                          cantidad:
+                              resumenCalificacion?.cantidadCalificaciones ?? 0,
+                          errorCarga: errorCargaCalificaciones,
+                          compacto: true,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -2385,7 +2757,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     Expanded(
                       child: _InfoItem(
                         icono: Icons.email_outlined,
-                        etiqueta: 'Correo',
+                        etiqueta: context.tr('Correo', 'Email'),
                         valor: profesional.correo,
                       ),
                     ),
@@ -2394,7 +2766,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                       Expanded(
                         child: _InfoItem(
                           icono: Icons.badge_outlined,
-                          etiqueta: 'Registro',
+                          etiqueta: context.tr('Registro', 'License'),
                           valor: profesional.numeroRegistro!,
                         ),
                       ),
@@ -2406,8 +2778,10 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     Expanded(
                       child: _InfoItem(
                         icono: Icons.devices_outlined,
-                        etiqueta: 'Modalidad',
-                        valor: profesional.modalidad,
+                        etiqueta: context.tr('Modalidad', 'Modality'),
+                        valor: TraduccionesPsicobloom.etiquetaModalidad(
+                          profesional.modalidad,
+                        ),
                       ),
                     ),
                     if (profesional.telefonoContacto != null &&
@@ -2415,7 +2789,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                       Expanded(
                         child: _InfoItem(
                           icono: Icons.phone_outlined,
-                          etiqueta: 'Teléfono',
+                          etiqueta: context.tr('Teléfono', 'Phone'),
                           valor: profesional.telefonoContacto!,
                         ),
                       ),
@@ -2426,7 +2800,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   const SizedBox(height: 12),
                   _InfoItem(
                     icono: Icons.location_on_outlined,
-                    etiqueta: 'Consultorio',
+                    etiqueta: context.tr('Consultorio', 'Office'),
                     valor: profesional.direccionConsultorio!,
                     anchoCompleto: true,
                   ),
@@ -2436,8 +2810,11 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   const SizedBox(height: 12),
                   _InfoItem(
                     icono: Icons.work_history_outlined,
-                    etiqueta: 'Experiencia',
-                    valor: '${profesional.aniosExperiencia} años',
+                    etiqueta: context.tr('Experiencia', 'Experience'),
+                    valor: context.tr(
+                      '${profesional.aniosExperiencia} años',
+                      '${profesional.aniosExperiencia} years',
+                    ),
                     anchoCompleto: true,
                   ),
                 ],
@@ -2574,7 +2951,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                   ),
                   onPressed: controlador.ocupado ? null : onEditar,
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Editar datos'),
+                  label: Text(context.tr('Editar datos', 'Edit profile')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: context.paleta.colorPrincipal,
                     side: BorderSide(color: context.paleta.colorPrincipal),
@@ -2587,7 +2964,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     key: Key('botonAprobarProf_${profesional.idUsuario}'),
                     onPressed: controlador.ocupado ? null : onAprobar,
                     icon: const Icon(Icons.check_circle_outlined, size: 18),
-                    label: const Text('Aprobar'),
+                    label: Text(context.tr('Aprobar', 'Approve')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: context.paleta.colorExito,
                       minimumSize: const Size(110, 40),
@@ -2599,7 +2976,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     key: Key('botonRechazarProf_${profesional.idUsuario}'),
                     onPressed: controlador.ocupado ? null : onRechazar,
                     icon: const Icon(Icons.cancel_outlined, size: 18),
-                    label: const Text('Rechazar'),
+                    label: Text(context.tr('Rechazar', 'Decline')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: context.paleta.colorError,
                       side: BorderSide(color: context.paleta.colorError),
@@ -2616,7 +2993,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                     size: 18,
                   ),
                   label: Text(
-                    profesional.cuentaActiva ? 'Desactivar' : 'Reactivar',
+                    profesional.cuentaActiva
+                        ? context.tr('Desactivar', 'Deactivate')
+                        : context.tr('Reactivar', 'Reactivate'),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: profesional.cuentaActiva
@@ -2636,7 +3015,9 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                       ? null
                       : onHistorialEstadoCuenta,
                   icon: const Icon(Icons.manage_history_rounded, size: 18),
-                  label: const Text('Historial de cuenta'),
+                  label: Text(
+                    context.tr('Historial de cuenta', 'Account history'),
+                  ),
                 ),
                 OutlinedButton.icon(
                   key: Key(
@@ -2650,7 +3031,7 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                           controlador: controlador,
                         ),
                   icon: const Icon(Icons.history_rounded, size: 18),
-                  label: const Text('Historial de cambios'),
+                  label: Text(context.tr('Historial de cambios', 'Audit log')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: context.paleta.colorPrincipal,
                     side: BorderSide(color: context.paleta.colorPrincipal),
@@ -2668,9 +3049,13 @@ class _TarjetaProfesionalAdmin extends StatelessWidget {
                           profesional: profesional,
                           controlador: controlador,
                           servicio: servicioAdministracion,
+                          resumenCalificacion: resumenCalificacion,
+                          errorCargaCalificaciones: errorCargaCalificaciones,
                         ),
                   icon: const Icon(Icons.visibility_outlined, size: 18),
-                  label: const Text('Ver como paciente'),
+                  label: Text(
+                    context.tr('Ver como paciente', 'View as patient'),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: context.paleta.colorSecundario,
                     side: BorderSide(color: context.paleta.colorSecundario),
@@ -2695,7 +3080,12 @@ class _IndicadorCompletitud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: completo ? 'Perfil completo' : 'Perfil incompleto: faltan datos (registro, descripción, teléfono o dirección)',
+      message: completo
+          ? context.tr('Perfil completo', 'Complete profile')
+          : context.tr(
+              'Perfil incompleto: faltan datos (registro, descripción, teléfono o dirección)',
+              'Incomplete profile: missing data (license, bio, phone, or office address)',
+            ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
@@ -2718,7 +3108,9 @@ class _IndicadorCompletitud extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              completo ? 'Completo' : 'Incompleto',
+              completo
+                  ? context.tr('Completo', 'Complete')
+                  : context.tr('Incompleto', 'Incomplete'),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -2851,26 +3243,35 @@ class _DialogoCorreccionUsuarioState extends State<_DialogoCorreccionUsuario> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: context.paleta.colorSuperficie,
-      title: const Text('Corregir datos de cuenta'),
+      title: Text(
+        context.tr('Corregir datos de cuenta', 'Edit account details'),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: _ctrlNombre,
-              decoration: const InputDecoration(labelText: 'Nombre'),
+              decoration: InputDecoration(
+                labelText: context.tr('Nombre', 'First name'),
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _ctrlApellido,
-              decoration: const InputDecoration(labelText: 'Apellido'),
+              decoration: InputDecoration(
+                labelText: context.tr('Apellido', 'Last name'),
+              ),
             ),
             if (widget.usuario.rol == 'profesional') ...[
               const SizedBox(height: 10),
               TextField(
                 controller: _ctrlRegistro,
-                decoration: const InputDecoration(
-                  labelText: 'Número de registro (opcional)',
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'Número de registro (opcional)',
+                    'License number (optional)',
+                  ),
                 ),
               ),
             ],
@@ -2890,9 +3291,12 @@ class _DialogoCorreccionUsuarioState extends State<_DialogoCorreccionUsuario> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
+          child: Text(context.tr('Cancelar', 'Cancel')),
         ),
-        ElevatedButton(onPressed: _guardar, child: const Text('Guardar')),
+        ElevatedButton(
+          onPressed: _guardar,
+          child: Text(context.tr('Guardar', 'Save')),
+        ),
       ],
     );
   }
@@ -2969,7 +3373,9 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
     return AlertDialog(
       backgroundColor: context.paleta.colorSuperficie,
       title: Text(
-        widget.existente == null ? 'Nueva especialidad' : 'Editar especialidad',
+        widget.existente == null
+            ? context.tr('Nueva especialidad', 'New specialty')
+            : context.tr('Editar especialidad', 'Edit specialty'),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -2978,8 +3384,11 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
             TextField(
               key: const Key('campoNombreEspecialidad'),
               controller: _ctrlNombre,
-              decoration: const InputDecoration(
-                labelText: 'Nombre de la especialidad',
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  'Nombre de la especialidad',
+                  'Specialty name',
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -2987,8 +3396,11 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
               key: const Key('campoDescripcionEspecialidad'),
               controller: _ctrlDescripcion,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Descripción (opcional)',
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  'Descripción (opcional)',
+                  'Description (optional)',
+                ),
               ),
             ),
             if (_errorLocal != null) ...[
@@ -3007,12 +3419,12 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
+          child: Text(context.tr('Cancelar', 'Cancel')),
         ),
         ElevatedButton(
           key: const Key('botonGuardarEspecialidad'),
           onPressed: _guardar,
-          child: const Text('Guardar'),
+          child: Text(context.tr('Guardar', 'Save')),
         ),
       ],
     );

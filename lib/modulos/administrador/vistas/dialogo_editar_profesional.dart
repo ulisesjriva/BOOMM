@@ -8,6 +8,7 @@ import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modulos/administrador/controladores/controlador_administracion.dart';
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/selector_ubicacion_mapa.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Diálogo para editar TODOS los campos de un profesional desde administración.
@@ -210,7 +211,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Foto subida correctamente'),
+            content: Text(
+              context.tr(
+                'Foto subida correctamente',
+                'Photo uploaded successfully',
+              ),
+            ),
             backgroundColor: context.paleta.colorExito,
           ),
         );
@@ -356,12 +362,16 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                   size: 28,
                 ),
                 const SizedBox(width: 10),
-                const Text('Cambios guardados'),
+                Text(ctx.tr('Cambios guardados', 'Changes saved')),
               ],
             ),
             content: Text(
-              'Los datos del profesional "${widget.profesional.nombre} ${widget.profesional.apellido}" '
-              'se han actualizado correctamente.',
+              ctx.tr(
+                'Los datos del profesional "${widget.profesional.nombre} ${widget.profesional.apellido}" '
+                    'se han actualizado correctamente.',
+                'The profile of "${widget.profesional.nombre} ${widget.profesional.apellido}" '
+                    'has been updated successfully.',
+              ),
             ),
             actions: [
               ElevatedButton(
@@ -370,7 +380,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                   backgroundColor: context.paleta.colorPrincipal,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('Entendido'),
+                child: Text(ctx.tr('Entendido', 'Got it')),
               ),
             ],
           ),
@@ -400,7 +410,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
 
     return AlertDialog(
       backgroundColor: context.paleta.colorSuperficie,
-      title: Text('Editar profesional: ${widget.profesional.nombreCompleto}'),
+      title: Text(
+        context.tr(
+          'Editar profesional: ${widget.profesional.nombreCompleto}',
+          'Edit specialist: ${widget.profesional.nombreCompleto}',
+        ),
+      ),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -411,7 +426,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
               children: [
                 // --- SECCIÓN: DATOS PERSONALES ---
                 _buildSeccionTitulo(
-                  'Datos personales',
+                  context.tr('Datos personales', 'Personal details'),
                   Icons.person_outline_rounded,
                 ),
                 const SizedBox(height: 8),
@@ -420,9 +435,9 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                     Expanded(
                       child: TextFormField(
                         controller: _ctrlNombre,
-                        decoration: const InputDecoration(
-                          labelText: 'Nombre *',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('Nombre *', 'First name *'),
+                          border: const OutlineInputBorder(),
                         ),
                         textCapitalization: TextCapitalization.words,
                       ),
@@ -431,9 +446,9 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                     Expanded(
                       child: TextFormField(
                         controller: _ctrlApellido,
-                        decoration: const InputDecoration(
-                          labelText: 'Apellido *',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.tr('Apellido *', 'Last name *'),
+                          border: const OutlineInputBorder(),
                         ),
                         textCapitalization: TextCapitalization.words,
                       ),
@@ -444,7 +459,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
 
                 // --- SECCIÓN: ESPECIALIDADES ---
                 _buildSeccionTitulo(
-                  'Especialidad(es)',
+                  context.tr('Especialidad(es)', 'Specialty(ies)'),
                   Icons.menu_book_outlined,
                 ),
                 const SizedBox(height: 8),
@@ -456,7 +471,12 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                         () => _usarMultiplesEspecialidades = valor ?? false,
                       ),
                     ),
-                    const Text('Múltiples especialidades'),
+                    Text(
+                      context.tr(
+                        'Múltiples especialidades',
+                        'Multiple specialties',
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -466,14 +486,19 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                         _especialidadSeleccionadaId?.isNotEmpty == true
                         ? _especialidadSeleccionadaId
                         : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Especialidad principal',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: context.tr(
+                        'Especialidad principal',
+                        'Primary specialty',
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
                     items: [
-                      const DropdownMenuItem<String>(
+                      DropdownMenuItem<String>(
                         value: '',
-                        child: Text('— Seleccionar —'),
+                        child: Text(
+                          context.tr('— Seleccionar —', '— Select —'),
+                        ),
                       ),
                       ...especialidadesActivas.map(
                         (e) => DropdownMenuItem<String>(
@@ -527,42 +552,60 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
 
                 // --- SECCIÓN: INFORMACIÓN PROFESIONAL ---
                 _buildSeccionTitulo(
-                  'Información profesional',
+                  context.tr(
+                    'Información profesional',
+                    'Professional information',
+                  ),
                   Icons.work_outline_rounded,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _ctrlNumeroRegistro,
-                  decoration: const InputDecoration(
-                    labelText: 'Número de registro profesional',
-                    border: OutlineInputBorder(),
-                    hintText: 'Ej: PSI-12345',
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Número de registro profesional',
+                      'Professional license number',
+                    ),
+                    border: const OutlineInputBorder(),
+                    hintText: context.tr('Ej: PSI-12345', 'E.g. PSI-12345'),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _ctrlAnosExperiencia,
-                  decoration: const InputDecoration(
-                    labelText: 'Años de experiencia',
-                    border: OutlineInputBorder(),
-                    hintText: 'Ej: 10',
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Años de experiencia',
+                      'Years of experience',
+                    ),
+                    border: const OutlineInputBorder(),
+                    hintText: context.tr('Ej: 10', 'E.g. 10'),
                   ),
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _modalidadSeleccionada,
-                  decoration: const InputDecoration(
-                    labelText: 'Modalidad de atención',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Modalidad de atención',
+                      'Care modality',
+                    ),
+                    border: const OutlineInputBorder(),
                   ),
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: 'Presencial',
-                      child: Text('Presencial'),
+                      child: Text(context.tr('Presencial', 'In-person')),
                     ),
-                    DropdownMenuItem(value: 'Virtual', child: Text('Virtual')),
-                    DropdownMenuItem(value: 'Híbrida', child: Text('Híbrida')),
+                    DropdownMenuItem(
+                      value: 'Virtual',
+                      child: Text(context.tr('Virtual', 'Online')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Híbrida',
+                      child: Text(context.tr('Híbrida', 'Hybrid')),
+                    ),
                   ],
                   onChanged: (valor) =>
                       setState(() => _modalidadSeleccionada = valor),
@@ -571,16 +614,22 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
 
                 // --- SECCIÓN: CONTACTO Y UBICACIÓN ---
                 _buildSeccionTitulo(
-                  'Contacto y ubicación',
+                  context.tr('Contacto y ubicación', 'Contact & location'),
                   Icons.contact_mail_outlined,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _ctrlTelefono,
-                  decoration: const InputDecoration(
-                    labelText: 'Teléfono de contacto',
-                    border: OutlineInputBorder(),
-                    hintText: 'Ej: +593 99 123 4567',
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Teléfono de contacto',
+                      'Contact phone',
+                    ),
+                    border: const OutlineInputBorder(),
+                    hintText: context.tr(
+                      'Ej: +593 99 123 4567',
+                      'E.g. +593 99 123 4567',
+                    ),
                   ),
                   keyboardType: TextInputType.phone,
                 ),
@@ -594,10 +643,16 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                         Expanded(
                           child: TextFormField(
                             controller: _ctrlDireccion,
-                            decoration: const InputDecoration(
-                              labelText: 'Dirección del consultorio',
-                              border: OutlineInputBorder(),
-                              hintText: 'Calle, número, ciudad',
+                            decoration: InputDecoration(
+                              labelText: context.tr(
+                                'Dirección del consultorio',
+                                'Office address',
+                              ),
+                              border: const OutlineInputBorder(),
+                              hintText: context.tr(
+                                'Calle, número, ciudad',
+                                'Street, number, city',
+                              ),
                             ),
                             maxLines: 2,
                           ),
@@ -614,7 +669,10 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                                   ),
                                 )
                               : const Icon(Icons.map_outlined, size: 24),
-                          tooltip: 'Seleccionar en mapa',
+                          tooltip: context.tr(
+                            'Seleccionar en mapa',
+                            'Pick on map',
+                          ),
                           style: IconButton.styleFrom(
                             backgroundColor: context.paleta.colorLavanda,
                             foregroundColor: context.paleta.colorPrincipal,
@@ -664,24 +722,32 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                 const SizedBox(height: 16),
 
                 // --- SECCIÓN: FOTO DE PERFIL ---
-                _buildSeccionTitulo('Foto de perfil', Icons.image_outlined),
+                _buildSeccionTitulo(
+                  context.tr('Foto de perfil', 'Profile photo'),
+                  Icons.image_outlined,
+                ),
                 const SizedBox(height: 8),
                 _buildSelectorFoto(),
                 const SizedBox(height: 16),
 
                 // --- SECCIÓN: DESCRIPCIÓN ---
                 _buildSeccionTitulo(
-                  'Descripción / Biografía',
+                  context.tr('Descripción / Biografía', 'Bio / Description'),
                   Icons.description_outlined,
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _ctrlDescripcion,
-                  decoration: const InputDecoration(
-                    labelText: 'Descripción profesional',
-                    border: OutlineInputBorder(),
-                    hintText:
-                        'Breve descripción de su experiencia, enfoque, etc.',
+                  decoration: InputDecoration(
+                    labelText: context.tr(
+                      'Descripción profesional',
+                      'Professional bio',
+                    ),
+                    border: const OutlineInputBorder(),
+                    hintText: context.tr(
+                      'Breve descripción de su experiencia, enfoque, etc.',
+                      'Brief overview of experience, clinical approach, etc.',
+                    ),
                   ),
                   maxLines: 3,
                 ),
@@ -721,7 +787,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
       actions: [
         TextButton(
           onPressed: _guardando ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
+          child: Text(context.tr('Cancelar', 'Cancel')),
         ),
         ElevatedButton(
           onPressed: _guardando ? null : _guardar,
@@ -732,7 +798,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Guardar cambios'),
+              : Text(context.tr('Guardar cambios', 'Save changes')),
         ),
       ],
     );
@@ -781,7 +847,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
               child: OutlinedButton.icon(
                 onPressed: _subiendoFoto ? null : _seleccionarFoto,
                 icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Galería'),
+                label: Text(context.tr('Galería', 'Gallery')),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -795,7 +861,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                     ? null
                     : () => _seleccionarFotoCamara(),
                 icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Cámara'),
+                label: Text(context.tr('Cámara', 'Camera')),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -817,7 +883,11 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                           ),
                         )
                       : const Icon(Icons.cloud_upload_outlined),
-                  label: Text(_subiendoFoto ? 'Subiendo...' : 'Subir'),
+                  label: Text(
+                    _subiendoFoto
+                        ? context.tr('Subiendo...', 'Uploading...')
+                        : context.tr('Subir', 'Upload'),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: context.paleta.colorPrincipal,
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -832,7 +902,7 @@ class _DialogoEditarProfesionalState extends State<DialogoEditarProfesional> {
                     _fotoBytes = null;
                   }),
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Eliminar'),
+                  label: Text(context.tr('Eliminar', 'Remove')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: context.paleta.colorError,
                     side: BorderSide(color: context.paleta.colorError),

@@ -325,8 +325,10 @@ void main() {
         await probador.pumpAndSettle();
         expect(find.text('Psicología Clínica'), findsOneWidget);
 
-        // Pantalla Mantenimiento + Registros de prueba honesto
-        await probador.tap(find.byKey(const Key('botonMantenimientoAdmin')));
+        // Pantalla Mantenimiento (desde menú hamburguesa izquierdo) + Registros de prueba honesto
+        await probador.tap(find.byKey(const Key('botonMenuAdministrador')));
+        await probador.pumpAndSettle();
+        await probador.tap(find.byKey(const Key('menuAdmin_mantenimiento')));
         await probador.pumpAndSettle();
         expect(find.text('Mantenimiento de información'), findsOneWidget);
         await probador.tap(

@@ -34,6 +34,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     this.seccionAdicionalRol,
     this.pieNotificacionesRol,
     this.alCompletarEliminacionCuenta,
+    this.mostrarZonaCuenta = true,
   });
 
   final String rol;
@@ -45,6 +46,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
   final Widget? seccionAdicionalRol;
   final Widget? pieNotificacionesRol;
   final VoidCallback? alCompletarEliminacionCuenta;
+  final bool mostrarZonaCuenta;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +83,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
               const SizedBox(height: 16),
               _construirTarjetaInformacionLegal(context, paleta),
               const SizedBox(height: 16),
-              _construirTarjetaZonaCuenta(context, paleta),
+              if (mostrarZonaCuenta)
+                _construirTarjetaZonaCuenta(context, paleta)
+              else
+                _construirTarjetaProteccionAdmin(context, paleta),
             ],
           ),
         ),
@@ -179,6 +184,70 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaProteccionAdmin(
+    BuildContext context,
+    PaletaPsicobloom paleta,
+  ) {
+    return Container(
+      key: const Key('tarjetaProteccionCuentaAdmin'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: paleta.colorBorde),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: paleta.colorLavanda.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              Icons.verified_user_outlined,
+              size: 20,
+              color: paleta.colorPrincipalOscuro,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr(
+                    'Protección de cuenta administrativa',
+                    'Administrator account protection',
+                  ),
+                  style: TextStyle(
+                    fontSize: 14.2,
+                    fontWeight: FontWeight.w700,
+                    color: paleta.colorTexto,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr(
+                    'Por seguridad e integridad del sistema, las cuentas de administrador no se auto-eliminan desde la aplicación móvil.',
+                    'For system security and integrity, administrator accounts cannot be self-deleted from the mobile app.',
+                  ),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: paleta.colorTextoSecundario,
                   ),
                 ),
               ],

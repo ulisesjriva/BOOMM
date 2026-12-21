@@ -6,7 +6,10 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/administrador/controladores/controlador_administracion.dart';
 import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/nucleo/componentes/mapa_geoapify.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Diálogo para previsualizar cómo se ve el perfil del profesional desde la vista de paciente.
@@ -14,12 +17,16 @@ class DialogoVistaPreviaPaciente extends StatefulWidget {
   final ProfesionalAdministracion profesional;
   final ControladorAdministracion controlador;
   final ServicioAdministracion servicio;
+  final ResumenCalificacionProfesionalDto? resumenCalificacion;
+  final bool errorCargaCalificaciones;
 
   const DialogoVistaPreviaPaciente({
     super.key,
     required this.profesional,
     required this.controlador,
     required this.servicio,
+    this.resumenCalificacion,
+    this.errorCargaCalificaciones = false,
   });
 
   static Future<void> mostrar(
@@ -27,6 +34,8 @@ class DialogoVistaPreviaPaciente extends StatefulWidget {
     required ProfesionalAdministracion profesional,
     required ControladorAdministracion controlador,
     required ServicioAdministracion servicio,
+    ResumenCalificacionProfesionalDto? resumenCalificacion,
+    bool errorCargaCalificaciones = false,
   }) {
     return showDialog<void>(
       context: context,
@@ -34,6 +43,8 @@ class DialogoVistaPreviaPaciente extends StatefulWidget {
         profesional: profesional,
         controlador: controlador,
         servicio: servicio,
+        resumenCalificacion: resumenCalificacion,
+        errorCargaCalificaciones: errorCargaCalificaciones,
       ),
     );
   }
@@ -69,7 +80,8 @@ class _DialogoVistaPreviaPacienteState
         orElse: () => throw StateError('No encontrado en directorio público'),
       );
 
-      // Convertir a modelo Profesional (vista pública)
+      // Convertir a modelo Profesional (vista pública) usando calificaciones reales (nunca 5.0 simulado)
+      final califReal = widget.resumenCalificacion;
       final mapa = {
         'id': widget.profesional.idUsuario,
         'id_profesional':
@@ -84,9 +96,16 @@ class _DialogoVistaPreviaPacienteState
         'direccion_consultorio': encontrado.direccionConsultorio,
         'latitud': 0.0,
         'longitud': 0.0,
-        'disponibilidad_texto': 'Disponible para citas',
-        'distancia_texto': 'Ubicación disponible',
-        'calificacion': 5.0,
+        'disponibilidad_texto': TraduccionesPsicobloom.tr(
+          'Disponible para citas',
+          'Available for appointments',
+        ),
+        'distancia_texto': TraduccionesPsicobloom.tr(
+          'Ubicación disponible',
+          'Location available',
+        ),
+        'calificacion': califReal?.promedioCalificacion,
+        'cantidad_calificaciones': califReal?.cantidadCalificaciones ?? 0,
         'esta_disponible': true,
         'es_destacado': false,
       };
@@ -99,7 +118,10 @@ class _DialogoVistaPreviaPacienteState
       if (!mounted) return;
       setState(() {
         _cargando = false;
-        _error = 'No se pudo cargar la vista previa: el profesional puede no estar aprobado/activo.';
+        _error = TraduccionesPsicobloom.tr(
+          'No se pudo cargar la vista previa: el profesional puede no estar aprobado/activo.',
+          'Could not load preview: the specialist may not be approved/active.',
+        );
       });
     }
   }
@@ -112,10 +134,13 @@ class _DialogoVistaPreviaPacienteState
         children: [
           Icon(Icons.visibility_outlined, color: context.paleta.colorPrincipal),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Vista previa: Perfil público',
-              style: TextStyle(fontSize: 17),
+              context.tr(
+                'Vista previa: Perfil público',
+                'Preview: Public profile',
+              ),
+              style: const TextStyle(fontSize: 17),
             ),
           ),
           Container(
@@ -125,7 +150,7 @@ class _DialogoVistaPreviaPacienteState
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
-              'Paciente',
+              context.tr('Paciente', 'Patient'),
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
@@ -163,13 +188,17 @@ class _DialogoVistaPreviaPacienteState
                 ),
               )
             : _perfilPublico == null
-            ? const Center(child: Text('Perfil no disponible'))
+            ? Center(
+                child: Text(
+                  context.tr('Perfil no disponible', 'Profile unavailable'),
+                ),
+              )
             : _buildPerfilPublico(_perfilPublico!),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cerrar'),
+          child: Text(context.tr('Cerrar', 'Close')),
         ),
       ],
     );
@@ -237,15 +266,30 @@ class _DialogoVistaPreviaPacienteState
                             color: context.paleta.colorExito,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            'Profesional verificado',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: context.paleta.colorExito,
-                              fontWeight: FontWeight.w600,
+                          Flexible(
+                            child: Text(
+                              context.tr(
+                                'Profesional verificado',
+                                'Verified specialist',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: context.paleta.colorExito,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 6),
+                      ResumenCalificacionProfesional(
+                        key: const Key('calificacionVistaPreviaAdmin'),
+                        promedio: prof.calificacion,
+                        cantidad: prof.cantidadCalificaciones,
+                        errorCarga: widget.errorCargaCalificaciones,
+                        compacto: true,
                       ),
                     ],
                   ),
@@ -271,10 +315,13 @@ class _DialogoVistaPreviaPacienteState
                 child: _InfoChip(
                   icono: prof.modalidad == 'Virtual'
                       ? Icons.videocam_outlined
-                      : prof.modalidad == 'Híbrido'
+                      : prof.modalidad == 'Híbrida' ||
+                            prof.modalidad == 'Híbrido'
                       ? Icons.devices_outlined
                       : Icons.location_on_outlined,
-                  etiqueta: prof.modalidad,
+                  etiqueta: TraduccionesPsicobloom.etiquetaModalidad(
+                    prof.modalidad,
+                  ),
                   color: context.paleta.colorSecundario,
                 ),
               ),
@@ -286,7 +333,7 @@ class _DialogoVistaPreviaPacienteState
           // --- UBICACIÓN Y MAPA ---
           if (prof.direccionConsultorio.isNotEmpty) ...[
             _buildSeccionTitulo(
-              'Ubicación del consultorio',
+              context.tr('Ubicación del consultorio', 'Office location'),
               Icons.location_on_outlined,
             ),
             const SizedBox(height: 8),
@@ -342,7 +389,10 @@ class _DialogoVistaPreviaPacienteState
 
           // --- DESCRIPCIÓN ---
           if (prof.descripcion.isNotEmpty) ...[
-            _buildSeccionTitulo('Sobre mí', Icons.description_outlined),
+            _buildSeccionTitulo(
+              context.tr('Sobre mí', 'About me'),
+              Icons.description_outlined,
+            ),
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
@@ -371,7 +421,10 @@ class _DialogoVistaPreviaPacienteState
                 Expanded(
                   child: _InfoChip(
                     icono: Icons.work_history_outlined,
-                    etiqueta: '${prof.aniosExperiencia} años de experiencia',
+                    etiqueta: context.tr(
+                      '${prof.aniosExperiencia} años de experiencia',
+                      '${prof.aniosExperiencia} years of experience',
+                    ),
                     color: context.paleta.colorAdvertencia,
                   ),
                 ),
@@ -379,7 +432,10 @@ class _DialogoVistaPreviaPacienteState
                 Expanded(
                   child: _InfoChip(
                     icono: Icons.medical_services_outlined,
-                    etiqueta: 'Servicios: ${prof.servicios}',
+                    etiqueta: context.tr(
+                      'Servicios: ${prof.servicios}',
+                      'Services: ${prof.servicios}',
+                    ),
                     color: context.paleta.colorInformacion,
                   ),
                 ),
@@ -407,12 +463,17 @@ class _DialogoVistaPreviaPacienteState
                   color: context.paleta.colorPrincipal,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'El paciente vería: "Solicitar cita"',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.paleta.colorPrincipal,
+                Flexible(
+                  child: Text(
+                    context.tr(
+                      'El paciente vería: "Solicitar cita"',
+                      'Patient sees: "Request appointment"',
+                    ),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.paleta.colorPrincipal,
+                    ),
                   ),
                 ),
               ],
@@ -444,8 +505,12 @@ class _DialogoVistaPreviaPacienteState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Esta es una simulación de cómo ve el paciente el perfil. '
-                    'Los datos mostrados dependen del estado de aprobación y activación del profesional.',
+                    context.tr(
+                      'Esta es una vista previa de cómo ve el paciente el perfil. '
+                          'Los datos y calificaciones mostrados provienen del servidor.',
+                      'This is a preview of how patients see this profile. '
+                          'Displayed details and ratings come directly from the server.',
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: context.paleta.colorTextoSecundario,
@@ -493,12 +558,16 @@ class _DialogoVistaPreviaPacienteState
       children: [
         Icon(icono, size: 18, color: context.paleta.colorPrincipal),
         const SizedBox(width: 6),
-        Text(
-          titulo,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: context.paleta.colorTexto,
+        Expanded(
+          child: Text(
+            titulo,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: context.paleta.colorTexto,
+            ),
           ),
         ),
       ],

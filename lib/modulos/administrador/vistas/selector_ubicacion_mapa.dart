@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:boom/nucleo/componentes/mapa_geoapify.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -196,7 +197,10 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ubicación del consultorio',
+                          context.tr(
+                            'Ubicación del consultorio',
+                            'Office location',
+                          ),
                           style: TextStyle(
                             fontSize: 16.5,
                             fontWeight: FontWeight.bold,
@@ -204,7 +208,10 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                           ),
                         ),
                         Text(
-                          'Busca con Geoapify o toca el mapa para fijar el punto exacto',
+                          context.tr(
+                            'Busca con Geoapify o toca el mapa para fijar el punto exacto',
+                            'Search with Geoapify or tap the map to set the exact pin',
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: context.paleta.colorTextoSecundario,
@@ -214,7 +221,10 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Cerrar selector de ubicación',
+                    tooltip: context.tr(
+                      'Cerrar selector de ubicación',
+                      'Close location picker',
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -231,9 +241,12 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                       controller: _controladorBusqueda,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _buscarDireccion(),
-                      decoration: const InputDecoration(
-                        hintText: 'Ej. Av. Daniel León Borja, Riobamba',
-                        prefixIcon: Icon(Icons.search_rounded),
+                      decoration: InputDecoration(
+                        hintText: context.tr(
+                          'Ej. Av. Daniel León Borja, Riobamba',
+                          'E.g. Av. Daniel León Borja, Riobamba',
+                        ),
+                        prefixIcon: const Icon(Icons.search_rounded),
                         isDense: true,
                       ),
                     ),
@@ -254,7 +267,7 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Buscar'),
+                        : Text(context.tr('Buscar', 'Search')),
                   ),
                 ],
               ),
@@ -345,7 +358,10 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                       children: [
                         Text(
                           _direccionActual ??
-                              'Punto seleccionado manualmente en el mapa',
+                              context.tr(
+                                'Punto seleccionado manualmente en el mapa',
+                                'Point selected manually on the map',
+                              ),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -370,7 +386,7 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('Cancelar'),
+                          child: Text(context.tr('Cancelar', 'Cancel')),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -380,7 +396,12 @@ class _SelectorUbicacionMapaState extends State<SelectorUbicacionMapa> {
                           key: const Key('botonConfirmarUbicacionAdmin'),
                           onPressed: _confirmarUbicacion,
                           icon: const Icon(Icons.check_rounded, size: 18),
-                          label: const Text('Usar esta ubicación'),
+                          label: Text(
+                            context.tr(
+                              'Usar esta ubicación',
+                              'Use this location',
+                            ),
+                          ),
                         ),
                       ),
                     ],
