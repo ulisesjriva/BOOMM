@@ -207,7 +207,7 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                   ),
                   _ElementoMenuAdministrador(
                     clave: const Key('menuAdmin_bitacoraActividad'),
-                    icono: Icons.history_edu_rounded,
+                    icono: Icons.history_rounded,
                     titulo: context.tr('Bitácora de actividad', 'Activity log'),
                     subtitulo: context.tr(
                       'Historial cronológico de eventos y auditoría',

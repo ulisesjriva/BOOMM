@@ -1,3 +1,7 @@
+import 'package:flutter/widgets.dart';
+
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+
 /// Evento real reciente mostrado en el panel general del administrador.
 class EventoActividadAdmin {
   final String tipo;
@@ -11,6 +15,155 @@ class EventoActividadAdmin {
     required this.detalle,
     this.fecha,
   });
+
+  /// Traduce al ingles los titulos estandar provenientes de las funciones SQL.
+  String tituloLocalizado(BuildContext context) {
+    final limpio = titulo.trim();
+    switch (limpio.toLowerCase()) {
+      case 'solicitud de cita':
+        return context.tr('Solicitud de cita', 'Appointment request');
+      case 'nuevo profesional registrado':
+        return context.tr(
+          'Nuevo profesional registrado',
+          'New specialist registered',
+        );
+      case 'especialidad desactivada':
+        return context.tr('Especialidad desactivada', 'Specialty deactivated');
+      case 'especialidad activada':
+        return context.tr('Especialidad activada', 'Specialty activated');
+      case 'especialidad editada':
+        return context.tr('Especialidad editada', 'Specialty updated');
+      case 'especialidad creada':
+        return context.tr('Especialidad creada', 'Specialty created');
+      case 'cuenta reactivada':
+        return context.tr('Cuenta reactivada', 'Account reactivated');
+      case 'cuenta deshabilitada':
+        return context.tr('Cuenta deshabilitada', 'Account disabled');
+      case 'perfil administrador actualizado':
+        return context.tr(
+          'Perfil administrador actualizado',
+          'Admin profile updated',
+        );
+      case 'corrección de datos':
+      case 'correccion de datos':
+        return context.tr('Corrección de datos', 'User details updated');
+      case 'profesional aprobado':
+        return context.tr('Profesional aprobado', 'Specialist approved');
+      case 'profesional rechazado':
+        return context.tr('Profesional rechazado', 'Specialist declined');
+      case 'edición de profesional':
+      case 'edicion de profesional':
+        return context.tr(
+          'Edición de profesional',
+          'Specialist profile edited',
+        );
+      case 'ubicación de profesional actualizada':
+      case 'ubicacion de profesional actualizada':
+        return context.tr(
+          'Ubicación de profesional actualizada',
+          'Specialist location updated',
+        );
+      case 'auditoría administrativa':
+      case 'auditoria administrativa':
+        return context.tr('Auditoría administrativa', 'Administrative audit');
+      default:
+        return limpio;
+    }
+  }
+
+  /// Traduce al ingles los patrones de detalle generados en servidor sin alterar
+  /// nombres propios de pacientes, profesionales ni especialidades.
+  String detalleLocalizado(BuildContext context) {
+    final limpio = detalle.trim();
+    if (limpio.isEmpty) return '';
+
+    final matchCita = RegExp(
+      r'^(.+?)\s+solicitó una cita con\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchCita != null) {
+      final pac = matchCita.group(1)!.trim();
+      final prof = matchCita.group(2)!.trim();
+      return context.tr(
+        '$pac solicitó una cita con $prof',
+        '$pac requested an appointment with $prof',
+      );
+    }
+
+    final matchRegistro = RegExp(
+      r'^(.+?)\s+se registró como profesional$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchRegistro != null) {
+      final prof = matchRegistro.group(1)!.trim();
+      return context.tr(
+        '$prof se registró como profesional',
+        '$prof registered as a specialist',
+      );
+    }
+
+    final matchEsp = RegExp(
+      r'^Se actualizó la especialidad\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchEsp != null) {
+      final esp = matchEsp.group(1)!.trim();
+      return context.tr(
+        'Se actualizó la especialidad $esp',
+        'Specialty $esp was updated',
+      );
+    }
+
+    final matchReact = RegExp(
+      r'^Se reactivó la cuenta de\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchReact != null) {
+      final cuenta = matchReact.group(1)!.trim();
+      return context.tr(
+        'Se reactivó la cuenta de $cuenta',
+        'Reactivated account for $cuenta',
+      );
+    }
+
+    final matchDeshab = RegExp(
+      r'^Se deshabilitó la cuenta de\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchDeshab != null) {
+      final cuenta = matchDeshab.group(1)!.trim();
+      return context.tr(
+        'Se deshabilitó la cuenta de $cuenta',
+        'Disabled account for $cuenta',
+      );
+    }
+
+    final matchAdminNombre = RegExp(
+      r'^Actualizó su nombre administrativo a\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchAdminNombre != null) {
+      final nombre = matchAdminNombre.group(1)!.trim();
+      return context.tr(
+        'Actualizó su nombre administrativo a $nombre',
+        'Updated administrator name to $nombre',
+      );
+    }
+
+    final matchCorreccion = RegExp(
+      r'^Se corrigió nombre/registro de\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(limpio);
+    if (matchCorreccion != null) {
+      final persona = matchCorreccion.group(1)!.trim();
+      return context.tr(
+        'Se corrigió nombre/registro de $persona',
+        'Updated name/license for $persona',
+      );
+    }
+
+    return limpio;
+  }
 
   factory EventoActividadAdmin.desdeMapa(Map<String, dynamic> datos) {
     final fechaRaw = datos['fecha'];

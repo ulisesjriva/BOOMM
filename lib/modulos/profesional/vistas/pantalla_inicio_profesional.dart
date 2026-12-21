@@ -8,6 +8,8 @@ import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/navegador_roles.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
 import 'package:boom/modulos/profesional/componentes/barra_navegacion_profesional.dart';
 import 'package:boom/modulos/profesional/componentes/hoja_notificaciones_profesional.dart';
@@ -58,6 +60,7 @@ class PantallaInicioProfesional extends StatefulWidget {
   final SelectorArchivosHorarios selectorArchivos;
   final GuardadorArchivoExportacion guardadorArchivo;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioCalificacionesPaciente servicioCalificaciones;
 
   const PantallaInicioProfesional({
     super.key,
@@ -76,6 +79,7 @@ class PantallaInicioProfesional extends StatefulWidget {
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioCalificaciones = const ServicioCalificacionesPaciente(),
   });
 
   @override
@@ -88,6 +92,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late PerfilUsuario _perfil;
   PerfilProfesional? _perfilProfesionalDetallado;
+  ResumenCalificacionProfesionalDto? _resumenCalificacionPropia;
   late int _indicePestana;
   bool _estaCerrandoSesion = false;
   int _versionPerfilSincronizado = 0;
@@ -201,9 +206,31 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
       widget.servicioPerfilProfesional != null ||
       ConfiguracionSupabase.estaConfigurado;
 
+  Future<void> _cargarResumenCalificacionPropia() async {
+    final puedeConsultar =
+        ConfiguracionSupabase.estaConfigurado ||
+        widget.servicioCalificaciones.ejecutorRpc != null;
+    if (!puedeConsultar) return;
+    try {
+      final mapa = await widget.servicioCalificaciones
+          .obtenerResumenesCalificaciones();
+      if (!mounted) return;
+      final idProf = _perfilProfesionalDetallado?.idProfesional.trim();
+      final encontrado =
+          (idProf != null && idProf.isNotEmpty ? mapa[idProf] : null) ??
+          mapa[_perfil.id];
+      setState(() {
+        _resumenCalificacionPropia = encontrado;
+      });
+    } catch (_) {
+      // No bloquear la carga del panel profesional si falla el resumen.
+    }
+  }
+
   Future<void> _cargarDatosInicialesResumen() async {
     _revisarActualizacionDeFechaActual();
     unawaited(_cargarPerfilProfesionalDetalladoSiCorresponde());
+    unawaited(_cargarResumenCalificacionPropia());
     if (_tieneServicioDisponibilidadDisponible &&
         !_controladorDisponibilidad.estaCargando) {
       unawaited(_controladorDisponibilidad.cargarHorarios());
@@ -246,6 +273,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           cuentaActiva: detalleSincronizado.cuentaActiva,
         );
       });
+      unawaited(_cargarResumenCalificacionPropia());
       if (aprobacionAnterior != 'aprobado' &&
           _perfil.aprobacion == 'aprobado' &&
           _tieneServicioCitasDisponible &&
@@ -1121,6 +1149,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
         return PantallaPerfilProfesional(
           perfilInicial: _perfilProfesionalDetallado,
           aprobacionInicial: perfilValido.aprobacion,
+          resumenCalificacion: _resumenCalificacionPropia,
           servicio:
               widget.servicioPerfilProfesional ??
               const ServicioPerfilProfesional(),
@@ -1292,6 +1321,14 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                     color: context.paleta.colorTextoSecundario,
                     fontWeight: FontWeight.w500,
                   ),
+                ),
+                const SizedBox(height: 8),
+                ResumenCalificacionProfesional(
+                  key: const Key('resumenCalificacionInicioProfesional'),
+                  promedio: _resumenCalificacionPropia?.promedioCalificacion,
+                  cantidad:
+                      _resumenCalificacionPropia?.cantidadCalificaciones ?? 0,
+                  compacto: true,
                 ),
               ],
             ),

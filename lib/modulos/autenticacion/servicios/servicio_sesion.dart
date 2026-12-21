@@ -6,6 +6,7 @@ import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_resultado_orientacion.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 
@@ -213,6 +214,7 @@ class ServicioSesion {
     ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
     GestorFavoritos.instancia.limpiar();
     GestorResultadoOrientacion.instancia.limpiar();
+    GestorUbicacionSesionPaciente.instancia.reiniciarSesion();
     limpiarPerfilPacienteSincronizado();
     if (!ConfiguracionSupabase.estaConfigurado) {
       return;
@@ -237,6 +239,7 @@ class ServicioSesion {
     ControladorTemaPsicobloom.instancia.restablecerAClasicoAlCerrarSesion();
     GestorFavoritos.instancia.limpiar();
     GestorResultadoOrientacion.instancia.limpiar();
+    GestorUbicacionSesionPaciente.instancia.reiniciarSesion();
     limpiarPerfilPacienteSincronizado();
     try {
       await ServicioNotificacionesPush.instancia

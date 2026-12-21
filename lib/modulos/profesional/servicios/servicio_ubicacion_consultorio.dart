@@ -123,4 +123,22 @@ class ServicioUbicacionConsultorio {
       );
     }
   }
+
+  /// Abre la configuracion de ubicacion del dispositivo (cuando el GPS esta apagado).
+  Future<bool> abrirConfiguracionUbicacion() async {
+    try {
+      return await Geolocator.openLocationSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Abre la configuracion de permisos de la aplicacion en el sistema.
+  Future<bool> abrirConfiguracionAplicacion() async {
+    try {
+      return await Geolocator.openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
 }

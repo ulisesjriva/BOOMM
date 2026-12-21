@@ -7,6 +7,7 @@ import '../../../nucleo/idioma/traducciones_psicobloom.dart';
 import '../../../nucleo/tema/tema_psicobloom.dart';
 import '../controladores/controlador_cuestionario_orientacion.dart';
 import '../datos/preguntas_cuestionario.dart';
+import '../datos/traducciones_cuestionario_en.dart';
 import '../modelos/cuestionario_orientacion.dart';
 import '../servicios/servicio_orientacion_ia.dart';
 import 'pantalla_resultado_orientacion.dart';
@@ -195,7 +196,7 @@ class _PantallaCuestionarioOrientacionState
       child: Scaffold(
         backgroundColor: context.paleta.colorFondo,
         appBar: AppBar(
-          title: Text(_controlador.etapaActual.titulo),
+          title: Text(_controlador.etapaActual.tituloLocalizado(context)),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             tooltip: context.tr('Atrás', 'Back'),
@@ -446,8 +447,15 @@ class _PantallaCuestionarioOrientacionState
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    context.tr('Entendido y comenzar', 'Understood, start now'),
+                  Flexible(
+                    child: Text(
+                      context.tr(
+                        'Entendido y comenzar',
+                        'Understood, start now',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   const Icon(Icons.arrow_forward_rounded, size: 20),
@@ -500,7 +508,7 @@ class _PantallaCuestionarioOrientacionState
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  etapa.titulo,
+                  etapa.tituloLocalizado(context),
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
@@ -530,9 +538,9 @@ class _PantallaCuestionarioOrientacionState
           ),
         ),
 
-        // Barra inferior de navegacion
+        // Barra inferior de navegacion protegida con SafeArea para no chocar
+        // con la barra de botones o gestos del sistema en Android/iOS.
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
           decoration: BoxDecoration(
             color: context.paleta.colorSuperficie,
             border: Border(
@@ -541,26 +549,38 @@ class _PantallaCuestionarioOrientacionState
               ),
             ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _controlador.retroceder(),
-                  child: Text(context.tr('Anterior', 'Previous')),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _avanzarOSometer,
-                  child: Text(
-                    etapa == EtapaCuestionario.otrasAdicciones
-                        ? context.tr('Analizar con IA', 'Analyze with AI')
-                        : context.tr('Siguiente', 'Next'),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 14.0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _controlador.retroceder(),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: Text(context.tr('Anterior', 'Previous')),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _avanzarOSometer,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: Text(
+                        etapa == EtapaCuestionario.otrasAdicciones
+                            ? context.tr('Analizar con IA', 'Analyze with AI')
+                            : context.tr('Siguiente', 'Next'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ],
@@ -597,7 +617,10 @@ class _PantallaCuestionarioOrientacionState
         children: [
           if (pregunta.contexto != null) ...[
             Text(
-              pregunta.contexto!,
+              TraduccionesCuestionarioOrientacion.contexto(
+                context,
+                pregunta.contexto,
+              ),
               style: TextStyle(
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
@@ -607,7 +630,7 @@ class _PantallaCuestionarioOrientacionState
             const SizedBox(height: 6),
           ],
           Text(
-            '$numeroOrden. ${pregunta.texto}',
+            '$numeroOrden. ${TraduccionesCuestionarioOrientacion.pregunta(context, pregunta.id, pregunta.texto)}',
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,
@@ -618,7 +641,11 @@ class _PantallaCuestionarioOrientacionState
           if (pregunta.textoExplicativo != null) ...[
             const SizedBox(height: 6),
             Text(
-              pregunta.textoExplicativo!,
+              TraduccionesCuestionarioOrientacion.explicacion(
+                context,
+                pregunta.id,
+                pregunta.textoExplicativo!,
+              ),
               style: TextStyle(
                 fontSize: 12.5,
                 color: context.paleta.colorTextoSecundario,
@@ -752,7 +779,7 @@ class _PantallaCuestionarioOrientacionState
           contentPadding: EdgeInsets.zero,
           dense: true,
           title: Text(
-            opcion,
+            TraduccionesCuestionarioOrientacion.opcion(context, opcion),
             style: TextStyle(
               fontSize: 13,
               fontWeight: estaMarcada ? FontWeight.w600 : FontWeight.normal,

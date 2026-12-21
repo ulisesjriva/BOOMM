@@ -267,9 +267,23 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.byKey(const Key('tarjetaUbicacionAjustesPaciente')),
+          findsOneWidget,
+        );
+        expect(
           find.byKey(const Key('tarjetaPreferenciasAjustes_paciente')),
           findsOneWidget,
         );
+        final listaAjustesPac = find.descendant(
+          of: find.byKey(const Key('pantallaAjustesPsicobloom')),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('ajuste_eliminarCuenta')),
+          200,
+          scrollable: listaAjustesPac,
+        );
+        await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('ajuste_documentosLegales')),
           findsOneWidget,
@@ -895,9 +909,19 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(
+            find.byKey(const Key('tarjetaUbicacionAjustesPaciente')),
+            findsOneWidget,
+          );
+          expect(
             find.byKey(const Key('tarjetaPreferenciasAjustes_paciente')),
             findsOneWidget,
           );
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('ajuste_eliminarCuenta')),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
           expect(
             find.byKey(const Key('ajuste_documentosLegales')),
             findsOneWidget,

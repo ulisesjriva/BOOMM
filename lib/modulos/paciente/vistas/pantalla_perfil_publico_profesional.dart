@@ -2,19 +2,24 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
+import 'package:boom/modulos/paciente/modelos/calificacion_profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_info_economica_profesional.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 import 'pantalla_horarios_profesional_paciente.dart';
 
@@ -29,6 +34,7 @@ class PantallaPerfilPublicoProfesional extends StatefulWidget {
   final ServicioRutasConsultorio servicioRutas;
   final ServicioCitasPaciente? servicioCitas;
   final ServicioInfoEconomicaProfesional? servicioInfoEconomica;
+  final ServicioCalificacionesPaciente? servicioCalificaciones;
 
   const PantallaPerfilPublicoProfesional({
     super.key,
@@ -38,6 +44,7 @@ class PantallaPerfilPublicoProfesional extends StatefulWidget {
     this.servicioRutas = const ServicioRutasConsultorio(),
     this.servicioCitas,
     this.servicioInfoEconomica,
+    this.servicioCalificaciones,
   });
 
   @override
@@ -49,10 +56,17 @@ class _PantallaPerfilPublicoProfesionalState
     extends State<PantallaPerfilPublicoProfesional> {
   late final ControladorRutaConsultorio _controladorRuta;
   late final ControladorInfoEconomicaProfesional _controladorInfoEconomica;
+  double? _promedioCalificacionActual;
+  int _cantidadCalificacionesActual = 0;
+  String? _idCitaCalificable;
+  CalificacionProfesionalPaciente? _calificacionPrevia;
 
   @override
   void initState() {
     super.initState();
+    _promedioCalificacionActual = widget.profesional.calificacion;
+    _cantidadCalificacionesActual =
+        widget.profesional.cantidadCalificaciones ?? 0;
     _controladorRuta = ControladorRutaConsultorio(
       servicioUbicacion: widget.servicioUbicacion,
       servicioRutas: widget.servicioRutas,
@@ -63,6 +77,229 @@ class _PantallaPerfilPublicoProfesionalState
     unawaited(
       _controladorInfoEconomica.cargar(
         widget.profesional.idProfesionalEfectivo,
+      ),
+    );
+    unawaited(_cargarElegibilidadCalificacion());
+  }
+
+  Future<void> _cargarElegibilidadCalificacion() async {
+    final puedeConsultar =
+        ConfiguracionSupabase.estaConfigurado ||
+        widget.servicioCalificaciones != null;
+    if (!puedeConsultar) return;
+    final servicioCal =
+        widget.servicioCalificaciones ?? const ServicioCalificacionesPaciente();
+    if (servicioCal.obtenerIdUsuarioActual() == null) return;
+
+    final idProfObjetivo = widget.profesional.idProfesionalEfectivo;
+    try {
+      final estadoCal = await servicioCal.listarCalificacionesPropias();
+      if (!mounted) return;
+      final registro =
+          estadoCal.paraProfesional(idProfObjetivo) ??
+          estadoCal.paraProfesional(widget.profesional.id);
+      final idCitaElegible =
+          (registro != null && registro.citasCalificables.isNotEmpty)
+          ? registro.citasCalificables.first
+          : null;
+
+      setState(() {
+        _calificacionPrevia = registro;
+        _idCitaCalificable = idCitaElegible;
+      });
+    } catch (_) {
+      // No interrumpir el perfil publico si la consulta auxiliar falla.
+    }
+  }
+
+  Future<void> _abrirDialogoCalificarDesdePerfil() async {
+    final idCita = _idCitaCalificable;
+    if (idCita == null) return;
+    final tienePrevia = _calificacionPrevia?.tieneValoracion == true;
+    int? estrellas = _calificacionPrevia?.estrellas;
+    String? errorLocal;
+    bool enviando = false;
+
+    final resultado = await showDialog<ResultadoEnvioCalificacion>(
+      context: context,
+      builder: (contextoDialogo) {
+        return StatefulBuilder(
+          builder: (contextoEstado, actualizarDialogo) {
+            final paleta = contextoEstado.paleta;
+            return AlertDialog(
+              key: const Key('dialogoCalificarDesdePerfilPublico'),
+              backgroundColor: paleta.colorSuperficie,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              title: Text(
+                tienePrevia
+                    ? contextoEstado.tr(
+                        'Actualizar tu calificación',
+                        'Update your rating',
+                      )
+                    : contextoEstado.tr(
+                        '¿Cómo fue tu atención?',
+                        'How was your care?',
+                      ),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: paleta.colorTexto,
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    contextoEstado.tr(
+                      'Califica tu consulta finalizada con ${widget.profesional.nombre}.',
+                      'Rate your completed session with ${widget.profesional.nombre}.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: paleta.colorTextoSecundario,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 2,
+                    children: List<Widget>.generate(5, (i) {
+                      final valor = i + 1;
+                      final marcada = estrellas != null && valor <= estrellas!;
+                      return IconButton(
+                        key: Key('estrellaPerfilPublico_$valor'),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 42,
+                          minHeight: 44,
+                        ),
+                        tooltip: contextoEstado.tr(
+                          '$valor estrellas',
+                          '$valor stars',
+                        ),
+                        onPressed: enviando
+                            ? null
+                            : () => actualizarDialogo(() {
+                                estrellas = valor;
+                                errorLocal = null;
+                              }),
+                        icon: Icon(
+                          marcada
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 32,
+                          color: marcada
+                              ? const Color(0xFFF5A623)
+                              : paleta.colorTextoSecundario,
+                        ),
+                      );
+                    }),
+                  ),
+                  if (errorLocal != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      errorLocal!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: paleta.colorError,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: enviando
+                      ? null
+                      : () => Navigator.of(contextoEstado).pop(),
+                  child: Text(contextoEstado.tr('Cancelar', 'Cancel')),
+                ),
+                ElevatedButton(
+                  key: const Key('botonEnviarCalificacionPerfilPublico'),
+                  onPressed: enviando || estrellas == null
+                      ? null
+                      : () async {
+                          actualizarDialogo(() {
+                            enviando = true;
+                            errorLocal = null;
+                          });
+                          try {
+                            final servicioCal =
+                                widget.servicioCalificaciones ??
+                                const ServicioCalificacionesPaciente();
+                            final res = await servicioCal.calificarCita(
+                              idCita: idCita,
+                              estrellas: estrellas!,
+                            );
+                            if (contextoEstado.mounted) {
+                              Navigator.of(contextoEstado).pop(res);
+                            }
+                          } catch (error) {
+                            actualizarDialogo(() {
+                              enviando = false;
+                              errorLocal = error.toString();
+                            });
+                          }
+                        },
+                  child: enviando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(contextoEstado.tr('Enviar', 'Submit')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (resultado == null || !mounted) return;
+
+    // Refresca el promedio real actualizado desde el servidor.
+    final servicioCal =
+        widget.servicioCalificaciones ?? const ServicioCalificacionesPaciente();
+    ResumenCalificacionProfesionalDto? resumenNuevo;
+    try {
+      final mapa = await servicioCal.obtenerResumenesCalificaciones();
+      resumenNuevo =
+          mapa[widget.profesional.idProfesionalEfectivo] ??
+          mapa[widget.profesional.id];
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      if (resumenNuevo != null) {
+        _promedioCalificacionActual = resumenNuevo.promedioCalificacion;
+        _cantidadCalificacionesActual = resumenNuevo.cantidadCalificaciones;
+      } else {
+        _promedioCalificacionActual = resultado.estrellas.toDouble();
+        if (_cantidadCalificacionesActual == 0) {
+          _cantidadCalificacionesActual = 1;
+        }
+      }
+      _idCitaCalificable = null;
+      _calificacionPrevia = CalificacionProfesionalPaciente(
+        idProfesional: resultado.idProfesional,
+        idUltimaCita: resultado.idCita,
+        estrellas: resultado.estrellas,
+      );
+    });
+    RepositorioProfesionalesSupabase.notificarActualizacionCalificaciones();
+    AvisoTemporalBloom.mostrarExito(
+      context,
+      mensaje: context.tr(
+        '¡Gracias! Tu calificación fue registrada.',
+        'Thank you! Your rating has been saved.',
       ),
     );
   }
@@ -229,10 +466,27 @@ class _PantallaPerfilPublicoProfesionalState
           ),
           const SizedBox(height: 8),
           ResumenCalificacionProfesional(
-            promedio: prof.calificacion,
-            cantidad: prof.cantidadCalificaciones,
+            promedio: _promedioCalificacionActual,
+            cantidad: _cantidadCalificacionesActual,
             centrado: true,
           ),
+          if (_calificacionPrevia?.tieneValoracion == true &&
+              _idCitaCalificable == null) ...[
+            const SizedBox(height: 6),
+            Text(
+              context.tr(
+                'Tu calificación registrada: ${_calificacionPrevia!.estrellas}/5 ★',
+                'Your submitted rating: ${_calificacionPrevia!.estrellas}/5 ★',
+              ),
+              key: const Key('textoCalificacionPropiaPerfilPublico'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: context.paleta.colorSecundario,
+              ),
+            ),
+          ],
           if (prof.aniosExperiencia != null) ...[
             const SizedBox(height: 8),
             Container(
@@ -264,6 +518,22 @@ class _PantallaPerfilPublicoProfesionalState
               label: Text(context.tr('Consultar horarios', 'View schedule')),
             ),
           ),
+          if (_idCitaCalificable != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const Key('botonCalificarDesdePerfilPublico'),
+                onPressed: _abrirDialogoCalificarDesdePerfil,
+                icon: const Icon(Icons.star_outline_rounded, size: 19),
+                label: Text(
+                  _calificacionPrevia?.tieneValoracion == true
+                      ? context.tr('Actualizar calificación', 'Update rating')
+                      : context.tr('Calificar atención', 'Rate care'),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

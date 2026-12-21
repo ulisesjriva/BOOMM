@@ -35,6 +35,8 @@ import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/repositorios/repositorio_especialidades.dart';
 
 /// Pantalla para editar el perfil del profesional, organizada en cuatro secciones:
@@ -45,6 +47,7 @@ import 'package:boom/repositorios/repositorio_especialidades.dart';
 class PantallaPerfilProfesional extends StatefulWidget {
   final PerfilProfesional? perfilInicial;
   final String? aprobacionInicial;
+  final ResumenCalificacionProfesionalDto? resumenCalificacion;
   final ServicioPerfilProfesional servicio;
   final RepositorioEspecialidades repositorioEspecialidades;
   final ServicioUbicacionConsultorio servicioUbicacion;
@@ -81,6 +84,7 @@ class PantallaPerfilProfesional extends StatefulWidget {
     super.key,
     this.perfilInicial,
     this.aprobacionInicial,
+    this.resumenCalificacion,
     this.servicio = const ServicioPerfilProfesional(),
     this.repositorioEspecialidades = const RepositorioEspecialidadesSupabase(),
     this.servicioUbicacion = const ServicioUbicacionConsultorio(),
@@ -960,6 +964,8 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
       ),
       const SizedBox(height: 16),
       _construirInsigniaEstadoAprobacionPerfil(),
+      const SizedBox(height: 12),
+      _construirTarjetaReputacionProfesional(),
       const SizedBox(height: 16),
       if (_controlador.motivoRechazo != null &&
           _controlador.motivoRechazo!.isNotEmpty) ...[
@@ -1261,6 +1267,63 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
           fontWeight: FontWeight.w600,
           color: context.paleta.colorTexto,
         ),
+      ),
+    );
+  }
+
+  Widget _construirTarjetaReputacionProfesional() {
+    final promedio = widget.resumenCalificacion?.promedioCalificacion;
+    final cantidad = widget.resumenCalificacion?.cantidadCalificaciones ?? 0;
+    return Container(
+      key: const Key('tarjetaCalificacionPerfilProfesional'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: context.paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.paleta.colorBorde),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: context.paleta.colorFondoAdvertencia,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.star_rounded,
+              color: Color(0xFFF5A623),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr(
+                    'Tu calificación de pacientes',
+                    'Your patient rating',
+                  ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: context.paleta.colorTexto,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                ResumenCalificacionProfesional(
+                  key: const Key('resumenCalificacionPerfilProfesional'),
+                  promedio: promedio,
+                  cantidad: cantidad,
+                  compacto: true,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2137,8 +2200,11 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 : const Icon(Icons.search),
             label: Text(
               _buscandoDireccion
-                  ? 'Buscando dirección...'
-                  : 'Buscar dirección en Riobamba',
+                  ? context.tr('Buscando dirección...', 'Searching address...')
+                  : context.tr(
+                      'Buscar dirección en Riobamba',
+                      'Search address in Riobamba',
+                    ),
             ),
           ),
           if (_avisoDireccion != null)
@@ -2157,8 +2223,11 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 direccion.direccion,
                 style: const TextStyle(fontSize: 13),
               ),
-              subtitle: const Text(
-                'Toca para seleccionar; comprueba el punto en el mapa.',
+              subtitle: Text(
+                context.tr(
+                  'Toca para seleccionar; comprueba el punto en el mapa.',
+                  'Tap to select; verify the pin on the map.',
+                ),
               ),
               onTap: () {
                 _controladorDireccion.text = direccion.direccion;
@@ -2168,8 +2237,10 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 );
                 setState(() {
                   _direccionesEncontradas = const [];
-                  _avisoDireccion =
-                      'Revisa la ubicación y pulsa Guardar para conservarla.';
+                  _avisoDireccion = context.tr(
+                    'Revisa la ubicación y pulsa Guardar para conservarla.',
+                    'Review the location and tap Save to keep it.',
+                  );
                 });
               },
             ),
@@ -2178,7 +2249,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             primero: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _construirEtiquetaCampo('Latitud'),
+                _construirEtiquetaCampo(context.tr('Latitud', 'Latitude')),
                 TextFormField(
                   key: const Key('campoLatitudConsultorio'),
                   controller: _controladorLatitud,
@@ -2194,7 +2265,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             segundo: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _construirEtiquetaCampo('Longitud'),
+                _construirEtiquetaCampo(context.tr('Longitud', 'Longitude')),
                 TextFormField(
                   key: const Key('campoLongitudConsultorio'),
                   controller: _controladorLongitud,
@@ -2223,8 +2294,11 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 : const Icon(Icons.my_location_rounded),
             label: Text(
               _controlador.estaObteniendoUbicacion
-                  ? 'Obteniendo ubicación...'
-                  : 'Usar mi ubicación actual',
+                  ? context.tr('Obteniendo ubicación...', 'Getting location...')
+                  : context.tr(
+                      'Usar mi ubicación actual',
+                      'Use my current location',
+                    ),
             ),
           ),
           if (_controlador.avisoUbicacion != null) ...[

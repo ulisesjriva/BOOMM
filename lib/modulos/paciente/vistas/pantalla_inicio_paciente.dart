@@ -38,6 +38,8 @@ import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
@@ -62,6 +64,8 @@ class PantallaInicioPaciente extends StatefulWidget {
   final GuardadorArchivoExportacion guardadorArchivo;
   final DestinoNotificacionPush? destinoNotificacionInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioUbicacionConsultorio servicioUbicacion;
+  final bool? solicitarUbicacionAlIniciar;
 
   const PantallaInicioPaciente({
     super.key,
@@ -74,6 +78,8 @@ class PantallaInicioPaciente extends StatefulWidget {
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.destinoNotificacionInicial,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioUbicacion = const ServicioUbicacionConsultorio(),
+    this.solicitarUbicacionAlIniciar,
   });
 
   @override
@@ -160,6 +166,161 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           );
         }
       });
+    } else if (_debePreguntarUbicacionSesion) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_solicitarPermisoUbicacionPorSesion());
+        }
+      });
+    }
+  }
+
+  bool get _debePreguntarUbicacionSesion {
+    final habilitado =
+        widget.solicitarUbicacionAlIniciar ??
+        ConfiguracionSupabase.estaConfigurado;
+    return habilitado &&
+        !GestorUbicacionSesionPaciente.instancia.yaSePreguntoEnSesion;
+  }
+
+  Future<void> _solicitarPermisoUbicacionPorSesion() async {
+    if (!mounted ||
+        GestorUbicacionSesionPaciente.instancia.yaSePreguntoEnSesion) {
+      return;
+    }
+    final activar = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (contextoDialogo) {
+        final paleta = contextoDialogo.paleta;
+        return AlertDialog(
+          key: const Key('dialogoPermisoUbicacionSesion'),
+          backgroundColor: paleta.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: paleta.colorLavanda,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.my_location_rounded,
+                  color: paleta.colorPrincipal,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  contextoDialogo.tr('¿Activar ubicación?', 'Enable location?'),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: paleta.colorTexto,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            contextoDialogo.tr(
+              'PsicoBloom puede usar tu ubicación durante esta sesión para mostrarte especialistas cercanos en el mapa. Si prefieres no activarla ahora, podrás habilitarla o desactivarla cuando quieras desde el Mapa o Ajustes.',
+              'PsicoBloom can use your location during this session to show nearby specialists on the map. If you prefer not to enable it now, you can turn it on or off anytime from Map or Settings.',
+            ),
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.4,
+              color: paleta.colorTextoSecundario,
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('botonDenegarUbicacionSesion'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(false),
+              child: Text(contextoDialogo.tr('Ahora no', 'Not now')),
+            ),
+            ElevatedButton.icon(
+              key: const Key('botonActivarUbicacionSesion'),
+              onPressed: () => Navigator.of(contextoDialogo).pop(true),
+              icon: const Icon(Icons.location_on_outlined, size: 18),
+              label: Text(
+                contextoDialogo.tr('Activar ubicación', 'Enable location'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted) return;
+    if (activar != true) {
+      GestorUbicacionSesionPaciente.instancia.marcarPreguntaRealizada(
+        habilitada: false,
+      );
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: context.tr(
+          'Ubicación desactivada para esta sesión. Puedes activarla cuando quieras desde el Mapa o Ajustes.',
+          'Location is off for this session. You can enable it anytime from Map or Settings.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.marcarPreguntaRealizada(
+      habilitada: true,
+    );
+    final resultado = await widget.servicioUbicacion.obtenerUbicacionActual();
+    if (!mounted) return;
+    if (resultado.estado == EstadoUbicacionDispositivo.obtenida) {
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Ubicación activada para esta sesión.',
+          'Location enabled for this session.',
+        ),
+      );
+    } else if (resultado.estado ==
+        EstadoUbicacionDispositivo.servicioDesactivado) {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+      AvisoTemporalBloom.mostrar(
+        context,
+        tipo: TipoAvisoTemporal.advertencia,
+        mensaje: context.tr(
+          'El GPS del dispositivo está desactivado. Actívalo para buscar cerca de ti.',
+          'Device GPS is turned off. Enable it to search near you.',
+        ),
+        etiquetaAccion: context.tr('Ajustes', 'Settings'),
+        alPulsarAccion: () =>
+            unawaited(widget.servicioUbicacion.abrirConfiguracionUbicacion()),
+      );
+    } else {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+      AvisoTemporalBloom.mostrar(
+        context,
+        tipo: TipoAvisoTemporal.informacion,
+        mensaje: context.tr(
+          'No se concedió el permiso de ubicación. Puedes habilitarlo desde el Mapa o Ajustes.',
+          'Location permission was not granted. You can enable it anytime from Map or Settings.',
+        ),
+        etiquetaAccion:
+            resultado.estado ==
+                EstadoUbicacionDispositivo.permisoRechazadoPermanente
+            ? context.tr('Ajustes', 'Settings')
+            : null,
+        alPulsarAccion:
+            resultado.estado ==
+                EstadoUbicacionDispositivo.permisoRechazadoPermanente
+            ? () => unawaited(
+                widget.servicioUbicacion.abrirConfiguracionAplicacion(),
+              )
+            : null,
+      );
     }
   }
 

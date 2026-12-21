@@ -225,6 +225,7 @@ class _PantallaGestionCancelacionCitaState
 
   @override
   void dispose() {
+    NotificacionFlotanteBloom.cerrarActual(context);
     _motivo.dispose();
     _revision.dispose();
     _referencia.dispose();
@@ -298,8 +299,14 @@ class _PantallaGestionCancelacionCitaState
       await _mostrar(gestionActualizada);
       if (mounted) {
         final mensajeFlotante = gestionActualizada.estadoCita == 'cancelada'
-            ? 'Acción registrada correctamente en la reserva.'
-            : 'Estado de la cita actualizado correctamente.';
+            ? context.tr(
+                'Acción registrada correctamente en la reserva.',
+                'Action recorded successfully for the booking.',
+              )
+            : context.tr(
+                'Estado de la cita actualizado correctamente.',
+                'Appointment status updated successfully.',
+              );
         NotificacionFlotanteBloom.mostrar(
           context,
           mensaje: mensajeFlotante,

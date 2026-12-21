@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_seguridad_cuenta.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_eliminar_cuenta.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/controlador_tema_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -69,6 +72,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
               ],
               if (seccionAdicionalRol != null) ...[
                 seccionAdicionalRol!,
+                const SizedBox(height: 16),
+              ],
+              if (rol == 'paciente') ...[
+                _TarjetaControlUbicacionPaciente(paleta: paleta),
                 const SizedBox(height: 16),
               ],
               TarjetaPreferenciasNotificaciones(
@@ -672,6 +679,136 @@ class _FilaAjusteBloom extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Permite al paciente activar o desactivar el uso de su ubicacion (GPS) en
+/// cualquier momento desde Ajustes, independientemente de su eleccion al iniciar sesion.
+class _TarjetaControlUbicacionPaciente extends StatelessWidget {
+  const _TarjetaControlUbicacionPaciente({required this.paleta});
+
+  final PaletaPsicobloom paleta;
+
+  Future<void> _cambiarUbicacion(BuildContext context, bool activar) async {
+    const servicio = ServicioUbicacionConsultorio();
+    if (!activar) {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: context.tr(
+          'Ubicación desactivada para esta sesión.',
+          'Location disabled for this session.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(true);
+    final resultado = await servicio.obtenerUbicacionActual();
+    if (!context.mounted) return;
+    if (resultado.estado == EstadoUbicacionDispositivo.obtenida) {
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Ubicación activada correctamente.',
+          'Location enabled successfully.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+    final esGpsApagado =
+        resultado.estado == EstadoUbicacionDispositivo.servicioDesactivado;
+    AvisoTemporalBloom.mostrar(
+      context,
+      tipo: TipoAvisoTemporal.advertencia,
+      mensaje: esGpsApagado
+          ? context.tr(
+              'El GPS del dispositivo está desactivado. Habilítalo en los ajustes del sistema.',
+              'Device GPS is turned off. Enable it in system settings.',
+            )
+          : context.tr(
+              'No se pudo obtener permiso de ubicación. Habilítalo en los ajustes del navegador o teléfono.',
+              'Could not obtain location permission. Enable it in browser or device settings.',
+            ),
+      etiquetaAccion: context.tr('Ajustes', 'Settings'),
+      alPulsarAccion: () => unawaited(
+        esGpsApagado
+            ? servicio.abrirConfiguracionUbicacion()
+            : servicio.abrirConfiguracionAplicacion(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('tarjetaUbicacionAjustesPaciente'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: paleta.colorBorde),
+      ),
+      child: ValueListenableBuilder<bool>(
+        valueListenable:
+            GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada,
+        builder: (context, habilitada, _) {
+          return Material(
+            color: Colors.transparent,
+            child: SwitchListTile.adaptive(
+              key: const Key('switchUbicacionAjustesPaciente'),
+              contentPadding: EdgeInsets.zero,
+              value: habilitada,
+              onChanged: (valor) =>
+                  unawaited(_cambiarUbicacion(context, valor)),
+              secondary: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: paleta.colorLavanda.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  habilitada
+                      ? Icons.my_location_rounded
+                      : Icons.location_off_outlined,
+                  size: 20,
+                  color: paleta.colorPrincipalOscuro,
+                ),
+              ),
+              title: Text(
+                context.tr(
+                  'Servicios de ubicación (GPS)',
+                  'Location services (GPS)',
+                ),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: paleta.colorTexto,
+                ),
+              ),
+              subtitle: Text(
+                habilitada
+                    ? context.tr(
+                        'Activa para encontrar especialistas cercanos en el mapa.',
+                        'Active to find nearby specialists on the map.',
+                      )
+                    : context.tr(
+                        'Desactivada. Actívala cuando quieras buscar cerca de ti.',
+                        'Turned off. Enable anytime to search near you.',
+                      ),
+                style: TextStyle(
+                  fontSize: 12.2,
+                  color: paleta.colorTextoSecundario,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

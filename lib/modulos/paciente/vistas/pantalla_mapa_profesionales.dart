@@ -24,6 +24,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultori
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
@@ -245,7 +246,14 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       servicioRutas: widget.servicioRutas,
     )..addListener(_actualizarVistaRuta);
     unawaited(_cargarProfesionalesDisponibles());
-    unawaited(_obtenerUbicacionPacienteOpcional());
+    GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.addListener(
+      _alCambiarPreferenciaUbicacionSesion,
+    );
+    if (GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value) {
+      unawaited(_obtenerUbicacionPacienteOpcional());
+    } else {
+      _obteniendoUbicacionInicial = false;
+    }
     unawaited(GestorFavoritos.instancia.cargarFavoritos());
     unawaited(
       NavegacionLateralPaciente.refrescarConteoNotificaciones(
@@ -275,8 +283,32 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     _solicitoCentrarCercaDeMiPendiente = false;
   }
 
+  void _alCambiarPreferenciaUbicacionSesion() {
+    if (!mounted) return;
+    final habilitada =
+        GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value;
+    if (!habilitada) {
+      setState(() {
+        _ubicacionPacienteOpcional = null;
+        _esBusquedaCercaDeMi = false;
+        if (_opcionSeleccionadaMapa == _OpcionAccionMapa.cercaDeMi) {
+          _opcionSeleccionadaMapa = null;
+        }
+        _obteniendoUbicacionInicial = false;
+      });
+      _refrescarDialogoAbierto?.call();
+    } else if (_ubicacionPacienteOpcional == null &&
+        !_obteniendoUbicacionInicial) {
+      _ubicacionInicialConsultada = false;
+      unawaited(_obtenerUbicacionPacienteOpcional());
+    }
+  }
+
   @override
   void dispose() {
+    GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.removeListener(
+      _alCambiarPreferenciaUbicacionSesion,
+    );
     _refrescarDialogoAbierto = null;
     _temporizadorDebounceDireccion?.cancel();
     _controladorDireccion.dispose();
@@ -377,6 +409,140 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     _recalcularAgrupacionesSinSetState();
   }
 
+  Future<void> _alternarUbicacionDesdeMapa({
+    VoidCallback? alActualizarDialogo,
+    bool centrarCercaDeMiAlActivar = false,
+  }) async {
+    final activa =
+        GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value &&
+        _ubicacionPacienteActiva != null;
+
+    if (activa && !centrarCercaDeMiAlActivar) {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+      setState(() {
+        _ubicacionPacienteOpcional = null;
+        _esBusquedaCercaDeMi = false;
+        if (_opcionSeleccionadaMapa == _OpcionAccionMapa.cercaDeMi) {
+          _opcionSeleccionadaMapa = null;
+          _limpiarFiltroSinSeleccion();
+        }
+      });
+      alActualizarDialogo?.call();
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: context.tr(
+          'Ubicación desactivada en la app. Puedes volver a activarla cuando quieras.',
+          'Location disabled in the app. You can enable it again anytime.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(true);
+    setState(() {
+      _obteniendoUbicacionInicial = true;
+      _ubicacionInicialConsultada = true;
+      if (centrarCercaDeMiAlActivar) {
+        _solicitoCentrarCercaDeMiPendiente = true;
+        _opcionSeleccionadaMapa = _OpcionAccionMapa.cercaDeMi;
+      }
+    });
+    alActualizarDialogo?.call();
+
+    final resultado = await widget.servicioUbicacion.obtenerUbicacionActual();
+    if (!mounted) return;
+    _estadoPermisoUbicacion = resultado.estado;
+
+    if (resultado.estado == EstadoUbicacionDispositivo.obtenida &&
+        resultado.latitud != null &&
+        resultado.longitud != null) {
+      final coord = CoordenadaMapa(
+        latitud: resultado.latitud!,
+        longitud: resultado.longitud!,
+      );
+      setState(() {
+        _obteniendoUbicacionInicial = false;
+        _ubicacionPacienteOpcional = coord;
+        _solicitoCentrarCercaDeMiPendiente = false;
+        if (centrarCercaDeMiAlActivar) {
+          _esBusquedaCercaDeMi = true;
+          _mostrarFranjaResultados = true;
+          _opcionSeleccionadaMapa = _OpcionAccionMapa.cercaDeMi;
+          _marcarInteraccionUsuario();
+          _aplicarBusquedaPorRadioSinSetState(
+            referencia: coord,
+            actualizarPuntoBusqueda: false,
+          );
+        } else {
+          _centroObjetivoCamara = coord;
+          _versionEncuadreCamara++;
+          _recalcularAgrupacionesSinSetState();
+        }
+      });
+      alActualizarDialogo?.call();
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Ubicación activada correctamente.',
+          'Location enabled successfully.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+    setState(() {
+      _obteniendoUbicacionInicial = false;
+      _solicitoCentrarCercaDeMiPendiente = false;
+      if (centrarCercaDeMiAlActivar) {
+        _mostrarFranjaResultados = false;
+        _opcionSeleccionadaMapa = null;
+        _limpiarFiltroSinSeleccion();
+      }
+    });
+    alActualizarDialogo?.call();
+
+    final esGpsApagado =
+        resultado.estado == EstadoUbicacionDispositivo.servicioDesactivado;
+    final esPermanente =
+        resultado.estado ==
+        EstadoUbicacionDispositivo.permisoRechazadoPermanente;
+
+    final mensaje = switch (resultado.estado) {
+      EstadoUbicacionDispositivo.permisoRechazado ||
+      EstadoUbicacionDispositivo.permisoRechazadoPermanente => context.tr(
+        'No tenemos permiso de ubicación. Actívalo en ajustes o busca por dirección en el mapa.',
+        'Location permission is not granted. Enable it in settings or search by address on the map.',
+      ),
+      EstadoUbicacionDispositivo.servicioDesactivado => context.tr(
+        'El GPS está desactivado. Actívalo o busca por dirección en el mapa.',
+        'GPS is turned off. Enable it or search by address on the map.',
+      ),
+      _ => context.tr(
+        'No pudimos obtener tu ubicación actual. Busca por dirección o elige una zona en el mapa.',
+        'We couldn\'t get your current location. Search by address or pick an area on the map.',
+      ),
+    };
+
+    AvisoTemporalBloom.mostrar(
+      context,
+      tipo: TipoAvisoTemporal.informacion,
+      mensaje: mensaje,
+      etiquetaAccion: (esGpsApagado || esPermanente)
+          ? context.tr('Ajustes', 'Settings')
+          : null,
+      alPulsarAccion: esGpsApagado
+          ? () => unawaited(
+              widget.servicioUbicacion.abrirConfiguracionUbicacion(),
+            )
+          : (esPermanente
+                ? () => unawaited(
+                    widget.servicioUbicacion.abrirConfiguracionAplicacion(),
+                  )
+                : null),
+    );
+  }
+
   void _alPulsarCercaDeMi({VoidCallback? alActualizarDialogo}) {
     final ubicacion = _ubicacionPacienteActiva;
     if (ubicacion == null) {
@@ -395,12 +561,27 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         );
         return;
       }
+      if (!GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value) {
+        unawaited(
+          _alternarUbicacionDesdeMapa(
+            alActualizarDialogo: alActualizarDialogo,
+            centrarCercaDeMiAlActivar: true,
+          ),
+        );
+        return;
+      }
       setState(() {
         _mostrarFranjaResultados = false;
         _opcionSeleccionadaMapa = null;
         _limpiarFiltroSinSeleccion();
       });
       alActualizarDialogo?.call();
+      final esGpsApagado =
+          _estadoPermisoUbicacion ==
+          EstadoUbicacionDispositivo.servicioDesactivado;
+      final esPermanente =
+          _estadoPermisoUbicacion ==
+          EstadoUbicacionDispositivo.permisoRechazadoPermanente;
       final mensaje = switch (_estadoPermisoUbicacion) {
         EstadoUbicacionDispositivo.permisoRechazado ||
         EstadoUbicacionDispositivo.permisoRechazadoPermanente => context.tr(
@@ -416,7 +597,23 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           'We couldn\'t get your current location. Search by address or pick an area on the map.',
         ),
       };
-      AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
+      AvisoTemporalBloom.mostrar(
+        context,
+        tipo: TipoAvisoTemporal.informacion,
+        mensaje: mensaje,
+        etiquetaAccion: (esGpsApagado || esPermanente)
+            ? context.tr('Ajustes', 'Settings')
+            : null,
+        alPulsarAccion: esGpsApagado
+            ? () => unawaited(
+                widget.servicioUbicacion.abrirConfiguracionUbicacion(),
+              )
+            : (esPermanente
+                  ? () => unawaited(
+                      widget.servicioUbicacion.abrirConfiguracionAplicacion(),
+                    )
+                  : null),
+      );
       return;
     }
 
@@ -2401,6 +2598,32 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               seleccionado:
                   _opcionSeleccionadaMapa == _OpcionAccionMapa.verTodos,
               alPulsar: _limpiarBusquedaZona,
+            ),
+            _construirBotonOpcionMapa(
+              clave: const Key('botonAlternarUbicacionMapa'),
+              etiqueta:
+                  (GestorUbicacionSesionPaciente
+                          .instancia
+                          .ubicacionHabilitada
+                          .value &&
+                      _ubicacionPacienteActiva != null)
+                  ? context.tr('GPS activo', 'GPS on')
+                  : context.tr('Activar GPS', 'Enable GPS'),
+              icono:
+                  (GestorUbicacionSesionPaciente
+                          .instancia
+                          .ubicacionHabilitada
+                          .value &&
+                      _ubicacionPacienteActiva != null)
+                  ? Icons.location_on_rounded
+                  : Icons.location_off_outlined,
+              seleccionado:
+                  GestorUbicacionSesionPaciente
+                      .instancia
+                      .ubicacionHabilitada
+                      .value &&
+                  _ubicacionPacienteActiva != null,
+              alPulsar: () => unawaited(_alternarUbicacionDesdeMapa()),
             ),
           ],
         ),

@@ -325,6 +325,8 @@ class _PantallaBitacoraActividadAdminState
                     'Bitácora de actividad administrativa',
                     'Administrative activity log',
                   ),
+                  etiquetaElementosEs: 'Eventos',
+                  etiquetaElementosEn: 'Events',
                   elementosPagina: paginaItems,
                   paginaActual: paginaSegura,
                   totalElementos: filtrados.length,
@@ -350,7 +352,7 @@ class _PantallaBitacoraActividadAdminState
                         ),
                       ),
                       title: Text(
-                        evento.titulo,
+                        evento.tituloLocalizado(context),
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
@@ -361,7 +363,7 @@ class _PantallaBitacoraActividadAdminState
                         children: [
                           if (evento.detalle.isNotEmpty)
                             Text(
-                              evento.detalle,
+                              evento.detalleLocalizado(context),
                               style: const TextStyle(fontSize: 12.4),
                             ),
                           const SizedBox(height: 3),

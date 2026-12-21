@@ -1,3 +1,7 @@
+import 'package:flutter/widgets.dart';
+
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
+
 /// Tipos de preguntas admitidas en el cuestionario de orientacion.
 enum TipoPreguntaOrientacion { siNo, seleccionMultiple }
 
@@ -34,20 +38,32 @@ class PreguntaOrientacion {
 
 /// Define cada una de las 10 etapas del cuestionario de orientacion de PsicoBloom.
 enum EtapaCuestionario {
-  introduccion(1, 'Introducción y Consentimiento'),
-  estadoDeAnimo(2, 'Estado de ánimo'),
-  ansiedad(3, 'Ansiedad'),
-  experienciasTraumaticas(4, 'Experiencias traumáticas'),
-  atencion(5, 'Atención'),
-  inquietudesComida(6, 'Inquietudes sobre la comida'),
-  cambiosPercepcion(7, 'Cambios de percepción'),
-  alcoholSustancias(8, 'Alcohol y otras sustancias'),
-  otrasAdicciones(9, 'Otras adicciones'),
-  resultado(10, 'Orientación y Recomendación');
+  introduccion(1, 'Introducción y Consentimiento', 'Introduction & Consent'),
+  estadoDeAnimo(2, 'Estado de ánimo', 'Mood'),
+  ansiedad(3, 'Ansiedad', 'Anxiety'),
+  experienciasTraumaticas(
+    4,
+    'Experiencias traumáticas',
+    'Traumatic experiences',
+  ),
+  atencion(5, 'Atención', 'Attention'),
+  inquietudesComida(6, 'Inquietudes sobre la comida', 'Eating concerns'),
+  cambiosPercepcion(7, 'Cambios de percepción', 'Perception changes'),
+  alcoholSustancias(
+    8,
+    'Alcohol y otras sustancias',
+    'Alcohol & other substances',
+  ),
+  otrasAdicciones(9, 'Otras adicciones', 'Other addictions'),
+  resultado(10, 'Orientación y Recomendación', 'Guidance & Recommendation');
 
   final int numero;
   final String titulo;
-  const EtapaCuestionario(this.numero, this.titulo);
+  final String tituloEn;
+  const EtapaCuestionario(this.numero, this.titulo, this.tituloEn);
+
+  /// Devuelve el titulo en el idioma activo del usuario.
+  String tituloLocalizado(BuildContext context) => context.tr(titulo, tituloEn);
 }
 
 /// Origen confirmado del resultado de orientacion.

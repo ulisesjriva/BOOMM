@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:boom/modelos/especialidad.dart';
@@ -465,7 +467,10 @@ class ControladorPerfilProfesional extends ChangeNotifier {
       );
       if (_cerrado) return false;
       _aplicarPerfilCargado(actualizado);
-      _mensajeExito = 'Perfil profesional, especialidades y ubicación guardados correctamente.';
+      _mensajeExito = TraduccionesPsicobloom.tr(
+        'Perfil profesional, especialidades y ubicación guardados correctamente.',
+        'Professional profile, specialties, and location saved successfully.',
+      );
       return true;
     } catch (error) {
       if (!_cerrado) {

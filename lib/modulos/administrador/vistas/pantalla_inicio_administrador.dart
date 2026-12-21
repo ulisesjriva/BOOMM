@@ -1680,7 +1680,7 @@ class _PantallaInicioAdministradorState
                 TextButton.icon(
                   key: const Key('botonVerBitacoraCompletaAdmin'),
                   onPressed: _abrirBitacoraActividadAdmin,
-                  icon: const Icon(Icons.history_edu_rounded, size: 17),
+                  icon: const Icon(Icons.history_rounded, size: 17),
                   label: Text(context.tr('Ver bitácora', 'Full log')),
                 ),
               ],
@@ -1821,6 +1821,8 @@ class _PantallaInicioAdministradorState
     return PaginadorDeslizanteBloom<EventoActividadAdmin>(
       claveBase: 'paginadorActividadInicio',
       etiquetaSemantica: context.tr('Actividad reciente', 'Recent activity'),
+      etiquetaElementosEs: 'Eventos',
+      etiquetaElementosEn: 'Events',
       elementosPagina: lote,
       paginaActual: paginaSegura,
       totalElementos: eventos.length,
@@ -1849,11 +1851,11 @@ class _PantallaInicioAdministradorState
             ),
           ),
           title: Text(
-            evento.titulo,
+            evento.tituloLocalizado(context),
             style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
           ),
           subtitle: Text(
-            evento.detalle,
+            evento.detalleLocalizado(context),
             style: const TextStyle(fontSize: 12.5),
           ),
           trailing: evento.fecha != null
@@ -2031,6 +2033,8 @@ class _PantallaInicioAdministradorState
                 'Listado de usuarios registrados',
                 'Registered users list',
               ),
+              etiquetaElementosEs: 'Usuarios',
+              etiquetaElementosEn: 'Users',
               elementosPagina: usuariosPagina,
               paginaActual: paginaSegura,
               totalElementos: filtrados.length,
@@ -2977,6 +2981,8 @@ class _PantallaInicioAdministradorState
                 'Listado de citas supervisadas',
                 'Supervised appointments list',
               ),
+              etiquetaElementosEs: 'Citas',
+              etiquetaElementosEn: 'Appointments',
               elementosPagina: citasPagina,
               paginaActual: paginaSegura,
               totalElementos: filtradas.length,

@@ -41,13 +41,17 @@ class TarjetaInfoEconomicaProfesional extends StatelessWidget {
                 size: 19,
                 color: context.paleta.colorPrincipal,
               ),
-              SizedBox(width: 8),
-              Text(
-                'Información económica',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: context.paleta.colorTexto,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.tr('Información económica', 'Fee & payment info'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: context.paleta.colorTexto,
+                  ),
                 ),
               ),
             ],
