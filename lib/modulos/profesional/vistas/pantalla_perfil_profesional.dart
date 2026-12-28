@@ -2290,7 +2290,9 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
     final guardado = await _controlador.guardarConfiguracionCobro(
       requiereAdelanto: _requiereAdelanto,
       textoPrecioConsulta: _controladorPrecioConsulta.text,
-      textoMontoAdelanto: _controladorMontoAdelanto.text,
+      textoMontoAdelanto: _requiereAdelanto
+          ? _controladorMontoAdelanto.text
+          : '',
       bancoBeneficiario: _controladorBancoBeneficiario.text,
       titularBeneficiario: _controladorTitularBeneficiario.text,
       tipoCuentaBeneficiario: _controladorTipoCuentaBeneficiario.text,
@@ -2401,7 +2403,7 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Requiere precio, monto de adelanto, QR privado y datos mínimos del beneficiario.',
+                      'Si está desactivado, el precio total, el QR y tus datos bancarios se mantienen para el pago completo después de la atención.',
                       style: TextStyle(
                         fontSize: 12,
                         color: context.paleta.colorTextoSecundario,
@@ -2422,8 +2424,45 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
             ],
           ),
           const SizedBox(height: 10),
-          _construirParCamposResponsivo(
-            primero: Column(
+          if (_requiereAdelanto)
+            _construirParCamposResponsivo(
+              primero: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _construirEtiquetaCampo('Precio total (USD)'),
+                  TextField(
+                    key: const Key('campoPrecioConsultaUsd'),
+                    controller: _controladorPrecioConsulta,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Ej: 35.00',
+                      prefixText: '\$ ',
+                    ),
+                  ),
+                ],
+              ),
+              segundo: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _construirEtiquetaCampo('Adelanto (USD)'),
+                  TextField(
+                    key: const Key('campoMontoAdelantoUsd'),
+                    controller: _controladorMontoAdelanto,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Ej: 15.00',
+                      prefixText: '\$ ',
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _construirEtiquetaCampo('Precio total (USD)'),
@@ -2440,24 +2479,6 @@ class _PantallaPerfilProfesionalState extends State<PantallaPerfilProfesional> {
                 ),
               ],
             ),
-            segundo: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _construirEtiquetaCampo('Adelanto (USD)'),
-                TextField(
-                  key: const Key('campoMontoAdelantoUsd'),
-                  controller: _controladorMontoAdelanto,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    hintText: 'Ej: 15.00',
-                    prefixText: '\$ ',
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 12),
           _construirEtiquetaCampo('Banco o entidad financiera'),
           TextField(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/modelos/pago_completo_cita.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
@@ -22,6 +23,8 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/hoja_pago_completo_cita.dart';
+import 'package:boom/nucleo/controladores/controlador_pagos_completos_citas.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
@@ -29,6 +32,7 @@ import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -43,6 +47,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
     super.key,
     this.servicioCitas,
     this.servicioAdelantos = const ServicioAdelantosCitas(),
+    this.servicioPagosCompletos = const ServicioPagosCompletosCitas(),
     this.servicioCalificaciones,
     this.perfilInicial,
     this.servicioSesion = const ServicioSesion(),
@@ -57,6 +62,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
 
   final ServicioCitasPaciente? servicioCitas;
   final ServicioAdelantosCitas servicioAdelantos;
+  final ServicioPagosCompletosCitas servicioPagosCompletos;
   final ServicioCalificacionesPaciente? servicioCalificaciones;
   final PerfilUsuario? perfilInicial;
   final ServicioSesion servicioSesion;
@@ -77,6 +83,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late final ControladorCitasPaciente _controlador;
   late final ControladorCalificacionesPaciente _controladorCalificaciones;
+  late final ControladorPagosCompletosCitas _controladorPagosCompletos;
   Timer? _temporizadorCambioEstado;
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
   Map<String, String> _fotosPorProfesional = const {};
@@ -94,6 +101,13 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       widget.servicioAdelantos.ejecutorRpc != null ||
       widget.servicioAdelantos.lectorUsuarioActualId != null ||
       widget.servicioAdelantos.runtimeType != ServicioAdelantosCitas;
+
+  bool get _debeConsultarPagosCompletos =>
+      ConfiguracionSupabase.estaConfigurado ||
+      widget.servicioPagosCompletos.ejecutorRpc != null ||
+      widget.servicioPagosCompletos.lectorUsuarioActualId != null ||
+      widget.servicioPagosCompletos.subidorComprobantePrivado != null ||
+      widget.servicioPagosCompletos.runtimeType != ServicioPagosCompletosCitas;
 
   bool get _debeConsultarFotosProfesionales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
@@ -114,6 +128,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     _controladorCalificaciones = ControladorCalificacionesPaciente(
       servicio: widget.servicioCalificaciones,
     )..addListener(_alCambiarCalificaciones);
+    _controladorPagosCompletos = ControladorPagosCompletosCitas(
+      servicio: widget.servicioPagosCompletos,
+    )..addListener(_alCambiarPagosCompletos);
     final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
       HorarioDisponibilidad.obtenerAhoraEnEcuador(
         referenciaUtc: _controlador.obtenerAhoraUtc(),
@@ -140,6 +157,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     await Future.wait([
       _controlador.cargarCitasPropias(),
       _cargarAdelantos(),
+      if (_debeConsultarPagosCompletos)
+        _controladorPagosCompletos.cargarPagosPropios(),
       _cargarFotosProfesionales(),
       if (_debeConsultarCalificaciones)
         _controladorCalificaciones.cargarCalificacionesPropias(),
@@ -215,6 +234,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   }
 
   void _alCambiarCalificaciones() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _alCambiarPagosCompletos() {
     if (mounted) {
       setState(() {});
     }
@@ -376,6 +401,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     _controlador.dispose();
     _controladorCalificaciones.removeListener(_alCambiarCalificaciones);
     _controladorCalificaciones.dispose();
+    _controladorPagosCompletos.removeListener(_alCambiarPagosCompletos);
+    _controladorPagosCompletos.dispose();
     super.dispose();
   }
 
@@ -1873,6 +1900,13 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               permiteCancelarReserva: _puedeCancelarCita(cita, referenciaUtc),
               resumenCita: _construirResumenCita(cita),
             ),
+          ] else if (_controladorPagosCompletos.pagoDeCita(cita.idCita) !=
+              null) ...[
+            const SizedBox(height: 10),
+            _construirResumenPagoCompletoPaciente(
+              cita,
+              _controladorPagosCompletos.pagoDeCita(cita.idCita)!,
+            ),
           ],
           if (cita.esPendiente ||
               cita.esConfirmada ||
@@ -1976,6 +2010,133 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
       );
     }
+  }
+
+  void _abrirPagoCompleto(CitaPaciente cita, PagoCompletoCita pago) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => HojaPagoCompletoCita(
+          idCita: cita.idCita,
+          esProfesional: false,
+          controlador: _controladorPagosCompletos,
+          pagoInicial: pago,
+          alActualizar: () => unawaited(_recargarTodo()),
+        ),
+      ),
+    );
+  }
+
+  Widget _construirResumenPagoCompletoPaciente(
+    CitaPaciente cita,
+    PagoCompletoCita pago,
+  ) {
+    final paleta = context.paleta;
+    final esCanceladaORechazada = cita.esCancelada || cita.esRechazada;
+    final mostrarBotonPagar =
+        cita.esFinalizada && !pago.tieneComprobante && pago.puedeAdjuntar;
+    final mostrarBotonVerComprobante =
+        cita.esFinalizada && pago.tieneComprobante;
+
+    return Container(
+      key: Key('resumenPagoCompletoPaciente_${cita.idCita}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: paleta.colorLavanda.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: paleta.colorPrincipal.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.payments_outlined,
+                size: 16,
+                color: paleta.colorPrincipal,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Valor de la consulta: ${pago.textoPrecioConsulta}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: paleta.colorTexto,
+                  ),
+                ),
+              ),
+              if (mostrarBotonVerComprobante)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: paleta.colorFondoInformacion,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Comprobante adjuntado',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: paleta.colorInformacion,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (!esCanceladaORechazada &&
+              (cita.esPendiente || cita.esConfirmada)) ...[
+            const SizedBox(height: 4),
+            Text(
+              'El pago completo se habilita al finalizar la atención.',
+              style: TextStyle(
+                fontSize: 12,
+                color: paleta.colorTextoSecundario,
+              ),
+            ),
+          ],
+          if (mostrarBotonPagar) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: Key('botonPagoCompletoPaciente_${cita.idCita}'),
+              onPressed: () => _abrirPagoCompleto(cita, pago),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+              ),
+              icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+              label: const Text('Realizar pago'),
+            ),
+          ] else if (mostrarBotonVerComprobante) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: Key('botonVerComprobantePagoCompleto_${cita.idCita}'),
+              onPressed: () => _abrirPagoCompleto(cita, pago),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: const Text('Ver comprobante'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _construirResumenAdelantoPaciente(

@@ -5,13 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/modelos/pago_completo_cita.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
+import 'package:boom/nucleo/componentes/hoja_pago_completo_cita.dart';
+import 'package:boom/nucleo/controladores/controlador_pagos_completos_citas.dart';
 import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -25,6 +29,7 @@ class PantallaCitasProfesional extends StatefulWidget {
     this.controlador,
     this.servicio,
     this.servicioAdelantos = const ServicioAdelantosCitas(),
+    this.servicioPagosCompletos = const ServicioPagosCompletosCitas(),
     this.esVistaIntegrada = false,
     this.alCambiarCitas,
     this.botonMenuIzquierdo,
@@ -34,6 +39,7 @@ class PantallaCitasProfesional extends StatefulWidget {
   final ControladorCitasProfesional? controlador;
   final ServicioCitasProfesional? servicio;
   final ServicioAdelantosCitas servicioAdelantos;
+  final ServicioPagosCompletosCitas servicioPagosCompletos;
   final bool esVistaIntegrada;
   final VoidCallback? alCambiarCitas;
   final Widget? botonMenuIzquierdo;
@@ -46,6 +52,7 @@ class PantallaCitasProfesional extends StatefulWidget {
 
 class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   late final ControladorCitasProfesional _controlador;
+  late final ControladorPagosCompletosCitas _controladorPagosCompletos;
   late final bool _esControladorPropio;
   final TextEditingController _controladorCampoBusqueda =
       TextEditingController();
@@ -63,6 +70,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
       widget.servicioAdelantos.lectorUsuarioActualId != null ||
       widget.servicioAdelantos.runtimeType != ServicioAdelantosCitas;
 
+  bool get _debeConsultarPagosCompletos =>
+      ConfiguracionSupabase.estaConfigurado ||
+      widget.servicioPagosCompletos.ejecutorRpc != null ||
+      widget.servicioPagosCompletos.lectorUsuarioActualId != null ||
+      widget.servicioPagosCompletos.subidorComprobantePrivado != null ||
+      widget.servicioPagosCompletos.runtimeType != ServicioPagosCompletosCitas;
+
   @override
   void initState() {
     super.initState();
@@ -76,6 +90,9 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     _controladorCampoBusqueda.text = _controlador.textoBusqueda;
     _ultimaPaginaRenderizada = _controlador.paginaActual;
     _controlador.addListener(_actualizarVista);
+    _controladorPagosCompletos = ControladorPagosCompletosCitas(
+      servicio: widget.servicioPagosCompletos,
+    )..addListener(_alCambiarPagosCompletos);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
@@ -85,12 +102,26 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
         unawaited(_recargarTodo());
       } else {
         unawaited(_cargarAdelantos());
+        if (_debeConsultarPagosCompletos) {
+          unawaited(_controladorPagosCompletos.cargarPagosPropios());
+        }
       }
     });
   }
 
+  void _alCambiarPagosCompletos() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _recargarTodo() async {
-    await Future.wait([_controlador.cargarCitasPropias(), _cargarAdelantos()]);
+    await Future.wait([
+      _controlador.cargarCitasPropias(),
+      _cargarAdelantos(),
+      if (_debeConsultarPagosCompletos)
+        _controladorPagosCompletos.cargarPagosPropios(),
+    ]);
   }
 
   Future<void> _cargarAdelantos() async {
@@ -188,6 +219,8 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
   @override
   void dispose() {
     _controlador.removeListener(_actualizarVista);
+    _controladorPagosCompletos.removeListener(_alCambiarPagosCompletos);
+    _controladorPagosCompletos.dispose();
     _controladorCampoBusqueda.dispose();
     _controladorScrollLista.dispose();
     if (_esControladorPropio) {
@@ -442,7 +475,11 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
     final exito = await _controlador.finalizarCita(cita.idCita);
     if (exito) {
       widget.alCambiarCitas?.call();
-      await _cargarAdelantos();
+      await Future.wait([
+        _cargarAdelantos(),
+        if (_debeConsultarPagosCompletos)
+          _controladorPagosCompletos.cargarPagosPropios(),
+      ]);
     }
     if (!mounted) {
       return;
@@ -2001,6 +2038,13 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
               permiteCancelarReserva: permiteCancelarAun,
               resumenCita: _construirResumenCitaProfesional(cita),
             ),
+          ] else if (_controladorPagosCompletos.pagoDeCita(cita.idCita) !=
+              null) ...[
+            const SizedBox(height: 10),
+            _construirBloquePagoCompletoProfesional(
+              cita,
+              _controladorPagosCompletos.pagoDeCita(cita.idCita)!,
+            ),
           ],
           if (cita.esPendiente ||
               cita.esConfirmada ||
@@ -2184,6 +2228,120 @@ class _PantallaCitasProfesionalState extends State<PantallaCitasProfesional> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _abrirPagoCompletoProfesional(
+    CitaProfesional cita,
+    PagoCompletoCita pago,
+  ) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => HojaPagoCompletoCita(
+          idCita: cita.idCita,
+          esProfesional: true,
+          controlador: _controladorPagosCompletos,
+          pagoInicial: pago,
+          alActualizar: () {
+            unawaited(_recargarTodo());
+            widget.alCambiarCitas?.call();
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    unawaited(_recargarTodo());
+    widget.alCambiarCitas?.call();
+  }
+
+  Widget _construirBloquePagoCompletoProfesional(
+    CitaProfesional cita,
+    PagoCompletoCita pago,
+  ) {
+    final paleta = context.paleta;
+    final mostrarComprobante = cita.esFinalizada && pago.tieneComprobante;
+
+    return Container(
+      key: Key('bloquePagoCompletoProfesional_${cita.idCita}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: paleta.colorLavanda.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: paleta.colorPrincipal.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.payments_outlined,
+                size: 16,
+                color: paleta.colorPrincipal,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Valor de la consulta: ${pago.textoPrecioConsulta}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: paleta.colorTexto,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (mostrarComprobante) ...[
+            Text(
+              'Comprobante adjuntado (verifica el ingreso en tu cuenta bancaria).',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: paleta.colorInformacion,
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: Key(
+                'botonVerComprobantePagoCompletoProfesional_${cita.idCita}',
+              ),
+              onPressed: () =>
+                  unawaited(_abrirPagoCompletoProfesional(cita, pago)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: const Text('Ver comprobante'),
+            ),
+          ] else if (cita.esFinalizada) ...[
+            Text(
+              'Pendiente de comprobante del paciente.',
+              style: TextStyle(
+                fontSize: 12,
+                color: paleta.colorTextoSecundario,
+              ),
+            ),
+          ] else if (cita.esPendiente || cita.esConfirmada) ...[
+            Text(
+              'Pago completo al finalizar la atención.',
+              style: TextStyle(
+                fontSize: 12,
+                color: paleta.colorTextoSecundario,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -632,7 +632,7 @@ class ControladorPerfilProfesional extends ChangeNotifier {
     }
 
     double? adelanto;
-    if (textoAdelantoLimpio.isNotEmpty) {
+    if (requiereAdelanto && textoAdelantoLimpio.isNotEmpty) {
       adelanto = ConfiguracionCobroProfesional.parsearMontoUsd(
         textoAdelantoLimpio,
       );
