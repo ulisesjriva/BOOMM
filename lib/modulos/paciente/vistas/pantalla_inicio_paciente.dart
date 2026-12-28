@@ -119,6 +119,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       _controladorCitas = ControladorCitasPaciente(
         servicio: widget.servicioCitas,
       )..addListener(_alCambiarCitasInicio);
+      ServicioCitasPaciente.versionCitasActualizadas.addListener(
+        _alActualizarCitasExternamente,
+      );
       final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
         HorarioDisponibilidad.obtenerAhoraEnEcuador(
           referenciaUtc: _controladorCitas!.obtenerAhoraUtc(),
@@ -166,6 +169,12 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   void _alCambiarCitasInicio() {
     if (mounted) {
       setState(() {});
+    }
+  }
+
+  void _alActualizarCitasExternamente() {
+    if (mounted && _controladorCitas != null) {
+      unawaited(_controladorCitas!.cargarCitasPropias());
     }
   }
 
@@ -221,6 +230,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         .removeListener(_alActualizarResumenesCalificaciones);
     ServicioSesion.perfilPacienteSincronizado.removeListener(
       _alCambiarPerfilSincronizado,
+    );
+    ServicioCitasPaciente.versionCitasActualizadas.removeListener(
+      _alActualizarCitasExternamente,
     );
     _controladorCitas?.removeListener(_alCambiarCitasInicio);
     _controladorCitas?.dispose();

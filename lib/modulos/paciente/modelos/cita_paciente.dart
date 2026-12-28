@@ -96,6 +96,24 @@ class CitaPaciente {
 
   bool get esFinalizada => estado.trim().toLowerCase() == 'finalizada';
 
+  /// Verdadero cuando el paciente puede ocultar la cita de su vista segun la
+  /// hora actual de Ecuador continental (`America/Guayaquil`):
+  /// - `finalizada`, `cancelada` o `rechazada`, O
+  /// - `pendiente` o `confirmada` cuyo horario de finalizacion ya termino
+  ///   (`fechaHoraFinEcuador <= ahoraEcuador`).
+  bool puedeOcultarseEnEcuador({DateTime? referenciaUtc}) {
+    if (esFinalizada || esCancelada || esRechazada) {
+      return true;
+    }
+    if (esPendiente || esConfirmada) {
+      return haFinalizadoEnEcuador(referenciaUtc: referenciaUtc);
+    }
+    return false;
+  }
+
+  /// Alias de conveniencia usando la hora actual de Ecuador continental.
+  bool get puedeOcultarsePorPaciente => puedeOcultarseEnEcuador();
+
   bool get esModalidadVirtual =>
       modalidadProfesional.trim().toLowerCase() == 'virtual';
 

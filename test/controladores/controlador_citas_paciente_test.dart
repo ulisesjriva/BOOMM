@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_citas_paciente.dart';
+import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_publico_profesional.dart';
@@ -61,6 +64,10 @@ class _BackendCitasFalso {
   final List<Map<String, dynamic>> filasCitas = <Map<String, dynamic>>[];
   int _secuenciaCita = 1;
   int llamadasListarCitasPropias = 0;
+  final List<String> idsOcultadosSolicitados = <String>[];
+  bool forzarErrorAlOcultar = false;
+  bool forzarRespuestaFalseAlOcultar = false;
+  Completer<void>? bloqueadorOcultarRpc;
 
   ServicioCitasPaciente crearServicioParaUsuario(String? idUsuario) {
     return ServicioCitasPaciente(
@@ -284,7 +291,10 @@ class _BackendCitasFalso {
       case 'listar_citas_paciente_propias':
         llamadasListarCitasPropias++;
         final propias = filasCitas
-            .where((c) => c['id_paciente'] == idPac)
+            .where(
+              (c) =>
+                  c['id_paciente'] == idPac && c['oculta_paciente_at'] == null,
+            )
             .map((c) => Map<String, dynamic>.from(c))
             .toList();
         propias.sort((a, b) {
@@ -299,6 +309,44 @@ class _BackendCitasFalso {
           );
         });
         return propias;
+
+      case 'ocultar_cita_paciente_propia':
+        final idCita = (params['p_id_cita'] ?? '').toString().trim();
+        idsOcultadosSolicitados.add(idCita);
+        if (bloqueadorOcultarRpc != null) {
+          await bloqueadorOcultarRpc!.future;
+        }
+        if (forzarErrorAlOcultar) {
+          throw const PostgrestException(
+            message: 'No se pudo ocultar la cita en el servidor.',
+            code: 'XX000',
+          );
+        }
+        if (forzarRespuestaFalseAlOcultar) {
+          return false;
+        }
+        final indiceCita = filasCitas.indexWhere(
+          (c) => c['id_cita'] == idCita && c['id_paciente'] == idPac,
+        );
+        if (indiceCita < 0) {
+          throw const PostgrestException(
+            message: 'La cita solicitada no existe o no te pertenece.',
+            code: 'P0002',
+          );
+        }
+        final filaCita = filasCitas[indiceCita];
+        final citaModelo = CitaPaciente.desdeMapa(filaCita);
+        if (!citaModelo.puedeOcultarseEnEcuador(referenciaUtc: ahoraUtc)) {
+          throw const PostgrestException(
+            message: 'Solo se pueden ocultar citas finalizadas, canceladas, rechazadas o cuyo horario ya terminó.',
+            code: '22023',
+          );
+        }
+        filasCitas[indiceCita] = <String, dynamic>{
+          ...filaCita,
+          'oculta_paciente_at': ahoraUtc.toIso8601String(),
+        };
+        return true;
 
       default:
         throw PostgrestException(
@@ -1154,4 +1202,796 @@ void main() {
       );
     },
   );
+
+  group('Etapa 1 - Ocultacion persistente de citas cerradas del paciente', () {
+    Map<String, dynamic> crearFilaCita({
+      required String id,
+      required String fecha,
+      required String horaInicio,
+      required String horaFin,
+      required String estado,
+      String nombreProfesional = 'Dra. Elena Viteri',
+      String especialidad = 'Psicología Clínica',
+      String modalidad = 'Presencial',
+      String direccion = 'Av. Daniel León Borja, Riobamba',
+      String? fechaSolicitudIso,
+    }) {
+      return <String, dynamic>{
+        'id_cita': id,
+        'id_paciente': 'pac-distinto-101',
+        'id_profesional': 'prof-aprobado-1',
+        'id_disponibilidad': 'disp-$id',
+        'nombre_profesional': nombreProfesional,
+        'especialidad_profesional': especialidad,
+        'modalidad_profesional': modalidad,
+        'direccion_consultorio': direccion,
+        'fecha': fecha,
+        'hora_inicio': horaInicio,
+        'hora_fin': horaFin,
+        'estado': estado,
+        'fecha_solicitud': fechaSolicitudIso ?? '2026-11-10T15:00:00Z',
+      };
+    }
+
+    test('puedeOcultarseEnEcuador permite estados cerrados y pendiente/confirmada finalizadas, y mantiene orden ASC/DESC', () async {
+      backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0, 0); // 10:00 Ecuador
+      final citasPasadas = <String, CitaPaciente>{};
+      for (final estado in <String>[
+        'pendiente',
+        'confirmada',
+        'finalizada',
+        'cancelada',
+        'rechazada',
+      ]) {
+        citasPasadas[estado] = CitaPaciente.desdeMapa(
+          crearFilaCita(
+            id: 'pas-$estado',
+            fecha: '2026-11-14',
+            horaInicio: '08:00',
+            horaFin: '09:00',
+            estado: estado,
+          ),
+        );
+      }
+
+      // Estados cerrados y citas pendiente/confirmada cuyo horario ya termino: true.
+      expect(
+        citasPasadas['finalizada']!.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        citasPasadas['cancelada']!.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        citasPasadas['rechazada']!.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        citasPasadas['pendiente']!.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        citasPasadas['confirmada']!.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isTrue,
+      );
+      expect(citasPasadas['finalizada']!.puedeOcultarsePorPaciente, isTrue);
+
+      // Pendiente/confirmada en curso o futuras: false.
+      final pendienteFutura = CitaPaciente.desdeMapa(
+        crearFilaCita(
+          id: 'fut-pend',
+          fecha: '2026-11-18',
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          estado: 'pendiente',
+        ),
+      );
+      final confirmadaFutura = CitaPaciente.desdeMapa(
+        crearFilaCita(
+          id: 'fut-conf',
+          fecha: '2026-11-18',
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          estado: 'confirmada',
+        ),
+      );
+      final confirmadaEnCurso = CitaPaciente.desdeMapa(
+        crearFilaCita(
+          id: 'curso-conf',
+          fecha: '2026-11-15',
+          horaInicio: '09:30',
+          horaFin: '10:30',
+          estado: 'confirmada',
+        ),
+      );
+      expect(
+        pendienteFutura.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isFalse,
+      );
+      expect(
+        confirmadaFutura.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isFalse,
+      );
+      expect(
+        confirmadaEnCurso.puedeOcultarseEnEcuador(
+          referenciaUtc: backend.ahoraUtc,
+        ),
+        isFalse,
+      );
+
+      backend.filasCitas.addAll(<Map<String, dynamic>>[
+        crearFilaCita(
+          id: 'prox-2',
+          fecha: '2026-11-20',
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          estado: 'confirmada',
+        ),
+        crearFilaCita(
+          id: 'prox-1',
+          fecha: '2026-11-16',
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          estado: 'confirmada',
+        ),
+        crearFilaCita(
+          id: 'pend-2',
+          fecha: '2026-11-19',
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          estado: 'pendiente',
+        ),
+        crearFilaCita(
+          id: 'pend-1',
+          fecha: '2026-11-17',
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          estado: 'pendiente',
+        ),
+        crearFilaCita(
+          id: 'hist-antigua',
+          fecha: '2026-11-10',
+          horaInicio: '09:00',
+          horaFin: '10:00',
+          estado: 'finalizada',
+        ),
+        crearFilaCita(
+          id: 'hist-reciente',
+          fecha: '2026-11-14',
+          horaInicio: '15:00',
+          horaFin: '16:00',
+          estado: 'cancelada',
+        ),
+      ]);
+
+      final controlador = ControladorCitasPaciente(
+        servicio: backend.crearServicioParaUsuario('usr-pac-1'),
+      );
+      await controlador.cargarCitasPropias();
+
+      expect(
+        controlador.citasProximas.map((c) => c.idCita).toList(),
+        equals(<String>['prox-1', 'prox-2']),
+      );
+      expect(
+        controlador.citasPendientes.map((c) => c.idCita).toList(),
+        equals(<String>['pend-1', 'pend-2']),
+      );
+      expect(
+        controlador.citasHistorial.map((c) => c.idCita).toList(),
+        equals(<String>['hist-reciente', 'hist-antigua']),
+      );
+    });
+
+    test('ocultarCitaPropia llama RPC sin borrar fisicamente, oculta cerradas y vencidas, rechaza futuras/en curso y persiste al reabrir', () async {
+      backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0, 0); // 10:00 Ecuador
+      backend.filasCitas.addAll(<Map<String, dynamic>>[
+        crearFilaCita(
+          id: 'cita-cerrada-fin',
+          fecha: '2026-11-14',
+          horaInicio: '09:00',
+          horaFin: '10:00',
+          estado: 'finalizada',
+        ),
+        crearFilaCita(
+          id: 'cita-pend-vencida',
+          fecha: '2026-11-14',
+          horaInicio: '11:00',
+          horaFin: '12:00',
+          estado: 'pendiente',
+        ),
+        crearFilaCita(
+          id: 'cita-conf-pasada',
+          fecha: '2026-11-14',
+          horaInicio: '13:00',
+          horaFin: '14:00',
+          estado: 'confirmada',
+        ),
+        crearFilaCita(
+          id: 'cita-abierta-pend',
+          fecha: '2026-11-18',
+          horaInicio: '11:00',
+          horaFin: '12:00',
+          estado: 'pendiente',
+        ),
+        crearFilaCita(
+          id: 'cita-en-curso-conf',
+          fecha: '2026-11-15',
+          horaInicio: '09:30',
+          horaFin: '10:30',
+          estado: 'confirmada',
+        ),
+      ]);
+
+      final controlador = ControladorCitasPaciente(
+        servicio: backend.crearServicioParaUsuario('usr-pac-1'),
+      );
+      await controlador.cargarCitasPropias();
+      final llamadasAntes = backend.llamadasListarCitasPropias;
+
+      final ocultada = await controlador.ocultarCitaPropia('cita-cerrada-fin');
+      final ocultadaPendVencida = await controlador.ocultarCitaPropia(
+        'cita-pend-vencida',
+      );
+      final ocultadaConfPasada = await controlador.ocultarCitaPropia(
+        'cita-conf-pasada',
+      );
+
+      expect(ocultada, isTrue);
+      expect(ocultadaPendVencida, isTrue);
+      expect(ocultadaConfPasada, isTrue);
+      expect(
+        backend.idsOcultadosSolicitados,
+        equals(<String>[
+          'cita-cerrada-fin',
+          'cita-pend-vencida',
+          'cita-conf-pasada',
+        ]),
+      );
+      expect(backend.llamadasListarCitasPropias, equals(llamadasAntes + 3));
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-cerrada-fin'),
+        isFalse,
+      );
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-pend-vencida'),
+        isFalse,
+      );
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-conf-pasada'),
+        isFalse,
+      );
+
+      // El respaldo fisico sigue existiendo en la tabla con oculta_paciente_at poblado.
+      for (final idOcultada in <String>[
+        'cita-cerrada-fin',
+        'cita-pend-vencida',
+        'cita-conf-pasada',
+      ]) {
+        final filaRespaldo = backend.filasCitas.firstWhere(
+          (f) => f['id_cita'] == idOcultada,
+        );
+        expect(filaRespaldo['oculta_paciente_at'], isNotNull);
+      }
+
+      // Al crear un nuevo controlador (cierre y reapertura de la app) no reaparecen.
+      final controladorReabierto = ControladorCitasPaciente(
+        servicio: backend.crearServicioParaUsuario('usr-pac-1'),
+      );
+      await controladorReabierto.cargarCitasPropias();
+      expect(
+        controladorReabierto.citasPropias.any(
+          (c) => c.idCita == 'cita-cerrada-fin',
+        ),
+        isFalse,
+      );
+      expect(
+        controladorReabierto.citasPropias.any(
+          (c) => c.idCita == 'cita-pend-vencida',
+        ),
+        isFalse,
+      );
+      expect(
+        controladorReabierto.citasPropias.any(
+          (c) => c.idCita == 'cita-conf-pasada',
+        ),
+        isFalse,
+      );
+      expect(
+        controladorReabierto.citasPropias.any(
+          (c) => c.idCita == 'cita-abierta-pend',
+        ),
+        isTrue,
+      );
+
+      // No permite ocultar citas futuras ni en curso desde el controlador.
+      final intentoPendiente = await controladorReabierto.ocultarCitaPropia(
+        'cita-abierta-pend',
+      );
+      final intentoEnCurso = await controladorReabierto.ocultarCitaPropia(
+        'cita-en-curso-conf',
+      );
+      expect(intentoPendiente, isFalse);
+      expect(intentoEnCurso, isFalse);
+      expect(
+        controladorReabierto.mensajeErrorOcultarCita,
+        contains('horario ya terminó'),
+      );
+      expect(
+        backend.idsOcultadosSolicitados,
+        equals(<String>[
+          'cita-cerrada-fin',
+          'cita-pend-vencida',
+          'cita-conf-pasada',
+        ]),
+      );
+    });
+
+    test('bloquea solicitudes duplicadas concurrentes y mantiene la cita ante error o false del servidor', () async {
+      backend.filasCitas.add(
+        crearFilaCita(
+          id: 'cita-rech-1',
+          fecha: '2026-11-12',
+          horaInicio: '14:00',
+          horaFin: '15:00',
+          estado: 'rechazada',
+        ),
+      );
+
+      final controlador = ControladorCitasPaciente(
+        servicio: backend.crearServicioParaUsuario('usr-pac-1'),
+      );
+      await controlador.cargarCitasPropias();
+
+      // 1. Error del servidor: mantiene la cita visible.
+      backend.forzarErrorAlOcultar = true;
+      final resError = await controlador.ocultarCitaPropia('cita-rech-1');
+      expect(resError, isFalse);
+      expect(controlador.mensajeErrorOcultarCita, isNotNull);
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-rech-1'),
+        isTrue,
+      );
+
+      // 2. Retorno false: mantiene la cita visible.
+      backend.forzarErrorAlOcultar = false;
+      backend.forzarRespuestaFalseAlOcultar = true;
+      final resFalse = await controlador.ocultarCitaPropia('cita-rech-1');
+      expect(resFalse, isFalse);
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-rech-1'),
+        isTrue,
+      );
+
+      // 3. Doble invocacion concurrente: envia solo 1 RPC y bloquea mientras carga.
+      backend.forzarRespuestaFalseAlOcultar = false;
+      backend.idsOcultadosSolicitados.clear();
+      final bloqueador = Completer<void>();
+      backend.bloqueadorOcultarRpc = bloqueador;
+
+      final futura1 = controlador.ocultarCitaPropia('cita-rech-1');
+      final futura2 = controlador.ocultarCitaPropia('cita-rech-1');
+
+      expect(controlador.estaOcultandoCita('cita-rech-1'), isTrue);
+      expect(backend.idsOcultadosSolicitados, equals(<String>['cita-rech-1']));
+      // Mientras la RPC no confirme, la cita sigue en memoria.
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-rech-1'),
+        isTrue,
+      );
+
+      bloqueador.complete();
+      final resultados = await Future.wait<bool>(<Future<bool>>[
+        futura1,
+        futura2,
+      ]);
+
+      expect(resultados, equals(<bool>[true, false]));
+      expect(controlador.estaOcultandoCita('cita-rech-1'), isFalse);
+      expect(
+        controlador.citasPropias.any((c) => c.idCita == 'cita-rech-1'),
+        isFalse,
+      );
+    });
+
+    testWidgets(
+      'muestra X roja en cerradas, pendiente vencida y confirmada pasada; no la muestra en futuras ni en curso; mantiene icono de descarga',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0, 0); // 10:00 EC
+        backend.filasCitas.addAll(<Map<String, dynamic>>[
+          crearFilaCita(
+            id: 'conf-futura',
+            fecha: '2026-11-18',
+            horaInicio: '10:00',
+            horaFin: '11:00',
+            estado: 'confirmada',
+          ),
+          crearFilaCita(
+            id: 'conf-en-curso',
+            fecha: '2026-11-15',
+            horaInicio: '09:30',
+            horaFin: '10:30',
+            estado: 'confirmada',
+          ),
+          crearFilaCita(
+            id: 'pend-vigente',
+            fecha: '2026-11-19',
+            horaInicio: '12:00',
+            horaFin: '13:00',
+            estado: 'pendiente',
+          ),
+          crearFilaCita(
+            id: 'conf-pasada',
+            fecha: '2026-11-14',
+            horaInicio: '10:00',
+            horaFin: '11:00',
+            estado: 'confirmada',
+          ),
+          crearFilaCita(
+            id: 'pend-vencida',
+            fecha: '2026-11-13',
+            horaInicio: '08:00',
+            horaFin: '09:00',
+            estado: 'pendiente',
+          ),
+          crearFilaCita(
+            id: 'cerrada-finalizada',
+            fecha: '2026-11-12',
+            horaInicio: '15:00',
+            horaFin: '16:00',
+            estado: 'finalizada',
+          ),
+          crearFilaCita(
+            id: 'cerrada-cancelada',
+            fecha: '2026-11-11',
+            horaInicio: '11:00',
+            horaFin: '12:00',
+            estado: 'cancelada',
+          ),
+          crearFilaCita(
+            id: 'cerrada-rechazada',
+            fecha: '2026-11-10',
+            horaInicio: '09:00',
+            horaFin: '10:00',
+            estado: 'rechazada',
+          ),
+        ]);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaMisCitasPaciente(
+              servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Icono de descarga intacto en esquina superior derecha.
+        expect(
+          find.byKey(const Key('botonDescargarCitasPaciente')),
+          findsOneWidget,
+        );
+
+        // Proximas: sin boton X en confirmada futura ni en curso.
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_conf-futura')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_conf-en-curso')),
+          findsNothing,
+        );
+
+        // Pendientes: sin boton X en pendiente futura.
+        await tester.tap(find.byKey(const Key('pestanaCitasPendientes')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_pend-vigente')),
+          findsNothing,
+        );
+
+        // Historial: X SI en finalizada, cancelada, rechazada, confirmada pasada y pendiente vencida.
+        await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_conf-pasada')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_conf-pasada')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_pend-vencida')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_cerrada-finalizada')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_cerrada-cancelada')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonOcultarCitaPaciente_cerrada-rechazada')),
+          findsOneWidget,
+        );
+
+        // Al tocar la X roja en pendiente vencida y confirmada pasada se ocultan directamente.
+        final botonOcultarConfPasada = find.byKey(
+          const Key('botonOcultarCitaPaciente_conf-pasada'),
+        );
+        await tester.ensureVisible(botonOcultarConfPasada);
+        await tester.pumpAndSettle();
+        await tester.tap(botonOcultarConfPasada);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_conf-pasada')),
+          findsNothing,
+        );
+
+        final botonOcultarPendVencida = find.byKey(
+          const Key('botonOcultarCitaPaciente_pend-vencida'),
+        );
+        await tester.ensureVisible(botonOcultarPendVencida);
+        await tester.pumpAndSettle();
+        await tester.tap(botonOcultarPendVencida);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_pend-vencida')),
+          findsNothing,
+        );
+        expect(
+          backend.idsOcultadosSolicitados,
+          equals(<String>['conf-pasada', 'pend-vencida']),
+        );
+        expect(
+          find.byKey(const Key('dialogoConfirmarOcultarCitaPaciente')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('avisoCitaOcultadaExito')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'oculta directamente sin dialogo ni aviso de exito, actualiza contador y puntito del calendario y no reaparece al reabrir',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0, 0); // 10:00 EC
+        backend.filasCitas.addAll(<Map<String, dynamic>>[
+          crearFilaCita(
+            id: 'cerrada-cancelada-cal',
+            fecha: '2026-11-12',
+            horaInicio: '10:00',
+            horaFin: '11:00',
+            estado: 'cancelada',
+          ),
+          crearFilaCita(
+            id: 'cerrada-finalizada-cal',
+            fecha: '2026-11-11',
+            horaInicio: '10:00',
+            horaFin: '11:00',
+            estado: 'finalizada',
+          ),
+        ]);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaMisCitasPaciente(
+              servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Abre calendario mensual y verifica el puntito del dia 12.
+        await tester.tap(
+          find.byKey(const Key('botonAlternarCalendarioMisCitas')),
+        );
+        await tester.pumpAndSettle();
+        final semanticaDia12Antes = tester.getSemantics(
+          find.byKey(const Key('celdaDiaMisCitasPaciente_2026-11-12')),
+        );
+        expect(semanticaDia12Antes.label, contains('1 registro en historial'));
+
+        // Cambia a Historial (contador inicial = 2).
+        await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('pestanaCitasHistorial')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+
+        // Toca la X roja -> oculta directamente sin dialogo ni aviso de exito.
+        final botonOcultar = find.byKey(
+          const Key('botonOcultarCitaPaciente_cerrada-cancelada-cal'),
+        );
+        await tester.ensureVisible(botonOcultar);
+        await tester.pumpAndSettle();
+        await tester.tap(botonOcultar);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('dialogoConfirmarOcultarCitaPaciente')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('avisoCitaOcultadaExito')), findsNothing);
+        expect(
+          backend.idsOcultadosSolicitados,
+          equals(<String>['cerrada-cancelada-cal']),
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_cerrada-cancelada-cal')),
+          findsNothing,
+        );
+        // Contador de Historial actualizado a 1.
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('pestanaCitasHistorial')),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+        );
+        // Puntito del dia 12 eliminado del calendario.
+        final semanticaDia12Despues = tester.getSemantics(
+          find.byKey(const Key('celdaDiaMisCitasPaciente_2026-11-12')),
+        );
+        expect(
+          semanticaDia12Despues.label,
+          isNot(contains('registro en historial')),
+        );
+
+        // Reconstruye la pantalla desde cero simulando cierre y reapertura de la app.
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaMisCitasPaciente(
+              key: const ValueKey('reaperturaApp'),
+              servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+              seccionInicial: SeccionMisCitas.historial,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_cerrada-cancelada-cal')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_cerrada-finalizada-cal')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'muestra error y conserva tarjeta si falla la RPC, y bloquea el boton mientras esta cargando',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0, 0);
+        backend.filasCitas.add(
+          crearFilaCita(
+            id: 'cerrada-error',
+            fecha: '2026-11-12',
+            horaInicio: '10:00',
+            horaFin: '11:00',
+            estado: 'finalizada',
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaMisCitasPaciente(
+              servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+              seccionInicial: SeccionMisCitas.historial,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final botonOcultar = find.byKey(
+          const Key('botonOcultarCitaPaciente_cerrada-error'),
+        );
+
+        // 1. Fallo de servidor: sin dialogo, muestra aviso de error y mantiene la tarjeta.
+        backend.forzarErrorAlOcultar = true;
+        await tester.tap(botonOcultar);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('dialogoConfirmarOcultarCitaPaciente')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('avisoErrorOcultarCita')), findsOneWidget);
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_cerrada-error')),
+          findsOneWidget,
+        );
+
+        // 2. Bloqueo mientras la RPC esta en curso (sin dialogo ni aviso de exito).
+        backend.forzarErrorAlOcultar = false;
+        backend.idsOcultadosSolicitados.clear();
+        final bloqueador = Completer<void>();
+        backend.bloqueadorOcultarRpc = bloqueador;
+
+        await tester.tap(botonOcultar);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(
+          find.byKey(const Key('dialogoConfirmarOcultarCitaPaciente')),
+          findsNothing,
+        );
+        final widgetBoton = tester.widget<IconButton>(botonOcultar);
+        expect(widgetBoton.onPressed, isNull);
+        expect(
+          find.descendant(
+            of: botonOcultar,
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_cerrada-error')),
+          findsOneWidget,
+        );
+
+        bloqueador.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('tarjetaCitaPaciente_cerrada-error')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('avisoCitaOcultadaExito')), findsNothing);
+        expect(
+          backend.idsOcultadosSolicitados,
+          equals(<String>['cerrada-error']),
+        );
+      },
+    );
+  });
 }

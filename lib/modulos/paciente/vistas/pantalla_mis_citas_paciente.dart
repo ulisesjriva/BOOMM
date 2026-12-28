@@ -1685,6 +1685,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  if (cita.puedeOcultarseEnEcuador(
+                    referenciaUtc: referenciaUtc,
+                  )) ...[
+                    _construirBotonOcultarCita(cita),
+                    const SizedBox(height: 4),
+                  ],
                   Semantics(
                     label: context.tr(
                       'Estado de la cita: $etiquetaEstado',
@@ -1902,6 +1908,74 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         ],
       ),
     );
+  }
+
+  Widget _construirBotonOcultarCita(CitaPaciente cita) {
+    final estaOcultando = _controlador.estaOcultandoCita(cita.idCita);
+    final paleta = context.paleta;
+    final etiqueta = context.tr(
+      'Ocultar cita de mi vista',
+      'Hide appointment from my view',
+    );
+
+    return Semantics(
+      button: true,
+      enabled: !estaOcultando,
+      label: etiqueta,
+      child: IconButton(
+        key: Key('botonOcultarCitaPaciente_${cita.idCita}'),
+        tooltip: etiqueta,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          backgroundColor: paleta.colorFondoError.withValues(alpha: 0.85),
+          foregroundColor: paleta.colorError,
+          side: BorderSide(color: paleta.colorError.withValues(alpha: 0.28)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        onPressed: estaOcultando ? null : () => unawaited(_ocultarCita(cita)),
+        icon: estaOcultando
+            ? SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: paleta.colorError,
+                ),
+              )
+            : Icon(Icons.close_rounded, size: 17, color: paleta.colorError),
+      ),
+    );
+  }
+
+  Future<void> _ocultarCita(CitaPaciente cita) async {
+    if (!cita.puedeOcultarseEnEcuador(
+          referenciaUtc: _controlador.obtenerAhoraUtc(),
+        ) ||
+        _controlador.estaOcultandoCita(cita.idCita)) {
+      return;
+    }
+
+    final ocultada = await _controlador.ocultarCitaPropia(cita.idCita);
+    if (!mounted) {
+      return;
+    }
+
+    if (!ocultada) {
+      AvisoTemporalBloom.mostrarError(
+        context,
+        clave: const Key('avisoErrorOcultarCita'),
+        mensaje:
+            _controlador.mensajeErrorOcultarCita ??
+            context.tr(
+              'No se pudo ocultar la cita. Inténtalo nuevamente.',
+              'Could not hide the appointment. Please try again.',
+            ),
+      );
+    }
   }
 
   Widget _construirResumenAdelantoPaciente(
