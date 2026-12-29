@@ -30,6 +30,7 @@ import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
@@ -62,6 +63,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
     this.seccionInicial,
     this.fechaInicialSeleccionada,
     this.idCitaCalificarInicial,
+    this.idCitaDetalleInicial,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
@@ -77,6 +79,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
   final SeccionMisCitas? seccionInicial;
   final DateTime? fechaInicialSeleccionada;
   final String? idCitaCalificarInicial;
+  final String? idCitaDetalleInicial;
   final GuardadorArchivoExportacion guardadorArchivo;
   final ServicioNotificacionesSistema servicioNotificaciones;
 
@@ -103,6 +106,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   Set<CategoriaFiltroHistorialPaciente> _filtrosHistorialActivos =
       const <CategoriaFiltroHistorialPaciente>{};
   bool _aperturaNotificacionProcesada = false;
+  bool _aperturaDetalleProcesada = false;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
@@ -129,6 +133,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.addListener(_alRecibirFcm);
     _controlador = ControladorCitasPaciente(
       servicio: widget.servicioCitas,
       seccionInicial: widget.seccionInicial,
@@ -177,7 +182,44 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       unawaited(
         _procesarAperturaNotificacionCalificar(widget.idCitaCalificarInicial!),
       );
+    } else if (mounted &&
+        widget.idCitaDetalleInicial != null &&
+        !_aperturaDetalleProcesada) {
+      unawaited(_procesarAperturaDetalleInicial(widget.idCitaDetalleInicial!));
     }
+  }
+
+  Future<void> _procesarAperturaDetalleInicial(String idCita) async {
+    if (_aperturaDetalleProcesada || !mounted) {
+      return;
+    }
+    _aperturaDetalleProcesada = true;
+
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) return;
+
+    CitaPaciente? citaObjetivo;
+    for (final cita in _controlador.citasPropias) {
+      if (cita.idCita == idLimpio) {
+        citaObjetivo = cita;
+        break;
+      }
+    }
+
+    if (citaObjetivo == null) {
+      if (_controlador.mensajeErrorCitasPropias == null) {
+        AvisoTemporalBloom.mostrarInformacion(
+          context,
+          mensaje: context.tr(
+            'Esta cita ya no está visible en tu lista.',
+            'This appointment is no longer visible in your list.',
+          ),
+        );
+      }
+      return;
+    }
+
+    await _abrirDetalleCompletoCita(citaObjetivo);
   }
 
   Future<void> _procesarAperturaNotificacionCalificar(String idCita) async {
@@ -393,10 +435,25 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     });
   }
 
+  void _alRecibirFcm() {
+    if (!mounted) return;
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
+      ),
+    );
+    unawaited(_recargarTodo());
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _controladorCalificaciones.sincronizarSesion();
+      unawaited(
+        NavegacionLateralPaciente.refrescarConteoNotificaciones(
+          widget.servicioNotificaciones,
+        ),
+      );
       final huboCambio = _controlador.recalcularClasificacionTemporal();
       if (!huboCambio) {
         _programarProximoCambioTemporal();
@@ -407,6 +464,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.removeListener(_alRecibirFcm);
     _temporizadorCambioEstado?.cancel();
     _controlador.removeListener(_alCambiarControlador);
     _controlador.dispose();
@@ -598,6 +656,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       servicioSesion: widget.servicioSesion,
                       repositorio: widget.repositorio,
                       servicioCitas: widget.servicioCitas,
+                      servicioAdelantos: widget.servicioAdelantos,
+                      servicioCalificaciones: widget.servicioCalificaciones,
+                      servicioPagosCompletos: widget.servicioPagosCompletos,
                     ),
                   ),
                 );
@@ -1865,10 +1926,21 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                               clave: const Key(
                                 'opcionFiltroHistorial_porCalificar',
                               ),
-                              etiqueta: contextoEstado.tr(
-                                'Por calificar',
-                                'To rate',
-                              ),
+                              etiqueta: () {
+                                final totalPorCalificar =
+                                    _debeConsultarCalificaciones
+                                    ? _controladorCalificaciones
+                                          .contarCitasCalificables(
+                                            _controlador.citasHistorial,
+                                          )
+                                    : 0;
+                                return totalPorCalificar > 0
+                                    ? context.tr(
+                                        'Por calificar ($totalPorCalificar)',
+                                        'To rate ($totalPorCalificar)',
+                                      )
+                                    : context.tr('Por calificar', 'To rate');
+                              }(),
                               seleccionada: seleccionTemporal.contains(
                                 CategoriaFiltroHistorialPaciente.porCalificar,
                               ),
@@ -2844,14 +2916,43 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      tieneValoracionPrevia
-                          ? 'Elige tu nueva puntuación vigente para ${cita.nombreProfesional}.'
-                          : 'Evalúa tu atención con ${cita.nombreProfesional}.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: paletaDialogo.colorTextoSecundario,
-                      ),
+                    Row(
+                      children: [
+                        AvatarProfesional(
+                          key: Key('avatarProfesionalCalificar_${cita.idCita}'),
+                          nombre: cita.nombreProfesional,
+                          fotoUrl:
+                              _fotosPorProfesional[cita.idProfesional.trim()],
+                          tamano: 46,
+                          radio: 13,
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                cita.nombreProfesional,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: paletaDialogo.colorTexto,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                tieneValoracionPrevia
+                                    ? 'Elige tu nueva puntuación vigente.'
+                                    : 'Evalúa tu atención recibida.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: paletaDialogo.colorTextoSecundario,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -3009,13 +3110,16 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
 
     if (resultado != null && mounted) {
-      NotificacionFlotanteBloom.mostrar(
+      unawaited(
+        NavegacionLateralPaciente.refrescarConteoNotificaciones(
+          widget.servicioNotificaciones,
+        ),
+      );
+      AvisoTemporalBloom.mostrarExito(
         context,
         clave: const Key('avisoCalificacionGuardadaPaciente'),
         mensaje:
-            'Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
-        tipo: TipoNotificacionFlotante.exito,
-        icono: Icons.star_rounded,
+            '¡Gracias por calificar! Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
       );
     }
   }

@@ -8,6 +8,7 @@ import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/modulos/paciente/componentes/panel_menu_desplegable_paciente.dart';
 import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
+import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
@@ -17,7 +18,9 @@ import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
@@ -237,8 +240,7 @@ class NavegacionLateralPaciente {
   ) async {
     if (!servicio.estaDisponible) return;
     try {
-      final lista = await servicio.listarNotificaciones();
-      final total = lista.where((n) => !n.leida).length;
+      final total = await servicio.contarNoLeidas();
       if (contadorNoLeidas.value != total) {
         contadorNoLeidas.value = total;
       }
@@ -254,6 +256,9 @@ class NavegacionLateralPaciente {
     ServicioSesion servicioSesion = const ServicioSesion(),
     RepositorioProfesionales? repositorio,
     ServicioCitasPaciente? servicioCitas,
+    ServicioAdelantosCitas? servicioAdelantos,
+    ServicioCalificacionesPaciente? servicioCalificaciones,
+    ServicioPagosCompletosCitas? servicioPagosCompletos,
     ValueChanged<int>? alCambiarNoLeidas,
   }) async {
     NotificacionFlotanteBloom.cerrarActual(context);
@@ -283,6 +288,10 @@ class NavegacionLateralPaciente {
               servicioSesion: servicioSesion,
               repositorio: repositorio,
               servicioCitas: servicioCitas,
+              servicioNotificaciones: servicioNotificaciones,
+              servicioAdelantos: servicioAdelantos,
+              servicioCalificaciones: servicioCalificaciones,
+              servicioPagosCompletos: servicioPagosCompletos,
             ),
           );
         },
@@ -293,6 +302,31 @@ class NavegacionLateralPaciente {
     }
   }
 
+  static SeccionMisCitas resolverSeccionDestinoPaciente(
+    DestinoNotificacionPush destino,
+  ) {
+    final tipo = (destino.tipoEvento ?? '').trim().toLowerCase();
+    final estadoAdelanto = (destino.estadoAdelanto ?? '').trim().toLowerCase();
+    if (destino.filtro == 'rechazadas' ||
+        tipo == 'cita_rechazada' ||
+        tipo == 'cita_cancelada' ||
+        tipo == 'cita_cancelada_profesional' ||
+        tipo == 'adelanto_vencido' ||
+        estadoAdelanto == 'vencido_sin_pago') {
+      return SeccionMisCitas.historial;
+    }
+    if (tipo == 'adelanto_verificado' ||
+        estadoAdelanto == 'verificado' ||
+        tipo == 'cita_confirmada' ||
+        tipo == 'recordatorio_cita_24h' ||
+        tipo == 'recordatorio_cita_1h' ||
+        (!destino.esEventoAdelanto &&
+            destino.ruta == 'detalle_cita_paciente')) {
+      return SeccionMisCitas.proximas;
+    }
+    return SeccionMisCitas.pendientes;
+  }
+
   static Future<void> navegarADestinoNotificacion(
     BuildContext context, {
     required DestinoNotificacionPush destino,
@@ -300,6 +334,11 @@ class NavegacionLateralPaciente {
     ServicioSesion servicioSesion = const ServicioSesion(),
     RepositorioProfesionales? repositorio,
     ServicioCitasPaciente? servicioCitas,
+    ServicioNotificacionesSistema servicioNotificaciones =
+        const ServicioNotificacionesSistema(),
+    ServicioAdelantosCitas? servicioAdelantos,
+    ServicioCalificacionesPaciente? servicioCalificaciones,
+    ServicioPagosCompletosCitas? servicioPagosCompletos,
   }) async {
     if (!context.mounted) return;
     if (destino.ruta == 'estado_cuenta') {
@@ -325,30 +364,59 @@ class NavegacionLateralPaciente {
       return;
     }
 
-    final seccion =
-        destino.filtro == 'rechazadas' || destino.tipoEvento == 'cita_rechazada'
-        ? SeccionMisCitas.historial
-        : (destino.ruta == 'detalle_cita_paciente' ||
-              destino.tipoEvento == 'cita_confirmada' ||
-              destino.tipoEvento == 'recordatorio_cita_24h' ||
-              destino.tipoEvento == 'recordatorio_cita_1h')
-        ? SeccionMisCitas.proximas
-        : SeccionMisCitas.pendientes;
+    if (destino.ruta == 'calificar_atencion' ||
+        destino.tipoEvento == 'cita_finalizada_calificar') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PantallaMisCitasPaciente(
+            servicioCitas: servicioCitas,
+            servicioAdelantos:
+                servicioAdelantos ?? const ServicioAdelantosCitas(),
+            servicioPagosCompletos:
+                servicioPagosCompletos ?? const ServicioPagosCompletosCitas(),
+            servicioCalificaciones: servicioCalificaciones,
+            servicioNotificaciones: servicioNotificaciones,
+            perfilInicial: perfilActual,
+            servicioSesion: servicioSesion,
+            repositorio: repositorio,
+            seccionInicial: SeccionMisCitas.historial,
+            idCitaCalificarInicial: destino.idCita,
+          ),
+        ),
+      );
+      return;
+    }
 
+    final seccion = resolverSeccionDestinoPaciente(destino);
     final fecha = (destino.fechaIso != null && destino.fechaIso!.isNotEmpty)
         ? DateTime.tryParse(destino.fechaIso!)
         : null;
+    final abrirDetalleCita =
+        (destino.esEventoAdelanto ||
+            destino.ruta == 'detalle_cita_paciente' ||
+            destino.tipoEvento == 'cita_confirmada' ||
+            destino.tipoEvento == 'cita_cancelada' ||
+            destino.tipoEvento == 'cita_cancelada_profesional') &&
+        (destino.idCita?.trim().isNotEmpty ?? false);
 
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => PantallaMisCitasPaciente(
           servicioCitas: servicioCitas,
+          servicioAdelantos:
+              servicioAdelantos ?? const ServicioAdelantosCitas(),
+          servicioPagosCompletos:
+              servicioPagosCompletos ?? const ServicioPagosCompletosCitas(),
+          servicioCalificaciones: servicioCalificaciones,
+          servicioNotificaciones: servicioNotificaciones,
           perfilInicial: perfilActual,
           servicioSesion: servicioSesion,
           repositorio: repositorio,
           seccionInicial: seccion,
           fechaInicialSeleccionada: fecha,
+          idCitaDetalleInicial: abrirDetalleCita ? destino.idCita : null,
         ),
       ),
     );

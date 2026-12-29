@@ -120,6 +120,80 @@ class ServicioNotificacionesSistema {
         .toList(growable: false);
   }
 
+  /// Lista notificaciones propias con el contrato v2 (Etapa 3), soportando
+  /// ocultas para el historial y paginacion por desplazamiento.
+  Future<List<NotificacionSistema>> listarNotificacionesV2({
+    int limite = 30,
+    bool incluirOcultas = false,
+    int offset = 0,
+  }) async {
+    if (!estaDisponible) {
+      return const <NotificacionSistema>[];
+    }
+    final limiteSeguro = limite.clamp(1, 100);
+    final offsetSeguro = offset < 0 ? 0 : offset;
+    final respuesta = await _invocarRpc(
+      'listar_notificaciones_propias_v2',
+      parametros: <String, dynamic>{
+        'p_limite': limiteSeguro,
+        'p_incluir_ocultas': incluirOcultas,
+        'p_offset': offsetSeguro,
+      },
+    );
+    if (respuesta is! List) {
+      return const <NotificacionSistema>[];
+    }
+    return respuesta
+        .whereType<Map>()
+        .map(
+          (fila) =>
+              NotificacionSistema.desdeMapa(Map<String, dynamic>.from(fila)),
+        )
+        .toList(growable: false);
+  }
+
+  /// Obtiene el conteo real de notificaciones no leidas y visibles desde el
+  /// servidor (no limitado a los primeros 30 registros).
+  Future<int> contarNoLeidas() async {
+    if (!estaDisponible) {
+      return 0;
+    }
+    final respuesta = await _invocarRpc(
+      'contar_notificaciones_no_leidas_propias',
+    );
+    final cantidad = _parsearEntero(respuesta);
+    return cantidad < 0 ? 0 : cantidad;
+  }
+
+  /// Oculta una notificacion individual de la bandeja visible sin eliminarla
+  /// del historial.
+  Future<int> ocultarNotificacion(String idEvento) async {
+    final limpio = idEvento.trim();
+    if (!estaDisponible || limpio.isEmpty) {
+      return 0;
+    }
+    final respuesta = await _invocarRpc(
+      'ocultar_notificaciones_propias',
+      parametros: <String, dynamic>{'p_id_evento': limpio, 'p_todas': false},
+    );
+    final cantidad = _parsearEntero(respuesta);
+    return cantidad < 0 ? 0 : cantidad;
+  }
+
+  /// Oculta todas las notificaciones visibles (leidas y no leidas) conservando
+  /// los registros en el historial.
+  Future<int> vaciarNotificacionesVisibles() async {
+    if (!estaDisponible) {
+      return 0;
+    }
+    final respuesta = await _invocarRpc(
+      'ocultar_notificaciones_propias',
+      parametros: <String, dynamic>{'p_id_evento': null, 'p_todas': true},
+    );
+    final cantidad = _parsearEntero(respuesta);
+    return cantidad < 0 ? 0 : cantidad;
+  }
+
   /// Marca una notificacion especifica como leida en el servidor.
   Future<void> marcarLeida(String idEvento) async {
     final limpio = idEvento.trim();
@@ -138,5 +212,18 @@ class ServicioNotificacionesSistema {
       return;
     }
     await _invocarRpc('marcar_todas_notificaciones_leidas_propias');
+  }
+
+  int _parsearEntero(dynamic valor) {
+    if (valor is int) return valor;
+    if (valor is num) return valor.toInt();
+    if (valor is String) return int.tryParse(valor.trim()) ?? 0;
+    if (valor is List && valor.isNotEmpty) {
+      return _parsearEntero(valor.first);
+    }
+    if (valor is Map && valor.isNotEmpty) {
+      return _parsearEntero(valor.values.first);
+    }
+    return 0;
   }
 }

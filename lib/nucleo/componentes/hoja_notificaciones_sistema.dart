@@ -2,15 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/hoja_historial_notificaciones.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
-/// Hoja modal interactiva para consultar y gestionar el historial real de
-/// notificaciones del usuario (Paciente, Administrador o cualquier rol) con
-/// marcado individual deslizando a la derecha, lectura masiva y navegacion.
+enum _FiltroBandejaNotificaciones { todas, leidas, noLeidas }
+
+/// Bandeja modal de notificaciones (Etapa 3) reutilizada por Paciente,
+/// Administrador y otros roles. Consume las RPC v2 de Supabase, sincroniza
+/// el contador real de no leidas, permite filtros rapidos, expansion de
+/// detalle completo, ocultacion individual directa y acceso al historial.
 class HojaNotificacionesSistema extends StatefulWidget {
   final String subtituloSinPendientes;
   final String descripcionSinNotificaciones;
@@ -21,6 +26,8 @@ class HojaNotificacionesSistema extends StatefulWidget {
   final ValueChanged<NotificacionSistema>? alMarcarUnaLeidaLocal;
   final VoidCallback? alMarcarTodasLeidasLocal;
   final ValueChanged<int>? alCambiarNoLeidas;
+  final bool habilitarOcultacion;
+  final bool mostrarAccesoHistorial;
 
   const HojaNotificacionesSistema({
     super.key,
@@ -34,6 +41,8 @@ class HojaNotificacionesSistema extends StatefulWidget {
     this.alMarcarUnaLeidaLocal,
     this.alMarcarTodasLeidasLocal,
     this.alCambiarNoLeidas,
+    this.habilitarOcultacion = true,
+    this.mostrarAccesoHistorial = true,
   });
 
   @override
@@ -43,12 +52,19 @@ class HojaNotificacionesSistema extends StatefulWidget {
 
 class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
   List<NotificacionSistema> _notificaciones = const <NotificacionSistema>[];
+  final Set<String> _idsOcultando = <String>{};
+  final Set<String> _idsExpandidos = <String>{};
+  _FiltroBandejaNotificaciones _filtroActivo =
+      _FiltroBandejaNotificaciones.todas;
+  int? _conteoRemotoNoLeidas;
   bool _estaCargando = true;
+  bool _estaVaciando = false;
   String? _mensajeError;
 
   @override
   void initState() {
     super.initState();
+    ServicioNotificacionesPush.versionEventosFcm.addListener(_alRecibirFcm);
     if (widget.notificacionesIniciales != null) {
       _notificaciones = _combinarConAdicionales(
         widget.notificacionesIniciales!,
@@ -60,6 +76,17 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
       _notificaciones = _combinarConAdicionales(const <NotificacionSistema>[]);
       _estaCargando = false;
     }
+  }
+
+  @override
+  void dispose() {
+    ServicioNotificacionesPush.versionEventosFcm.removeListener(_alRecibirFcm);
+    super.dispose();
+  }
+
+  void _alRecibirFcm() {
+    if (!mounted || !widget.servicio.estaDisponible) return;
+    unawaited(_cargarNotificaciones());
   }
 
   /// Combina notificaciones del servidor y avisos operativos locales sin duplicar
@@ -103,7 +130,37 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
     return resultado;
   }
 
-  int get _totalNoLeidas => _notificaciones.where((n) => !n.leida).length;
+  int get _noLeidasLocales => _notificaciones
+      .where((n) => !n.leida && n.idEvento.startsWith('local_'))
+      .length;
+
+  int get _noLeidasRemotasEnLista => _notificaciones
+      .where((n) => !n.leida && !n.idEvento.startsWith('local_'))
+      .length;
+
+  int get _totalNoLeidas =>
+      (_conteoRemotoNoLeidas ?? _noLeidasRemotasEnLista) + _noLeidasLocales;
+
+  int get _totalVisibles => _notificaciones.length;
+
+  int get _totalLeidasVisibles => _notificaciones.where((n) => n.leida).length;
+
+  int get _totalNoLeidasVisibles =>
+      _notificaciones.where((n) => !n.leida).length;
+
+  bool get _tieneRemotasVisibles =>
+      _notificaciones.any((n) => !n.idEvento.startsWith('local_'));
+
+  List<NotificacionSistema> get _notificacionesFiltradas {
+    switch (_filtroActivo) {
+      case _FiltroBandejaNotificaciones.todas:
+        return _notificaciones;
+      case _FiltroBandejaNotificaciones.leidas:
+        return _notificaciones.where((n) => n.leida).toList(growable: false);
+      case _FiltroBandejaNotificaciones.noLeidas:
+        return _notificaciones.where((n) => !n.leida).toList(growable: false);
+    }
+  }
 
   Future<void> _cargarNotificaciones() async {
     setState(() {
@@ -111,9 +168,26 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
       _mensajeError = null;
     });
     try {
-      final lista = await widget.servicio.listarNotificaciones();
+      final resultados = await Future.wait<dynamic>([
+        widget.servicio.listarNotificacionesV2(
+          limite: 30,
+          incluirOcultas: false,
+          offset: 0,
+        ),
+        widget.servicio.contarNoLeidas().catchError((_) => -1),
+      ]);
       if (!mounted) return;
-      setState(() => _notificaciones = _combinarConAdicionales(lista));
+      final lista = resultados[0] as List<NotificacionSistema>;
+      final conteoServidor = resultados[1] as int;
+      final combinadas = _combinarConAdicionales(lista);
+      setState(() {
+        _notificaciones = combinadas;
+        _conteoRemotoNoLeidas = conteoServidor >= 0
+            ? conteoServidor
+            : combinadas
+                  .where((n) => !n.leida && !n.idEvento.startsWith('local_'))
+                  .length;
+      });
       widget.alCambiarNoLeidas?.call(_totalNoLeidas);
     } catch (_) {
       if (!mounted) return;
@@ -122,6 +196,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
           _notificaciones = _combinarConAdicionales(
             const <NotificacionSistema>[],
           );
+          _conteoRemotoNoLeidas = 0;
           _mensajeError = null;
         });
         widget.alCambiarNoLeidas?.call(_totalNoLeidas);
@@ -140,73 +215,205 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
     }
   }
 
+  Future<void> _refrescarConteoServidor() async {
+    if (!widget.servicio.estaDisponible) return;
+    try {
+      final conteo = await widget.servicio.contarNoLeidas();
+      if (!mounted) return;
+      setState(() => _conteoRemotoNoLeidas = conteo);
+      widget.alCambiarNoLeidas?.call(_totalNoLeidas);
+    } catch (_) {
+      // Conserva el conteo actual ante un fallo transitorio de red.
+    }
+  }
+
   Future<void> _marcarTodasLeidas() async {
     final tieneRemotasSinLeer = _notificaciones.any(
       (n) => !n.leida && !n.idEvento.startsWith('local_'),
     );
+    final respaldoLista = _notificaciones;
+    final respaldoConteo = _conteoRemotoNoLeidas;
+
     setState(() {
       _notificaciones = _notificaciones
           .map((item) => item.copiarCon(leida: true))
           .toList(growable: false);
+      _conteoRemotoNoLeidas = 0;
     });
     widget.alMarcarTodasLeidasLocal?.call();
     widget.alCambiarNoLeidas?.call(0);
     if (tieneRemotasSinLeer && widget.servicio.estaDisponible) {
       try {
         await widget.servicio.marcarTodasLeidas();
-      } catch (_) {}
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _notificaciones = respaldoLista;
+          _conteoRemotoNoLeidas = respaldoConteo;
+        });
+        widget.alCambiarNoLeidas?.call(_totalNoLeidas);
+        AvisoTemporalBloom.mostrarError(
+          context,
+          mensaje: context.tr(
+            'No se pudieron marcar todas como leídas. Inténtalo nuevamente.',
+            'Could not mark all notifications as read. Please try again.',
+          ),
+        );
+        return;
+      }
     }
     if (!mounted) return;
-    NotificacionFlotanteBloom.mostrar(
+    AvisoTemporalBloom.mostrarExito(
       context,
       mensaje: context.tr(
         'Todas las notificaciones fueron marcadas como leídas.',
         'All notifications were marked as read.',
       ),
-      tipo: TipoNotificacionFlotante.exito,
     );
   }
 
   Future<void> _marcarUnaLeida(NotificacionSistema item) async {
+    if (item.leida) return;
+    final esLocal = item.idEvento.startsWith('local_');
     setState(() {
       _notificaciones = _notificaciones
           .map(
             (n) => n.idEvento == item.idEvento ? n.copiarCon(leida: true) : n,
           )
           .toList(growable: false);
+      if (!esLocal &&
+          _conteoRemotoNoLeidas != null &&
+          _conteoRemotoNoLeidas! > 0) {
+        _conteoRemotoNoLeidas = _conteoRemotoNoLeidas! - 1;
+      }
     });
     widget.alCambiarNoLeidas?.call(_totalNoLeidas);
-    if (item.idEvento.startsWith('local_')) {
+    if (esLocal) {
       widget.alMarcarUnaLeidaLocal?.call(item);
       return;
     }
     if (!widget.servicio.estaDisponible) return;
     try {
       await widget.servicio.marcarLeida(item.idEvento);
-    } catch (_) {}
+    } catch (_) {
+      // No interrumpe la experiencia; el servidor sincronizara al recargar.
+    }
   }
 
-  String _formatearFechaCorta(DateTime? fecha) {
-    if (fecha == null) return context.tr('Reciente', 'Recent');
-    final dia = fecha.day.toString().padLeft(2, '0');
-    final mes = fecha.month.toString().padLeft(2, '0');
-    final hora = fecha.hour.toString().padLeft(2, '0');
-    final minuto = fecha.minute.toString().padLeft(2, '0');
-    return '$dia/$mes · $hora:$minuto';
+  Future<void> _ocultarNotificacion(NotificacionSistema item) async {
+    if (_idsOcultando.contains(item.idEvento) ||
+        item.idEvento.startsWith('local_') ||
+        !widget.servicio.estaDisponible) {
+      return;
+    }
+
+    setState(() => _idsOcultando.add(item.idEvento));
+    try {
+      await widget.servicio.ocultarNotificacion(item.idEvento);
+      if (!mounted) return;
+      final eraNoLeida = !item.leida;
+      setState(() {
+        _idsOcultando.remove(item.idEvento);
+        _idsExpandidos.remove(item.idEvento);
+        _notificaciones = _notificaciones
+            .where((n) => n.idEvento != item.idEvento)
+            .toList(growable: false);
+        if (eraNoLeida &&
+            _conteoRemotoNoLeidas != null &&
+            _conteoRemotoNoLeidas! > 0) {
+          _conteoRemotoNoLeidas = _conteoRemotoNoLeidas! - 1;
+        }
+      });
+      widget.alCambiarNoLeidas?.call(_totalNoLeidas);
+      unawaited(_refrescarConteoServidor());
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _idsOcultando.remove(item.idEvento));
+      AvisoTemporalBloom.mostrarError(
+        context,
+        clave: const Key('avisoErrorOcultarNotificacion'),
+        mensaje: context.tr(
+          'No se pudo ocultar la notificación. Inténtalo nuevamente.',
+          'Could not hide the notification. Please try again.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _vaciarTodasVisibles() async {
+    if (_estaVaciando ||
+        !_tieneRemotasVisibles ||
+        !widget.servicio.estaDisponible) {
+      return;
+    }
+
+    setState(() => _estaVaciando = true);
+    try {
+      await widget.servicio.vaciarNotificacionesVisibles();
+      if (!mounted) return;
+      setState(() {
+        _estaVaciando = false;
+        _idsExpandidos.clear();
+        _notificaciones = _notificaciones
+            .where((n) => n.idEvento.startsWith('local_'))
+            .toList(growable: false);
+        _conteoRemotoNoLeidas = 0;
+      });
+      widget.alCambiarNoLeidas?.call(_totalNoLeidas);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _estaVaciando = false);
+      AvisoTemporalBloom.mostrarError(
+        context,
+        clave: const Key('avisoErrorVaciarNotificaciones'),
+        mensaje: context.tr(
+          'No se pudieron ocultar las notificaciones. Inténtalo nuevamente.',
+          'Could not clear notifications. Please try again.',
+        ),
+      );
+    }
+  }
+
+  void _alternarDetalleYMarcarLeida(NotificacionSistema item) {
+    final yaExpandido = _idsExpandidos.contains(item.idEvento);
+    setState(() {
+      if (yaExpandido) {
+        _idsExpandidos.remove(item.idEvento);
+      } else {
+        _idsExpandidos.add(item.idEvento);
+      }
+    });
+    if (!yaExpandido && !item.leida) {
+      unawaited(_marcarUnaLeida(item));
+    }
+  }
+
+  Future<void> _abrirHistorialCompleto() async {
+    await HojaHistorialNotificaciones.mostrar(
+      context,
+      servicio: widget.servicio,
+      alSeleccionarNotificacion: (item) {
+        Navigator.of(context).pop();
+        widget.alSeleccionarNotificacion(item);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final paleta = context.paleta;
+    final listaFiltrada = _notificacionesFiltradas;
+
     return SafeArea(
       top: false,
       child: Container(
         key: const Key('hojaNotificacionesSistema'),
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.78,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
         ),
         decoration: BoxDecoration(
-          color: context.paleta.colorSuperficie,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          color: paleta.colorSuperficie,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -216,120 +423,23 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: context.paleta.colorBorde,
+                color: paleta.colorBorde,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: context.paleta.colorLavanda.withValues(
-                        alpha: 0.45,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ExcludeSemantics(
-                      child: Icon(
-                        _totalNoLeidas > 0
-                            ? Icons.notifications_active_rounded
-                            : Icons.notifications_none_rounded,
-                        color: context.paleta.colorPrincipalOscuro,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            context.tr('Notificaciones', 'Notifications'),
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: context.paleta.colorPrincipalOscuro,
-                            ),
-                          ),
-                        ),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _totalNoLeidas == 0
-                                ? (widget.subtituloSinPendientes ==
-                                          'Estás al día con tus avisos'
-                                      ? context.tr(
-                                          'Estás al día con tus avisos',
-                                          'You are all caught up',
-                                        )
-                                      : widget.subtituloSinPendientes)
-                                : _totalNoLeidas == 1
-                                ? context.tr(
-                                    '1 aviso sin leer',
-                                    '1 unread alert',
-                                  )
-                                : context.tr(
-                                    '$_totalNoLeidas avisos sin leer',
-                                    '$_totalNoLeidas unread alerts',
-                                  ),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: context.paleta.colorTextoSecundario,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_totalNoLeidas > 0)
-                    TextButton.icon(
-                      key: const Key(
-                        'botonMarcarTodasNotificacionesSistemaLeidas',
-                      ),
-                      onPressed: _marcarTodasLeidas,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      icon: const Icon(Icons.check_rounded, size: 16),
-                      label: Text(
-                        context.tr('Marcar leídas', 'Mark read'),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  IconButton(
-                    key: const Key('botonCerrarHojaNotificacionesSistema'),
-                    tooltip: context.tr(
-                      'Cerrar notificaciones',
-                      'Close notifications',
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
+            _construirCabecera(paleta),
+            if (!_estaCargando &&
+                _mensajeError == null &&
+                _notificaciones.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: _construirFiltrosRapidos(paleta),
               ),
-            ),
-            Divider(height: 1, color: context.paleta.colorBorde),
+            Divider(height: 1, color: paleta.colorBorde),
             if (_estaCargando)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: 36),
-                child: CircularProgressIndicator(
-                  color: context.paleta.colorPrincipal,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 36),
+                child: CircularProgressIndicator(color: paleta.colorPrincipal),
               )
             else if (_mensajeError != null)
               Padding(
@@ -342,11 +452,12 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: context.paleta.colorTextoSecundario,
+                        color: paleta.colorTextoSecundario,
                       ),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
+                      key: const Key('botonReintentarNotificacionesSistema'),
                       onPressed: _cargarNotificaciones,
                       icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: Text(context.tr('Reintentar', 'Retry')),
@@ -355,323 +466,631 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                 ),
               )
             else if (_notificaciones.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ExcludeSemantics(
-                      child: Container(
-                        width: 62,
-                        height: 62,
-                        decoration: BoxDecoration(
-                          color: context.paleta.colorFondoExito,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: context.paleta.colorExito.withValues(
-                              alpha: 0.28,
-                            ),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          color: context.paleta.colorExito,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.tr(
-                        'No tienes notificaciones nuevas',
-                        'No new notifications',
-                      ),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorPrincipalOscuro,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      widget.descripcionSinNotificaciones == 'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.'
-                          ? context.tr(
-                              'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.',
-                              'Updates about your appointments or account will appear here.',
-                            )
-                          : widget.descripcionSinNotificaciones,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.paleta.colorTextoSecundario,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              )
+              _construirEstadoVacio(paleta)
+            else if (listaFiltrada.isEmpty)
+              _construirEstadoFiltroVacio(paleta)
             else
               Flexible(
                 child: ListView.separated(
+                  key: const Key('listaNotificacionesSistema'),
                   shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-                  itemCount: _notificaciones.length,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  itemCount: listaFiltrada.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, indice) {
-                    final item = _notificaciones[indice];
-                    final estilo = _estiloPorTipo(item.tipoEvento);
-
-                    return Dismissible(
-                      key: Key('deslizarNotificacionSistema_${item.idEvento}'),
-                      direction: DismissDirection.startToEnd,
-                      onDismissed: (_) {
-                        setState(() {
-                          _notificaciones = List<NotificacionSistema>.from(
-                            _notificaciones,
-                          )..removeAt(indice);
-                        });
-                        widget.alCambiarNoLeidas?.call(_totalNoLeidas);
-                        if (item.idEvento.startsWith('local_')) {
-                          widget.alMarcarUnaLeidaLocal?.call(item);
-                        } else if (widget.servicio.estaDisponible) {
-                          unawaited(widget.servicio.marcarLeida(item.idEvento));
-                        }
-                      },
-                      background: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.only(left: 18),
-                        decoration: BoxDecoration(
-                          color: context.paleta.colorFondoExito,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline_rounded,
-                              color: context.paleta.colorExito,
-                              size: 20,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Marcar leída',
-                              style: TextStyle(
-                                color: context.paleta.colorExito,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
+                  itemBuilder: (context, indice) =>
+                      _construirTarjetaNotificacion(
+                        paleta,
+                        listaFiltrada[indice],
                       ),
-                      child: Semantics(
-                        button: true,
-                        label: '${item.titulo}. ${item.cuerpo}',
-                        child: Material(
-                          color: item.leida
-                              ? context.paleta.colorFondo.withValues(alpha: 0.6)
-                              : estilo.colorFondo,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            key: Key(
-                              'itemNotificacionSistema_${item.idEvento}',
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              unawaited(_marcarUnaLeida(item));
-                              Navigator.of(context).pop();
-                              widget.alSeleccionarNotificacion(item);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(13),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: item.leida
-                                      ? context.paleta.colorBorde
-                                      : estilo.colorAcento.withValues(
-                                          alpha: 0.35,
-                                        ),
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: estilo.colorAcento.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(
-                                      estilo.icono,
-                                      color: estilo.colorAcento,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 11),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                item.titulo,
-                                                style: TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: item.leida
-                                                      ? FontWeight.w600
-                                                      : FontWeight.bold,
-                                                  color:
-                                                      context.paleta.colorTexto,
-                                                ),
-                                              ),
-                                            ),
-                                            if (!item.leida)
-                                              Container(
-                                                width: 8,
-                                                height: 8,
-                                                decoration: BoxDecoration(
-                                                  color: estilo.colorAcento,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          item.cuerpo,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            color: TemaPsicobloom
-                                                .colorTextoSecundario,
-                                            height: 1.32,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            Text(
-                                              _formatearFechaCorta(
-                                                item.creadoEn,
-                                              ),
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: TemaPsicobloom
-                                                    .colorPrincipalOscuro,
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            const Icon(
-                                              Icons.chevron_right_rounded,
-                                              size: 18,
-                                              color: TemaPsicobloom
-                                                  .colorTextoSecundario,
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
                 ),
               ),
+            if (widget.mostrarAccesoHistorial &&
+                widget.servicio.estaDisponible) ...[
+              Divider(height: 1, color: paleta.colorBorde),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                child: TextButton(
+                  key: const Key('botonVerHistorialNotificaciones'),
+                  onPressed: () => unawaited(_abrirHistorialCompleto()),
+                  style: TextButton.styleFrom(
+                    foregroundColor: paleta.colorTexto,
+                    minimumSize: const Size(double.infinity, 44),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        context.tr(
+                          'Ver historial de notificaciones',
+                          'View notification history',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.arrow_forward_rounded, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  _EstiloNotificacionSistema _estiloPorTipo(String tipoEvento) {
-    switch (tipoEvento) {
-      case 'cita_confirmada':
-        return _EstiloNotificacionSistema(
-          icono: Icons.event_available_rounded,
-          colorAcento: context.paleta.colorExito,
-          colorFondo: context.paleta.colorFondoExito,
-        );
-      case 'resultado_revision_profesional':
-        return _EstiloNotificacionSistema(
-          icono: Icons.verified_user_rounded,
-          colorAcento: context.paleta.colorExito,
-          colorFondo: context.paleta.colorFondoExito,
-        );
-      case 'cita_rechazada':
-        return _EstiloNotificacionSistema(
-          icono: Icons.event_busy_rounded,
-          colorAcento: context.paleta.colorError,
-          colorFondo: context.paleta.colorFondoError,
-        );
-      case 'cambio_estado_cuenta':
-        return _EstiloNotificacionSistema(
-          icono: Icons.manage_accounts_rounded,
-          colorAcento: context.paleta.colorError,
-          colorFondo: context.paleta.colorFondoError,
-        );
-      case 'alerta_moderacion':
-        return _EstiloNotificacionSistema(
-          icono: Icons.gpp_maybe_rounded,
-          colorAcento: context.paleta.colorError,
-          colorFondo: context.paleta.colorFondoError,
-        );
-      case 'auditoria_estado_cuenta':
-        return _EstiloNotificacionSistema(
-          icono: Icons.fact_check_rounded,
-          colorAcento: context.paleta.colorPrincipal,
-          colorFondo: context.paleta.colorFondoInformacion,
-        );
-      case 'nuevo_profesional_pendiente':
-        return _EstiloNotificacionSistema(
-          icono: Icons.person_add_alt_1_rounded,
-          colorAcento: context.paleta.colorAdvertencia,
-          colorFondo: context.paleta.colorFondoAdvertencia,
-        );
-      case 'resumen_diario_admin':
-        return _EstiloNotificacionSistema(
-          icono: Icons.insights_rounded,
-          colorAcento: context.paleta.colorPrincipal,
-          colorFondo: context.paleta.colorFondoInformacion,
-        );
-      case 'recordatorio_cita_24h':
-      case 'recordatorio_cita_1h':
-        return _EstiloNotificacionSistema(
-          icono: Icons.schedule_rounded,
-          colorAcento: context.paleta.colorAdvertencia,
-          colorFondo: context.paleta.colorFondoAdvertencia,
-        );
-      default:
-        return _EstiloNotificacionSistema(
-          icono: Icons.notifications_outlined,
-          colorAcento: context.paleta.colorPrincipal,
-          colorFondo: context.paleta.colorFondoInformacion,
-        );
-    }
+  Widget _construirCabecera(PaletaPsicobloom paleta) {
+    final mostrarBotonLeidas = _totalNoLeidas > 0;
+    final mostrarBotonVaciar =
+        widget.habilitarOcultacion &&
+        widget.servicio.estaDisponible &&
+        _tieneRemotasVisibles;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 10, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                context.tr('Notificaciones', 'Notifications'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: paleta.colorTexto,
+                ),
+              ),
+            ),
+          ),
+          if (mostrarBotonLeidas) ...[
+            OutlinedButton.icon(
+              key: const Key('botonMarcarTodasNotificacionesSistemaLeidas'),
+              onPressed: _estaVaciando ? null : _marcarTodasLeidas,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: paleta.colorTexto,
+                backgroundColor: paleta.colorSuperficie,
+                side: BorderSide(color: paleta.colorBorde),
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.check_rounded, size: 15),
+              label: Text(
+                context.tr('Leídas', 'Read'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (mostrarBotonVaciar) ...[
+            OutlinedButton.icon(
+              key: const Key('botonVaciarTodasNotificaciones'),
+              onPressed: _estaVaciando
+                  ? null
+                  : () => unawaited(_vaciarTodasVisibles()),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: paleta.colorError,
+                backgroundColor: paleta.colorFondoError,
+                side: BorderSide(
+                  color: paleta.colorError.withValues(alpha: 0.25),
+                ),
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: _estaVaciando
+                  ? SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: paleta.colorError,
+                      ),
+                    )
+                  : const Icon(Icons.delete_outline_rounded, size: 15),
+              label: Text(
+                context.tr('Vaciar todo', 'Clear all'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+          ],
+          IconButton(
+            key: const Key('botonCerrarHojaNotificacionesSistema'),
+            tooltip: context.tr('Cerrar notificaciones', 'Close notifications'),
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            padding: EdgeInsets.zero,
+            onPressed: () => Navigator.of(context).pop(),
+            icon: Icon(
+              Icons.close_rounded,
+              size: 20,
+              color: paleta.colorTextoSecundario,
+            ),
+          ),
+        ],
+      ),
+    );
   }
-}
 
-class _EstiloNotificacionSistema {
-  const _EstiloNotificacionSistema({
-    required this.icono,
-    required this.colorAcento,
-    required this.colorFondo,
-  });
+  Widget _construirFiltrosRapidos(PaletaPsicobloom paleta) {
+    Widget opcion({
+      required Key clave,
+      required _FiltroBandejaNotificaciones filtro,
+      required String etiqueta,
+    }) {
+      final activa = _filtroActivo == filtro;
+      return Expanded(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: clave,
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => setState(() => _filtroActivo = filtro),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              decoration: BoxDecoration(
+                color: activa ? paleta.colorPrincipal : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                etiqueta,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.2,
+                  fontWeight: FontWeight.w700,
+                  color: activa
+                      ? paleta.colorSobrePrincipal
+                      : paleta.colorTexto,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
-  final IconData icono;
-  final Color colorAcento;
-  final Color colorFondo;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: paleta.colorLavanda.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          opcion(
+            clave: const Key('filtroNotificacionesTodas'),
+            filtro: _FiltroBandejaNotificaciones.todas,
+            etiqueta: context.tr(
+              'Todas ($_totalVisibles)',
+              'All ($_totalVisibles)',
+            ),
+          ),
+          opcion(
+            clave: const Key('filtroNotificacionesLeidas'),
+            filtro: _FiltroBandejaNotificaciones.leidas,
+            etiqueta: context.tr(
+              'Leídas ($_totalLeidasVisibles)',
+              'Read ($_totalLeidasVisibles)',
+            ),
+          ),
+          opcion(
+            clave: const Key('filtroNotificacionesNoLeidas'),
+            filtro: _FiltroBandejaNotificaciones.noLeidas,
+            etiqueta: context.tr(
+              'No leídas ($_totalNoLeidasVisibles)',
+              'Unread ($_totalNoLeidasVisibles)',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirTarjetaNotificacion(
+    PaletaPsicobloom paleta,
+    NotificacionSistema item,
+  ) {
+    final estilo = EstiloCategoriaNotificacion.resolver(
+      context,
+      item.categoria,
+      tipoEvento: item.tipoEvento,
+    );
+    final esCalificar =
+        item.categoria.toLowerCase() == 'calificar' ||
+        item.tipoEvento == 'cita_finalizada_calificar';
+    final expandida = _idsExpandidos.contains(item.idEvento);
+    final ocultando = _idsOcultando.contains(item.idEvento);
+    final puedeOcultar =
+        widget.habilitarOcultacion &&
+        widget.servicio.estaDisponible &&
+        !item.idEvento.startsWith('local_');
+    final fechaTexto = formatearFechaHoraNotificacionEcuador(
+      item.creadoEn,
+      textoRespaldo: context.tr('Reciente', 'Recent'),
+    );
+
+    return Semantics(
+      button: true,
+      label: '${item.tituloCorto}. ${item.cuerpo}',
+      child: Material(
+        color: item.leida
+            ? paleta.colorFondo.withValues(alpha: 0.45)
+            : paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: Key('itemNotificacionSistema_${item.idEvento}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            unawaited(_marcarUnaLeida(item));
+            Navigator.of(context).pop();
+            widget.alSeleccionarNotificacion(item);
+          },
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: item.leida
+                    ? paleta.colorBorde
+                    : estilo.colorAcento.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 10,
+                  child: !item.leida
+                      ? Container(
+                          key: Key('puntoNoLeidaNotificacion_${item.idEvento}'),
+                          width: 7,
+                          height: 7,
+                          margin: const EdgeInsets.only(top: 15),
+                          decoration: BoxDecoration(
+                            color: paleta.colorPrincipal,
+                            shape: BoxShape.circle,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: estilo.colorFondo,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    estilo.icono,
+                    color: estilo.colorAcento,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.tituloCorto,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: item.leida
+                                    ? FontWeight.w600
+                                    : FontWeight.w800,
+                                color: paleta.colorTexto,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            fechaTexto,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: paleta.colorTextoSecundario,
+                            ),
+                          ),
+                          if (puedeOcultar) ...[
+                            const SizedBox(width: 4),
+                            SizedBox(
+                              width: 24,
+                              height: 22,
+                              child: IconButton(
+                                key: Key(
+                                  'botonOcultarNotificacion_${item.idEvento}',
+                                ),
+                                tooltip: context.tr(
+                                  'Ocultar notificación',
+                                  'Hide notification',
+                                ),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 24,
+                                  minHeight: 22,
+                                ),
+                                onPressed: ocultando
+                                    ? null
+                                    : () =>
+                                          unawaited(_ocultarNotificacion(item)),
+                                icon: ocultando
+                                    ? SizedBox(
+                                        width: 12,
+                                        height: 12,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.8,
+                                          color: paleta.colorError,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: paleta.colorError,
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        expandida ? item.detalleCompleto : item.cuerpo,
+                        maxLines: expandida ? null : 2,
+                        overflow: expandida ? null : TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: paleta.colorTextoSecundario,
+                          height: 1.32,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (esCalificar)
+                        OutlinedButton.icon(
+                          key: Key(
+                            'botonCalificarDesdeNotificacion_${item.idEvento}',
+                          ),
+                          onPressed: () {
+                            unawaited(_marcarUnaLeida(item));
+                            Navigator.of(context).pop();
+                            widget.alSeleccionarNotificacion(item);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFEF9C3),
+                            foregroundColor: const Color(0xFF854D0E),
+                            side: const BorderSide(
+                              color: Color(0xFFFACC15),
+                              width: 1.1,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 4,
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: const StadiumBorder(),
+                          ),
+                          icon: const Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: Color(0xFFEAB308),
+                          ),
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                context.tr('Calificar', 'Rate'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.arrow_forward_rounded, size: 13),
+                            ],
+                          ),
+                        )
+                      else
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (item.detalleCompleto.trim().isNotEmpty)
+                              InkWell(
+                                key: Key(
+                                  'botonVerDetalleNotificacion_${item.idEvento}',
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => _alternarDetalleYMarcarLeida(item),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        expandida
+                                            ? context.tr(
+                                                'Ocultar detalle',
+                                                'Hide detail',
+                                              )
+                                            : context.tr(
+                                                'Mostrar notificación completa',
+                                                'Show full notification',
+                                              ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: paleta.colorTextoSecundario,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        expandida
+                                            ? Icons.keyboard_arrow_up_rounded
+                                            : Icons.keyboard_arrow_down_rounded,
+                                        size: 16,
+                                        color: paleta.colorTextoSecundario,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (expandida && item.destino.ruta.isNotEmpty)
+                              InkWell(
+                                onTap: () {
+                                  unawaited(_marcarUnaLeida(item));
+                                  Navigator.of(context).pop();
+                                  widget.alSeleccionarNotificacion(item);
+                                },
+                                child: Text(
+                                  context.tr('Abrir cita →', 'Open →'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: paleta.colorPrincipal,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _construirEstadoVacio(PaletaPsicobloom paleta) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: paleta.colorFondoExito,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: paleta.colorExito.withValues(alpha: 0.28),
+                  width: 1.5,
+                ),
+              ),
+              child: Icon(
+                Icons.check_rounded,
+                color: paleta.colorExito,
+                size: 32,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            context.tr(
+              'No tienes notificaciones nuevas',
+              'No new notifications',
+            ),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: paleta.colorPrincipalOscuro,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.descripcionSinNotificaciones == 'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.'
+                ? context.tr(
+                    'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.',
+                    'Updates about your appointments or account will appear here.',
+                  )
+                : widget.descripcionSinNotificaciones,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: paleta.colorTextoSecundario,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirEstadoFiltroVacio(PaletaPsicobloom paleta) {
+    final mensaje = _filtroActivo == _FiltroBandejaNotificaciones.noLeidas
+        ? context.tr(
+            'No tienes notificaciones sin leer',
+            'You have no unread notifications',
+          )
+        : context.tr(
+            'No tienes notificaciones leídas',
+            'You have no read notifications',
+          );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.filter_list_off_rounded,
+            size: 32,
+            color: paleta.colorPrincipal,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            mensaje,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: paleta.colorTexto,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

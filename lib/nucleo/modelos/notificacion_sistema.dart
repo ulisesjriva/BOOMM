@@ -49,6 +49,7 @@ class DestinoNotificacionPush {
   final String? fechaIso;
   final String? motivo;
   final String? accion;
+  final String? estadoAdelanto;
   final bool mostrarQr;
 
   const DestinoNotificacionPush({
@@ -62,8 +63,14 @@ class DestinoNotificacionPush {
     this.fechaIso,
     this.motivo,
     this.accion,
+    this.estadoAdelanto,
     this.mostrarQr = false,
   });
+
+  bool get esEventoAdelanto =>
+      (tipoEvento ?? '').startsWith('adelanto_') ||
+      (estadoAdelanto ?? '').isNotEmpty ||
+      ruta == 'detalle_adelanto_cita';
 
   factory DestinoNotificacionPush.desdeMapa(Map<String, dynamic> datos) {
     String? leerTexto(String clave) {
@@ -101,6 +108,7 @@ class DestinoNotificacionPush {
       fechaIso: leerTexto('fecha'),
       motivo: leerTexto('motivo'),
       accion: leerTexto('accion'),
+      estadoAdelanto: leerTexto('estado_adelanto'),
       mostrarQr: leerBooleano('mostrar_qr'),
     );
   }
@@ -117,8 +125,16 @@ class DestinoNotificacionPush {
       case 'recordatorio_cita_1h':
         return 'calendario_inicio_profesional';
       case 'cita_confirmada':
+      case 'adelanto_pendiente':
+      case 'adelanto_comprobante_en_revision':
+      case 'adelanto_verificado':
+      case 'adelanto_observado':
+      case 'adelanto_vencido':
+      case 'adelanto_incidencia':
         return 'detalle_cita_paciente';
       case 'cita_rechazada':
+      case 'cita_cancelada':
+      case 'cita_cancelada_profesional':
         return 'mis_citas_paciente';
       case 'cita_finalizada_calificar':
         return 'calificar_atencion';
@@ -149,6 +165,11 @@ class NotificacionSistema {
   final bool esCritico;
   final bool leida;
   final DateTime? creadoEn;
+  final DateTime? ocultaEn;
+  final String categoria;
+  final String tituloCorto;
+  final String detalleCompleto;
+  final String? citaId;
 
   const NotificacionSistema({
     required this.idEvento,
@@ -159,12 +180,37 @@ class NotificacionSistema {
     this.esCritico = false,
     this.leida = false,
     this.creadoEn,
-  });
+    this.ocultaEn,
+    String? categoria,
+    String? tituloCorto,
+    String? detalleCompleto,
+    this.citaId,
+  }) : categoria = categoria ?? 'general',
+       tituloCorto = tituloCorto ?? titulo,
+       detalleCompleto = detalleCompleto ?? cuerpo;
 
-  DestinoNotificacionPush get destino =>
-      DestinoNotificacionPush.desdeMapa({...datos, 'tipo_evento': tipoEvento});
+  bool get estaOculta => ocultaEn != null;
 
-  NotificacionSistema copiarCon({bool? leida}) {
+  bool get tieneDetalleExpandible =>
+      detalleCompleto.trim().isNotEmpty &&
+      detalleCompleto.trim() != cuerpo.trim();
+
+  DestinoNotificacionPush get destino {
+    final idCitaEnDatos = datos['id_cita']?.toString().trim();
+    final tieneIdEnDatos = idCitaEnDatos != null && idCitaEnDatos.isNotEmpty;
+    return DestinoNotificacionPush.desdeMapa({
+      ...datos,
+      'tipo_evento': tipoEvento,
+      if (!tieneIdEnDatos && citaId != null && citaId!.trim().isNotEmpty)
+        'id_cita': citaId!.trim(),
+    });
+  }
+
+  NotificacionSistema copiarCon({
+    bool? leida,
+    DateTime? ocultaEn,
+    bool limpiarOcultaEn = false,
+  }) {
     return NotificacionSistema(
       idEvento: idEvento,
       tipoEvento: tipoEvento,
@@ -174,6 +220,11 @@ class NotificacionSistema {
       esCritico: esCritico,
       leida: leida ?? this.leida,
       creadoEn: creadoEn,
+      ocultaEn: limpiarOcultaEn ? null : (ocultaEn ?? this.ocultaEn),
+      categoria: categoria,
+      tituloCorto: tituloCorto,
+      detalleCompleto: detalleCompleto,
+      citaId: citaId,
     );
   }
 
@@ -183,23 +234,72 @@ class NotificacionSistema {
         ? Map<String, dynamic>.from(datosCrudos)
         : const <String, dynamic>{};
 
-    final fechaCruda = mapa['creado_en'];
-    DateTime? fecha;
-    if (fechaCruda is String && fechaCruda.trim().isNotEmpty) {
-      fecha = DateTime.tryParse(fechaCruda.trim())?.toLocal();
-    } else if (fechaCruda is DateTime) {
-      fecha = fechaCruda.toLocal();
+    DateTime? parsearFechaUtc(dynamic valor) {
+      if (valor is String && valor.trim().isNotEmpty) {
+        return DateTime.tryParse(valor.trim())?.toUtc();
+      }
+      if (valor is DateTime) {
+        return valor.toUtc();
+      }
+      return null;
     }
 
+    String? leerTextoOpcional(dynamic valor) {
+      if (valor == null) return null;
+      final limpio = valor.toString().trim();
+      return limpio.isEmpty ? null : limpio;
+    }
+
+    final tipoEvento =
+        leerTextoOpcional(mapa['tipo_evento']) ?? 'evento_general';
+    final titulo = leerTextoOpcional(mapa['titulo']) ?? 'PsicoBloom';
+    final cuerpo = leerTextoOpcional(mapa['cuerpo']) ?? '';
+    final categoriaCruda = leerTextoOpcional(mapa['categoria'])?.toLowerCase();
+    final categoria = categoriaCruda ?? _inferirCategoriaPorTipo(tipoEvento);
+    final tituloCorto = leerTextoOpcional(mapa['titulo_corto']) ?? titulo;
+    final detalleCompleto =
+        leerTextoOpcional(mapa['detalle_completo']) ?? cuerpo;
+    final citaId =
+        leerTextoOpcional(mapa['cita_id']) ??
+        leerTextoOpcional(datosNormalizados['id_cita']);
+
     return NotificacionSistema(
-      idEvento: (mapa['id_evento'] as String? ?? '').trim(),
-      tipoEvento: (mapa['tipo_evento'] as String? ?? 'evento_general').trim(),
-      titulo: (mapa['titulo'] as String? ?? 'PsicoBloom').trim(),
-      cuerpo: (mapa['cuerpo'] as String? ?? '').trim(),
+      idEvento: leerTextoOpcional(mapa['id_evento']) ?? '',
+      tipoEvento: tipoEvento,
+      titulo: titulo,
+      cuerpo: cuerpo,
       datos: datosNormalizados,
       esCritico: mapa['es_critico'] as bool? ?? false,
       leida: mapa['leida'] as bool? ?? false,
-      creadoEn: fecha,
+      creadoEn: parsearFechaUtc(mapa['creado_en']),
+      ocultaEn: parsearFechaUtc(mapa['oculta_at']),
+      categoria: categoria,
+      tituloCorto: tituloCorto,
+      detalleCompleto: detalleCompleto,
+      citaId: citaId,
     );
+  }
+
+  static String _inferirCategoriaPorTipo(String tipoEvento) {
+    final normalizado = tipoEvento.trim().toLowerCase();
+    if (normalizado.startsWith('adelanto_')) {
+      return 'adelanto';
+    }
+    if (normalizado == 'cita_finalizada_calificar') {
+      return 'calificar';
+    }
+    if (normalizado == 'cita_confirmada') {
+      return 'confirmada';
+    }
+    if (normalizado.contains('recordatorio')) {
+      return 'recordatorio';
+    }
+    if (normalizado.contains('cancel') || normalizado.contains('rechaz')) {
+      return 'cancelada';
+    }
+    if (normalizado.contains('soporte')) {
+      return 'soporte';
+    }
+    return 'general';
   }
 }
