@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/pago_completo_cita.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/dialogo_confirmar_envio_comprobante.dart';
 import 'package:boom/nucleo/controladores/controlador_pagos_completos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -133,6 +135,11 @@ class _HojaPagoCompletoCitaState extends State<HojaPagoCompletoCita> {
           .seleccionarImagenComprobante();
       if (archivo == null || !mounted) return;
 
+      final confirmado = await DialogoConfirmarEnvioComprobante.mostrar(
+        context,
+      );
+      if (!confirmado || !mounted) return;
+
       final exito = await widget.controlador.subirYRegistrarComprobante(
         idCita: widget.idCita,
         archivo: archivo,
@@ -142,7 +149,11 @@ class _HojaPagoCompletoCitaState extends State<HojaPagoCompletoCita> {
       if (exito) {
         _pagoActual =
             widget.controlador.pagoDeCita(widget.idCita) ?? _pagoActual;
-        _mensajeExito = 'Comprobante adjuntado correctamente. Esto acredita el envío en la aplicación, no una verificación bancaria automática.';
+        AvisoTemporalBloom.mostrarExito(
+          context,
+          clave: const Key('avisoExitoPagoCompletoPaciente'),
+          mensaje: 'Comprobante adjuntado correctamente. Esto acredita el envío en la aplicación, no una verificación bancaria automática.',
+        );
         widget.alActualizar?.call();
         await _cargarUrlsTemporales();
       } else {
@@ -173,8 +184,11 @@ class _HojaPagoCompletoCitaState extends State<HojaPagoCompletoCita> {
 
     if (exito) {
       _pagoActual = widget.controlador.pagoDeCita(widget.idCita) ?? _pagoActual;
-      _mensajeExito =
-          'Comprobante registrado correctamente sin volver a subir el archivo.';
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        clave: const Key('avisoExitoPagoCompletoPaciente'),
+        mensaje: 'Comprobante registrado correctamente sin volver a subir el archivo.',
+      );
       widget.alActualizar?.call();
       await _cargarUrlsTemporales();
     } else {

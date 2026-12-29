@@ -425,13 +425,108 @@ void main() {
           findsOneWidget,
         );
 
+        // 1. Al elegir comprobante abre dialogo de confirmacion previa; si pulsa "Cancelar", no sube ni registra.
         await tester.tap(
           find.byKey(const Key('botonEnviarComprobanteAdelanto')),
         );
         await tester.pumpAndSettle();
 
+        expect(
+          find.byKey(const Key('dialogoConfirmarEnvioComprobante')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('¿Enviar comprobante de transferencia?'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Verifica que la imagen sea correcta. Una vez cargado y enviado el comprobante, no podrás cambiarlo ni eliminarlo.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('botonCancelarEnvioComprobante')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('dialogoConfirmarEnvioComprobante')),
+          findsNothing,
+        );
+        expect(servicio.enviosComprobante, 0);
+
+        // 2. Al volver a elegir y pulsar "Confirmar y enviar", sube y registra correctamente.
+        await tester.tap(
+          find.byKey(const Key('botonEnviarComprobanteAdelanto')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEnvioComprobante')),
+        );
+        await tester.pumpAndSettle();
+
         expect(servicio.enviosComprobante, 1);
         expect(find.text('Comprobante en revisión'), findsOneWidget);
+
+        // El mensaje aparece unicamente como aviso flotante temporal (AvisoTemporalBloom), no como banner fijo en el cuerpo.
+        expect(
+          find.byKey(const Key('avisoExitoAdelantoPaciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('avisoExitoAdelantoPaciente')),
+            matching: find.textContaining(
+              'Comprobante enviado para revisión del profesional.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.textContaining(
+              'Comprobante enviado para revisión del profesional.',
+            ),
+          ),
+          findsNothing,
+        );
+
+        // Desaparece solo tras cumplir su duracion sin dejar banner fijo.
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('avisoExitoAdelantoPaciente')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining(
+            'Comprobante enviado para revisión del profesional.',
+          ),
+          findsNothing,
+        );
+        expect(find.text('Comprobante en revisión'), findsOneWidget);
+
+        // Al abrir de nuevo una cita que ya estaba en revision (sin accion reciente), tampoco muestra banner fijo.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HojaDetalleAdelantoCita(
+              key: const ValueKey('reapertura_en_revision'),
+              idCita: 'cita-10',
+              esProfesional: false,
+              servicio: servicio,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Comprobante en revisión'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Comprobante enviado para revisión del profesional.',
+          ),
+          findsNothing,
+        );
       },
     );
 
@@ -828,6 +923,10 @@ void main() {
         );
         await tester.ensureVisible(botonEnviar);
         await tester.tap(botonEnviar);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarEnvioComprobante')),
+        );
         await tester.pumpAndSettle();
 
         expect(subidas, 1);

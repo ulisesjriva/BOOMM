@@ -325,9 +325,14 @@ void main() {
 
         expect(find.byKey(const Key('botonActualizarMisCitas')), findsNothing);
         expect(
-          find.text('Horario de Ecuador (América/Guayaquil)'),
+          find.byKey(const Key('botonDescargarCitasPaciente')),
           findsOneWidget,
         );
+        expect(
+          find.text('Horario de Ecuador (América/Guayaquil)'),
+          findsNothing,
+        );
+        expect(find.text('Consulta y organiza tus solicitudes.'), findsNothing);
         expect(
           find.byKey(const Key('ilustracionPacienteProximasVacio')),
           findsOneWidget,

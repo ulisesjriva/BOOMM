@@ -984,11 +984,15 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Encabezado limpio sin tarjeta antigua
+          // Encabezado limpio sin textos redundantes ni tarjeta antigua
           expect(find.text('Mis citas'), findsOneWidget);
           expect(
             find.text('Consulta y organiza tus solicitudes.'),
-            findsOneWidget,
+            findsNothing,
+          );
+          expect(
+            find.text('Horario de Ecuador (América/Guayaquil)'),
+            findsNothing,
           );
           expect(find.text('Solicitudes y citas registradas'), findsNothing);
 
@@ -1138,14 +1142,23 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           await tester.pumpAndSettle();
 
-          // En Historial aparece la solicitud vencida con etiqueta "Vencida"
+          // En Historial aparece la solicitud vencida con etiqueta "Vencida" e icono Presencial
           expect(
             find.byKey(const Key('tarjetaCitaPaciente_solicitud-vencida')),
             findsOneWidget,
           );
           expect(find.text('Vencida'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(
+                const Key('tarjetaCitaPaciente_solicitud-vencida'),
+              ),
+              matching: find.byIcon(Icons.apartment_outlined),
+            ),
+            findsOneWidget,
+          );
 
-          // En Proximas: la virtual en curso muestra "Confirmada" + "En curso" y NO muestra direccion fisica
+          // En Proximas: la virtual en curso muestra "Confirmada" + "En curso", iconos reales de modalidad, calendario y reloj, especialidad sin truncar y NO muestra direccion fisica
           await tester.tap(find.byKey(const Key('pestanaCitasProximas')));
           await tester.pumpAndSettle();
           expect(
@@ -1153,20 +1166,81 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('Virtual'), findsOneWidget);
-          expect(find.textContaining('Calle Oculta 123'), findsNothing);
-          // La hibrida identifica claramente la finalidad de la direccion del consultorio
+          expect(find.text(' • '), findsNothing);
           expect(
-            find.text(
-              'Consultorio (si es presencial): Av. 10 de Agosto, Riobamba',
+            find.descendant(
+              of: find.byKey(const Key('tarjetaCitaPaciente_virtual-en-curso')),
+              matching: find.byIcon(Icons.videocam_outlined),
             ),
             findsOneWidget,
           );
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('tarjetaCitaPaciente_hibrida-futura')),
+              matching: find.byIcon(Icons.devices_outlined),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('tarjetaCitaPaciente_virtual-en-curso')),
+              matching: find.byIcon(Icons.calendar_today_outlined),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('tarjetaCitaPaciente_virtual-en-curso')),
+              matching: find.byIcon(Icons.access_time_rounded),
+            ),
+            findsOneWidget,
+          );
+          final widgetEspecialidad = tester.widget<Text>(
+            find
+                .descendant(
+                  of: find.byKey(
+                    const Key('tarjetaCitaPaciente_virtual-en-curso'),
+                  ),
+                  matching: find.text('Psicología Clínica'),
+                )
+                .first,
+          );
+          expect(widgetEspecialidad.maxLines, isNull);
+          expect(widgetEspecialidad.overflow, isNull);
+          expect(find.textContaining('Calle Oculta 123'), findsNothing);
+
+          // En detalle completo: virtual tampoco muestra direccion fisica y la hibrida si la identifica.
+          await tester.tap(
+            find.byKey(const Key('botonVerMasDetalleCita_virtual-en-curso')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining('Calle Oculta 123', findRichText: true),
+            findsNothing,
+          );
+          expect(find.text('Ver menos información'), findsNothing);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.byKey(const Key('botonVerMasDetalleCita_hibrida-futura')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining(
+              'Consultorio (si es presencial): Av. 10 de Agosto, Riobamba',
+              findRichText: true,
+            ),
+            findsOneWidget,
+          );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         },
       );
 
       testWidgets(
-        'Clasifica cita finalizada en Historial con etiqueta Atencion realizada y sin boton Cancelar cita',
+        'Clasifica cita finalizada en Historial con etiqueta Atendida, sin enlaces inline y sin Cancelar cita en detalle',
         (tester) async {
           backend.filasCitas.addAll(<Map<String, dynamic>>[
             crearFilaCita(
@@ -1195,9 +1269,129 @@ void main() {
             find.byKey(const Key('tarjetaCitaPaciente_cita-finalizada-pac')),
             findsOneWidget,
           );
-          expect(find.text('Atención realizada'), findsOneWidget);
-          expect(find.text('Ver historial'), findsOneWidget);
+          expect(find.text('Atendida'), findsOneWidget);
+          expect(find.text('Ver historial'), findsNothing);
           expect(find.text('Cancelar cita'), findsNothing);
+
+          // Toca "Ver más ->" y verifica botones del detalle completo
+          await tester.tap(
+            find.byKey(const Key('botonVerMasDetalleCita_cita-finalizada-pac')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('botonVerHistorialCita_cita-finalizada-pac')),
+            findsOneWidget,
+          );
+          expect(find.text('Cancelar cita'), findsNothing);
+          expect(find.text('Ver menos información'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'Hoja Filtrar historial muestra todos los estados con Limpiar y Aplicar filtros',
+        (tester) async {
+          tester.view.physicalSize = const Size(1080, 2400);
+          tester.view.devicePixelRatio = 2.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          backend.ahoraUtc = DateTime.utc(2026, 11, 15, 15, 0, 0);
+          backend.filasCitas.addAll(<Map<String, dynamic>>[
+            crearFilaCita(
+              id: 'hist-fin',
+              fecha: '2026-11-14',
+              horaInicio: '09:00',
+              horaFin: '10:00',
+              estado: 'finalizada',
+              nombreProfesional: 'Dra. Atendida',
+            ),
+            crearFilaCita(
+              id: 'hist-canc',
+              fecha: '2026-11-13',
+              horaInicio: '09:00',
+              horaFin: '10:00',
+              estado: 'cancelada',
+              nombreProfesional: 'Dr. Cancelado',
+            ),
+            crearFilaCita(
+              id: 'hist-venc',
+              fecha: '2026-11-12',
+              horaInicio: '09:00',
+              horaFin: '10:00',
+              estado: 'pendiente',
+              nombreProfesional: 'Dra. Vencida',
+            ),
+          ]);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TemaPsicobloom.obtenerTema(),
+              home: PantallaMisCitasPaciente(
+                servicioCitas: backend.crearServicioParaUsuario('usr-pac-1'),
+                seccionInicial: SeccionMisCitas.historial,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(const Key('filtroHistorialTodas')), findsOneWidget);
+          expect(
+            find.byKey(const Key('botonAbrirFiltrosHistorialPaciente')),
+            findsOneWidget,
+          );
+
+          await tester.tap(
+            find.byKey(const Key('botonAbrirFiltrosHistorialPaciente')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Filtrar historial'), findsOneWidget);
+          for (final clave in <String>[
+            'opcionFiltroHistorial_todas',
+            'opcionFiltroHistorial_confirmadas',
+            'opcionFiltroHistorial_atendidas',
+            'opcionFiltroHistorial_porCalificar',
+            'opcionFiltroHistorial_canceladas',
+            'opcionFiltroHistorial_rechazadas',
+            'opcionFiltroHistorial_vencidas',
+          ]) {
+            expect(find.byKey(Key(clave)), findsOneWidget);
+          }
+
+          // Filtra por Canceladas y Vencidas
+          await tester.tap(
+            find.byKey(const Key('opcionFiltroHistorial_canceladas')),
+          );
+          await tester.tap(
+            find.byKey(const Key('opcionFiltroHistorial_vencidas')),
+          );
+          await tester.tap(
+            find.byKey(const Key('botonAplicarFiltrosHistorial')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Dra. Atendida'), findsNothing);
+          expect(find.text('Dr. Cancelado'), findsOneWidget);
+          expect(find.text('Dra. Vencida'), findsOneWidget);
+
+          // Tocar "Limpiar" dentro del bottom sheet y aplicar vuelve a Todas
+          await tester.tap(
+            find.byKey(const Key('botonAbrirFiltrosHistorialPaciente')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('botonLimpiarFiltrosHistorial')),
+          );
+          await tester.tap(
+            find.byKey(const Key('botonAplicarFiltrosHistorial')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Dra. Atendida'), findsOneWidget);
+          expect(find.text('Dr. Cancelado'), findsOneWidget);
+          expect(find.text('Dra. Vencida'), findsOneWidget);
         },
       );
     },

@@ -602,23 +602,28 @@ class _PantallaGestionCancelacionCitaState
             _construirTarjetaFormularioCancelacion(g)
           else
             _construirTarjetaCancelacionNoDisponible(g),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const Key('botonVerHistorialDesdeCancelar'),
-              style: TextButton.styleFrom(
-                foregroundColor: context.paleta.colorPrincipalOscuro,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              ),
-              onPressed: _ocupada ? null : _abrirSoloHistorial,
-              icon: const Icon(Icons.history_rounded, size: 18),
-              label: const Text(
-                'Ver historial de la reserva',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          if (g.rol != 'paciente') ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('botonVerHistorialDesdeCancelar'),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.paleta.colorPrincipalOscuro,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 6,
+                  ),
+                ),
+                onPressed: _ocupada ? null : _abrirSoloHistorial,
+                icon: const Icon(Icons.history_rounded, size: 18),
+                label: const Text(
+                  'Ver historial de la reserva',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
-          ),
+          ],
         ];
       case ModoGestionReserva.completo:
         return [

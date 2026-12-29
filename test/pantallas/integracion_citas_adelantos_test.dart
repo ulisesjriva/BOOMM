@@ -5,6 +5,7 @@ import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 Map<String, dynamic> _crearFilaCita(String id, int dia, String estado) => {
   'id_cita': id,
@@ -91,6 +92,29 @@ void main() {
     expect(find.byKey(const Key('pestanaCitasProximas')), findsOneWidget);
     expect(find.byKey(const Key('pestanaCitasPendientes')), findsOneWidget);
     expect(find.byKey(const Key('pestanaCitasHistorial')), findsOneWidget);
+    // En la tarjeta compacta de Pendientes: aparece Ver mas -> y Realizar pago, sin enlaces inline
+    expect(
+      find.byKey(const Key('botonVerMasDetalleCita_pendiente-0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('botonRealizarPagoTarjeta_pendiente-0')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('botonVerHistorialCita_pendiente-0')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('tarjetaCitaPaciente_pendiente-5')),
+      findsNothing,
+    );
+
+    // En el detalle completo de pendiente-0: muestra resumen de adelanto, Historial y Cancelar cita
+    await probador.tap(
+      find.byKey(const Key('botonVerMasDetalleCita_pendiente-0')),
+    );
+    await probador.pumpAndSettle();
     expect(
       find.byKey(const Key('resumenAdelantoPaciente_pendiente-0')),
       findsOneWidget,
@@ -103,13 +127,20 @@ void main() {
       find.byKey(const Key('botonCancelarCita_pendiente-0')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const Key('tarjetaCitaPaciente_pendiente-5')),
-      findsNothing,
-    );
+    await probador.pageBack();
+    await probador.pumpAndSettle();
 
     await _desplazarHasta(probador, const Key('botonVerMasCitas'), 300);
     await probador.tap(find.byKey(const Key('botonVerMasCitas')));
+    await probador.pumpAndSettle();
+    await _desplazarHasta(
+      probador,
+      const Key('botonVerMasDetalleCita_pendiente-5'),
+      300,
+    );
+    await probador.tap(
+      find.byKey(const Key('botonVerMasDetalleCita_pendiente-5')),
+    );
     await probador.pumpAndSettle();
     expect(
       find.byKey(const Key('resumenAdelantoPaciente_pendiente-5')),
@@ -123,6 +154,8 @@ void main() {
       find.byKey(const Key('botonCancelarCita_pendiente-5')),
       findsOneWidget,
     );
+    await probador.pageBack();
+    await probador.pumpAndSettle();
 
     await _desplazarHasta(probador, const Key('pestanaCitasHistorial'), -300);
     await probador.tap(find.byKey(const Key('pestanaCitasHistorial')));
@@ -131,6 +164,10 @@ void main() {
       find.byKey(const Key('tarjetaCitaPaciente_cancelada')),
       findsOneWidget,
     );
+    await probador.tap(
+      find.byKey(const Key('botonVerMasDetalleCita_cancelada')),
+    );
+    await probador.pumpAndSettle();
     expect(
       find.byKey(const Key('resumenAdelantoPaciente_cancelada')),
       findsOneWidget,
@@ -198,22 +235,19 @@ void main() {
       ),
     );
     await probador.pumpAndSettle();
-    await _desplazarHasta(probador, const Key('botonCancelarCita_cita'), 300);
+    await probador.tap(find.byKey(const Key('botonVerMasDetalleCita_cita')));
+    await probador.pumpAndSettle();
     await probador.tap(find.byKey(const Key('botonCancelarCita_cita')));
     await probador.pumpAndSettle();
     expect(find.byKey(const Key('seccionHistorialGestionCita')), findsNothing);
-    await probador.scrollUntilVisible(
-      find.byKey(const Key('botonVerHistorialDesdeCancelar')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
     expect(
       find.byKey(const Key('botonVerHistorialDesdeCancelar')),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(find.text('Ver historial de la reserva'), findsNothing);
     await probador.scrollUntilVisible(
       find.text('Revisar y cancelar cita'),
-      -200,
+      200,
       scrollable: find.byType(Scrollable).last,
     );
     await probador.enterText(
@@ -235,10 +269,14 @@ void main() {
 
     await probador.pageBack();
     await probador.pumpAndSettle();
+    await probador.pageBack();
+    await probador.pumpAndSettle();
     expect(find.text('No tienes solicitudes pendientes'), findsOneWidget);
     await probador.tap(find.byKey(const Key('pestanaCitasHistorial')));
     await probador.pumpAndSettle();
     expect(find.byKey(const Key('tarjetaCitaPaciente_cita')), findsOneWidget);
+    await probador.tap(find.byKey(const Key('botonVerMasDetalleCita_cita')));
+    await probador.pumpAndSettle();
     expect(
       find.textContaining('Cita cancelada · consultar devolución'),
       findsOneWidget,
@@ -347,7 +385,11 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // En Próximas: la futura muestra Ver historial y Cancelar cita; la en curso solo Ver historial.
+      // En Próximas (dentro del detalle): la futura muestra Historial y Cancelar cita; la en curso solo Historial.
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_conf-futura')),
+      );
+      await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('botonVerHistorialCita_conf-futura')),
         findsOneWidget,
@@ -356,11 +398,18 @@ void main() {
         find.byKey(const Key('botonCancelarCita_conf-futura')),
         findsOneWidget,
       );
+      await probador.pageBack();
+      await probador.pumpAndSettle();
+
       await _desplazarHasta(
         probador,
-        const Key('botonVerHistorialCita_conf-en-curso'),
+        const Key('botonVerMasDetalleCita_conf-en-curso'),
         200,
       );
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_conf-en-curso')),
+      );
+      await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('botonVerHistorialCita_conf-en-curso')),
         findsOneWidget,
@@ -370,16 +419,61 @@ void main() {
         findsNothing,
       );
 
-      // Abrir Ver historial desde la cita en curso: solo lectura, sin formulario ni mutaciones.
+      // Abrir Historial desde Detalle de la cita: ventana flotante solo lectura, sin "Cerrar", sin tarjetas redundantes y con cierre mediante ×.
       await probador.tap(
         find.byKey(const Key('botonVerHistorialCita_conf-en-curso')),
       );
       await probador.pumpAndSettle();
-      expect(find.text('Historial de la reserva'), findsWidgets);
-      await probador.scrollUntilVisible(
-        find.byKey(const Key('seccionHistorialGestionCita')),
-        200,
-        scrollable: find.byType(Scrollable).last,
+      expect(
+        find.byKey(const Key('hojaHistorialReservaPaciente_conf-en-curso')),
+        findsOneWidget,
+      );
+      expect(find.text('Historial de la reserva'), findsOneWidget);
+      expect(find.text('Cerrar'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const Key('hojaHistorialReservaPaciente_conf-en-curso'),
+          ),
+          matching: find.text('Resumen de la reserva'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const Key('hojaHistorialReservaPaciente_conf-en-curso'),
+          ),
+          matching: find.textContaining('Adelanto: \$0.00'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const Key('capsulaCitaHistorialReserva_conf-en-curso'),
+          ),
+          matching: find.byIcon(Icons.calendar_today_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const Key('capsulaCitaHistorialReserva_conf-en-curso'),
+          ),
+          matching: find.byIcon(Icons.access_time_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(
+            const Key('capsulaCitaHistorialReserva_conf-en-curso'),
+          ),
+          matching: find.text('Cita con Profesional de prueba'),
+        ),
+        findsOneWidget,
       );
       expect(
         find.byKey(const Key('seccionHistorialGestionCita')),
@@ -389,15 +483,33 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(llamadasEscritura, 0);
 
+      // Se cierra tocando la × superior derecha y permanece en Detalle de la cita.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarHistorialReservaPaciente')),
+      );
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hojaHistorialReservaPaciente_conf-en-curso')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('pantallaDetalleCitaPaciente_conf-en-curso')),
+        findsOneWidget,
+      );
+
       await probador.pageBack();
       await probador.pumpAndSettle();
 
       // Si falla la cancelación, conserva la cita y muestra error real.
       await _desplazarHasta(
         probador,
-        const Key('botonCancelarCita_conf-futura'),
+        const Key('botonVerMasDetalleCita_conf-futura'),
         -200,
       );
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_conf-futura')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(
         find.byKey(const Key('botonCancelarCita_conf-futura')),
       );
@@ -407,7 +519,12 @@ void main() {
         find.byType(TextField).first,
         'Motivo válido de cancelación',
       );
-      await _desplazarHastaTexto(probador, 'Revisar y cancelar cita');
+      await probador.scrollUntilVisible(
+        find.text('Revisar y cancelar cita'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.text('Revisar y cancelar cita'));
       await probador.pumpAndSettle();
       await probador.tap(
@@ -417,9 +534,11 @@ void main() {
         ),
       );
       await probador.pumpAndSettle();
-      expect(find.text('No se pudo cancelar en servidor'), findsOneWidget);
+      expect(find.text('No se pudo cancelar en servidor'), findsWidgets);
       expect(llamadasEscritura, 1);
 
+      await probador.pageBack();
+      await probador.pumpAndSettle();
       await probador.pageBack();
       await probador.pumpAndSettle();
       expect(
@@ -427,9 +546,18 @@ void main() {
         findsOneWidget,
       );
 
-      // En Historial: vencidas y canceladas muestran Ver historial y ocultan Cancelar cita.
+      // En Historial: vencidas y canceladas muestran Historial y ocultan Cancelar cita en el detalle.
       await _desplazarHasta(probador, const Key('pestanaCitasHistorial'), -300);
       await probador.tap(find.byKey(const Key('pestanaCitasHistorial')));
+      await probador.pumpAndSettle();
+      await _desplazarHasta(
+        probador,
+        const Key('botonVerMasDetalleCita_pend-vencida'),
+        200,
+      );
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_pend-vencida')),
+      );
       await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('botonVerHistorialCita_pend-vencida')),
@@ -439,11 +567,18 @@ void main() {
         find.byKey(const Key('botonCancelarCita_pend-vencida')),
         findsNothing,
       );
+      await probador.pageBack();
+      await probador.pumpAndSettle();
+
       await _desplazarHasta(
         probador,
-        const Key('botonVerHistorialCita_cita-cancelada'),
-        200,
+        const Key('botonVerMasDetalleCita_cita-cancelada'),
+        -200,
       );
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_cita-cancelada')),
+      );
+      await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('botonVerHistorialCita_cita-cancelada')),
         findsOneWidget,
@@ -534,11 +669,23 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // 1. Cita en curso (con adelanto verificado): desde Adelanto oculta Cancelar cita.
+      // 1. Cita en curso (con adelanto verificado): en Adelanto del paciente no duplica Ver historial ni Cancelar cita.
       await _desplazarHasta(
         probador,
-        const Key('botonVerAdelantoPaciente_conf-en-curso-adelanto'),
+        const Key('botonVerMasDetalleCita_conf-en-curso-adelanto'),
         200,
+      );
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_conf-en-curso-adelanto')),
+      );
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('botonVerHistorialCita_conf-en-curso-adelanto')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('botonCancelarCita_conf-en-curso-adelanto')),
+        findsNothing,
       );
       await probador.tap(
         find.byKey(
@@ -546,18 +693,15 @@ void main() {
         ),
       );
       await probador.pumpAndSettle();
-      await probador.scrollUntilVisible(
-        find.byKey(
-          const Key('botonVerHistorialAdelanto_conf-en-curso-adelanto'),
-        ),
-        200,
-        scrollable: find.byType(Scrollable).last,
+      expect(
+        find.byKey(const Key('tarjetaResumenAdelantoDetalle')),
+        findsOneWidget,
       );
       expect(
         find.byKey(
           const Key('botonVerHistorialAdelanto_conf-en-curso-adelanto'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(
@@ -567,68 +711,75 @@ void main() {
       );
       await probador.pageBack();
       await probador.pumpAndSettle();
+      await probador.pageBack();
+      await probador.pumpAndSettle();
 
-      // 2. Cita futura cancelable: desde Adelanto muestra Ver historial y Cancelar cita.
+      // 2. Cita futura cancelable: en Detalle muestra Historial y Cancelar cita; en Adelanto del paciente oculta enlaces inline duplicados.
       await _desplazarHasta(
         probador,
-        const Key('botonVerAdelantoPaciente_conf-futura-adelanto'),
+        const Key('botonVerMasDetalleCita_conf-futura-adelanto'),
         -200,
+      );
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_conf-futura-adelanto')),
+      );
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('botonVerHistorialCita_conf-futura-adelanto')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('botonCancelarCita_conf-futura-adelanto')),
+        findsOneWidget,
       );
       await probador.tap(
         find.byKey(const Key('botonVerAdelantoPaciente_conf-futura-adelanto')),
       );
       await probador.pumpAndSettle();
-      await probador.scrollUntilVisible(
-        find.byKey(const Key('botonVerHistorialAdelanto_conf-futura-adelanto')),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
       expect(
-        find.byKey(const Key('botonVerHistorialAdelanto_conf-futura-adelanto')),
+        find.byKey(const Key('tarjetaResumenAdelantoDetalle')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const Key('botonCancelarCitaAdelanto_conf-futura-adelanto')),
-        findsOneWidget,
+        find.byKey(const Key('botonVerHistorialAdelanto_conf-futura-adelanto')),
+        findsNothing,
       );
-      await probador.tap(
+      expect(
         find.byKey(const Key('botonCancelarCitaAdelanto_conf-futura-adelanto')),
+        findsNothing,
       );
-      await probador.pumpAndSettle();
-      expect(find.text('Cancelar cita'), findsOneWidget);
-      expect(find.text('Profesional: Profesional de prueba'), findsOneWidget);
+      expect(find.text('Ver historial'), findsNothing);
+      expect(find.text('Cancelar cita'), findsNothing);
       await probador.pageBack();
       await probador.pumpAndSettle();
       await probador.pageBack();
       await probador.pumpAndSettle();
 
-      // 3. Cita finalizada (en Historial, con adelanto verificado): desde Adelanto oculta Cancelar cita.
+      // 3. Cita finalizada (en Historial, con adelanto verificado): tampoco muestra enlaces inline en Adelanto.
       await _desplazarHasta(probador, const Key('pestanaCitasHistorial'), -300);
       await probador.tap(find.byKey(const Key('pestanaCitasHistorial')));
       await probador.pumpAndSettle();
-      await _desplazarHasta(
-        probador,
-        const Key('botonVerAdelantoPaciente_conf-finalizada-adelanto'),
-        200,
+      await probador.tap(
+        find.byKey(
+          const Key('botonVerMasDetalleCita_conf-finalizada-adelanto'),
+        ),
       );
+      await probador.pumpAndSettle();
       await probador.tap(
         find.byKey(
           const Key('botonVerAdelantoPaciente_conf-finalizada-adelanto'),
         ),
       );
       await probador.pumpAndSettle();
-      await probador.scrollUntilVisible(
-        find.byKey(
-          const Key('botonVerHistorialAdelanto_conf-finalizada-adelanto'),
-        ),
-        200,
-        scrollable: find.byType(Scrollable).last,
+      expect(
+        find.byKey(const Key('tarjetaResumenAdelantoDetalle')),
+        findsOneWidget,
       );
       expect(
         find.byKey(
           const Key('botonVerHistorialAdelanto_conf-finalizada-adelanto'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(
@@ -638,13 +789,177 @@ void main() {
       );
     },
   );
-}
 
-Future<void> _desplazarHastaTexto(WidgetTester probador, String texto) async {
-  await probador.scrollUntilVisible(
-    find.text(texto),
-    200,
-    scrollable: find.byType(Scrollable).first,
+  testWidgets(
+    'Historial en Detalle de la cita abre ventana flotante desplazable con capsula lavanda, hitos reales coloreados y cierre con X sin boton Cerrar',
+    (probador) async {
+      // Viewport movil Android estandar del proyecto (1080x2400 @ 2.0)
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        probador.view.resetPhysicalSize();
+        probador.view.resetDevicePixelRatio();
+      });
+
+      final adelantos = ServicioAdelantosCitas(
+        lectorUsuarioActualId: () => 'paciente-prueba',
+        ejecutorRpc: (nombre, {parametros}) async {
+          if (nombre == 'listar_adelantos_citas_visibles') {
+            return <Map<String, dynamic>>[];
+          }
+          if (nombre == 'obtener_gestion_cancelacion') {
+            return <String, dynamic>{
+              'id_cita': 'cita-hist-flotante',
+              'rol': 'paciente',
+              'estado_cita': 'cancelada',
+              'puede_cancelar': false,
+              'monto_adelanto': '0.00',
+              'moneda': 'USD',
+              'corresponde_devolucion': false,
+              'estado_pago': 'recibido',
+              'estado_devolucion': 'registrada',
+              'actor': 'paciente',
+              'cancelada_en': '2026-11-25T16:30:00Z',
+              'motivo': 'Reprogramación personal solicitada con tiempo',
+              'pago_revisado_en': '2026-11-24T14:00:00Z',
+              'motivo_revision': 'Transferencia confirmada',
+              'devolucion_registrada_en': '2026-11-26T18:15:00Z',
+              'referencia_devolucion': 'DEV-9012',
+              'puede_revisar_pago': false,
+              'puede_registrar_devolucion': false,
+            };
+          }
+          throw StateError('RPC inesperada: $nombre');
+        },
+      );
+
+      final fila = <String, dynamic>{
+        'id_cita': 'cita-hist-flotante',
+        'id_paciente': 'paciente-prueba',
+        'id_profesional': 'profesional-prueba',
+        'id_disponibilidad': 'horario-hist-1',
+        'nombre_profesional': 'Carlos Perez',
+        'especialidad_profesional': 'Psicología Clínica',
+        'modalidad_profesional': 'Virtual',
+        'direccion_consultorio': '',
+        'fecha': '2027-01-05',
+        'hora_inicio': '09:00:00',
+        'hora_fin': '09:45:00',
+        'estado': 'cancelada',
+        'fecha_solicitud': '2026-11-23T15:00:00Z',
+      };
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMisCitasPaciente(
+            servicioCitas: _crearServicioCitas(() => [fila]),
+            servicioAdelantos: adelantos,
+            seccionInicial: SeccionMisCitas.historial,
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      await probador.tap(
+        find.byKey(const Key('botonVerMasDetalleCita_cita-hist-flotante')),
+      );
+      await probador.pumpAndSettle();
+
+      await probador.tap(
+        find.byKey(const Key('botonVerHistorialCita_cita-hist-flotante')),
+      );
+      await probador.pumpAndSettle();
+
+      // Modal flotante abierto encima de Detalle de la cita
+      final hoja = find.byKey(
+        const Key('hojaHistorialReservaPaciente_cita-hist-flotante'),
+      );
+      expect(hoja, findsOneWidget);
+      expect(
+        find.byKey(const Key('barraSuperiorHistorialReservaPaciente')),
+        findsOneWidget,
+      );
+      expect(find.text('Historial de la reserva'), findsOneWidget);
+      expect(find.text('Cerrar'), findsNothing);
+      expect(find.text('Resumen de la reserva'), findsNothing);
+      expect(find.textContaining('Adelanto: \$0.00'), findsNothing);
+
+      // Capsula lavanda con calendario, reloj, fecha/hora real y profesional sin overflow
+      final capsula = find.byKey(
+        const Key('capsulaCitaHistorialReserva_cita-hist-flotante'),
+      );
+      expect(capsula, findsOneWidget);
+      expect(
+        find.descendant(
+          of: capsula,
+          matching: find.byIcon(Icons.calendar_today_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: capsula,
+          matching: find.byIcon(Icons.access_time_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Martes 05 ene'), findsOneWidget);
+      expect(find.text('09:00 - 09:45 (45 min)'), findsOneWidget);
+      expect(find.text('Cita con Carlos Perez'), findsOneWidget);
+
+      // Linea de tiempo desplazable con verde para pasos previos y lavanda/morado para el estado actual
+      const paleta = PaletaPsicobloom.clasica;
+      final circuloCompletado = probador.widget<Container>(
+        find.byKey(const Key('iconoPasoHistorialReserva_0')),
+      );
+      final circuloActual = probador.widget<Container>(
+        find.byKey(const Key('iconoPasoHistorialReserva_4')),
+      );
+      expect(
+        (circuloCompletado.decoration! as BoxDecoration).color,
+        equals(paleta.colorFondoExito),
+      );
+      expect(
+        (circuloActual.decoration! as BoxDecoration).color,
+        equals(paleta.colorLavanda),
+      );
+
+      await probador.drag(
+        find.byKey(const Key('scrollHistorialReservaPaciente')),
+        const Offset(0, -180),
+      );
+      await probador.pumpAndSettle();
+      expect(
+        find.textContaining('Referencia de devolución: DEV-9012'),
+        findsOneWidget,
+      );
+      expect(probador.takeException(), isNull);
+
+      // Cierra con la X discreta
+      await probador.tap(
+        find.byKey(const Key('botonCerrarHistorialReservaPaciente')),
+      );
+      await probador.pumpAndSettle();
+      expect(hoja, findsNothing);
+      expect(
+        find.byKey(const Key('pantallaDetalleCitaPaciente_cita-hist-flotante')),
+        findsOneWidget,
+      );
+
+      // Tambien en pantalla muy angosta (320px logicos) la hoja flotante y su capsula Wrap no generan overflow
+      probador.view.physicalSize = const Size(640, 1280);
+      await probador.pumpAndSettle();
+      await probador.ensureVisible(
+        find.byKey(const Key('botonVerHistorialCita_cita-hist-flotante')),
+      );
+      await probador.pumpAndSettle();
+      await probador.tap(
+        find.byKey(const Key('botonVerHistorialCita_cita-hist-flotante')),
+      );
+      await probador.pumpAndSettle();
+      expect(hoja, findsOneWidget);
+      expect(probador.takeException(), isNull);
+    },
   );
-  await probador.pumpAndSettle();
 }

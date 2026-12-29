@@ -591,11 +591,12 @@ void main() {
   );
 
   testWidgets(
-    'ModoGestionReserva.cancelar oculta cronologia inline y ofrece enlace secundario al historial',
+    'ModoGestionReserva.cancelar oculta Ver historial de la reserva para paciente y lo conserva para profesional',
     (tester) async {
       var escrituras = 0;
+      var rolActual = 'paciente';
       final servicio = ServicioCancelacionesCitas(
-        lectorUsuarioActualId: () => 'paciente',
+        lectorUsuarioActualId: () => rolActual,
         ejecutorRpc: (nombre, {parametros}) async {
           if (nombre != 'obtener_gestion_cancelacion') {
             escrituras++;
@@ -605,14 +606,16 @@ void main() {
             pago: 'no_reportado',
             devolucion: 'no_aplica',
             criterio: true,
-            rol: 'paciente',
+            rol: rolActual,
           );
         },
       );
 
+      // 1. Para paciente: oculta cronologia inline y oculta "Ver historial de la reserva"
       await tester.pumpWidget(
         MaterialApp(
           home: PantallaGestionCancelacionCita(
+            key: const Key('cancelar_paciente'),
             idCita: 'cita-modo-cancelar',
             servicio: servicio,
             modo: ModoGestionReserva.cancelar,
@@ -622,16 +625,42 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Cancelar cita'), findsOneWidget);
+      expect(find.text('Resumen de la reserva'), findsOneWidget);
       expect(find.text('Revisar y cancelar cita'), findsOneWidget);
       expect(
         find.byKey(const Key('seccionHistorialGestionCita')),
         findsNothing,
       );
+      expect(
+        find.byKey(const Key('botonVerHistorialDesdeCancelar')),
+        findsNothing,
+      );
+      expect(find.text('Ver historial de la reserva'), findsNothing);
+      expect(escrituras, 0);
+
+      // 2. Para profesional: conserva "Ver historial de la reserva" intacto
+      rolActual = 'profesional';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PantallaGestionCancelacionCita(
+            key: const Key('cancelar_profesional'),
+            idCita: 'cita-modo-cancelar',
+            servicio: servicio,
+            modo: ModoGestionReserva.cancelar,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
       await tester.scrollUntilVisible(
         find.byKey(const Key('botonVerHistorialDesdeCancelar')),
         200,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.ensureVisible(
+        find.byKey(const Key('botonVerHistorialDesdeCancelar')),
+      );
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('botonVerHistorialDesdeCancelar')),
         findsOneWidget,
@@ -656,14 +685,15 @@ void main() {
   );
 
   testWidgets(
-    'HojaDetalleAdelantoCita separa Ver historial y Cancelar cita segun datos autorizados de la reserva y nunca por inferencia del adelanto',
+    'HojaDetalleAdelantoCita oculta Ver historial y Cancelar cita inline al paciente y los conserva para profesional segun datos autorizados',
     (tester) async {
       var estadoAdelantoActual = 'pendiente_adelanto';
       var puedeCancelarReserva = true;
       var estadoCitaReserva = 'confirmada';
       var fallarGestionReserva = false;
+      var rolActual = 'paciente';
       final servicio = ServicioAdelantosCitas(
-        lectorUsuarioActualId: () => 'paciente',
+        lectorUsuarioActualId: () => rolActual,
         generadorUrlTemporal: (bucket, rutaObjeto) async => null,
         ejecutorRpc: (nombre, {parametros}) async {
           if (nombre == 'obtener_detalle_adelanto_cita') {
@@ -691,7 +721,7 @@ void main() {
                     : 'no_reportado',
                 devolucion: 'no_aplica',
                 criterio: true,
-                rol: 'paciente',
+                rol: rolActual,
               ),
               'id_cita': 'cita-detalle-1',
               'estado_cita': estadoCitaReserva,
@@ -702,13 +732,46 @@ void main() {
         },
       );
 
+      // 1. Vista del paciente (esProfesional: false): conserva Estado del adelanto y oculta Ver historial / Cancelar cita inline.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HojaDetalleAdelantoCita(
+              key: const ValueKey('adelanto-paciente'),
+              idCita: 'cita-detalle-1',
+              esProfesional: false,
+              servicio: servicio,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('tarjetaResumenAdelantoDetalle')),
+        findsOneWidget,
+      );
+      expect(find.text('Estado del adelanto'), findsOneWidget);
+      expect(
+        find.byKey(const Key('botonVerHistorialAdelanto_cita-detalle-1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('botonCancelarCitaAdelanto_cita-detalle-1')),
+        findsNothing,
+      );
+      expect(find.text('Ver historial'), findsNothing);
+      expect(find.text('Cancelar cita'), findsNothing);
+
+      // 2. Vista del profesional (esProfesional: true): conserva Ver historial y Cancelar cita segun datos autorizados.
+      rolActual = 'profesional';
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: HojaDetalleAdelantoCita(
               key: const ValueKey('adelanto-pendiente'),
               idCita: 'cita-detalle-1',
-              esProfesional: false,
+              esProfesional: true,
               servicio: servicio,
             ),
           ),
@@ -741,7 +804,7 @@ void main() {
             body: HojaDetalleAdelantoCita(
               key: const ValueKey('adelanto-sin-datos-reserva'),
               idCita: 'cita-detalle-1',
-              esProfesional: false,
+              esProfesional: true,
               servicio: servicio,
             ),
           ),
@@ -776,7 +839,7 @@ void main() {
               body: HojaDetalleAdelantoCita(
                 key: ValueKey('adelanto-${caso.$1}'),
                 idCita: 'cita-detalle-1',
-                esProfesional: false,
+                esProfesional: true,
                 servicio: servicio,
               ),
             ),
@@ -869,11 +932,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cancelación y devolución'), findsOneWidget);
       await tester.scrollUntilVisible(
-  find.text('Ingreso recibido'),
-  200,
-  scrollable: find.byType(Scrollable).first,
-);
-expect(find.text('Ingreso recibido'), findsOneWidget);
+        find.text('Ingreso recibido'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Ingreso recibido'), findsOneWidget);
     },
   );
 }

@@ -795,51 +795,90 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Confirmada: muestra valor, sin boton de pago, sin Adelanto $0.00.
-          expect(find.text('Valor de la consulta: \$20.00'), findsOneWidget);
+          // Confirmada: en tarjeta compacta no muestra boton de pago; en detalle muestra valor sin Adelanto $0.00.
           expect(
             find.byKey(const Key('botonPagoCompletoPaciente_pc-conf')),
             findsNothing,
           );
-          expect(find.textContaining('Adelanto: \$0.00'), findsNothing);
-          expect(find.textContaining('Saldo después'), findsNothing);
-
-          // Pendiente: muestra valor, sin boton de pago.
-          await tester.tap(find.byKey(const Key('pestanaCitasPendientes')));
+          await tester.tap(
+            find.byKey(const Key('botonVerMasDetalleCita_pc-conf')),
+          );
           await tester.pumpAndSettle();
           expect(find.text('Valor de la consulta: \$20.00'), findsOneWidget);
+          expect(find.textContaining('Adelanto: \$0.00'), findsNothing);
+          expect(find.textContaining('Saldo después'), findsNothing);
+          expect(
+            find.byKey(const Key('botonRealizarPagoCompletoDetalle_pc-conf')),
+            findsNothing,
+          );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+
+          // Pendiente: sin boton de pago en tarjeta ni en detalle; muestra valor en detalle.
+          await tester.tap(find.byKey(const Key('pestanaCitasPendientes')));
+          await tester.pumpAndSettle();
           expect(
             find.byKey(const Key('botonPagoCompletoPaciente_pc-pend')),
             findsNothing,
           );
+          await tester.tap(
+            find.byKey(const Key('botonVerMasDetalleCita_pc-pend')),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Valor de la consulta: \$20.00'), findsOneWidget);
+          expect(
+            find.byKey(const Key('botonRealizarPagoCompletoDetalle_pc-pend')),
+            findsNothing,
+          );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
 
           // Historial:
           await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
           await tester.pumpAndSettle();
 
-          // Finalizada con puede_adjuntar = true -> boton Realizar pago.
+          // Finalizada con puede_adjuntar = true -> boton verde Realizar pago apilado bajo Ver mas ->.
           expect(
             find.byKey(const Key('botonPagoCompletoPaciente_pc-fin-pagar')),
             findsOneWidget,
           );
-          // Finalizada con puede_adjuntar = false -> sin boton.
+          // Finalizada con puede_adjuntar = false -> sin boton de pago.
           expect(
             find.byKey(const Key('botonPagoCompletoPaciente_pc-fin-bloqueada')),
             findsNothing,
-          );
-          // Finalizada con comprobante -> Ver comprobante.
-          expect(
-            find.byKey(
-              const Key('botonVerComprobantePagoCompleto_pc-fin-comp'),
-            ),
-            findsOneWidget,
           );
           // Cancelada -> sin boton de pago.
           expect(
             find.byKey(const Key('botonPagoCompletoPaciente_pc-cancelada')),
             findsNothing,
           );
-          // Cita antigua sin registro -> no inventa importe.
+
+          // Finalizada con comprobante -> dentro de Ver mas -> muestra boton menta "Ver comprobante".
+          await tester.tap(
+            find.byKey(const Key('botonVerMasDetalleCita_pc-fin-comp')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(
+              const Key('botonVerComprobantePagoCompleto_pc-fin-comp'),
+            ),
+            findsOneWidget,
+          );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+
+          // Cita antigua sin registro -> en detalle no inventa importe.
+          final verMasAntigua = find.byKey(
+            const Key('botonVerMasDetalleCita_cita-antigua'),
+          );
+          await tester.scrollUntilVisible(
+            verMasAntigua,
+            250,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(verMasAntigua);
+          await tester.pumpAndSettle();
           expect(
             find.byKey(const Key('resumenPagoCompletoPaciente_cita-antigua')),
             findsNothing,
@@ -848,6 +887,8 @@ void main() {
             find.byKey(const Key('resumenAdelantoPaciente_cita-antigua')),
             findsNothing,
           );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
 
           // Historial muestra 5 citas por bloque; carga la 6ta (con adelanto).
           final botonVerMas = find.byKey(const Key('botonVerMasCitas'));
@@ -860,17 +901,28 @@ void main() {
           await tester.tap(botonVerMas);
           await tester.pumpAndSettle();
 
-          // Cita con adelanto conserva su flujo intacto.
-          final resumenAdelanto = find.byKey(
-            const Key('resumenAdelantoPaciente_cita-con-adelanto'),
+          // Cita con adelanto conserva su flujo intacto dentro del detalle completo.
+          final verMasAdelanto = find.byKey(
+            const Key('botonVerMasDetalleCita_cita-con-adelanto'),
           );
           await tester.scrollUntilVisible(
-            resumenAdelanto,
+            verMasAdelanto,
             300,
             scrollable: find.byType(Scrollable).first,
           );
           await tester.pumpAndSettle();
-          expect(resumenAdelanto, findsOneWidget);
+          await tester.tap(verMasAdelanto);
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('resumenAdelantoPaciente_cita-con-adelanto')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('botonVerAdelantoPaciente_cita-con-adelanto')),
+            findsOneWidget,
+          );
+          await tester.pageBack();
+          await tester.pumpAndSettle();
 
           // Conserva flecha de descarga y boton X roja de Etapa 1.
           await tester.drag(find.byType(ListView), const Offset(0, 3500));
@@ -985,8 +1037,45 @@ void main() {
             findsOneWidget,
           );
 
+          // 1. Al elegir imagen aparece dialogo de advertencia; al pulsar "Cancelar" no sube ni registra.
           await tester.tap(
             find.byKey(const Key('botonAdjuntarComprobantePagoCompleto')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('dialogoConfirmarEnvioComprobante')),
+            findsOneWidget,
+          );
+          expect(
+            find.text('¿Enviar comprobante de transferencia?'),
+            findsOneWidget,
+          );
+          expect(
+            find.text(
+              'Verifica que la imagen sea correcta. Una vez cargado y enviado el comprobante, no podrás cambiarlo ni eliminarlo.',
+            ),
+            findsOneWidget,
+          );
+          await tester.tap(
+            find.byKey(const Key('botonCancelarEnvioComprobante')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('dialogoConfirmarEnvioComprobante')),
+            findsNothing,
+          );
+          expect(comprobanteSubido, isFalse);
+          expect(bucketSolicitadoComp, isEmpty);
+
+          // 2. Al volver a elegir y pulsar "Confirmar y enviar", sube y registra el comprobante.
+          await tester.tap(
+            find.byKey(const Key('botonAdjuntarComprobantePagoCompleto')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const Key('botonConfirmarEnvioComprobante')),
           );
           await tester.pumpAndSettle();
 

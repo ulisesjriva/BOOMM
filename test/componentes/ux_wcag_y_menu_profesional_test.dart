@@ -155,6 +155,11 @@ void main() {
           findsOneWidget,
         );
 
+        await tester.tap(
+          find.byKey(const Key('botonVerMasDetalleCita_cita-pac-1')),
+        );
+        await tester.pumpAndSettle();
+
         final tamanoAdelanto = tester.getSize(
           find.byKey(const Key('botonVerAdelantoPaciente_cita-pac-1')),
         );
@@ -168,6 +173,8 @@ void main() {
         expect(tamanoAdelanto.height, greaterThanOrEqualTo(44));
         expect(tamanoHistorial.height, greaterThanOrEqualTo(44));
         expect(tamanoCancelar.height, greaterThanOrEqualTo(44));
+        expect(tamanoAdelanto.height, equals(tamanoHistorial.height));
+        expect(tamanoHistorial.height, equals(tamanoCancelar.height));
       },
     );
 

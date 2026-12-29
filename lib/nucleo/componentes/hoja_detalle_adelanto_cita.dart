@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/dialogo_confirmar_envio_comprobante.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
@@ -340,7 +342,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
         _detalle = estadoServidor;
         _registrarReferenciaTemporalYProgramarVencimiento(estadoServidor);
         await _cargarUrlsTemporales(estadoServidor);
-        _exito = 'Comprobante confirmado en el servidor (ya había sido registrado en el intento anterior).';
+        if (!mounted) return;
+        _notificarExitoAccion(
+          'Comprobante confirmado en el servidor (ya había sido registrado en el intento anterior).',
+        );
         widget.alActualizar?.call();
         return;
       }
@@ -357,7 +362,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       _detalle = actualizado;
       _registrarReferenciaTemporalYProgramarVencimiento(actualizado);
       await _cargarUrlsTemporales(actualizado);
-      _exito = 'Comprobante registrado para revisión del profesional sin duplicar el archivo.';
+      if (!mounted) return;
+      _notificarExitoAccion(
+        'Comprobante registrado para revisión del profesional sin duplicar el archivo.',
+      );
       widget.alActualizar?.call();
     } catch (error) {
       if (!mounted) return;
@@ -386,6 +394,15 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     try {
       final archivo = await widget.servicio.seleccionarImagenComprobante();
       if (archivo == null || !mounted) return;
+
+      final confirmado = await DialogoConfirmarEnvioComprobante.mostrar(
+        context,
+      );
+      if (!confirmado || !mounted) return;
+      if (_detalle != null && !_puedeEnviarComprobanteActual(_detalle!)) {
+        setState(() {});
+        return;
+      }
 
       final claveNueva = ServicioAdelantosCitas.generarClaveIdempotencia(
         'comp_reg',
@@ -417,7 +434,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       _detalle = actualizado;
       _registrarReferenciaTemporalYProgramarVencimiento(actualizado);
       await _cargarUrlsTemporales(actualizado);
-      _exito = 'Comprobante enviado para revisión del profesional. Recuerda que el envío no confirma automáticamente el ingreso.';
+      if (!mounted) return;
+      _notificarExitoAccion(
+        'Comprobante enviado para revisión del profesional. Recuerda que el envío no confirma automáticamente el ingreso.',
+      );
       widget.alActualizar?.call();
     } catch (error) {
       if (!mounted) return;
@@ -451,9 +471,11 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       _detalle = actualizado;
       _registrarReferenciaTemporalYProgramarVencimiento(actualizado);
       final liberado = actualizado.incidencias.any((i) => i.horarioYaLiberado);
-      _exito = liberado
-          ? 'Incidencia registrada para revisión. El horario ya fue liberado al vencer el plazo y no puede recuperarse automáticamente si fue asignado a otra persona.'
-          : 'Incidencia registrada para revisión. La reserva se mantendrá mientras se revisa tu caso.';
+      _notificarExitoAccion(
+        liberado
+            ? 'Incidencia registrada para revisión. El horario ya fue liberado al vencer el plazo y no puede recuperarse automáticamente si fue asignado a otra persona.'
+            : 'Incidencia registrada para revisión. La reserva se mantendrá mientras se revisa tu caso.',
+      );
       widget.alActualizar?.call();
     } catch (error) {
       if (!mounted) return;
@@ -545,6 +567,19 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     }
   }
 
+  void _notificarExitoAccion(String mensaje) {
+    if (widget.esProfesional) {
+      _exito = mensaje;
+      return;
+    }
+    if (!mounted) return;
+    AvisoTemporalBloom.mostrarExito(
+      context,
+      clave: const Key('avisoExitoAdelantoPaciente'),
+      mensaje: mensaje,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -594,7 +629,7 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     _construirBanner(_error!, esError: true),
                     const SizedBox(height: 12),
                   ],
-                  if (_exito != null) ...[
+                  if (widget.esProfesional && _exito != null) ...[
                     _construirBanner(_exito!, esError: false),
                     const SizedBox(height: 12),
                   ],
@@ -618,7 +653,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     _construirAccionesProfesional(),
                     const SizedBox(height: 14),
                   ],
-                  _construirAccionesReserva(_detalle!),
+                  if (widget.esProfesional)
+                    _construirAccionesReserva(_detalle!),
                   _construirHistorial(_detalle!),
                   const SizedBox(height: 24),
                 ],

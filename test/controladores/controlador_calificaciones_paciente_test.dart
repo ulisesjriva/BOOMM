@@ -119,7 +119,7 @@ void main() {
         await tester.tap(find.byKey(const Key('pestanaCitasHistorial')));
         await tester.pumpAndSettle();
 
-        // Solo la cita devuelta por el servidor muestra "Calificar atención"
+        // Solo la cita devuelta por el servidor muestra "Calificar"
         expect(
           find.byKey(const Key('botonCalificarAtencion_cita-elig-1')),
           findsOneWidget,
@@ -128,7 +128,7 @@ void main() {
           find.byKey(const Key('botonCalificarAtencion_cita-no-elig')),
           findsNothing,
         );
-        expect(find.text('Calificar atención'), findsOneWidget);
+        expect(find.text('Calificar'), findsOneWidget);
 
         await tester.ensureVisible(
           find.byKey(const Key('botonCalificarAtencion_cita-elig-1')),
@@ -211,7 +211,7 @@ void main() {
           find.byKey(const Key('botonCalificarAtencion_cita-elig-2')),
           findsOneWidget,
         );
-        expect(find.text('Actualizar calificación'), findsOneWidget);
+        expect(find.text('Calificar'), findsOneWidget);
       },
     );
 
@@ -534,8 +534,16 @@ void main() {
         // En "Todas" (paginado a 5 inicialmente), cita-7 (indice 6) no esta visible aun
         expect(find.text('Profesional 7'), findsNothing);
 
-        // Cambiar a filtro "Por calificar" busca sobre TODAS las citas y ordena por finalizadaEn desc
-        await tester.tap(find.byKey(const Key('filtroHistorialPorCalificar')));
+        // Cambiar a filtro "Por calificar" en la hoja de filtros busca sobre TODAS las citas y ordena por finalizadaEn desc
+        await tester.tap(
+          find.byKey(const Key('botonAbrirFiltrosHistorialPaciente')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('opcionFiltroHistorial_porCalificar')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonAplicarFiltrosHistorial')));
         await tester.pumpAndSettle();
 
         expect(find.text('Profesional 7'), findsOneWidget);
@@ -591,7 +599,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('filtroHistorialPorCalificar')));
+        await tester.tap(
+          find.byKey(const Key('botonAbrirFiltrosHistorialPaciente')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('opcionFiltroHistorial_porCalificar')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('botonAplicarFiltrosHistorial')));
         await tester.pumpAndSettle();
 
         expect(
@@ -830,16 +846,13 @@ void main() {
           final chipTodas = tester.widget<ChoiceChip>(
             find.byKey(const Key('filtroHistorialTodas')),
           );
-          final chipPorCalificar = tester.widget<ChoiceChip>(
-            find.byKey(const Key('filtroHistorialPorCalificar')),
-          );
           expect(
             chipTodas.selectedColor,
             equals(paletaEsperada.colorPrincipal),
           );
           expect(
-            chipPorCalificar.selectedColor,
-            equals(paletaEsperada.colorPrincipal),
+            find.byKey(const Key('botonAbrirFiltrosHistorialPaciente')),
+            findsOneWidget,
           );
 
           final recuadroCalif = tester.widget<Container>(
