@@ -350,15 +350,31 @@ void main() {
         // El badge de la campana usa el conteo real del servidor (42 -> 9+)
         expect(find.text('9+'), findsOneWidget);
 
-        // Abre la bandeja
+        // Abre la bandeja como popover flotante superior derecho (no bottom sheet)
         await tester.tap(find.byKey(const Key('botonNotificacionesPaciente')));
         await tester.pumpAndSettle();
+
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(
+          find.byKey(const Key('popoverNotificacionesSuperiorDerecho')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('picoSuperiorPopoverNotificaciones')),
+          findsOneWidget,
+        );
 
         // Verifica filtros con conteos de visibles y fallback de categoria desconocida sin error
         expect(find.text('Todas (7)'), findsOneWidget);
         expect(find.text('Leídas (5)'), findsOneWidget);
         expect(find.text('No leídas (2)'), findsOneWidget);
         final hojaNotif = find.byKey(const Key('hojaNotificacionesSistema'));
+        final rectPopover = tester.getRect(hojaNotif);
+        // En pantalla logica de 540x1200 queda anclado arriba a la derecha (max 380 px)
+        expect(rectPopover.top, lessThan(140));
+        expect(rectPopover.width, lessThanOrEqualTo(380.5));
+        expect(rectPopover.left, greaterThan(120));
+        expect(rectPopover.right, closeTo(530, 6));
         expect(
           find.descendant(
             of: find.byKey(const Key('itemNotificacionSistema_ev-calif')),
@@ -574,14 +590,10 @@ void main() {
               body: Builder(
                 builder: (context) => ElevatedButton(
                   key: const Key('abrirBandejaPrueba'),
-                  onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => HojaNotificacionesSistema(
-                      servicio: servicio,
-                      alSeleccionarNotificacion: (item) => seleccionada = item,
-                    ),
+                  onPressed: () => HojaNotificacionesSistema.mostrarPopover(
+                    context,
+                    servicio: servicio,
+                    alSeleccionarNotificacion: (item) => seleccionada = item,
                   ),
                   child: const Text('Abrir'),
                 ),
@@ -640,13 +652,97 @@ void main() {
         await tester.pumpAndSettle();
         expect(llamadasLeida, contains('ev-msg'));
         expect(seleccionada?.idEvento, 'ev-msg');
+
+        // Reabrir y verificar que tocar fuera cierra el popover
+        await tester.tap(find.byKey(const Key('abrirBandejaPrueba')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hojaNotificacionesSistema')),
+          findsOneWidget,
+        );
+        await tester.tapAt(const Offset(12, 1150));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hojaNotificacionesSistema')),
+          findsNothing,
+        );
       },
     );
 
     testWidgets(
-      'historial flotante de notificaciones incluye ocultas, pagina por offset y cierra con X sin boton Cerrar',
+      'historial es pantalla completa con buscador, chips por categoria, agrupacion HOY/AYER/fecha, etiquetas de bandeja, acciones y paginacion',
       (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
         final offsetsSolicitados = <int>[];
+        NotificacionSistema? seleccionadaDesdeHistorial;
+
+        // Referencia: 29/12/2026 13:00 en Ecuador (18:00 UTC)
+        final referenciaUtc = DateTime.utc(2026, 12, 29, 18, 0);
+
+        final loteInicial = <Map<String, dynamic>>[
+          _crearNotifV2(
+            id: 'hist-hoy-adel',
+            tipoEvento: 'adelanto_verificado',
+            categoria: 'adelanto',
+            tituloCorto: 'Adelanto aprobado hoy',
+            detalleCompleto: 'Tu comprobante de transferencia fue revisado.',
+            ocultaAt: '2026-12-29T17:00:00Z',
+            creadoEn: '2026-12-29T16:30:00Z', // HOY en Ecuador (11:30)
+            citaId: 'cita-h1',
+            leida: true,
+          ),
+          _crearNotifV2(
+            id: 'hist-ayer-calif',
+            tipoEvento: 'cita_finalizada_calificar',
+            categoria: 'calificar',
+            tituloCorto: '¡Califica tu sesión con María!',
+            detalleCompleto: 'Cuéntanos cómo fue tu atención psicológica.',
+            ocultaAt: null,
+            creadoEn: '2026-12-28T20:15:00Z', // AYER en Ecuador (15:15)
+            citaId: 'cita-h2',
+            leida: false,
+          ),
+          _crearNotifV2(
+            id: 'hist-27-canc',
+            tipoEvento: 'cita_cancelada',
+            categoria: 'cancelada',
+            tituloCorto: 'Cita cancelada por motivo personal',
+            detalleCompleto: 'La cita del viernes fue cancelada.',
+            ocultaAt: '2026-12-27T19:00:00Z',
+            creadoEn: '2026-12-27T18:00:00Z', // 27 DIC 2026 en Ecuador (13:00)
+            citaId: 'cita-h3',
+            leida: true,
+          ),
+          _crearNotifV2(
+            id: 'hist-27-msg',
+            tipoEvento: 'nuevo_mensaje_chat',
+            categoria: 'mensaje',
+            tituloCorto: 'Mensaje de Carlos',
+            detalleCompleto: 'Hola Ana, te comparto la guía.',
+            datosJson: const <String, dynamic>{'ruta': 'chat_paciente'},
+            ocultaAt: null,
+            creadoEn: '2026-12-27T17:00:00Z',
+            leida: true,
+          ),
+          for (var i = 4; i < 30; i++)
+            _crearNotifV2(
+              id: 'hist-$i',
+              tipoEvento: 'cita_confirmada',
+              categoria: 'confirmada',
+              tituloCorto: 'Cita confirmada $i',
+              ocultaAt: null,
+              creadoEn: '2026-12-26T15:00:00Z',
+              citaId: 'cita-x-$i',
+              leida: true,
+            ),
+        ];
+
         final servicio = ServicioNotificacionesSistema(
           ejecutorRpc: (nombre, {parametros}) async {
             if (nombre == 'listar_notificaciones_propias_v2') {
@@ -654,19 +750,7 @@ void main() {
               final offset = parametros?['p_offset'] as int? ?? 0;
               offsetsSolicitados.add(offset);
               if (offset == 0) {
-                return List<Map<String, dynamic>>.generate(
-                  30,
-                  (i) => _crearNotifV2(
-                    id: 'hist-$i',
-                    tipoEvento: i == 0
-                        ? 'adelanto_verificado'
-                        : 'cita_confirmada',
-                    categoria: i == 0 ? 'adelanto' : 'confirmada',
-                    tituloCorto: 'Aviso histórico $i',
-                    ocultaAt: i == 0 ? '2026-12-29T17:00:00Z' : null,
-                    leida: true,
-                  ),
-                );
+                return loteInicial;
               }
               return <Map<String, dynamic>>[
                 _crearNotifV2(
@@ -675,6 +759,8 @@ void main() {
                   categoria: 'cancelada',
                   tituloCorto: 'Aviso antiguo 30',
                   ocultaAt: '2026-12-20T12:00:00Z',
+                  creadoEn: '2026-12-20T15:00:00Z',
+                  citaId: 'cita-ant-30',
                   leida: true,
                 ),
               ];
@@ -693,6 +779,9 @@ void main() {
                   onPressed: () => HojaHistorialNotificaciones.mostrar(
                     context,
                     servicio: servicio,
+                    relojAhora: () => referenciaUtc,
+                    alSeleccionarNotificacion: (item) =>
+                        seleccionadaDesdeHistorial = item,
                   ),
                   child: const Text('Abrir'),
                 ),
@@ -704,22 +793,100 @@ void main() {
         await tester.tap(find.byKey(const Key('abrirHistPrueba')));
         await tester.pumpAndSettle();
 
+        // Es pantalla completa con AppBar limpio, buscador y chips por categoria
+        expect(find.byType(BottomSheet), findsNothing);
         expect(
           find.byKey(const Key('hojaHistorialNotificaciones')),
           findsOneWidget,
         );
-        expect(find.text('Historial de notificaciones'), findsOneWidget);
-        expect(find.text('Cerrar'), findsNothing);
         expect(
-          find.byKey(const Key('insigniaOcultadaHistorial_hist-0')),
+          find.byKey(const Key('botonRegresarHistorialNotificaciones')),
+          findsOneWidget,
+        );
+        expect(find.text('Historial de notificaciones'), findsOneWidget);
+        expect(find.text('Buscar notificación...'), findsOneWidget);
+        expect(
+          find.byKey(const Key('chipCategoriaHistorial_todas')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipCategoriaHistorial_citas')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipCategoriaHistorial_adelantos')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipCategoriaHistorial_canceladas')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipCategoriaHistorial_calificar')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('chipCategoriaHistorial_mensajes')),
           findsOneWidget,
         );
 
-        // Desplaza hasta el final y carga pagina siguiente (offset: 30)
+        // Encabezados de fecha en hora de Ecuador: HOY, AYER y 27 DIC 2026
+        expect(find.text('HOY'), findsOneWidget);
+        expect(find.text('AYER'), findsOneWidget);
+        expect(find.text('27 DIC 2026'), findsOneWidget);
+
+        // Etiquetas exactas de estado y acciones directas
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('estadoBandejaHistorial_hist-hoy-adel')),
+            matching: find.text('Eliminada de bandeja'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('estadoBandejaHistorial_hist-ayer-calif')),
+            matching: find.text('En bandeja'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Ir a la cita →'), findsWidgets);
+        expect(find.text('★ Calificar →'), findsOneWidget);
+        expect(find.text('Abrir mensaje →'), findsOneWidget);
+
+        // Buscador en tiempo real insensible a mayusculas y tildes ("sesion" -> "sesión")
+        await tester.enterText(
+          find.byKey(const Key('campoBuscarHistorialNotificaciones')),
+          'SESION',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('¡Califica tu sesión con María!'), findsOneWidget);
+        expect(find.text('Adelanto aprobado hoy'), findsNothing);
+
+        // Limpia busqueda y filtra por chip "Adelantos"
+        await tester.tap(
+          find.byKey(const Key('botonLimpiarBusquedaHistorialNotificaciones')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('chipCategoriaHistorial_adelantos')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Adelanto aprobado hoy'), findsOneWidget);
+        expect(find.text('¡Califica tu sesión con María!'), findsNothing);
+
+        // Vuelve a Todas, desplaza hasta el final y carga pagina siguiente (offset: 30)
+        await tester.tap(find.byKey(const Key('chipCategoriaHistorial_todas')));
+        await tester.pumpAndSettle();
+
+        final scrollLista = find.descendant(
+          of: find.byKey(const Key('listaHistorialNotificaciones')),
+          matching: find.byType(Scrollable),
+        );
         await tester.scrollUntilVisible(
           find.byKey(const Key('botonCargarMasHistorialNotificaciones')),
-          300,
-          scrollable: find.byType(Scrollable).first,
+          350,
+          scrollable: scrollLista,
         );
         await tester.tap(
           find.byKey(const Key('botonCargarMasHistorialNotificaciones')),
@@ -728,17 +895,19 @@ void main() {
 
         expect(offsetsSolicitados, equals(<int>[0, 30]));
         await tester.scrollUntilVisible(
-          find.text('Aviso antiguo 30'),
+          find.byKey(const Key('accionHistorialNotificacion_hist-30')),
           200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Aviso antiguo 30'), findsOneWidget);
-
-        // Cierra con la equis
-        await tester.tap(
-          find.byKey(const Key('botonCerrarHistorialNotificaciones')),
+          scrollable: scrollLista,
         );
         await tester.pumpAndSettle();
+        expect(find.text('Aviso antiguo 30'), findsOneWidget);
+
+        // Tocar "Ir a la cita →" cierra la pantalla y dispara la navegacion
+        await tester.tap(
+          find.byKey(const Key('accionHistorialNotificacion_hist-30')),
+        );
+        await tester.pumpAndSettle();
+        expect(seleccionadaDesdeHistorial?.idEvento, 'hist-30');
         expect(
           find.byKey(const Key('hojaHistorialNotificaciones')),
           findsNothing,

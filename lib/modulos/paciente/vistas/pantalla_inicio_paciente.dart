@@ -408,31 +408,32 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
     }
   }
 
-  Future<void> _abrirCentroNotificacionesPaciente() async {
+  Future<void> _abrirCentroNotificacionesPaciente({
+    GlobalKey? claveAncla,
+    BuildContext? contextoAncla,
+  }) async {
     NotificacionFlotanteBloom.cerrarActual(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => HojaNotificacionesSistema(
-        servicio: widget.servicioNotificaciones,
-        descripcionSinNotificaciones: context.tr(
-          'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
-          'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
-        ),
-        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
-            ? null
-            : const <NotificacionSistema>[],
-        alCambiarNoLeidas: (total) {
-          NavegacionLateralPaciente.contadorNoLeidas.value = total;
-          if (mounted) {
-            setState(() => _notificacionesNoLeidas = total);
-          }
-        },
-        alSeleccionarNotificacion: (item) {
-          unawaited(_navegarADestinoNotificacion(item.destino));
-        },
+    await HojaNotificacionesSistema.mostrarPopover(
+      context,
+      claveAncla: claveAncla,
+      contextoAncla: contextoAncla,
+      servicio: widget.servicioNotificaciones,
+      descripcionSinNotificaciones: context.tr(
+        'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
       ),
+      notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+          ? null
+          : const <NotificacionSistema>[],
+      alCambiarNoLeidas: (total) {
+        NavegacionLateralPaciente.contadorNoLeidas.value = total;
+        if (mounted) {
+          setState(() => _notificacionesNoLeidas = total);
+        }
+      },
+      alSeleccionarNotificacion: (item) {
+        unawaited(_navegarADestinoNotificacion(item.destino));
+      },
     );
     if (mounted && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarConteoNotificacionesPaciente());

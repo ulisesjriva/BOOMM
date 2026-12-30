@@ -260,42 +260,42 @@ class NavegacionLateralPaciente {
     ServicioCalificacionesPaciente? servicioCalificaciones,
     ServicioPagosCompletosCitas? servicioPagosCompletos,
     ValueChanged<int>? alCambiarNoLeidas,
+    GlobalKey? claveAncla,
+    BuildContext? contextoAncla,
   }) async {
     NotificacionFlotanteBloom.cerrarActual(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => HojaNotificacionesSistema(
-        servicio: servicioNotificaciones,
-        descripcionSinNotificaciones: context.tr(
-          'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
-          'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
-        ),
-        notificacionesIniciales: servicioNotificaciones.estaDisponible
-            ? null
-            : const <NotificacionSistema>[],
-        alCambiarNoLeidas: (total) {
-          contadorNoLeidas.value = total;
-          alCambiarNoLeidas?.call(total);
-        },
-        alSeleccionarNotificacion: (item) {
-          unawaited(
-            navegarADestinoNotificacion(
-              context,
-              destino: item.destino,
-              perfilActual: perfilActual,
-              servicioSesion: servicioSesion,
-              repositorio: repositorio,
-              servicioCitas: servicioCitas,
-              servicioNotificaciones: servicioNotificaciones,
-              servicioAdelantos: servicioAdelantos,
-              servicioCalificaciones: servicioCalificaciones,
-              servicioPagosCompletos: servicioPagosCompletos,
-            ),
-          );
-        },
+    await HojaNotificacionesSistema.mostrarPopover(
+      context,
+      claveAncla: claveAncla,
+      contextoAncla: contextoAncla,
+      servicio: servicioNotificaciones,
+      descripcionSinNotificaciones: context.tr(
+        'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
       ),
+      notificacionesIniciales: servicioNotificaciones.estaDisponible
+          ? null
+          : const <NotificacionSistema>[],
+      alCambiarNoLeidas: (total) {
+        contadorNoLeidas.value = total;
+        alCambiarNoLeidas?.call(total);
+      },
+      alSeleccionarNotificacion: (item) {
+        unawaited(
+          navegarADestinoNotificacion(
+            context,
+            destino: item.destino,
+            perfilActual: perfilActual,
+            servicioSesion: servicioSesion,
+            repositorio: repositorio,
+            servicioCitas: servicioCitas,
+            servicioNotificaciones: servicioNotificaciones,
+            servicioAdelantos: servicioAdelantos,
+            servicioCalificaciones: servicioCalificaciones,
+            servicioPagosCompletos: servicioPagosCompletos,
+          ),
+        );
+      },
     );
     if (servicioNotificaciones.estaDisponible) {
       unawaited(refrescarConteoNotificaciones(servicioNotificaciones));

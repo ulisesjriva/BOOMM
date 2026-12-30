@@ -53,6 +53,189 @@ class HojaNotificacionesSistema extends StatefulWidget {
     this.mostrarAccesoHistorial = true,
   });
 
+  /// Abre un contenedor tipo popover anclado en la esquina superior derecha,
+  /// justo debajo del icono de la campana (o bajo el AppBar si no se indica ancla).
+  static Future<void> mostrarContenedorPopover(
+    BuildContext context, {
+    required WidgetBuilder constructorContenido,
+    GlobalKey? claveAncla,
+    BuildContext? contextoAncla,
+  }) {
+    double? topAncla;
+    double? centroAnclaX;
+    final candidatoAncla = claveAncla?.currentContext ?? contextoAncla;
+    if (candidatoAncla != null) {
+      final objetoRender = candidatoAncla.findRenderObject();
+      if (objetoRender is RenderBox &&
+          objetoRender.attached &&
+          objetoRender.hasSize &&
+          objetoRender.size.width <= 140 &&
+          objetoRender.size.height <= 120) {
+        final origen = objetoRender.localToGlobal(Offset.zero);
+        topAncla = origen.dy + objetoRender.size.height + 2;
+        centroAnclaX = origen.dx + (objetoRender.size.width / 2);
+      }
+    }
+
+    final etiquetaBarrera = context.tr(
+      'Cerrar notificaciones',
+      'Close notifications',
+    );
+
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: etiquetaBarrera,
+      barrierColor: Colors.black.withValues(alpha: 0.20),
+      transitionDuration: const Duration(milliseconds: 160),
+      transitionBuilder: (_, animacion, _, hijo) {
+        final curva = CurvedAnimation(
+          parent: animacion,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curva,
+          child: ScaleTransition(
+            alignment: Alignment.topRight,
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(curva),
+            child: hijo,
+          ),
+        );
+      },
+      pageBuilder: (contextoDialogo, _, _) {
+        final paleta = contextoDialogo.paleta;
+        final tamanoPantalla = MediaQuery.sizeOf(contextoDialogo);
+        final rellenoSeguro = MediaQuery.paddingOf(contextoDialogo);
+        const margenDerecho = 10.0;
+        final maxDisponible = (tamanoPantalla.width - 20.0).clamp(220.0, 380.0);
+        final anchoPopover = (tamanoPantalla.width * 0.90).clamp(
+          220.0,
+          maxDisponible,
+        );
+        final topBase = topAncla ?? (rellenoSeguro.top + kToolbarHeight + 2.0);
+        final limiteSuperiorMax = (tamanoPantalla.height - 240.0).clamp(
+          rellenoSeguro.top + 8.0,
+          tamanoPantalla.height,
+        );
+        final topFinal = topBase.clamp(
+          rellenoSeguro.top + 8.0,
+          limiteSuperiorMax,
+        );
+        final disponibleVertical =
+            tamanoPantalla.height - topFinal - rellenoSeguro.bottom - 10.0;
+        final altoMaximo = disponibleVertical.clamp(220.0, 620.0);
+
+        final derechaPopoverX = tamanoPantalla.width - margenDerecho;
+        final offsetDerechaPico = centroAnclaX != null
+            ? (derechaPopoverX - centroAnclaX - 8.0).clamp(
+                14.0,
+                (anchoPopover - 30.0).clamp(14.0, anchoPopover),
+              )
+            : 18.0;
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                key: const Key('barreraPopoverNotificaciones'),
+                behavior: HitTestBehavior.translucent,
+                onTap: () => Navigator.of(contextoDialogo).maybePop(),
+              ),
+            ),
+            Positioned(
+              top: topFinal,
+              right: margenDerecho,
+              width: anchoPopover,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  key: const Key('popoverNotificacionesSuperiorDerecho'),
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: EdgeInsets.only(right: offsetDerechaPico),
+                        child: CustomPaint(
+                          key: const Key('picoSuperiorPopoverNotificaciones'),
+                          size: const Size(16, 8),
+                          painter: _PintorPicoPopoverNotificaciones(
+                            colorFondo: paleta.colorSuperficie,
+                            colorBorde: paleta.colorBorde,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: altoMaximo - 8),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.16),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: constructorContenido(contextoDialogo),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Abre la bandeja del sistema como popover flotante en la esquina superior derecha.
+  static Future<void> mostrarPopover(
+    BuildContext context, {
+    required ValueChanged<NotificacionSistema> alSeleccionarNotificacion,
+    ServicioNotificacionesSistema servicio =
+        const ServicioNotificacionesSistema(),
+    List<NotificacionSistema>? notificacionesIniciales,
+    List<NotificacionSistema> notificacionesAdicionales =
+        const <NotificacionSistema>[],
+    String subtituloSinPendientes = 'Estás al día con tus avisos',
+    String descripcionSinNotificaciones =
+        'Cuando haya novedades sobre tus citas o cuenta aparecerán aquí.',
+    ValueChanged<NotificacionSistema>? alMarcarUnaLeidaLocal,
+    VoidCallback? alMarcarTodasLeidasLocal,
+    ValueChanged<int>? alCambiarNoLeidas,
+    bool habilitarOcultacion = true,
+    bool mostrarAccesoHistorial = true,
+    GlobalKey? claveAncla,
+    BuildContext? contextoAncla,
+  }) {
+    return mostrarContenedorPopover(
+      context,
+      claveAncla: claveAncla,
+      contextoAncla: contextoAncla,
+      constructorContenido: (_) => HojaNotificacionesSistema(
+        servicio: servicio,
+        notificacionesIniciales: notificacionesIniciales,
+        notificacionesAdicionales: notificacionesAdicionales,
+        subtituloSinPendientes: subtituloSinPendientes,
+        descripcionSinNotificaciones: descripcionSinNotificaciones,
+        alMarcarUnaLeidaLocal: alMarcarUnaLeidaLocal,
+        alMarcarTodasLeidasLocal: alMarcarTodasLeidasLocal,
+        alCambiarNoLeidas: alCambiarNoLeidas,
+        alSeleccionarNotificacion: alSeleccionarNotificacion,
+        habilitarOcultacion: habilitarOcultacion,
+        mostrarAccesoHistorial: mostrarAccesoHistorial,
+      ),
+    );
+  }
+
   @override
   State<HojaNotificacionesSistema> createState() =>
       _HojaNotificacionesSistemaState();
@@ -426,13 +609,17 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
   }
 
   Future<void> _abrirHistorialCompleto() async {
+    final navegador = Navigator.of(context);
+    final servicio = widget.servicio;
+    final alSeleccionar = widget.alSeleccionarNotificacion;
+    if (navegador.canPop()) {
+      navegador.pop();
+    }
+    if (!navegador.mounted) return;
     await HojaHistorialNotificaciones.mostrar(
-      context,
-      servicio: widget.servicio,
-      alSeleccionarNotificacion: (item) {
-        Navigator.of(context).pop();
-        widget.alSeleccionarNotificacion(item);
-      },
+      navegador.context,
+      servicio: servicio,
+      alSeleccionarNotificacion: alSeleccionar,
     );
   }
 
@@ -441,124 +628,122 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
     final paleta = context.paleta;
     final listaFiltrada = _notificacionesFiltradas;
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        key: const Key('hojaNotificacionesSistema'),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
-        ),
-        decoration: BoxDecoration(
-          color: paleta.colorSuperficie,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: paleta.colorBorde,
-                borderRadius: BorderRadius.circular(4),
-              ),
+    return Container(
+      key: const Key('hojaNotificacionesSistema'),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+      ),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: paleta.colorBorde.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _construirCabecera(paleta),
+          if (!_estaCargando &&
+              _mensajeError == null &&
+              _notificaciones.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: _construirFiltrosRapidos(paleta),
             ),
-            _construirCabecera(paleta),
-            if (!_estaCargando &&
-                _mensajeError == null &&
-                _notificaciones.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: _construirFiltrosRapidos(paleta),
+          Divider(height: 1, color: paleta.colorBorde),
+          if (_estaCargando)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: CircularProgressIndicator(color: paleta.colorPrincipal),
+            )
+          else if (_mensajeError != null)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _mensajeError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: paleta.colorTextoSecundario,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('botonReintentarNotificacionesSistema'),
+                    onPressed: _cargarNotificaciones,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(context.tr('Reintentar', 'Retry')),
+                  ),
+                ],
               ),
-            Divider(height: 1, color: paleta.colorBorde),
-            if (_estaCargando)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 36),
-                child: CircularProgressIndicator(color: paleta.colorPrincipal),
-              )
-            else if (_mensajeError != null)
-              Padding(
-                padding: const EdgeInsets.all(24),
+            )
+          else if (_notificaciones.isEmpty)
+            _construirEstadoVacio(paleta)
+          else if (listaFiltrada.isEmpty)
+            _construirEstadoFiltroVacio(paleta)
+          else
+            Flexible(
+              child: SingleChildScrollView(
+                key: const Key('listaNotificacionesSistema'),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _mensajeError!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: paleta.colorTextoSecundario,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const Key('botonReintentarNotificacionesSistema'),
-                      onPressed: _cargarNotificaciones,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: Text(context.tr('Reintentar', 'Retry')),
-                    ),
-                  ],
-                ),
-              )
-            else if (_notificaciones.isEmpty)
-              _construirEstadoVacio(paleta)
-            else if (listaFiltrada.isEmpty)
-              _construirEstadoFiltroVacio(paleta)
-            else
-              Flexible(
-                child: ListView.separated(
-                  key: const Key('listaNotificacionesSistema'),
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  itemCount: listaFiltrada.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, indice) =>
+                    for (
+                      var indice = 0;
+                      indice < listaFiltrada.length;
+                      indice++
+                    ) ...[
+                      if (indice > 0) const SizedBox(height: 10),
                       _construirTarjetaNotificacion(
                         paleta,
                         listaFiltrada[indice],
                       ),
+                    ],
+                  ],
                 ),
               ),
-            if (widget.mostrarAccesoHistorial &&
-                widget.servicio.estaDisponible) ...[
-              Divider(height: 1, color: paleta.colorBorde),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
+            ),
+          if (widget.mostrarAccesoHistorial &&
+              widget.servicio.estaDisponible) ...[
+            Divider(height: 1, color: paleta.colorBorde),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: TextButton(
+                key: const Key('botonVerHistorialNotificaciones'),
+                onPressed: () => unawaited(_abrirHistorialCompleto()),
+                style: TextButton.styleFrom(
+                  foregroundColor: paleta.colorTexto,
+                  minimumSize: const Size(double.infinity, 44),
                 ),
-                child: TextButton(
-                  key: const Key('botonVerHistorialNotificaciones'),
-                  onPressed: () => unawaited(_abrirHistorialCompleto()),
-                  style: TextButton.styleFrom(
-                    foregroundColor: paleta.colorTexto,
-                    minimumSize: const Size(double.infinity, 44),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
                         context.tr(
                           'Ver historial de notificaciones',
                           'View notification history',
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.arrow_forward_rounded, size: 16),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.arrow_forward_rounded, size: 16),
+                  ],
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -571,7 +756,7 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
         _tieneRemotasVisibles;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 10, 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 10),
       child: Row(
         children: [
           Expanded(
@@ -582,13 +767,14 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 17.5,
                   fontWeight: FontWeight.w800,
                   color: paleta.colorTexto,
                 ),
               ),
             ),
           ),
+          const SizedBox(width: 4),
           if (mostrarBotonLeidas) ...[
             OutlinedButton.icon(
               key: const Key('botonMarcarTodasNotificacionesSistemaLeidas'),
@@ -597,26 +783,23 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                 foregroundColor: paleta.colorTexto,
                 backgroundColor: paleta.colorSuperficie,
                 side: BorderSide(color: paleta.colorBorde),
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              icon: const Icon(Icons.check_rounded, size: 15),
+              icon: const Icon(Icons.check_rounded, size: 14),
               label: Text(
                 context.tr('Leídas', 'Read'),
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
           ],
           if (mostrarBotonVaciar) ...[
             OutlinedButton.icon(
@@ -630,11 +813,8 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                 side: BorderSide(
                   color: paleta.colorError.withValues(alpha: 0.25),
                 ),
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -642,18 +822,18 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
               ),
               icon: _estaVaciando
                   ? SizedBox(
-                      width: 13,
-                      height: 13,
+                      width: 12,
+                      height: 12,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: paleta.colorError,
                       ),
                     )
-                  : const Icon(Icons.delete_outline_rounded, size: 15),
+                  : const Icon(Icons.delete_outline_rounded, size: 14),
               label: Text(
                 context.tr('Vaciar todo', 'Clear all'),
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -663,12 +843,12 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
           IconButton(
             key: const Key('botonCerrarHojaNotificacionesSistema'),
             tooltip: context.tr('Cerrar notificaciones', 'Close notifications'),
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             padding: EdgeInsets.zero,
             onPressed: () => Navigator.of(context).pop(),
             icon: Icon(
               Icons.close_rounded,
-              size: 20,
+              size: 19,
               color: paleta.colorTextoSecundario,
             ),
           ),
@@ -1092,5 +1272,46 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
         ],
       ),
     );
+  }
+}
+
+class _PintorPicoPopoverNotificaciones extends CustomPainter {
+  const _PintorPicoPopoverNotificaciones({
+    required this.colorFondo,
+    required this.colorBorde,
+  });
+
+  final Color colorFondo;
+  final Color colorBorde;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rutaRelleno = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height)
+      ..close();
+
+    final pinturaRelleno = Paint()
+      ..color = colorFondo
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(rutaRelleno, pinturaRelleno);
+
+    final rutaBorde = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height);
+
+    final pinturaBorde = Paint()
+      ..color = colorBorde.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawPath(rutaBorde, pinturaBorde);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorPicoPopoverNotificaciones oldDelegate) {
+    return oldDelegate.colorFondo != colorFondo ||
+        oldDelegate.colorBorde != colorBorde;
   }
 }

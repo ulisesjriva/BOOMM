@@ -308,372 +308,392 @@ class _HojaNotificacionesProfesionalState
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        key: const Key('hojaNotificacionesProfesional'),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.78,
-        ),
-        decoration: BoxDecoration(
-          color: context.paleta.colorSuperficie,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.paleta.colorBorde,
-                borderRadius: BorderRadius.circular(4),
-              ),
+    final paleta = context.paleta;
+    return Container(
+      key: const Key('hojaNotificacionesProfesional'),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: paleta.colorBorde.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: context.paleta.colorLavanda.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      _noLeidas > 0
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_none_rounded,
+                      color: context.paleta.colorPrincipalOscuro,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          context.tr('Notificaciones', 'Notifications'),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: context.paleta.colorPrincipalOscuro,
+                          ),
+                        ),
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _noLeidas == 0
+                              ? context.tr(
+                                  'Estás al día con tus avisos',
+                                  'You are all caught up',
+                                )
+                              : _noLeidas == 1
+                              ? context.tr(
+                                  '1 aviso pendiente de revisar',
+                                  '1 unread alert to review',
+                                )
+                              : context.tr(
+                                  '$_noLeidas avisos pendientes de revisar',
+                                  '$_noLeidas unread alerts to review',
+                                ),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: context.paleta.colorTextoSecundario,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_noLeidas > 0)
+                  TextButton.icon(
+                    key: const Key('botonMarcarNotificacionesLeidas'),
+                    onPressed: _marcarTodas,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    icon: const Icon(Icons.check_rounded, size: 16),
+                    label: Text(
+                      context.tr('Marcar leídas', 'Mark read'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  key: const Key('botonCerrarHojaNotificacionesProfesional'),
+                  tooltip: context.tr(
+                    'Cerrar notificaciones',
+                    'Close notifications',
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
             ),
+          ),
+          Divider(height: 1, color: context.paleta.colorBorde),
+          if (_visibles.isEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: context.paleta.colorLavanda.withValues(
-                        alpha: 0.45,
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: context.paleta.colorFondoExito,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: context.paleta.colorExito.withValues(
+                            alpha: 0.28,
+                          ),
+                          width: 1.5,
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ExcludeSemantics(
                       child: Icon(
-                        _noLeidas > 0
-                            ? Icons.notifications_active_rounded
-                            : Icons.notifications_none_rounded,
-                        color: context.paleta.colorPrincipalOscuro,
-                        size: 20,
+                        Icons.check_rounded,
+                        color: context.paleta.colorExito,
+                        size: 32,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            context.tr('Notificaciones', 'Notifications'),
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: context.paleta.colorPrincipalOscuro,
-                            ),
-                          ),
-                        ),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _noLeidas == 0
-                                ? context.tr(
-                                    'Estás al día con tus avisos',
-                                    'You are all caught up',
-                                  )
-                                : _noLeidas == 1
-                                ? context.tr(
-                                    '1 aviso pendiente de revisar',
-                                    '1 unread alert to review',
-                                  )
-                                : context.tr(
-                                    '$_noLeidas avisos pendientes de revisar',
-                                    '$_noLeidas unread alerts to review',
-                                  ),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: context.paleta.colorTextoSecundario,
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 12),
+                  Text(
+                    context.tr('Todo está al día', 'All caught up'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: context.paleta.colorPrincipalOscuro,
                     ),
                   ),
-                  if (_noLeidas > 0)
-                    TextButton.icon(
-                      key: const Key('botonMarcarNotificacionesLeidas'),
-                      onPressed: _marcarTodas,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      icon: const Icon(Icons.check_rounded, size: 16),
-                      label: Text(
-                        context.tr('Marcar leídas', 'Mark read'),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.tr(
+                      'Cuando recibas nuevas solicitudes o tengas próximas sesiones confirmadas aparecerán aquí.',
+                      'When you receive new requests or have upcoming confirmed sessions, they will appear here.',
                     ),
-                  IconButton(
-                    key: const Key('botonCerrarHojaNotificacionesProfesional'),
-                    tooltip: context.tr(
-                      'Cerrar notificaciones',
-                      'Close notifications',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.paleta.colorTextoSecundario,
+                      height: 1.35,
                     ),
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
-            ),
-            Divider(height: 1, color: context.paleta.colorBorde),
-            if (_visibles.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+            )
+          else
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ExcludeSemantics(
-                      child: Container(
-                        width: 62,
-                        height: 62,
-                        decoration: BoxDecoration(
-                          color: context.paleta.colorFondoExito,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: context.paleta.colorExito.withValues(
-                              alpha: 0.28,
-                            ),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          color: context.paleta.colorExito,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.tr('Todo está al día', 'All caught up'),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorPrincipalOscuro,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      context.tr(
-                        'Cuando recibas nuevas solicitudes o tengas próximas sesiones confirmadas aparecerán aquí.',
-                        'When you receive new requests or have upcoming confirmed sessions, they will appear here.',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.paleta.colorTextoSecundario,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-                  itemCount: _visibles.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, indice) {
-                    final item = _visibles[indice];
-                    final leida = _idsLeidos.contains(item.id);
-                    final estilo = _obtenerEstilo(item.tipo);
+                    for (
+                      var indice = 0;
+                      indice < _visibles.length;
+                      indice++
+                    ) ...[
+                      if (indice > 0) const SizedBox(height: 10),
+                      Builder(
+                        builder: (context) {
+                          final item = _visibles[indice];
+                          final leida = _idsLeidos.contains(item.id);
+                          final estilo = _obtenerEstilo(item.tipo);
 
-                    return Dismissible(
-                      key: Key('deslizarNotificacion_${item.id}'),
-                      direction: DismissDirection.startToEnd,
-                      onDismissed: (_) {
-                        setState(() {
-                          _idsLeidos.add(item.id);
-                          _visibles.removeAt(indice);
-                        });
-                        widget.alMarcarLeida(item.id);
-                      },
-                      background: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.only(left: 18),
-                        decoration: BoxDecoration(
-                          color: context.paleta.colorFondoExito,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline_rounded,
-                              color: context.paleta.colorExito,
-                              size: 20,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Marcar leída',
-                              style: TextStyle(
-                                color: context.paleta.colorExito,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      child: Semantics(
-                        button: true,
-                        label: '${item.titulo}. ${item.descripcion}',
-                        child: Material(
-                          color: leida
-                              ? context.paleta.colorFondo.withValues(alpha: 0.6)
-                              : estilo.colorFondo,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            key: Key('itemNotificacionProfesional_${item.id}'),
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
+                          return Dismissible(
+                            key: Key('deslizarNotificacion_${item.id}'),
+                            direction: DismissDirection.startToEnd,
+                            onDismissed: (_) {
+                              setState(() {
+                                _idsLeidos.add(item.id);
+                                _visibles.removeWhere((e) => e.id == item.id);
+                              });
                               widget.alMarcarLeida(item.id);
-                              Navigator.of(context).pop();
-                              widget.alSeleccionarNotificacion(item);
                             },
-                            child: Container(
-                              padding: const EdgeInsets.all(13),
+                            background: Container(
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.only(left: 18),
                               decoration: BoxDecoration(
+                                color: context.paleta.colorFondoExito,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: leida
-                                      ? context.paleta.colorBorde
-                                      : estilo.colorAcento.withValues(
-                                          alpha: 0.35,
-                                        ),
-                                ),
                               ),
                               child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: estilo.colorAcento.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(
-                                      estilo.icono,
-                                      color: estilo.colorAcento,
-                                      size: 20,
-                                    ),
+                                  Icon(
+                                    Icons.check_circle_outline_rounded,
+                                    color: context.paleta.colorExito,
+                                    size: 20,
                                   ),
-                                  const SizedBox(width: 11),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                item.titulo,
-                                                style: TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: leida
-                                                      ? FontWeight.w600
-                                                      : FontWeight.bold,
-                                                  color:
-                                                      context.paleta.colorTexto,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            if (!leida)
-                                              Container(
-                                                width: 8,
-                                                height: 8,
-                                                decoration: BoxDecoration(
-                                                  color: estilo.colorAcento,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          item.descripcion,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            color: TemaPsicobloom
-                                                .colorTextoSecundario,
-                                            height: 1.32,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 2,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.85,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                border: Border.all(
-                                                  color:
-                                                      context.paleta.colorBorde,
-                                                ),
-                                              ),
-                                              child: Text(
-                                                item.etiquetaTiempo,
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: TemaPsicobloom
-                                                      .colorPrincipalOscuro,
-                                                ),
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            const Icon(
-                                              Icons.chevron_right_rounded,
-                                              size: 18,
-                                              color: TemaPsicobloom
-                                                  .colorTextoSecundario,
-                                            ),
-                                          ],
-                                        ),
-                                      ],
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Marcar leída',
+                                    style: TextStyle(
+                                      color: context.paleta.colorExito,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ),
+                            child: Semantics(
+                              button: true,
+                              label: '${item.titulo}. ${item.descripcion}',
+                              child: Material(
+                                color: leida
+                                    ? context.paleta.colorFondo.withValues(
+                                        alpha: 0.6,
+                                      )
+                                    : estilo.colorFondo,
+                                borderRadius: BorderRadius.circular(14),
+                                child: InkWell(
+                                  key: Key(
+                                    'itemNotificacionProfesional_${item.id}',
+                                  ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () {
+                                    widget.alMarcarLeida(item.id);
+                                    Navigator.of(context).pop();
+                                    widget.alSeleccionarNotificacion(item);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(13),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: leida
+                                            ? context.paleta.colorBorde
+                                            : estilo.colorAcento.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: BoxDecoration(
+                                            color: estilo.colorAcento
+                                                .withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            estilo.icono,
+                                            color: estilo.colorAcento,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      item.titulo,
+                                                      style: TextStyle(
+                                                        fontSize: 13.5,
+                                                        fontWeight: leida
+                                                            ? FontWeight.w600
+                                                            : FontWeight.bold,
+                                                        color: context
+                                                            .paleta
+                                                            .colorTexto,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  if (!leida)
+                                                    Container(
+                                                      width: 8,
+                                                      height: 8,
+                                                      decoration: BoxDecoration(
+                                                        color:
+                                                            estilo.colorAcento,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                item.descripcion,
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: TemaPsicobloom
+                                                      .colorTextoSecundario,
+                                                  height: 1.32,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Flexible(
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 2,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.white
+                                                            .withValues(
+                                                              alpha: 0.85,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              8,
+                                                            ),
+                                                        border: Border.all(
+                                                          color: context
+                                                              .paleta
+                                                              .colorBorde,
+                                                        ),
+                                                      ),
+                                                      child: Text(
+                                                        item.etiquetaTiempo,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: TemaPsicobloom
+                                                              .colorPrincipalOscuro,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  const Icon(
+                                                    Icons.chevron_right_rounded,
+                                                    size: 18,
+                                                    color: TemaPsicobloom
+                                                        .colorTextoSecundario,
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ],
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
