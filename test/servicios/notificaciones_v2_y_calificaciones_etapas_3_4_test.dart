@@ -11,6 +11,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/nucleo/componentes/hoja_historial_notificaciones.dart';
+import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
@@ -221,7 +222,7 @@ void main() {
 
   group('Etapa 3 - UI Bandeja, Filtros, Ocultacion directa, Historial y FCM', () {
     testWidgets(
-      'bandeja muestra contador real 9+, filtros Todas/Leidas/No leidas, expansion de detalle y ocultacion directa sin dialogo ni aviso verde',
+      'bandeja muestra contador real 9+, filtros Todas/Leidas/No leidas, texto completo sin desplegable y ocultacion directa sin dialogo ni aviso verde',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -387,15 +388,47 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.byKey(const Key('botonCalificarDesdeNotificacion_ev-calif')),
+          findsOneWidget,
+        );
+
+        // Verifica que ya no existe el desplegable y el detalle completo es visible
+        expect(find.text('Mostrar notificación completa'), findsNothing);
+        expect(find.text('Ocultar detalle'), findsNothing);
+        expect(
+          find.textContaining('Detalle extendido: tu cita fue confirmada'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonAbrirCitaNotificacion_ev-conf')),
+          findsOneWidget,
+        );
+
+        // Desplaza hasta la ultima tarjeta (categoria desconocida) para validar icono fallback y sin accion fija
+        final listaNotif = find.descendant(
+          of: hojaNotif,
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('itemNotificacionSistema_ev-desc')),
+          200,
+          scrollable: listaNotif.first,
+        );
+        await tester.pumpAndSettle();
+        expect(
           find.descendant(
-            of: hojaNotif,
+            of: find.byKey(const Key('itemNotificacionSistema_ev-desc')),
             matching: find.byIcon(Icons.notifications_outlined),
           ),
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('botonCalificarDesdeNotificacion_ev-calif')),
-          findsOneWidget,
+          find.byKey(const Key('botonAbrirCitaNotificacion_ev-desc')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('botonAbrirMensajeNotificacion_ev-desc')),
+          findsNothing,
         );
 
         // Filtra por No leidas
@@ -405,24 +438,16 @@ void main() {
         expect(find.text('Cita aceptada'), findsOneWidget);
         expect(find.text('Adelanto verificado'), findsNothing);
 
-        // Expande "Mostrar notificación completa" en ev-conf -> muestra detalle y marca leida
-        await tester.tap(
-          find.byKey(const Key('botonVerDetalleNotificacion_ev-conf')),
-        );
-        await tester.pumpAndSettle();
-        expect(llamadasLeida, contains('ev-conf'));
-
-        // Cambia a Leidas -> ev-conf ahora aparece en Leidas con su detalle expandido
+        // Cambia a Leidas y vuelve a Todas
         await tester.tap(find.byKey(const Key('filtroNotificacionesLeidas')));
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Detalle extendido: tu cita fue confirmada'),
-          findsOneWidget,
-        );
+        expect(find.text('Adelanto verificado'), findsOneWidget);
+        expect(find.text('Cita aceptada'), findsNothing);
 
         // Vuelve a Todas y prueba error al ocultar -> mantiene tarjeta visible
         await tester.tap(find.byKey(const Key('filtroNotificacionesTodas')));
         await tester.pumpAndSettle();
+        expect(llamadasLeida, isEmpty);
         fallarOcultacion = true;
         await tester.tap(
           find.byKey(const Key('botonOcultarNotificacion_ev-conf')),
@@ -466,6 +491,155 @@ void main() {
           find.byKey(const Key('badgeNotificacionesPaciente')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'botones fijos diferencian cita, mensaje, calificar e informativa y marcan como leida al pulsar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final filas = <Map<String, dynamic>>[
+          _crearNotifV2(
+            id: 'ev-cita',
+            tipoEvento: 'cita_confirmada',
+            categoria: 'confirmada',
+            tituloCorto: 'Cita confirmada',
+            cuerpo: 'Tu cita está confirmada.',
+            detalleCompleto: 'Tu cita del 05 ene fue confirmada a las 09:00.',
+            citaId: 'cita-1',
+            leida: false,
+          ),
+          _crearNotifV2(
+            id: 'ev-msg',
+            tipoEvento: 'nuevo_mensaje_chat',
+            categoria: 'mensaje',
+            tituloCorto: 'Nuevo mensaje',
+            cuerpo: 'Sara te envió un mensaje.',
+            detalleCompleto: 'Sara te envió un mensaje en tu conversación.',
+            datosJson: const <String, dynamic>{'ruta': 'chat_paciente'},
+            leida: false,
+          ),
+          _crearNotifV2(
+            id: 'ev-cal',
+            tipoEvento: 'cita_finalizada_calificar',
+            categoria: 'calificar',
+            tituloCorto: 'Califica tu atención',
+            citaId: 'cita-2',
+            leida: false,
+          ),
+          _crearNotifV2(
+            id: 'ev-gen',
+            tipoEvento: 'aviso_general',
+            categoria: 'general',
+            tituloCorto: 'Aviso informativo',
+            cuerpo: 'Mantenimiento programado.',
+            detalleCompleto: 'Mantenimiento programado sin acción requerida.',
+            leida: true,
+          ),
+        ];
+
+        final llamadasLeida = <String>[];
+        NotificacionSistema? seleccionada;
+
+        final servicio = ServicioNotificacionesSistema(
+          ejecutorRpc: (nombre, {parametros}) async {
+            if (nombre == 'listar_notificaciones_propias_v2') {
+              return List<Map<String, dynamic>>.from(filas);
+            }
+            if (nombre == 'contar_notificaciones_no_leidas_propias') {
+              return filas.where((f) => f['leida'] != true).length;
+            }
+            if (nombre == 'marcar_notificacion_leida_propia') {
+              final id = parametros?['p_id_evento'] as String? ?? '';
+              llamadasLeida.add(id);
+              for (final f in filas) {
+                if (f['id_evento'] == id) f['leida'] = true;
+              }
+              return null;
+            }
+            return 0;
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  key: const Key('abrirBandejaPrueba'),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => HojaNotificacionesSistema(
+                      servicio: servicio,
+                      alSeleccionarNotificacion: (item) => seleccionada = item,
+                    ),
+                  ),
+                  child: const Text('Abrir'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('abrirBandejaPrueba')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mostrar notificación completa'), findsNothing);
+        expect(find.text('Ocultar detalle'), findsNothing);
+        expect(
+          find.text('Tu cita del 05 ene fue confirmada a las 09:00.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Sara te envió un mensaje en tu conversación.'),
+          findsOneWidget,
+        );
+        expect(find.text('Abrir cita →'), findsOneWidget);
+        expect(find.text('Abrir mensaje →'), findsOneWidget);
+        expect(
+          find.byKey(const Key('botonCalificarDesdeNotificacion_ev-cal')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonAbrirCitaNotificacion_ev-gen')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('botonAbrirMensajeNotificacion_ev-gen')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('botonCalificarDesdeNotificacion_ev-gen')),
+          findsNothing,
+        );
+
+        // Tocar "Abrir cita →" marca como leida y navega
+        await tester.tap(
+          find.byKey(const Key('botonAbrirCitaNotificacion_ev-cita')),
+        );
+        await tester.pumpAndSettle();
+        expect(llamadasLeida, contains('ev-cita'));
+        expect(seleccionada?.idEvento, 'ev-cita');
+
+        // Reabrir y tocar "Abrir mensaje →" marca como leida y navega
+        seleccionada = null;
+        await tester.tap(find.byKey(const Key('abrirBandejaPrueba')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('botonAbrirMensajeNotificacion_ev-msg')),
+        );
+        await tester.pumpAndSettle();
+        expect(llamadasLeida, contains('ev-msg'));
+        expect(seleccionada?.idEvento, 'ev-msg');
       },
     );
 
