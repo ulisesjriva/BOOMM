@@ -324,6 +324,8 @@ class ServicioNotificacionesPush {
       case 'adelanto_comprobante_en_revision':
       case 'cita_finalizada_calificar':
       case 'nuevo_mensaje':
+      case 'soporte_nuevo_reporte':
+      case 'soporte_reporte_resuelto':
       default:
         return TipoNotificacionFlotante.informacion;
     }

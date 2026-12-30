@@ -17,6 +17,7 @@ enum _TipoAccionTarjetaNotificacion {
   calificar,
   abrirCita,
   abrirMensaje,
+  verReporte,
 }
 
 /// Bandeja modal de notificaciones (Etapa 3) reutilizada por Paciente,
@@ -581,6 +582,13 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
       return _TipoAccionTarjetaNotificacion.calificar;
     }
 
+    if (categoria == 'soporte' ||
+        tipoEvento.startsWith('soporte_') ||
+        ruta == 'reportes_admin' ||
+        ruta == 'soporte_usuario') {
+      return _TipoAccionTarjetaNotificacion.verReporte;
+    }
+
     if (categoria.contains('mensaje') ||
         categoria.contains('chat') ||
         tipoEvento.contains('mensaje') ||
@@ -1139,29 +1147,35 @@ class _HojaNotificacionesSistemaState extends State<HojaNotificacionesSistema> {
                           )
                         else
                           InkWell(
-                            key: Key(
-                              accion ==
-                                      _TipoAccionTarjetaNotificacion
-                                          .abrirMensaje
-                                  ? 'botonAbrirMensajeNotificacion_${item.idEvento}'
-                                  : 'botonAbrirCitaNotificacion_${item.idEvento}',
-                            ),
+                            key: Key(switch (accion) {
+                              _TipoAccionTarjetaNotificacion.abrirMensaje =>
+                                'botonAbrirMensajeNotificacion_${item.idEvento}',
+                              _TipoAccionTarjetaNotificacion.verReporte =>
+                                'botonVerReporteNotificacion_${item.idEvento}',
+                              _ =>
+                                'botonAbrirCitaNotificacion_${item.idEvento}',
+                            }),
                             borderRadius: BorderRadius.circular(6),
                             onTap: () => _abrirNotificacion(item),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 2),
                               child: Text(
-                                accion ==
-                                        _TipoAccionTarjetaNotificacion
-                                            .abrirMensaje
-                                    ? context.tr(
-                                        'Abrir mensaje →',
-                                        'Open message →',
-                                      )
-                                    : context.tr(
-                                        'Abrir cita →',
-                                        'Open appointment →',
-                                      ),
+                                switch (accion) {
+                                  _TipoAccionTarjetaNotificacion.abrirMensaje =>
+                                    context.tr(
+                                      'Abrir mensaje →',
+                                      'Open message →',
+                                    ),
+                                  _TipoAccionTarjetaNotificacion.verReporte =>
+                                    context.tr(
+                                      'Ver reporte →',
+                                      'View report →',
+                                    ),
+                                  _ => context.tr(
+                                    'Abrir cita →',
+                                    'Open appointment →',
+                                  ),
+                                },
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,

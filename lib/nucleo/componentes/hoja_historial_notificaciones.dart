@@ -17,7 +17,13 @@ enum FiltroCategoriaHistorialNotificacion {
   mensajes,
 }
 
-enum _AccionTarjetaHistorial { ninguna, irACita, calificar, abrirMensaje }
+enum _AccionTarjetaHistorial {
+  ninguna,
+  irACita,
+  calificar,
+  abrirMensaje,
+  verReporte,
+}
 
 /// Estilo visual compartido para una categoria de notificacion.
 class EstiloCategoriaNotificacion {
@@ -461,6 +467,12 @@ class _HojaHistorialNotificacionesState
 
     if (cat == 'calificar' || tipo == 'cita_finalizada_calificar') {
       return _AccionTarjetaHistorial.calificar;
+    }
+    if (cat == 'soporte' ||
+        tipo.startsWith('soporte_') ||
+        ruta == 'reportes_admin' ||
+        ruta == 'soporte_usuario') {
+      return _AccionTarjetaHistorial.verReporte;
     }
     if (_esNotificacionMensaje(item)) {
       return _AccionTarjetaHistorial.abrirMensaje;
@@ -1058,9 +1070,17 @@ class _HojaHistorialNotificacionesState
       );
     }
 
-    final textoAccion = accion == _AccionTarjetaHistorial.abrirMensaje
-        ? context.tr('Abrir mensaje →', 'Open message →')
-        : context.tr('Ir a la cita →', 'Go to appointment →');
+    final textoAccion = switch (accion) {
+      _AccionTarjetaHistorial.abrirMensaje => context.tr(
+        'Abrir mensaje →',
+        'Open message →',
+      ),
+      _AccionTarjetaHistorial.verReporte => context.tr(
+        'Ver reporte →',
+        'View report →',
+      ),
+      _ => context.tr('Ir a la cita →', 'Go to appointment →'),
+    };
 
     return InkWell(
       key: clave,

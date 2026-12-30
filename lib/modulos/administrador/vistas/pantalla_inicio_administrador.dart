@@ -15,6 +15,7 @@ import 'package:boom/modulos/administrador/vistas/dialogo_editar_profesional.dar
 import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_vista_previa_paciente.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_reportes_soporte_admin.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
@@ -25,6 +26,7 @@ import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -37,6 +39,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
   final ServicioAdelantosCitas servicioAdelantos;
   final int pestanaInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioSoporteReportes servicioSoporte;
+  final DestinoNotificacionPush? destinoNotificacionInicial;
 
   const PantallaInicioAdministrador({
     super.key,
@@ -46,6 +50,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
     this.servicioAdelantos = const ServicioAdelantosCitas(),
     this.pestanaInicial = 0,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioSoporte = const ServicioSoporteReportes(),
+    this.destinoNotificacionInicial,
   });
 
   @override
@@ -114,6 +120,24 @@ class _PantallaInicioAdministradorState
     }
     if (_esAdministrador && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarNotificacionesAdmin());
+    }
+    if (_esAdministrador && widget.servicioSoporte.estaDisponible) {
+      unawaited(
+        ServicioSoporteReportes.refrescarPendientesAdmin(
+          widget.servicioSoporte,
+        ),
+      );
+    }
+    if (_esAdministrador &&
+        widget.destinoNotificacionInicial?.esDestinoSoporteAdmin == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          _abrirReportesSoporteAdmin(
+            idReporteInicial: widget.destinoNotificacionInicial!.idReporte,
+          ),
+        );
+      });
     }
   }
 
@@ -244,9 +268,28 @@ class _PantallaInicioAdministradorState
             );
           },
           alAbrirUsuariosParaCorreccion: () => _cambiarPestana(1),
+          alAbrirReportesSoporte: () => unawaited(_abrirReportesSoporteAdmin()),
         ),
       ),
     );
+  }
+
+  Future<void> _abrirReportesSoporteAdmin({String? idReporteInicial}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaReportesSoporteAdmin(
+          servicio: widget.servicioSoporte,
+          idReporteInicial: idReporteInicial,
+        ),
+      ),
+    );
+    if (mounted && widget.servicioSoporte.estaDisponible) {
+      unawaited(
+        ServicioSoporteReportes.refrescarPendientesAdmin(
+          widget.servicioSoporte,
+        ),
+      );
+    }
   }
 
   Future<void> _cargarNotificacionesAdmin() async {
@@ -351,6 +394,12 @@ class _PantallaInicioAdministradorState
   }
 
   void _navegarDesdeNotificacionAdmin(NotificacionSistema item) {
+    if (item.destino.esDestinoSoporteAdmin) {
+      unawaited(
+        _abrirReportesSoporteAdmin(idReporteInicial: item.destino.idReporte),
+      );
+      return;
+    }
     final ruta = item.destino.ruta;
     if (ruta == 'admin_profesionales') {
       _cambiarPestana(2);
@@ -1029,6 +1078,48 @@ class _PantallaInicioAdministradorState
             ),
           ),
           _construirBotonNotificacionesAdmin(),
+          ValueListenableBuilder<int>(
+            valueListenable: ServicioSoporteReportes.contadorPendientesAdmin,
+            builder: (context, pendientes, _) => IconButton(
+              key: const Key('botonReportesSoporteAdmin'),
+              tooltip: context.tr('Reportes y soporte', 'Reports & support'),
+              onPressed: () => unawaited(_abrirReportesSoporteAdmin()),
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.support_agent_rounded),
+                  if (pendientes > 0)
+                    Positioned(
+                      right: -5,
+                      top: -4,
+                      child: Container(
+                        key: const Key('badgeReportesPendientesAdmin'),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: context.paleta.colorPrincipal,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 1.2),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          pendientes > 9 ? '9+' : '$pendientes',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            height: 1.0,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
           IconButton(
             key: const Key('botonMantenimientoAdmin'),
             tooltip: context.tr(
@@ -1151,6 +1242,59 @@ class _PantallaInicioAdministradorState
             style: TextStyle(
               fontSize: 13.5,
               color: context.paleta.colorTextoSecundario,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<int>(
+            valueListenable: ServicioSoporteReportes.contadorPendientesAdmin,
+            builder: (context, pendientes, _) => Material(
+              color: context.paleta.colorLavanda.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                key: const Key('tarjetaReportesSoporteAdmin'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => unawaited(_abrirReportesSoporteAdmin()),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: context.paleta.colorPrincipal.withValues(
+                        alpha: 0.25,
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.support_agent_rounded,
+                        color: context.paleta.colorPrincipal,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          pendientes > 0
+                              ? 'Reportes y soporte ($pendientes pendientes)'
+                              : 'Reportes y soporte',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: context.paleta.colorTexto,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: context.paleta.colorPrincipalOscuro,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 14),

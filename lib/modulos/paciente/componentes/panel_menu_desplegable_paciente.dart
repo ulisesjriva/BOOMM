@@ -28,6 +28,7 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
     required this.alAbrirFavoritos,
     required this.alAbrirNotificaciones,
     required this.alAbrirApoyoCrisis,
+    this.alAbrirAyudaSoporte,
     required this.alAbrirAjustes,
     required this.alSolicitarCierreSesion,
     this.estaCerrandoSesion = false,
@@ -46,6 +47,7 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
   final VoidCallback alAbrirFavoritos;
   final VoidCallback alAbrirNotificaciones;
   final VoidCallback alAbrirApoyoCrisis;
+  final VoidCallback? alAbrirAyudaSoporte;
   final VoidCallback alAbrirAjustes;
   final VoidCallback alSolicitarCierreSesion;
   final bool estaCerrandoSesion;
@@ -259,6 +261,29 @@ class PanelMenuDesplegablePaciente extends StatelessWidget {
                       alAbrirApoyoCrisis();
                     },
                   ),
+                  if (alAbrirAyudaSoporte != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: paleta.colorLavanda.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: paleta.colorPrincipal.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: _ElementoMenuPaciente(
+                        key: const Key('menuPac_ayudaSoporte'),
+                        paleta: paleta,
+                        icono: Icons.support_agent_rounded,
+                        titulo: context.tr('Ayuda y soporte', 'Help & support'),
+                        subtitulo: 'adminpsicobloom@gmail.com',
+                        alTocar: () {
+                          Navigator.of(context).pop();
+                          alAbrirAyudaSoporte!();
+                        },
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

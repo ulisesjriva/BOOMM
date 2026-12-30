@@ -32,16 +32,19 @@ import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/modelos/reporte_soporte.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_ayuda_soporte.dart';
 import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_historial_citas.dart';
 import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
@@ -64,6 +67,7 @@ class PantallaInicioProfesional extends StatefulWidget {
   final GuardadorArchivoExportacion guardadorArchivo;
   final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioChat servicioChat;
+  final ServicioSoporteReportes servicioSoporte;
   final DestinoNotificacionPush? destinoNotificacionInicial;
 
   const PantallaInicioProfesional({
@@ -84,6 +88,7 @@ class PantallaInicioProfesional extends StatefulWidget {
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.servicioChat = const ServicioChat(),
+    this.servicioSoporte = const ServicioSoporteReportes(),
     this.destinoNotificacionInicial,
   });
 
@@ -142,7 +147,17 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     if (widget.servicioChat.estaDisponible) {
       unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
     }
-    if (widget.destinoNotificacionInicial?.esDestinoChat == true) {
+    if (widget.destinoNotificacionInicial?.esDestinoSoporteUsuario == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          _abrirAyudaSoporteProfesional(
+            pestanaInicial: 1,
+            idReporteInicial: widget.destinoNotificacionInicial!.idReporte,
+          ),
+        );
+      });
+    } else if (widget.destinoNotificacionInicial?.esDestinoChat == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(
@@ -533,6 +548,32 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _abrirAyudaSoporteProfesional({
+    int pestanaInicial = 0,
+    String? idReporteInicial,
+  }) async {
+    final citasOpcionales = _controladorCitas.citas
+        .map(
+          (c) => CitaOpcionalSoporte(
+            idCita: c.idCita,
+            etiqueta:
+                '${c.nombrePaciente} · ${c.fechaLegible} ${c.rangoHorarioTexto}',
+          ),
+        )
+        .toList(growable: false);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaAyudaSoporte(
+          servicio: widget.servicioSoporte,
+          correoUsuario: _perfil.correo,
+          citasOpcionales: citasOpcionales,
+          pestanaInicial: pestanaInicial,
+          idReporteInicial: idReporteInicial,
         ),
       ),
     );
@@ -1152,6 +1193,8 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
                   builder: (_) => const PantallaApoyoCrisis(),
                 ),
               ),
+              alAbrirAyudaSoporte: () =>
+                  unawaited(_abrirAyudaSoporteProfesional()),
               alSolicitarCierreSesion: () =>
                   unawaited(_confirmarYCerrarSesion()),
               estaCerrandoSesion: _estaCerrandoSesion,

@@ -52,6 +52,7 @@ class DestinoNotificacionPush {
   final String? estadoAdelanto;
   final String? idConversacion;
   final String? idMensaje;
+  final String? idReporte;
   final bool mostrarQr;
 
   const DestinoNotificacionPush({
@@ -68,6 +69,7 @@ class DestinoNotificacionPush {
     this.estadoAdelanto,
     this.idConversacion,
     this.idMensaje,
+    this.idReporte,
     this.mostrarQr = false,
   });
 
@@ -80,6 +82,16 @@ class DestinoNotificacionPush {
       ruta.trim().toLowerCase() == 'chat' ||
       ruta.trim().toLowerCase() == 'mensaje' ||
       tipoEvento?.trim().toLowerCase() == 'nuevo_mensaje';
+
+  bool get esDestinoSoporteAdmin =>
+      ruta.trim().toLowerCase() == 'reportes_admin' ||
+      tipoEvento?.trim().toLowerCase() == 'soporte_nuevo_reporte';
+
+  bool get esDestinoSoporteUsuario =>
+      ruta.trim().toLowerCase() == 'soporte_usuario' ||
+      tipoEvento?.trim().toLowerCase() == 'soporte_reporte_resuelto';
+
+  bool get esDestinoSoporte => esDestinoSoporteAdmin || esDestinoSoporteUsuario;
 
   factory DestinoNotificacionPush.desdeMapa(Map<String, dynamic> datos) {
     String? leerTexto(String clave) {
@@ -120,6 +132,7 @@ class DestinoNotificacionPush {
       estadoAdelanto: leerTexto('estado_adelanto'),
       idConversacion: leerTexto('id_conversacion'),
       idMensaje: leerTexto('id_mensaje'),
+      idReporte: leerTexto('id_reporte'),
       mostrarQr: leerBooleano('mostrar_qr'),
     );
   }
@@ -151,6 +164,10 @@ class DestinoNotificacionPush {
         return 'calificar_atencion';
       case 'nuevo_mensaje':
         return 'chat';
+      case 'soporte_nuevo_reporte':
+        return 'reportes_admin';
+      case 'soporte_reporte_resuelto':
+        return 'soporte_usuario';
       case 'nuevo_profesional_pendiente':
         return 'admin_profesionales';
       case 'alerta_moderacion':

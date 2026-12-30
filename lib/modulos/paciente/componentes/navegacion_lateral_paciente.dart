@@ -19,15 +19,18 @@ import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/modelos/reporte_soporte.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_ayuda_soporte.dart';
 import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -367,8 +370,25 @@ class NavegacionLateralPaciente {
     ServicioCalificacionesPaciente? servicioCalificaciones,
     ServicioPagosCompletosCitas? servicioPagosCompletos,
     ServicioChat servicioChat = const ServicioChat(),
+    ServicioSoporteReportes servicioSoporte = const ServicioSoporteReportes(),
   }) async {
     if (!context.mounted) return;
+    if (destino.esDestinoSoporteUsuario) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => PantallaAyudaSoporte(
+            servicio: servicioSoporte,
+            correoUsuario: perfilActual?.correo,
+            pestanaInicial: 1,
+            idReporteInicial: destino.idReporte,
+          ),
+        ),
+      );
+      if (servicioNotificaciones.estaDisponible) {
+        unawaited(refrescarConteoNotificaciones(servicioNotificaciones));
+      }
+      return;
+    }
     if (destino.esDestinoChat) {
       await CoordinadorChatPsicobloom.abrirConversacionDesdeNotificacion(
         context,
@@ -732,6 +752,26 @@ class NavegacionLateralPaciente {
             Navigator.of(contextoPagina).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => const PantallaApoyoCrisis(),
+              ),
+            );
+          },
+          alAbrirAyudaSoporte: () {
+            if (!contextoPagina.mounted) return;
+            final citasOpcionales = (citasIniciales ?? const <CitaPaciente>[])
+                .map(
+                  (c) => CitaOpcionalSoporte(
+                    idCita: c.idCita,
+                    etiqueta:
+                        '${c.nombreProfesional} · ${c.fechaLegible} ${c.horaInicioNormalizada}',
+                  ),
+                )
+                .toList(growable: false);
+            Navigator.of(contextoPagina).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => PantallaAyudaSoporte(
+                  correoUsuario: perfilEfectivo?.correo,
+                  citasOpcionales: citasOpcionales,
+                ),
               ),
             );
           },
