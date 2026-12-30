@@ -23,7 +23,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
-  void _mostrarGestionEstados(BuildContext context) {
+  /// Muestra el dialogo de referencia con las transiciones validas del sistema.
+  static void mostrarGestionEstados(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
@@ -79,7 +80,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
     );
   }
 
-  void _mostrarRegistrosDePrueba(BuildContext context) {
+  /// Muestra el aviso de integridad sobre registros de prueba.
+  static void mostrarRegistrosDePrueba(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
@@ -142,7 +144,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             colorFondo: context.paleta.colorMenta.withValues(alpha: 0.75),
             titulo: 'Gestión de estados',
             subtitulo: 'Consultar las transiciones válidas de citas y cuentas.',
-            alPresionar: () => _mostrarGestionEstados(context),
+            alPresionar: () => mostrarGestionEstados(context),
           ),
           const SizedBox(height: 12),
           _TarjetaMantenimiento(
@@ -152,7 +154,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             colorFondo: context.paleta.colorFondoAdvertencia,
             titulo: 'Registros de prueba',
             subtitulo: 'Requiere marca explícita en servidor antes de depurar.',
-            alPresionar: () => _mostrarRegistrosDePrueba(context),
+            alPresionar: () => mostrarRegistrosDePrueba(context),
           ),
           const SizedBox(height: 12),
           _TarjetaMantenimiento(

@@ -14,6 +14,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.da
 import 'package:boom/modulos/profesional/servicios/servicio_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 class _ServicioSesionDummy extends ServicioSesion {
@@ -108,9 +109,9 @@ void main() {
     });
   });
 
-  group('Etapa 6.2 - Tarjetas compactas, detalle y acciones admin', () {
+  group('Etapa 6.2 - Tarjetas informativas, detalle, menu lateral y acciones admin', () {
     testWidgets(
-      'tarjeta compacta de Usuarios solo muestra nombre, avatar/iniciales, rol, estado y Ver detalle; detalle no inventa telefono',
+      'tarjeta de Usuarios muestra datos utiles y accesos directos; detalle no inventa telefono',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -164,6 +165,13 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.descendant(
+            of: tarjeta,
+            matching: find.text('maria.salazar@correo.ec'),
+          ),
+          findsOneWidget,
+        );
+        expect(
           find.descendant(of: tarjeta, matching: find.text('MS')),
           findsOneWidget,
         );
@@ -179,21 +187,17 @@ void main() {
           find.descendant(of: tarjeta, matching: find.text('Ver detalle')),
           findsOneWidget,
         );
-        // No se satura la tarjeta con correo ni botones inline
-        expect(
-          find.descendant(
-            of: tarjeta,
-            matching: find.text('maria.salazar@correo.ec'),
-          ),
-          findsNothing,
-        );
         expect(
           find.descendant(of: tarjeta, matching: find.text('Corregir datos')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.descendant(of: tarjeta, matching: find.text('Desactivar')),
-          findsNothing,
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Historial')),
+          findsOneWidget,
         );
 
         // Al abrir Ver detalle muestra correo y fecha en hora de Ecuador sin inventar teléfono
@@ -223,7 +227,7 @@ void main() {
     );
 
     testWidgets(
-      'Profesionales muestra tarjeta compacta, motivo_rechazo real solo en rechazado, especialidad sin ellipsis, acciones en detalle y exportacion CSV',
+      'Profesionales muestra informacion util, motivo_rechazo real solo en rechazado, accesos directos, detalle y exportacion CSV',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -326,7 +330,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tarjeta compacta de prof-rej NO muestra correo, teléfono, dirección ni motivo
+        // Tarjeta de prof-rej muestra datos utiles, motivo_rechazo real y accesos directos
         final tarjetaRech = find.byKey(
           const Key('tarjetaProfesionalAdmin_prof-rej'),
         );
@@ -344,17 +348,34 @@ void main() {
             of: tarjetaRech,
             matching: find.text('diego.cueva@correo.ec'),
           ),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
           find.descendant(of: tarjetaRech, matching: find.text('0987654321')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: tarjetaRech,
-            matching: find.text('Certificado ilegible en el registro.'),
-          ),
+          find.byKey(const Key('motivoRechazoTarjeta_prof-rej')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonEditarTarjetaProf_prof-rej')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonHistorialTarjetaProf_prof-rej')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonAprobarTarjetaProf_prof-pend')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonRechazarTarjetaProf_prof-pend')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('motivoRechazoTarjeta_prof-pend')),
           findsNothing,
         );
 
@@ -385,19 +406,39 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final hojaRech = find.byKey(
+          const Key('hojaDetalleProfesionalAdmin_prof-rej'),
+        );
         expect(
           find.byKey(const Key('motivoRechazoDetalle_prof-rej')),
           findsOneWidget,
         );
         expect(
-          find.text('Certificado ilegible en el registro.'),
+          find.descendant(
+            of: hojaRech,
+            matching: find.text('Certificado ilegible en el registro.'),
+          ),
           findsOneWidget,
         );
-        expect(find.text('0987654321'), findsOneWidget);
-        expect(find.text('18/12/2026 · 09:00'), findsOneWidget);
+        expect(
+          find.descendant(of: hojaRech, matching: find.text('0987654321')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: hojaRech,
+            matching: find.text('18/12/2026 · 09:00'),
+          ),
+          findsOneWidget,
+        );
 
         final textoEsp = tester.widget<Text>(
-          find.text('Psicología Clínica, Psicoterapia Familiar y de Pareja'),
+          find.descendant(
+            of: hojaRech,
+            matching: find.text(
+              'Psicología Clínica, Psicoterapia Familiar y de Pareja',
+            ),
+          ),
         );
         expect(textoEsp.overflow, isNot(TextOverflow.ellipsis));
 
@@ -449,7 +490,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Falta documento actualizado de respaldo.'),
+          find.descendant(
+            of: find.byKey(const Key('hojaDetalleProfesionalAdmin_prof-pend')),
+            matching: find.text('Falta documento actualizado de respaldo.'),
+          ),
           findsOneWidget,
         );
 
@@ -484,11 +528,141 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Deshabilitado'), findsWidgets);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('hojaDetalleProfesionalAdmin_prof-pend')),
+            matching: find.text('Deshabilitado'),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key('motivoEstadoProfesional_prof-pend')),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'menu lateral administrador muestra las 9 opciones, badge de reportes y abre popover de notificaciones',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final valorPrevio =
+            ServicioSoporteReportes.contadorPendientesAdmin.value;
+        ServicioSoporteReportes.contadorPendientesAdmin.value = 3;
+        addTearDown(() {
+          ServicioSoporteReportes.contadorPendientesAdmin.value = valorPrevio;
+        });
+
+        final servicio = ServicioAdministracion(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            switch (nombreFuncion) {
+              case 'listar_profesionales_pendientes':
+                return const <Map<String, dynamic>>[];
+              case 'resumen_administracion':
+                return <String, dynamic>{
+                  'usuarios_registrados': 2,
+                  'profesionales_activos_aprobados': 1,
+                  'profesionales_pendientes': 0,
+                  'citas_pendientes': 0,
+                  'citas_confirmadas': 0,
+                  'citas_canceladas': 0,
+                  'citas_rechazadas': 0,
+                  'citas_finalizadas': 0,
+                };
+              default:
+                return const <Map<String, dynamic>>[];
+            }
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioAdministrador(
+              perfilInicial: adminAutorizado,
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioAdministracion: servicio,
+              servicioNotificaciones: crearNotifVacio(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Notificaciones abre popover flotante superior derecho
+        await tester.tap(find.byKey(const Key('botonNotificacionesAdmin')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('popoverNotificacionesSuperiorDerecho')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('barreraPopoverNotificaciones')));
+        await tester.pumpAndSettle();
+
+        // Abrir menu lateral y verificar las 9 opciones + badge
+        await tester.tap(find.byKey(const Key('botonMenuAdministrador')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('panelMenuDesplegableAdministrador')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuAdmin_perfilCuenta')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuAdmin_reportesSoporte')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('badgeReportesMenuAdmin')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuAdmin_especialidades')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuAdmin_estados')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuAdmin_registrosPrueba')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('menuAdmin_profDeshabilitados')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuAdmin_correcciones')), findsOneWidget);
+        expect(
+          find.byKey(const Key('menuAdmin_preferenciasNotificaciones')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('menuAdmin_cerrarSesion')), findsOneWidget);
+
+        // Abrir Perfil / cuenta del administrador
+        await tester.tap(find.byKey(const Key('menuAdmin_perfilCuenta')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('dialogoCuentaAdministrador')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('botonCambiarClaveAdmin')), findsOneWidget);
+        await tester.tap(find.text('Cerrar'));
+        await tester.pumpAndSettle();
+
+        // Abrir Gestion de estados
+        await tester.tap(find.byKey(const Key('botonMenuAdministrador')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('menuAdmin_estados')));
+        await tester.pumpAndSettle();
+        expect(find.text('Estados válidos del sistema'), findsOneWidget);
+        await tester.tap(find.text('Entendido'));
+        await tester.pumpAndSettle();
+
+        // Ir a Especialidades desde el menu lateral
+        await tester.tap(find.byKey(const Key('botonMenuAdministrador')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('menuAdmin_especialidades')));
+        await tester.pumpAndSettle();
+        final barra = tester.widget<NavigationBar>(find.byType(NavigationBar));
+        expect(barra.selectedIndex, 3);
       },
     );
   });

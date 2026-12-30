@@ -308,7 +308,13 @@ void main() {
           find.byKey(const Key('botonAuditoriaProfesionalAdmin_usr-prof-1')),
           findsOneWidget,
         );
-        expect(find.text('Incompleto'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('hojaDetalleProfesionalAdmin_usr-prof-1')),
+            matching: find.text('Incompleto'),
+          ),
+          findsOneWidget,
+        );
       },
     );
 

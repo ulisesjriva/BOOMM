@@ -12,7 +12,9 @@ import 'package:boom/modulos/administrador/modelos/modelos_administracion.dart';
 import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/componentes_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/dialogo_editar_profesional.dart';
+import 'package:boom/modulos/administrador/vistas/dialogo_historial_auditoria.dart';
 import 'package:boom/modulos/administrador/vistas/hoja_detalle_cuenta_admin.dart';
+import 'package:boom/modulos/administrador/vistas/panel_menu_desplegable_administrador.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_mantenimiento_administracion.dart';
 import 'package:boom/modulos/administrador/vistas/pantalla_reportes_soporte_admin.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
@@ -22,6 +24,7 @@ import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/componentes/tarjeta_preferencias_notificaciones.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
@@ -29,6 +32,7 @@ import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
 /// Inicio (Panel general), Usuarios, Profesionales, Especialidades y Citas.
@@ -64,6 +68,7 @@ class PantallaInicioAdministrador extends StatefulWidget {
 
 class _PantallaInicioAdministradorState
     extends State<PantallaInicioAdministrador> {
+  final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late final ControladorAdministracion _controlador;
   final TextEditingController _controladorBusquedaUsuario =
       TextEditingController();
@@ -362,38 +367,192 @@ class _PantallaInicioAdministradorState
     return total;
   }
 
-  Future<void> _abrirCentroNotificacionesAdmin() async {
+  Future<void> _abrirCentroNotificacionesAdmin({
+    BuildContext? contextoAncla,
+  }) async {
     NotificacionFlotanteBloom.cerrarActual(context);
     final avisosLocales = _construirAvisosOperativosAdmin();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => HojaNotificacionesSistema(
-        servicio: widget.servicioNotificaciones,
-        descripcionSinNotificaciones: 'Cuando haya nuevos profesionales por revisar, alertas de moderación o resúmenes operativos aparecerán aquí.',
-        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
-            ? null
-            : const <NotificacionSistema>[],
-        notificacionesAdicionales: avisosLocales,
-        alMarcarUnaLeidaLocal: (item) {
-          if (!mounted) return;
-          setState(() => _idsAvisosLocalesLeidos.add(item.idEvento));
-        },
-        alMarcarTodasLeidasLocal: () {
-          if (!mounted) return;
-          setState(() {
-            for (final item in avisosLocales) {
-              _idsAvisosLocalesLeidos.add(item.idEvento);
-            }
-          });
-        },
-        alSeleccionarNotificacion: _navegarDesdeNotificacionAdmin,
-      ),
+    await HojaNotificacionesSistema.mostrarPopover(
+      context,
+      contextoAncla: contextoAncla,
+      servicio: widget.servicioNotificaciones,
+      descripcionSinNotificaciones: 'Cuando haya nuevos profesionales por revisar, alertas de moderación o resúmenes operativos aparecerán aquí.',
+      notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+          ? null
+          : const <NotificacionSistema>[],
+      notificacionesAdicionales: avisosLocales,
+      alMarcarUnaLeidaLocal: (item) {
+        if (!mounted) return;
+        setState(() => _idsAvisosLocalesLeidos.add(item.idEvento));
+      },
+      alMarcarTodasLeidasLocal: () {
+        if (!mounted) return;
+        setState(() {
+          for (final item in avisosLocales) {
+            _idsAvisosLocalesLeidos.add(item.idEvento);
+          }
+        });
+      },
+      alSeleccionarNotificacion: _navegarDesdeNotificacionAdmin,
     );
     if (mounted && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarNotificacionesAdmin());
     }
+  }
+
+  void _mostrarCuentaAdministrador() {
+    final perfil = widget.perfilInicial;
+    showDialog<void>(
+      context: context,
+      builder: (contextoDialogo) {
+        final paleta = contextoDialogo.paleta;
+        return AlertDialog(
+          key: const Key('dialogoCuentaAdministrador'),
+          backgroundColor: paleta.colorSuperficie,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Row(
+            children: [
+              AvatarInicialesOFotoAdmin(
+                nombre: perfil.nombreCompleto,
+                diametro: 44,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Cuenta del administrador',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                perfil.nombreCompleto,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: paleta.colorTexto,
+                ),
+              ),
+              if (perfil.correo.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  perfil.correo,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: paleta.colorTextoSecundario,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  EtiquetaEstadoAdministracion(
+                    texto: 'Administrador',
+                    colorTexto: paleta.colorPrincipalOscuro,
+                    colorFondo: paleta.colorLavanda,
+                  ),
+                  EtiquetaEstadoAdministracion.desdeCuenta(
+                    activa: perfil.cuentaActiva,
+                    rol: perfil.rol,
+                    aprobacion: perfil.aprobacion,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              key: const Key('botonCambiarClaveAdmin'),
+              onPressed: () {
+                Navigator.of(contextoDialogo).pop();
+                unawaited(PantallaCambiarClave.abrir(context));
+              },
+              icon: const Icon(Icons.lock_reset_rounded, size: 18),
+              label: const Text('Cambiar contraseña'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(contextoDialogo).pop(),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _mostrarPreferenciasNotificacionesAdmin() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (contextoHoja) {
+        final paleta = contextoHoja.paleta;
+        return Container(
+          key: const Key('hojaPreferenciasNotificacionesAdmin'),
+          decoration: BoxDecoration(
+            color: paleta.colorSuperficie,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: paleta.colorBorde,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Preferencias de notificaciones',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Cerrar',
+                        onPressed: () => Navigator.of(contextoHoja).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TarjetaPreferenciasNotificaciones(
+                    key: const Key(
+                      'tarjetaPreferenciasNotificacionesMenuAdmin',
+                    ),
+                    rol: 'administrador',
+                    servicio: widget.servicioNotificaciones,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _navegarDesdeNotificacionAdmin(NotificacionSistema item) {
@@ -1191,7 +1350,29 @@ class _PantallaInicioAdministradorState
     }
 
     return Scaffold(
+      key: _claveScaffold,
       backgroundColor: context.paleta.colorFondo,
+      drawer: PanelMenuDesplegableAdministrador(
+        perfil: widget.perfilInicial,
+        estaCerrandoSesion: _estaCerrandoSesion,
+        alAbrirPerfilCuenta: _mostrarCuentaAdministrador,
+        alAbrirReportesSoporte: () => unawaited(_abrirReportesSoporteAdmin()),
+        alAbrirEspecialidades: () => _cambiarPestana(3),
+        alAbrirGestionEstados: () =>
+            PantallaMantenimientoAdministracion.mostrarGestionEstados(context),
+        alAbrirRegistrosPrueba: () =>
+            PantallaMantenimientoAdministracion.mostrarRegistrosDePrueba(
+              context,
+            ),
+        alAbrirProfesionalesDeshabilitados: () {
+          setState(() => _indicePestana = 2);
+          unawaited(_controlador.cargarProfesionales(estado: 'deshabilitado'));
+        },
+        alAbrirCorreccionesInformacion: () => _cambiarPestana(1),
+        alAbrirPreferenciasNotificaciones:
+            _mostrarPreferenciasNotificacionesAdmin,
+        alCerrarSesion: () => unawaited(_cerrarSesion()),
+      ),
       body: FondoDecorativoBloom(
         child: SafeArea(
           child: Column(
@@ -1261,9 +1442,25 @@ class _PantallaInicioAdministradorState
 
   Widget _construirCabecera() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      padding: const EdgeInsets.fromLTRB(8, 12, 12, 6),
       child: Row(
         children: [
+          Semantics(
+            button: true,
+            label: 'Abrir menú lateral de administración',
+            child: IconButton(
+              key: const Key('botonMenuAdministrador'),
+              tooltip: 'Menú',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: () => _claveScaffold.currentState?.openDrawer(),
+              icon: Icon(
+                Icons.menu_rounded,
+                color: context.paleta.colorPrincipalOscuro,
+                size: 25,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
           Container(
             width: 34,
             height: 34,
@@ -1287,8 +1484,10 @@ class _PantallaInicioAdministradorState
                     'Administración PsicoBloom',
                     'PsicoBloom Administration',
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 16.5,
                     fontWeight: FontWeight.bold,
                     color: context.paleta.colorPrincipal,
                   ),
@@ -1376,50 +1575,54 @@ class _PantallaInicioAdministradorState
         ? 'Notificaciones, 1 aviso pendiente'
         : 'Notificaciones, $noLeidas avisos pendientes';
 
-    return Semantics(
-      button: true,
-      label: etiquetaAccesible,
-      child: IconButton(
-        key: const Key('botonNotificacionesAdmin'),
-        tooltip: 'Notificaciones',
-        onPressed: _abrirCentroNotificacionesAdmin,
-        icon: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              noLeidas > 0
-                  ? Icons.notifications_active_outlined
-                  : Icons.notifications_none_rounded,
-            ),
-            if (noLeidas > 0)
-              Positioned(
-                right: -5,
-                top: -4,
-                child: Container(
-                  key: const Key('badgeNotificacionesAdmin'),
-                  constraints: const BoxConstraints(
-                    minWidth: 17,
-                    minHeight: 17,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: context.paleta.colorPrincipal,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1.4),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    noLeidas > 9 ? '9+' : '$noLeidas',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      height: 1.0,
+    return Builder(
+      builder: (contextoCampana) => Semantics(
+        button: true,
+        label: etiquetaAccesible,
+        child: IconButton(
+          key: const Key('botonNotificacionesAdmin'),
+          tooltip: 'Notificaciones',
+          onPressed: () => unawaited(
+            _abrirCentroNotificacionesAdmin(contextoAncla: contextoCampana),
+          ),
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(
+                noLeidas > 0
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_rounded,
+              ),
+              if (noLeidas > 0)
+                Positioned(
+                  right: -5,
+                  top: -4,
+                  child: Container(
+                    key: const Key('badgeNotificacionesAdmin'),
+                    constraints: const BoxConstraints(
+                      minWidth: 17,
+                      minHeight: 17,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: context.paleta.colorPrincipal,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white, width: 1.4),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      noLeidas > 9 ? '9+' : '$noLeidas',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        height: 1.0,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1844,55 +2047,157 @@ class _PantallaInicioAdministradorState
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: context.paleta.colorBorde),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AvatarInicialesOFotoAdmin(
-                      nombre: usuario.nombreCompleto,
-                      fotoUrl: usuario.fotoUrl,
-                      diametro: 46,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            usuario.nombreCompleto,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14.5,
-                              color: context.paleta.colorTexto,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AvatarInicialesOFotoAdmin(
+                          nombre: usuario.nombreCompleto,
+                          fotoUrl: usuario.fotoUrl,
+                          diametro: 46,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              EtiquetaEstadoAdministracion(
-                                texto: usuario.rolLegible,
-                                colorTexto: context.paleta.colorPrincipalOscuro,
-                                colorFondo: context.paleta.colorLavanda,
+                              Text(
+                                usuario.nombreCompleto,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14.5,
+                                  color: context.paleta.colorTexto,
+                                ),
                               ),
-                              EtiquetaEstadoAdministracion.desdeCuenta(
-                                activa: usuario.cuentaActiva,
-                                rol: usuario.rol,
-                                aprobacion: usuario.aprobacion,
+                              if (usuario.correo.trim().isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  usuario.correo,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: context.paleta.colorTextoSecundario,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  EtiquetaEstadoAdministracion(
+                                    texto: usuario.rolLegible,
+                                    colorTexto:
+                                        context.paleta.colorPrincipalOscuro,
+                                    colorFondo: context.paleta.colorLavanda,
+                                  ),
+                                  EtiquetaEstadoAdministracion.desdeCuenta(
+                                    activa: usuario.cuentaActiva,
+                                    rol: usuario.rol,
+                                    aprobacion: usuario.aprobacion,
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      key: Key('botonVerDetalleUsuarioAdmin_${usuario.id}'),
-                      onPressed: () => _abrirDetalleUsuario(usuario),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                    if (usuario.motivoEstadoCuenta != null &&
+                        usuario.motivoEstadoCuenta!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: Key('motivoEstadoTarjetaUsuario_${usuario.id}'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.paleta.colorFondo,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: context.paleta.colorBorde),
+                        ),
+                        child: Text(
+                          'Motivo registrado: ${usuario.motivoEstadoCuenta!.trim()}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.paleta.colorTextoSecundario,
+                          ),
+                        ),
                       ),
-                      child: const Text('Ver detalle'),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ElevatedButton(
+                          key: Key('botonVerDetalleUsuarioAdmin_${usuario.id}'),
+                          onPressed: () => _abrirDetalleUsuario(usuario),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('Ver detalle'),
+                        ),
+                        OutlinedButton(
+                          key: Key('botonCorregirUsuarioTarjeta_${usuario.id}'),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _mostrarDialogoCorreccionUsuario(usuario),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('Corregir datos'),
+                        ),
+                        OutlinedButton(
+                          key: Key('botonEstadoCuentaTarjeta_${usuario.id}'),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _confirmarCambioEstadoCuenta(
+                                  usuarioId: usuario.id,
+                                  nombreCuenta: usuario.nombreCompleto,
+                                  correoCuenta: usuario.correo,
+                                  activar: !usuario.cuentaActiva,
+                                ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            foregroundColor: usuario.cuentaActiva
+                                ? context.paleta.colorError
+                                : context.paleta.colorSecundario,
+                            side: BorderSide(
+                              color: usuario.cuentaActiva
+                                  ? context.paleta.colorError
+                                  : context.paleta.colorSecundario,
+                            ),
+                          ),
+                          child: Text(
+                            usuario.cuentaActiva ? 'Desactivar' : 'Reactivar',
+                          ),
+                        ),
+                        TextButton.icon(
+                          key: Key('botonHistorialCuentaTarjeta_${usuario.id}'),
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _mostrarHistorialEstadoCuenta(
+                                  usuarioId: usuario.id,
+                                  nombreCuenta: usuario.nombreCompleto,
+                                  correoCuenta: usuario.correo,
+                                ),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 38),
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          icon: const Icon(Icons.history_rounded, size: 17),
+                          label: const Text('Historial'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -2103,11 +2408,26 @@ class _PantallaInicioAdministradorState
           ),
         ),
 
-        // Lista de tarjetas compactas
+        // Lista de tarjetas completas con accesos directos frecuentes y Ver detalle
         ..._profesionalesFiltrados.map(
           (prof) => _TarjetaProfesionalAdmin(
             key: Key('tarjetaProfesionalAdmin_${prof.idUsuario}'),
             profesional: prof,
+            ocupado: _controlador.ocupado,
+            onAprobar: () => _confirmarYAprobarProfesional(
+              idUsuario: prof.idUsuario,
+              nombreCompleto: prof.nombreCompleto,
+            ),
+            onRechazar: () => _rechazar(
+              idUsuario: prof.idUsuario,
+              nombreCompleto: prof.nombreCompleto,
+            ),
+            onEditar: () => _abrirDialogoEditarProfesional(prof),
+            onHistorial: () => DialogoHistorialAuditoria.mostrar(
+              context,
+              profesional: prof,
+              controlador: _controlador,
+            ),
             onVerDetalle: () => _abrirDetalleProfesional(prof),
           ),
         ),
@@ -2527,80 +2847,355 @@ class _PantallaInicioAdministradorState
   }
 }
 
-/// Tarjeta compacta para mostrar un profesional en la vista principal de Admin.
-/// Muestra unicamente foto/iniciales, nombre completo, rol, estado y "Ver detalle".
+/// Tarjeta informativa de un profesional en el panel Administrador.
+/// Muestra datos clave, motivo de rechazo real (cuando aplica), accesos
+/// directos frecuentes y el boton "Ver detalle" para la ficha completa.
 class _TarjetaProfesionalAdmin extends StatelessWidget {
   final ProfesionalAdministracion profesional;
+  final bool ocupado;
+  final VoidCallback onAprobar;
+  final VoidCallback onRechazar;
+  final VoidCallback onEditar;
+  final VoidCallback onHistorial;
   final VoidCallback onVerDetalle;
 
   const _TarjetaProfesionalAdmin({
     super.key,
     required this.profesional,
+    required this.ocupado,
+    required this.onAprobar,
+    required this.onRechazar,
+    required this.onEditar,
+    required this.onHistorial,
     required this.onVerDetalle,
   });
+
+  IconData _iconoModalidad(String modalidad) {
+    final texto = modalidad.trim().toLowerCase();
+    if (texto.contains('virtual')) return Icons.videocam_outlined;
+    if (texto.contains('hibrid') || texto.contains('híbrid')) {
+      return Icons.devices_outlined;
+    }
+    return Icons.location_on_outlined;
+  }
 
   @override
   Widget build(BuildContext context) {
     final paleta = context.paleta;
+    final tieneDatosCompletos =
+        (profesional.numeroRegistro?.trim().isNotEmpty ?? false) &&
+        (profesional.descripcion?.trim().isNotEmpty ?? false) &&
+        (profesional.telefonoContacto?.trim().isNotEmpty ?? false) &&
+        (profesional.direccionConsultorio?.trim().isNotEmpty ?? false);
+    final mostrarMotivoRechazo =
+        profesional.aprobacion.trim().toLowerCase() == 'rechazado' &&
+        (profesional.motivoRechazo?.trim().isNotEmpty ?? false);
+    final mostrarMotivoEstado =
+        !profesional.cuentaActiva &&
+        (profesional.motivoEstadoCuenta?.trim().isNotEmpty ?? false);
+    final puedeAprobar =
+        profesional.cuentaActiva && profesional.aprobacion != 'aprobado';
+    final puedeRechazar =
+        profesional.cuentaActiva && profesional.aprobacion == 'pendiente';
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: paleta.colorBorde),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AvatarInicialesOFotoAdmin(
-            nombre: profesional.nombreCompleto,
-            fotoUrl: profesional.fotoUrl,
-            diametro: 48,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  profesional.nombreCompleto,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: paleta.colorTexto,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AvatarInicialesOFotoAdmin(
+                nombre: profesional.nombreCompleto,
+                fotoUrl: profesional.fotoUrl,
+                diametro: 48,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    EtiquetaEstadoAdministracion(
-                      texto: 'Profesional',
-                      colorTexto: paleta.colorPrincipalOscuro,
-                      colorFondo: paleta.colorLavanda,
+                    Text(
+                      profesional.nombreCompleto,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: paleta.colorTexto,
+                      ),
                     ),
-                    EtiquetaEstadoAdministracion.desdeProfesional(
-                      cuentaActiva: profesional.cuentaActiva,
-                      aprobacion: profesional.aprobacion,
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        EtiquetaEstadoAdministracion(
+                          texto: 'Profesional',
+                          colorTexto: paleta.colorPrincipalOscuro,
+                          colorFondo: paleta.colorLavanda,
+                        ),
+                        EtiquetaEstadoAdministracion.desdeProfesional(
+                          cuentaActiva: profesional.cuentaActiva,
+                          aprobacion: profesional.aprobacion,
+                        ),
+                        _IndicadorCompletitudTarjeta(
+                          completo: tieneDatosCompletos,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                profesional.especialidad,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: paleta.colorPrincipalOscuro,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _iconoModalidad(profesional.modalidad),
+                    size: 15,
+                    color: paleta.colorTextoSecundario,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    profesional.modalidad,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: paleta.colorTextoSecundario,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              if (profesional.correo.trim().isNotEmpty)
+                _DatoCompactoTarjetaAdmin(
+                  icono: Icons.email_outlined,
+                  texto: profesional.correo.trim(),
+                ),
+              if (profesional.telefonoContacto?.trim().isNotEmpty ?? false)
+                _DatoCompactoTarjetaAdmin(
+                  icono: Icons.phone_outlined,
+                  texto: profesional.telefonoContacto!.trim(),
+                ),
+              if (profesional.numeroRegistro?.trim().isNotEmpty ?? false)
+                _DatoCompactoTarjetaAdmin(
+                  icono: Icons.badge_outlined,
+                  texto: profesional.numeroRegistro!.trim(),
+                ),
+            ],
+          ),
+          if (mostrarMotivoRechazo) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: Key('motivoRechazoTarjeta_${profesional.idUsuario}'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: paleta.colorFondoError,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: paleta.colorError),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.block_outlined,
+                    size: 15,
+                    color: paleta.colorError,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Motivo de rechazo: ${profesional.motivoRechazo!.trim()}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: paleta.colorError,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (mostrarMotivoEstado) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: Key('motivoEstadoTarjetaProf_${profesional.idUsuario}'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: paleta.colorFondo,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: paleta.colorBorde),
+              ),
+              child: Text(
+                'Motivo de cuenta: ${profesional.motivoEstadoCuenta!.trim()}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: paleta.colorTextoSecundario,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Divider(height: 1, color: paleta.colorBorde),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ElevatedButton(
+                key: Key(
+                  'botonVerDetalleProfesionalAdmin_${profesional.idUsuario}',
+                ),
+                onPressed: onVerDetalle,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                child: const Text('Ver detalle'),
+              ),
+              if (puedeAprobar)
+                ElevatedButton.icon(
+                  key: Key('botonAprobarTarjetaProf_${profesional.idUsuario}'),
+                  onPressed: ocupado ? null : onAprobar,
+                  icon: const Icon(Icons.check_circle_outlined, size: 17),
+                  label: const Text('Aprobar'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: paleta.colorExito,
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                ),
+              if (puedeRechazar)
+                OutlinedButton.icon(
+                  key: Key('botonRechazarTarjetaProf_${profesional.idUsuario}'),
+                  onPressed: ocupado ? null : onRechazar,
+                  icon: const Icon(Icons.cancel_outlined, size: 17),
+                  label: const Text('Rechazar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: paleta.colorError,
+                    side: BorderSide(color: paleta.colorError),
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                ),
+              OutlinedButton.icon(
+                key: Key('botonEditarTarjetaProf_${profesional.idUsuario}'),
+                onPressed: ocupado ? null : onEditar,
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('Editar'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+              ),
+              TextButton.icon(
+                key: Key('botonHistorialTarjetaProf_${profesional.idUsuario}'),
+                onPressed: ocupado ? null : onHistorial,
+                icon: const Icon(Icons.history_rounded, size: 17),
+                label: const Text('Historial'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DatoCompactoTarjetaAdmin extends StatelessWidget {
+  const _DatoCompactoTarjetaAdmin({required this.icono, required this.texto});
+
+  final IconData icono;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final paleta = context.paleta;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icono, size: 14, color: paleta.colorTextoSecundario),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: paleta.colorTextoSecundario,
             ),
           ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            key: Key(
-              'botonVerDetalleProfesionalAdmin_${profesional.idUsuario}',
+        ),
+      ],
+    );
+  }
+}
+
+class _IndicadorCompletitudTarjeta extends StatelessWidget {
+  const _IndicadorCompletitudTarjeta({required this.completo});
+
+  final bool completo;
+
+  @override
+  Widget build(BuildContext context) {
+    final paleta = context.paleta;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: completo ? paleta.colorFondoExito : paleta.colorFondoAdvertencia,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            completo ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+            size: 13,
+            color: completo ? paleta.colorExito : paleta.colorAdvertencia,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            completo ? 'Completo' : 'Incompleto',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: completo ? paleta.colorExito : paleta.colorAdvertencia,
             ),
-            onPressed: onVerDetalle,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
-            child: const Text('Ver detalle'),
           ),
         ],
       ),

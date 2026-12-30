@@ -608,7 +608,9 @@ void main() {
         await probador.pumpAndSettle();
 
         // Desactivar cuenta
-        await probador.tap(find.text('Desactivar'));
+        await probador.tap(
+          find.byKey(const Key('botonEstadoCuenta_usr-pac-ui')),
+        );
         await probador.pumpAndSettle();
 
         expect(find.text('Desactivar cuenta'), findsOneWidget);
@@ -625,7 +627,9 @@ void main() {
         await probador.pumpAndSettle();
 
         // Reactivar cuenta con un motivo diferente
-        await probador.tap(find.text('Reactivar'));
+        await probador.tap(
+          find.byKey(const Key('botonEstadoCuenta_usr-pac-ui')),
+        );
         await probador.pumpAndSettle();
 
         expect(find.text('Reactivar cuenta'), findsOneWidget);
