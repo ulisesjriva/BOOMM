@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
+import 'package:boom/nucleo/componentes/dialogo_confirmar_envio_comprobante.dart';
 import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
+import 'package:boom/nucleo/modelos/chat_mensajeria.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 class _ComprobanteSubidoPendiente {
@@ -35,6 +40,7 @@ class HojaDetalleAdelantoCita extends StatefulWidget {
   final bool esProfesional;
   final ServicioAdelantosCitas servicio;
   final ServicioCancelacionesCitas? servicioCancelaciones;
+  final ServicioChat servicioChat;
   final ResumenCitaParaHistorial? resumenCita;
   final bool? permiteCancelarReserva;
   final VoidCallback? alActualizar;
@@ -52,6 +58,7 @@ class HojaDetalleAdelantoCita extends StatefulWidget {
     required this.esProfesional,
     this.servicio = const ServicioAdelantosCitas(),
     this.servicioCancelaciones,
+    this.servicioChat = const ServicioChat(),
     this.resumenCita,
     this.permiteCancelarReserva,
     this.alActualizar,
@@ -340,7 +347,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
         _detalle = estadoServidor;
         _registrarReferenciaTemporalYProgramarVencimiento(estadoServidor);
         await _cargarUrlsTemporales(estadoServidor);
-        _exito = 'Comprobante confirmado en el servidor (ya había sido registrado en el intento anterior).';
+        if (!mounted) return;
+        _notificarExitoAccion(
+          'Comprobante confirmado en el servidor (ya había sido registrado en el intento anterior).',
+        );
         widget.alActualizar?.call();
         return;
       }
@@ -357,7 +367,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       _detalle = actualizado;
       _registrarReferenciaTemporalYProgramarVencimiento(actualizado);
       await _cargarUrlsTemporales(actualizado);
-      _exito = 'Comprobante registrado para revisión del profesional sin duplicar el archivo.';
+      if (!mounted) return;
+      _notificarExitoAccion(
+        'Comprobante registrado para revisión del profesional sin duplicar el archivo.',
+      );
       widget.alActualizar?.call();
     } catch (error) {
       if (!mounted) return;
@@ -386,6 +399,15 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     try {
       final archivo = await widget.servicio.seleccionarImagenComprobante();
       if (archivo == null || !mounted) return;
+
+      final confirmado = await DialogoConfirmarEnvioComprobante.mostrar(
+        context,
+      );
+      if (!confirmado || !mounted) return;
+      if (_detalle != null && !_puedeEnviarComprobanteActual(_detalle!)) {
+        setState(() {});
+        return;
+      }
 
       final claveNueva = ServicioAdelantosCitas.generarClaveIdempotencia(
         'comp_reg',
@@ -417,7 +439,10 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       _detalle = actualizado;
       _registrarReferenciaTemporalYProgramarVencimiento(actualizado);
       await _cargarUrlsTemporales(actualizado);
-      _exito = 'Comprobante enviado para revisión del profesional. Recuerda que el envío no confirma automáticamente el ingreso.';
+      if (!mounted) return;
+      _notificarExitoAccion(
+        'Comprobante enviado para revisión del profesional. Recuerda que el envío no confirma automáticamente el ingreso.',
+      );
       widget.alActualizar?.call();
     } catch (error) {
       if (!mounted) return;
@@ -451,9 +476,11 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
       _detalle = actualizado;
       _registrarReferenciaTemporalYProgramarVencimiento(actualizado);
       final liberado = actualizado.incidencias.any((i) => i.horarioYaLiberado);
-      _exito = liberado
-          ? 'Incidencia registrada para revisión. El horario ya fue liberado al vencer el plazo y no puede recuperarse automáticamente si fue asignado a otra persona.'
-          : 'Incidencia registrada para revisión. La reserva se mantendrá mientras se revisa tu caso.';
+      _notificarExitoAccion(
+        liberado
+            ? 'Incidencia registrada para revisión. El horario ya fue liberado al vencer el plazo y no puede recuperarse automáticamente si fue asignado a otra persona.'
+            : 'Incidencia registrada para revisión. La reserva se mantendrá mientras se revisa tu caso.',
+      );
       widget.alActualizar?.call();
     } catch (error) {
       if (!mounted) return;
@@ -545,6 +572,19 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
     }
   }
 
+  void _notificarExitoAccion(String mensaje) {
+    if (widget.esProfesional) {
+      _exito = mensaje;
+      return;
+    }
+    if (!mounted) return;
+    AvisoTemporalBloom.mostrarExito(
+      context,
+      clave: const Key('avisoExitoAdelantoPaciente'),
+      mensaje: mensaje,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -594,7 +634,7 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     _construirBanner(_error!, esError: true),
                     const SizedBox(height: 12),
                   ],
-                  if (_exito != null) ...[
+                  if (widget.esProfesional && _exito != null) ...[
                     _construirBanner(_exito!, esError: false),
                     const SizedBox(height: 12),
                   ],
@@ -609,6 +649,12 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     const SizedBox(height: 14),
                   ],
                   if (!widget.esProfesional &&
+                      (_detalle!.incidencias.isNotEmpty ||
+                          _detalle!.estadoAdelanto == 'incidencia_pago')) ...[
+                    _construirAccesoChatIncidencia(),
+                    const SizedBox(height: 14),
+                  ],
+                  if (!widget.esProfesional &&
                       _detalle!.puedeReportarIncidencia) ...[
                     _construirSeccionIncidencia(),
                     const SizedBox(height: 14),
@@ -618,7 +664,8 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
                     _construirAccionesProfesional(),
                     const SizedBox(height: 14),
                   ],
-                  _construirAccionesReserva(_detalle!),
+                  if (widget.esProfesional)
+                    _construirAccionesReserva(_detalle!),
                   _construirHistorial(_detalle!),
                   const SizedBox(height: 24),
                 ],
@@ -993,6 +1040,54 @@ class _HojaDetalleAdelantoCitaState extends State<HojaDetalleAdelantoCita>
             onPressed: _procesando ? null : _reportarIncidencia,
             icon: const Icon(Icons.report_problem_outlined, size: 18),
             label: const Text('Ya transferí y tuve un problema al adjuntar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirAccesoChatIncidencia() {
+    final paleta = context.paleta;
+    return Container(
+      key: const Key('tarjetaChatIncidenciaAdelanto'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: paleta.colorSuperficie,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: paleta.colorBorde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '¿Necesitas comunicarte con el profesional sobre el comprobante?',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: paleta.colorTexto,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Enviar un mensaje no cambia el estado del adelanto; el profesional revisará tu caso manualmente.',
+            style: TextStyle(fontSize: 12, color: paleta.colorTextoSecundario),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('botonEnviarMensajeTrasIncidenciaPago'),
+            onPressed: _procesando
+                ? null
+                : () => unawaited(
+                    CoordinadorChatPsicobloom.abrirConversacionDesdeCita(
+                      context,
+                      idCita: widget.idCita,
+                      borradorInicial: BorradoresMensajeChat.trasIncidenciaPago,
+                      nombreOtroUsuario: widget.resumenCita?.nombrePersona,
+                      servicioChat: widget.servicioChat,
+                    ),
+                  ),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+            label: const Text('Enviar mensaje'),
           ),
         ],
       ),

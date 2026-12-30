@@ -13,9 +13,11 @@ import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.da
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -517,32 +519,55 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(
-                          context.tr('Mi perfil', 'My profile'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: paleta.colorTexto,
-                            letterSpacing: -0.3,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              context.tr('Mi perfil', 'My profile'),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: paleta.colorTexto,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    TextButton.icon(
+                    IconButton(
                       key: const Key('botonGuardarRapidoPerfilPaciente'),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                        tapTargetSize: MaterialTapTargetSize.padded,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
+                      tooltip: context.tr('Guardar', 'Save'),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
                       ),
                       onPressed: _controlador.ocupado ? null : _guardarCambios,
-                      icon: const Icon(Icons.save_outlined, size: 18),
-                      label: Text(context.tr('Guardar', 'Save')),
+                      icon: Icon(
+                        Icons.save_outlined,
+                        color: _controlador.ocupado
+                            ? paleta.colorTextoSecundario
+                            : paleta.colorPrincipal,
+                      ),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: ServicioChat.contadorNoLeidos,
+                      builder: (context, mensajesNoLeidos, _) =>
+                          BotonMensajesBarra(
+                            claveBoton: const Key('botonMensajesPaciente'),
+                            claveBadge: const Key('badgeMensajesPaciente'),
+                            noLeidos: mensajesNoLeidos,
+                            alPresionar: () => unawaited(
+                              CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+                                context,
+                                servicioNotificaciones:
+                                    widget.servicioNotificaciones,
+                              ),
+                            ),
+                          ),
                     ),
                     ValueListenableBuilder<int>(
                       valueListenable:

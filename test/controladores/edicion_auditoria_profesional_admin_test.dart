@@ -287,6 +287,15 @@ void main() {
         expect(barra.destinations, hasLength(5));
         expect(find.text('Citas'), findsOneWidget);
 
+        final botonDetalle = find.byKey(
+          const Key('botonVerDetalleProfesionalAdmin_usr-prof-1'),
+        );
+        await tester.ensureVisible(botonDetalle);
+        await tester.pumpAndSettle();
+        expect(botonDetalle, findsOneWidget);
+        await tester.tap(botonDetalle);
+        await tester.pumpAndSettle();
+
         expect(
           find.byKey(const Key('botonEditarProfesionalAdmin_usr-prof-1')),
           findsOneWidget,
@@ -299,7 +308,13 @@ void main() {
           find.byKey(const Key('botonAuditoriaProfesionalAdmin_usr-prof-1')),
           findsOneWidget,
         );
-        expect(find.text('Incompleto'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('hojaDetalleProfesionalAdmin_usr-prof-1')),
+            matching: find.text('Incompleto'),
+          ),
+          findsOneWidget,
+        );
       },
     );
 
@@ -325,9 +340,14 @@ void main() {
 
         expect(find.byKey(const Key('botonActualizarMisCitas')), findsNothing);
         expect(
-          find.text('Horario de Ecuador (América/Guayaquil)'),
+          find.byKey(const Key('botonDescargarCitasPaciente')),
           findsOneWidget,
         );
+        expect(
+          find.text('Horario de Ecuador (América/Guayaquil)'),
+          findsNothing,
+        );
+        expect(find.text('Consulta y organiza tus solicitudes.'), findsNothing);
         expect(
           find.byKey(const Key('ilustracionPacienteProximasVacio')),
           findsOneWidget,

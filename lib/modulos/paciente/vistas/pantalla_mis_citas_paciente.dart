@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/adelanto_cita.dart';
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/modelos/pago_completo_cita.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
@@ -17,32 +18,46 @@ import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_detalle_adelanto_cita.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
+import 'package:boom/nucleo/componentes/hoja_pago_completo_cita.dart';
+import 'package:boom/nucleo/controladores/controlador_pagos_completos_citas.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
-import 'package:boom/nucleo/componentes/pantalla_gestion_cancelacion_cita.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 
 import 'pantalla_buscar_profesionales.dart';
+import 'pantalla_detalle_cita_paciente.dart';
 
-enum FiltroHistorialPaciente { todas, porCalificar }
+enum CategoriaFiltroHistorialPaciente {
+  confirmadas,
+  atendidas,
+  porCalificar,
+  canceladas,
+  rechazadas,
+  vencidas,
+}
 
 class PantallaMisCitasPaciente extends StatefulWidget {
   const PantallaMisCitasPaciente({
     super.key,
     this.servicioCitas,
     this.servicioAdelantos = const ServicioAdelantosCitas(),
+    this.servicioPagosCompletos = const ServicioPagosCompletosCitas(),
     this.servicioCalificaciones,
     this.perfilInicial,
     this.servicioSesion = const ServicioSesion(),
@@ -50,6 +65,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
     this.seccionInicial,
     this.fechaInicialSeleccionada,
     this.idCitaCalificarInicial,
+    this.idCitaDetalleInicial,
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
@@ -57,6 +73,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
 
   final ServicioCitasPaciente? servicioCitas;
   final ServicioAdelantosCitas servicioAdelantos;
+  final ServicioPagosCompletosCitas servicioPagosCompletos;
   final ServicioCalificacionesPaciente? servicioCalificaciones;
   final PerfilUsuario? perfilInicial;
   final ServicioSesion servicioSesion;
@@ -64,6 +81,7 @@ class PantallaMisCitasPaciente extends StatefulWidget {
   final SeccionMisCitas? seccionInicial;
   final DateTime? fechaInicialSeleccionada;
   final String? idCitaCalificarInicial;
+  final String? idCitaDetalleInicial;
   final GuardadorArchivoExportacion guardadorArchivo;
   final ServicioNotificacionesSistema servicioNotificaciones;
 
@@ -77,6 +95,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   late final ControladorCitasPaciente _controlador;
   late final ControladorCalificacionesPaciente _controladorCalificaciones;
+  late final ControladorPagosCompletosCitas _controladorPagosCompletos;
   Timer? _temporizadorCambioEstado;
   Map<String, ResumenAdelantoCita> _adelantosPorCita = const {};
   Map<String, String> _fotosPorProfesional = const {};
@@ -86,14 +105,23 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   DateTime? _fechaFiltroCalendario;
   bool _mostrarCalendarioMensual = true;
   bool _estaExportando = false;
-  FiltroHistorialPaciente _filtroHistorial = FiltroHistorialPaciente.todas;
+  Set<CategoriaFiltroHistorialPaciente> _filtrosHistorialActivos =
+      const <CategoriaFiltroHistorialPaciente>{};
   bool _aperturaNotificacionProcesada = false;
+  bool _aperturaDetalleProcesada = false;
 
   bool get _debeConsultarAdelantos =>
       ConfiguracionSupabase.estaConfigurado ||
       widget.servicioAdelantos.ejecutorRpc != null ||
       widget.servicioAdelantos.lectorUsuarioActualId != null ||
       widget.servicioAdelantos.runtimeType != ServicioAdelantosCitas;
+
+  bool get _debeConsultarPagosCompletos =>
+      ConfiguracionSupabase.estaConfigurado ||
+      widget.servicioPagosCompletos.ejecutorRpc != null ||
+      widget.servicioPagosCompletos.lectorUsuarioActualId != null ||
+      widget.servicioPagosCompletos.subidorComprobantePrivado != null ||
+      widget.servicioPagosCompletos.runtimeType != ServicioPagosCompletosCitas;
 
   bool get _debeConsultarFotosProfesionales =>
       widget.repositorio != null || ConfiguracionSupabase.estaConfigurado;
@@ -107,6 +135,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.addListener(_alRecibirFcm);
     _controlador = ControladorCitasPaciente(
       servicio: widget.servicioCitas,
       seccionInicial: widget.seccionInicial,
@@ -114,6 +143,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     _controladorCalificaciones = ControladorCalificacionesPaciente(
       servicio: widget.servicioCalificaciones,
     )..addListener(_alCambiarCalificaciones);
+    _controladorPagosCompletos = ControladorPagosCompletosCitas(
+      servicio: widget.servicioPagosCompletos,
+    )..addListener(_alCambiarPagosCompletos);
     final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
       HorarioDisponibilidad.obtenerAhoraEnEcuador(
         referenciaUtc: _controlador.obtenerAhoraUtc(),
@@ -140,6 +172,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     await Future.wait([
       _controlador.cargarCitasPropias(),
       _cargarAdelantos(),
+      if (_debeConsultarPagosCompletos)
+        _controladorPagosCompletos.cargarPagosPropios(),
       _cargarFotosProfesionales(),
       if (_debeConsultarCalificaciones)
         _controladorCalificaciones.cargarCalificacionesPropias(),
@@ -150,7 +184,44 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       unawaited(
         _procesarAperturaNotificacionCalificar(widget.idCitaCalificarInicial!),
       );
+    } else if (mounted &&
+        widget.idCitaDetalleInicial != null &&
+        !_aperturaDetalleProcesada) {
+      unawaited(_procesarAperturaDetalleInicial(widget.idCitaDetalleInicial!));
     }
+  }
+
+  Future<void> _procesarAperturaDetalleInicial(String idCita) async {
+    if (_aperturaDetalleProcesada || !mounted) {
+      return;
+    }
+    _aperturaDetalleProcesada = true;
+
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) return;
+
+    CitaPaciente? citaObjetivo;
+    for (final cita in _controlador.citasPropias) {
+      if (cita.idCita == idLimpio) {
+        citaObjetivo = cita;
+        break;
+      }
+    }
+
+    if (citaObjetivo == null) {
+      if (_controlador.mensajeErrorCitasPropias == null) {
+        AvisoTemporalBloom.mostrarInformacion(
+          context,
+          mensaje: context.tr(
+            'Esta cita ya no está visible en tu lista.',
+            'This appointment is no longer visible in your list.',
+          ),
+        );
+      }
+      return;
+    }
+
+    await _abrirDetalleCompletoCita(citaObjetivo);
   }
 
   Future<void> _procesarAperturaNotificacionCalificar(String idCita) async {
@@ -215,6 +286,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   }
 
   void _alCambiarCalificaciones() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _alCambiarPagosCompletos() {
     if (mounted) {
       setState(() {});
     }
@@ -304,12 +381,12 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
   }
 
-  void _abrirDetalleAdelanto(
+  Future<void> _abrirDetalleAdelanto(
     String idCita, {
     bool? permiteCancelarReserva,
     ResumenCitaParaHistorial? resumenCita,
-  }) {
-    Navigator.push(
+  }) async {
+    await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (_) => HojaDetalleAdelantoCita(
@@ -322,6 +399,9 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         ),
       ),
     );
+    if (mounted) {
+      unawaited(_recargarTodo());
+    }
   }
 
   void _alCambiarControlador() {
@@ -357,10 +437,25 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     });
   }
 
+  void _alRecibirFcm() {
+    if (!mounted) return;
+    unawaited(
+      NavegacionLateralPaciente.refrescarConteoNotificaciones(
+        widget.servicioNotificaciones,
+      ),
+    );
+    unawaited(_recargarTodo());
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _controladorCalificaciones.sincronizarSesion();
+      unawaited(
+        NavegacionLateralPaciente.refrescarConteoNotificaciones(
+          widget.servicioNotificaciones,
+        ),
+      );
       final huboCambio = _controlador.recalcularClasificacionTemporal();
       if (!huboCambio) {
         _programarProximoCambioTemporal();
@@ -371,11 +466,14 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.removeListener(_alRecibirFcm);
     _temporizadorCambioEstado?.cancel();
     _controlador.removeListener(_alCambiarControlador);
     _controlador.dispose();
     _controladorCalificaciones.removeListener(_alCambiarCalificaciones);
     _controladorCalificaciones.dispose();
+    _controladorPagosCompletos.removeListener(_alCambiarPagosCompletos);
+    _controladorPagosCompletos.dispose();
     super.dispose();
   }
 
@@ -521,15 +619,21 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
-                  context.tr('Mis citas', 'My appointments'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                    color: paleta.colorTexto,
-                    letterSpacing: -0.3,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      context.tr('Mis citas', 'My appointments'),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: paleta.colorTexto,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -548,6 +652,20 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               icon: Icon(Icons.download_rounded, color: paleta.colorPrincipal),
             ),
             ValueListenableBuilder<int>(
+              valueListenable: ServicioChat.contadorNoLeidos,
+              builder: (context, mensajesNoLeidos, _) => BotonMensajesBarra(
+                claveBoton: const Key('botonMensajesPaciente'),
+                claveBadge: const Key('badgeMensajesPaciente'),
+                noLeidos: mensajesNoLeidos,
+                alPresionar: () => unawaited(
+                  CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+                    context,
+                    servicioNotificaciones: widget.servicioNotificaciones,
+                  ),
+                ),
+              ),
+            ),
+            ValueListenableBuilder<int>(
               valueListenable: NavegacionLateralPaciente.contadorNoLeidas,
               builder: (context, noLeidas, _) {
                 return BotonNotificacionesPaciente(
@@ -560,51 +678,15 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       servicioSesion: widget.servicioSesion,
                       repositorio: widget.repositorio,
                       servicioCitas: widget.servicioCitas,
+                      servicioAdelantos: widget.servicioAdelantos,
+                      servicioCalificaciones: widget.servicioCalificaciones,
+                      servicioPagosCompletos: widget.servicioPagosCompletos,
                     ),
                   ),
                 );
               },
             ),
           ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          context.tr(
-            'Consulta y organiza tus solicitudes.',
-            'Review and organize your appointment requests.',
-          ),
-          style: TextStyle(fontSize: 13.5, color: paleta.colorTextoSecundario),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: paleta.colorLavanda.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: paleta.colorBorde.withValues(alpha: 0.8)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const _BanderaEcuadorPaciente(),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  context.tr(
-                    'Horario de Ecuador (América/Guayaquil)',
-                    'Ecuador time (America/Guayaquil)',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: paleta.colorPrincipalOscuro,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );
@@ -881,7 +963,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
               decoration: BoxDecoration(
                 color: seleccionada
                     ? context.paleta.colorPrincipal
@@ -899,27 +981,28 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ]
                     : null,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    seccion == SeccionMisCitas.proximas
-                        ? Icons.event_available_rounded
-                        : seccion == SeccionMisCitas.pendientes
-                        ? Icons.hourglass_top_rounded
-                        : Icons.history_rounded,
-                    size: 14,
-                    color: seleccionada
-                        ? context.paleta.colorSobrePrincipal
-                        : context.paleta.colorTextoSecundario,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      seccion == SeccionMisCitas.proximas
+                          ? Icons.event_available_rounded
+                          : seccion == SeccionMisCitas.pendientes
+                          ? Icons.hourglass_top_rounded
+                          : Icons.history_rounded,
+                      size: 13,
+                      color: seleccionada
+                          ? context.paleta.colorSobrePrincipal
+                          : context.paleta.colorTextoSecundario,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
                       etiqueta,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: seleccionada
@@ -930,33 +1013,33 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             : context.paleta.colorTextoSecundario,
                       ),
                     ),
-                  ),
-                  if (cantidad > 0) ...[
-                    const SizedBox(width: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: seleccionada
-                            ? Colors.white.withValues(alpha: 0.22)
-                            : context.paleta.colorSuperficie,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '$cantidad',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                    if (cantidad > 0) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
                           color: seleccionada
-                              ? context.paleta.colorSobrePrincipal
-                              : context.paleta.colorPrincipalOscuro,
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : context.paleta.colorSuperficie,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$cantidad',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: seleccionada
+                                ? context.paleta.colorSobrePrincipal
+                                : context.paleta.colorPrincipalOscuro,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -1017,26 +1100,34 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       );
     }
 
+    final referenciaUtc = _controlador.obtenerAhoraUtc();
     final fechaFiltroIso = _fechaFiltroCalendario != null
         ? HorarioDisponibilidad.formatearFechaIso(_fechaFiltroCalendario!)
         : null;
     final esHistorialSinFecha =
         _controlador.seccionSeleccionada == SeccionMisCitas.historial &&
         fechaFiltroIso == null;
-    final filtroPorCalificarActivo =
+    final tieneFiltroHistorialEspecifico =
+        esHistorialSinFecha && _filtrosHistorialActivos.isNotEmpty;
+    final filtroIncluyePorCalificar =
         esHistorialSinFecha &&
-        _debeConsultarCalificaciones &&
-        _filtroHistorial == FiltroHistorialPaciente.porCalificar;
+        _filtrosHistorialActivos.contains(
+          CategoriaFiltroHistorialPaciente.porCalificar,
+        );
+    final filtroSoloPorCalificar =
+        filtroIncluyePorCalificar && _filtrosHistorialActivos.length == 1;
 
     final List<CitaPaciente> citasVisibles;
     if (fechaFiltroIso != null) {
       citasVisibles = _controlador.citasPropias
           .where((cita) => cita.fechaIso == fechaFiltroIso)
           .toList(growable: false);
-    } else if (filtroPorCalificarActivo) {
-      final elegibles = _controlador.citasHistorial
-          .where(_controladorCalificaciones.esCitaCalificable)
-          .toList();
+    } else if (filtroSoloPorCalificar) {
+      final elegibles = _debeConsultarCalificaciones
+          ? _controlador.citasHistorial
+                .where(_controladorCalificaciones.esCitaCalificable)
+                .toList()
+          : <CitaPaciente>[];
       elegibles.sort((a, b) {
         final fechaFinA = a.finalizadaEn ?? a.fechaHoraFinEcuador;
         final fechaFinB = b.finalizadaEn ?? b.fechaHoraFinEcuador;
@@ -1049,79 +1140,27 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
         return b.idCita.compareTo(a.idCita);
       });
       citasVisibles = List<CitaPaciente>.unmodifiable(elegibles);
+    } else if (tieneFiltroHistorialEspecifico) {
+      citasVisibles = _controlador.citasHistorial
+          .where(
+            (cita) => _coincideConFiltrosHistorial(
+              cita,
+              referenciaUtc: referenciaUtc,
+            ),
+          )
+          .toList(growable: false);
     } else {
       citasVisibles = _controlador.citasVisiblesSeccionActual;
     }
 
     final paleta = context.paleta;
     Widget? barraFiltroHistorial;
-    if (esHistorialSinFecha && _debeConsultarCalificaciones) {
-      barraFiltroHistorial = Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              key: const Key('filtroHistorialTodas'),
-              label: Text(context.tr('Todas', 'All')),
-              selected: _filtroHistorial == FiltroHistorialPaciente.todas,
-              backgroundColor: paleta.colorSuperficie,
-              selectedColor: paleta.colorPrincipal,
-              checkmarkColor: paleta.colorSobrePrincipal,
-              side: BorderSide(
-                color: _filtroHistorial == FiltroHistorialPaciente.todas
-                    ? paleta.colorPrincipal
-                    : paleta.colorBorde,
-              ),
-              labelStyle: TextStyle(
-                color: _filtroHistorial == FiltroHistorialPaciente.todas
-                    ? paleta.colorSobrePrincipal
-                    : paleta.colorTexto,
-                fontWeight: FontWeight.w600,
-              ),
-              onSelected: (_) {
-                if (_filtroHistorial != FiltroHistorialPaciente.todas) {
-                  setState(
-                    () => _filtroHistorial = FiltroHistorialPaciente.todas,
-                  );
-                }
-              },
-            ),
-            ChoiceChip(
-              key: const Key('filtroHistorialPorCalificar'),
-              label: Text(context.tr('Por calificar', 'To rate')),
-              selected:
-                  _filtroHistorial == FiltroHistorialPaciente.porCalificar,
-              backgroundColor: paleta.colorSuperficie,
-              selectedColor: paleta.colorPrincipal,
-              checkmarkColor: paleta.colorSobrePrincipal,
-              side: BorderSide(
-                color: _filtroHistorial == FiltroHistorialPaciente.porCalificar
-                    ? paleta.colorPrincipal
-                    : paleta.colorBorde,
-              ),
-              labelStyle: TextStyle(
-                color: _filtroHistorial == FiltroHistorialPaciente.porCalificar
-                    ? paleta.colorSobrePrincipal
-                    : paleta.colorTexto,
-                fontWeight: FontWeight.w600,
-              ),
-              onSelected: (_) {
-                if (_filtroHistorial != FiltroHistorialPaciente.porCalificar) {
-                  setState(
-                    () =>
-                        _filtroHistorial = FiltroHistorialPaciente.porCalificar,
-                  );
-                }
-              },
-            ),
-          ],
-        ),
-      );
+    if (esHistorialSinFecha) {
+      barraFiltroHistorial = _construirBarraFiltroLimpioHistorial(paleta);
     }
 
-    if (filtroPorCalificarActivo &&
+    if (filtroIncluyePorCalificar &&
+        _debeConsultarCalificaciones &&
         _controladorCalificaciones.estaCargando &&
         _controladorCalificaciones.estado.porProfesional.isEmpty) {
       return Column(
@@ -1139,7 +1178,8 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       );
     }
 
-    if (filtroPorCalificarActivo &&
+    if (filtroSoloPorCalificar &&
+        _debeConsultarCalificaciones &&
         _controladorCalificaciones.errorCarga != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1192,7 +1232,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     }
 
     if (citasVisibles.isEmpty) {
-      if (filtroPorCalificarActivo) {
+      if (filtroSoloPorCalificar) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1224,6 +1264,53 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       fontWeight: FontWeight.w700,
                       color: paleta.colorTexto,
                     ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      }
+      if (tieneFiltroHistorialEspecifico) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?barraFiltroHistorial,
+            Container(
+              key: const Key('estadoVacioFiltroHistorialPaciente'),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+              decoration: BoxDecoration(
+                color: paleta.colorSuperficie,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: paleta.colorBorde),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.filter_list_off_rounded,
+                    size: 34,
+                    color: paleta.colorPrincipal,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    context.tr(
+                      'No hay citas con los filtros seleccionados',
+                      'No appointments match the selected filters',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: paleta.colorTexto,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: () => setState(
+                      () => _filtrosHistorialActivos =
+                          const <CategoriaFiltroHistorialPaciente>{},
+                    ),
+                    child: Text(context.tr('Limpiar filtros', 'Clear filters')),
                   ),
                 ],
               ),
@@ -1287,9 +1374,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
           ),
         );
       }
-      if (_controlador.seccionSeleccionada == SeccionMisCitas.historial &&
-          _debeConsultarCalificaciones &&
-          _controladorCalificaciones.errorCarga == null) {
+      if (esHistorialSinFecha) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1300,8 +1385,6 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
       }
       return _construirEstadoVacio(_controlador.seccionSeleccionada);
     }
-
-    final referenciaUtc = _controlador.obtenerAhoraUtc();
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 220),
@@ -1385,7 +1468,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             ),
           ),
           if (fechaFiltroIso == null &&
-              !filtroPorCalificarActivo &&
+              !tieneFiltroHistorialEspecifico &&
               _controlador.tieneMasCitasEnSeccionActual) ...[
             const SizedBox(height: 4),
             Center(
@@ -1577,258 +1660,1007 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
   }
 
+  bool _coincideConFiltrosHistorial(
+    CitaPaciente cita, {
+    required DateTime referenciaUtc,
+  }) {
+    if (_filtrosHistorialActivos.isEmpty) {
+      return true;
+    }
+    for (final filtro in _filtrosHistorialActivos) {
+      switch (filtro) {
+        case CategoriaFiltroHistorialPaciente.confirmadas:
+          if (cita.esConfirmada) return true;
+          break;
+        case CategoriaFiltroHistorialPaciente.atendidas:
+          if (cita.esFinalizada) return true;
+          break;
+        case CategoriaFiltroHistorialPaciente.porCalificar:
+          if (_debeConsultarCalificaciones &&
+              _controladorCalificaciones.esCitaCalificable(cita)) {
+            return true;
+          }
+          break;
+        case CategoriaFiltroHistorialPaciente.canceladas:
+          if (cita.esCancelada) return true;
+          break;
+        case CategoriaFiltroHistorialPaciente.rechazadas:
+          if (cita.esRechazada) return true;
+          break;
+        case CategoriaFiltroHistorialPaciente.vencidas:
+          if (cita.esSolicitudPendienteVencida(referenciaUtc: referenciaUtc)) {
+            return true;
+          }
+          break;
+      }
+    }
+    return false;
+  }
+
+  Widget _construirBarraFiltroLimpioHistorial(PaletaPsicobloom paleta) {
+    final todasActivas = _filtrosHistorialActivos.isEmpty;
+    final cantidadFiltros = _filtrosHistorialActivos.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          ChoiceChip(
+            key: const Key('filtroHistorialTodas'),
+            showCheckmark: false,
+            label: Text(context.tr('Todas', 'All')),
+            selected: todasActivas,
+            backgroundColor: paleta.colorSuperficie,
+            selectedColor: paleta.colorPrincipal,
+            shape: const StadiumBorder(),
+            side: BorderSide(
+              color: todasActivas ? paleta.colorPrincipal : paleta.colorBorde,
+            ),
+            labelStyle: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: todasActivas
+                  ? paleta.colorSobrePrincipal
+                  : paleta.colorTexto,
+            ),
+            onSelected: (_) {
+              if (!todasActivas) {
+                setState(
+                  () => _filtrosHistorialActivos =
+                      const <CategoriaFiltroHistorialPaciente>{},
+                );
+              }
+            },
+          ),
+          const Spacer(),
+          OutlinedButton.icon(
+            key: const Key('botonAbrirFiltrosHistorialPaciente'),
+            onPressed: () => unawaited(_abrirHojaFiltrosHistorial()),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: paleta.colorSuperficie,
+              foregroundColor: cantidadFiltros > 0
+                  ? paleta.colorPrincipal
+                  : paleta.colorTexto,
+              minimumSize: const Size(44, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              shape: const StadiumBorder(),
+              side: BorderSide(
+                color: cantidadFiltros > 0
+                    ? paleta.colorPrincipal
+                    : paleta.colorBorde,
+                width: cantidadFiltros > 0 ? 1.4 : 1.0,
+              ),
+            ),
+            icon: Icon(
+              Icons.tune_rounded,
+              size: 16,
+              color: cantidadFiltros > 0
+                  ? paleta.colorPrincipal
+                  : paleta.colorTextoSecundario,
+            ),
+            label: Text(
+              cantidadFiltros > 0
+                  ? context.tr(
+                      'Filtrar ($cantidadFiltros)',
+                      'Filter ($cantidadFiltros)',
+                    )
+                  : context.tr('Filtrar', 'Filter'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _abrirHojaFiltrosHistorial() async {
+    final seleccionTemporal = Set<CategoriaFiltroHistorialPaciente>.from(
+      _filtrosHistorialActivos,
+    );
+
+    final resultado =
+        await showModalBottomSheet<Set<CategoriaFiltroHistorialPaciente>>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: context.paleta.colorSuperficie,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          builder: (contextoHoja) {
+            return StatefulBuilder(
+              builder: (contextoEstado, setStateHoja) {
+                final paletaHoja = contextoEstado.paleta;
+                final todasSeleccionada = seleccionTemporal.isEmpty;
+
+                Widget construirPastillaEstado({
+                  required Key clave,
+                  required String etiqueta,
+                  required bool seleccionada,
+                  required VoidCallback alTocar,
+                  Widget? iconoIzquierdo,
+                }) {
+                  return FilterChip(
+                    key: clave,
+                    selected: seleccionada,
+                    showCheckmark: false,
+                    avatar: iconoIzquierdo,
+                    label: Text(etiqueta),
+                    backgroundColor: paletaHoja.colorSuperficie,
+                    selectedColor: paletaHoja.colorPrincipal,
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: seleccionada
+                          ? paletaHoja.colorPrincipal
+                          : paletaHoja.colorBorde,
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: seleccionada
+                          ? paletaHoja.colorSobrePrincipal
+                          : paletaHoja.colorTexto,
+                    ),
+                    onSelected: (_) => alTocar(),
+                  );
+                }
+
+                Widget puntoColor(Color color) {
+                  return Icon(Icons.circle, size: 9, color: color);
+                }
+
+                void alternarCategoria(
+                  CategoriaFiltroHistorialPaciente categoria,
+                ) {
+                  setStateHoja(() {
+                    if (seleccionTemporal.contains(categoria)) {
+                      seleccionTemporal.remove(categoria);
+                    } else {
+                      seleccionTemporal.add(categoria);
+                    }
+                  });
+                }
+
+                return SafeArea(
+                  child: Padding(
+                    key: const Key('hojaFiltrarHistorialPaciente'),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 38,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: paletaHoja.colorBorde,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                contextoEstado.tr(
+                                  'Filtrar historial',
+                                  'Filter history',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: paletaHoja.colorTexto,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              key: const Key('botonCerrarHojaFiltrosHistorial'),
+                              tooltip: contextoEstado.tr('Cerrar', 'Close'),
+                              onPressed: () => Navigator.of(contextoHoja).pop(),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                color: paletaHoja.colorTextoSecundario,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          contextoEstado.tr(
+                            'Selecciona uno o varios estados',
+                            'Select one or more statuses',
+                          ),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: paletaHoja.colorTextoSecundario,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 10,
+                          children: [
+                            construirPastillaEstado(
+                              clave: const Key('opcionFiltroHistorial_todas'),
+                              etiqueta: contextoEstado.tr('Todas', 'All'),
+                              seleccionada: todasSeleccionada,
+                              alTocar: () =>
+                                  setStateHoja(() => seleccionTemporal.clear()),
+                            ),
+                            construirPastillaEstado(
+                              clave: const Key(
+                                'opcionFiltroHistorial_confirmadas',
+                              ),
+                              etiqueta: contextoEstado.tr(
+                                'Confirmadas',
+                                'Confirmed',
+                              ),
+                              seleccionada: seleccionTemporal.contains(
+                                CategoriaFiltroHistorialPaciente.confirmadas,
+                              ),
+                              iconoIzquierdo: puntoColor(paletaHoja.colorExito),
+                              alTocar: () => alternarCategoria(
+                                CategoriaFiltroHistorialPaciente.confirmadas,
+                              ),
+                            ),
+                            construirPastillaEstado(
+                              clave: const Key(
+                                'opcionFiltroHistorial_atendidas',
+                              ),
+                              etiqueta: contextoEstado.tr(
+                                'Atendidas',
+                                'Attended',
+                              ),
+                              seleccionada: seleccionTemporal.contains(
+                                CategoriaFiltroHistorialPaciente.atendidas,
+                              ),
+                              iconoIzquierdo: puntoColor(
+                                paletaHoja.colorSecundario,
+                              ),
+                              alTocar: () => alternarCategoria(
+                                CategoriaFiltroHistorialPaciente.atendidas,
+                              ),
+                            ),
+                            construirPastillaEstado(
+                              clave: const Key(
+                                'opcionFiltroHistorial_porCalificar',
+                              ),
+                              etiqueta: () {
+                                final totalPorCalificar =
+                                    _debeConsultarCalificaciones
+                                    ? _controladorCalificaciones
+                                          .contarCitasCalificables(
+                                            _controlador.citasHistorial,
+                                          )
+                                    : 0;
+                                return totalPorCalificar > 0
+                                    ? context.tr(
+                                        'Por calificar ($totalPorCalificar)',
+                                        'To rate ($totalPorCalificar)',
+                                      )
+                                    : context.tr('Por calificar', 'To rate');
+                              }(),
+                              seleccionada: seleccionTemporal.contains(
+                                CategoriaFiltroHistorialPaciente.porCalificar,
+                              ),
+                              iconoIzquierdo: const Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: Color(0xFFFACC15),
+                              ),
+                              alTocar: () => alternarCategoria(
+                                CategoriaFiltroHistorialPaciente.porCalificar,
+                              ),
+                            ),
+                            construirPastillaEstado(
+                              clave: const Key(
+                                'opcionFiltroHistorial_canceladas',
+                              ),
+                              etiqueta: contextoEstado.tr(
+                                'Canceladas',
+                                'Cancelled',
+                              ),
+                              seleccionada: seleccionTemporal.contains(
+                                CategoriaFiltroHistorialPaciente.canceladas,
+                              ),
+                              iconoIzquierdo: puntoColor(paletaHoja.colorError),
+                              alTocar: () => alternarCategoria(
+                                CategoriaFiltroHistorialPaciente.canceladas,
+                              ),
+                            ),
+                            construirPastillaEstado(
+                              clave: const Key(
+                                'opcionFiltroHistorial_rechazadas',
+                              ),
+                              etiqueta: contextoEstado.tr(
+                                'Rechazadas',
+                                'Declined',
+                              ),
+                              seleccionada: seleccionTemporal.contains(
+                                CategoriaFiltroHistorialPaciente.rechazadas,
+                              ),
+                              iconoIzquierdo: puntoColor(paletaHoja.colorError),
+                              alTocar: () => alternarCategoria(
+                                CategoriaFiltroHistorialPaciente.rechazadas,
+                              ),
+                            ),
+                            construirPastillaEstado(
+                              clave: const Key(
+                                'opcionFiltroHistorial_vencidas',
+                              ),
+                              etiqueta: contextoEstado.tr(
+                                'Vencidas',
+                                'Expired',
+                              ),
+                              seleccionada: seleccionTemporal.contains(
+                                CategoriaFiltroHistorialPaciente.vencidas,
+                              ),
+                              iconoIzquierdo: puntoColor(
+                                paletaHoja.colorTextoSecundario,
+                              ),
+                              alTocar: () => alternarCategoria(
+                                CategoriaFiltroHistorialPaciente.vencidas,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextButton(
+                                key: const Key('botonLimpiarFiltrosHistorial'),
+                                onPressed: () => setStateHoja(
+                                  () => seleccionTemporal.clear(),
+                                ),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 46),
+                                  foregroundColor:
+                                      paletaHoja.colorTextoSecundario,
+                                ),
+                                child: Text(
+                                  contextoEstado.tr('Limpiar', 'Clear'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton(
+                                key: const Key('botonAplicarFiltrosHistorial'),
+                                onPressed: () => Navigator.of(contextoHoja).pop(
+                                  Set<
+                                    CategoriaFiltroHistorialPaciente
+                                  >.unmodifiable(seleccionTemporal),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: paletaHoja.colorPrincipal,
+                                  foregroundColor:
+                                      paletaHoja.colorSobrePrincipal,
+                                  minimumSize: const Size(0, 48),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Text(
+                                  contextoEstado.tr(
+                                    'Aplicar filtros',
+                                    'Apply filters',
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+
+    if (resultado == null || !mounted) return;
+    setState(() {
+      _filtrosHistorialActivos = resultado;
+    });
+    if (resultado.contains(CategoriaFiltroHistorialPaciente.porCalificar) &&
+        _debeConsultarCalificaciones &&
+        _controladorCalificaciones.estado.porProfesional.isEmpty &&
+        !_controladorCalificaciones.estaCargando) {
+      unawaited(_controladorCalificaciones.cargarCalificacionesPropias());
+    }
+  }
+
+  String _formatearFechaCompactaTarjeta(CitaPaciente cita) {
+    final enIngles = context.esIngles;
+    final diaSemana = TraduccionesPsicobloom.nombreDiaSemanaLargo(
+      cita.fecha.weekday,
+      enIngles: enIngles,
+    );
+    final mesCorto = TraduccionesPsicobloom.nombreMesCorto(
+      cita.fecha.month,
+      enIngles: enIngles,
+    );
+    final dia = cita.fecha.day.toString().padLeft(2, '0');
+    return enIngles
+        ? '$diaSemana, $mesCorto $dia'
+        : '$diaSemana $dia $mesCorto';
+  }
+
+  String _formatearHorarioYDuracionCompacto(CitaPaciente cita) {
+    final duracion = cita.duracionMinutos > 0
+        ? ' (${cita.duracionMinutos} min)'
+        : '';
+    return '${cita.rangoHorarioTexto}$duracion';
+  }
+
+  (IconData, Color) _resolverIconoYColorModalidad(CitaPaciente cita) {
+    final paleta = context.paleta;
+    final modalidadNormalizada = cita.modalidadProfesional.trim().toLowerCase();
+    final mencionaVirtual = modalidadNormalizada.contains('virtual');
+    final mencionaPresencial = modalidadNormalizada.contains('presencial');
+    if (cita.esModalidadHibrida || (mencionaVirtual && mencionaPresencial)) {
+      return (Icons.devices_outlined, paleta.colorPrincipal);
+    }
+    if (cita.esModalidadVirtual || mencionaVirtual) {
+      return (Icons.videocam_outlined, paleta.colorExito);
+    }
+    return (Icons.apartment_outlined, paleta.colorPrincipal);
+  }
+
+  (String, Color, Color, IconData) _resolverInsigniaEstadoTarjeta(
+    CitaPaciente cita, {
+    required DateTime referenciaUtc,
+    required ResumenAdelantoCita? adelanto,
+  }) {
+    final paleta = context.paleta;
+    final esVencida = cita.esSolicitudPendienteVencida(
+      referenciaUtc: referenciaUtc,
+    );
+    if (esVencida) {
+      return (
+        context.tr('Vencida', 'Expired'),
+        paleta.colorFondoError,
+        paleta.colorError,
+        Icons.event_busy_rounded,
+      );
+    }
+    if (cita.esPendiente) {
+      if (adelanto != null && adelanto.requiereAccionPaciente) {
+        return (
+          context.tr('Pendiente de adelanto', 'Pending deposit'),
+          paleta.colorFondoError,
+          paleta.colorError,
+          Icons.schedule_rounded,
+        );
+      }
+      return (
+        context.tr('Pendiente de confirmación', 'Pending confirmation'),
+        paleta.colorFondoAdvertencia,
+        paleta.colorAdvertencia,
+        Icons.hourglass_top_rounded,
+      );
+    }
+    if (cita.esFinalizada) {
+      return (
+        context.tr('Atendida', 'Attended'),
+        paleta.colorFondoExito,
+        paleta.colorExito,
+        Icons.task_alt_rounded,
+      );
+    }
+    if (cita.esConfirmada) {
+      return (
+        context.tr('Confirmada', 'Confirmed'),
+        paleta.colorFondoExito,
+        paleta.colorExito,
+        Icons.check_circle_outline_rounded,
+      );
+    }
+    if (cita.esCancelada) {
+      return (
+        context.tr('Cancelada', 'Cancelled'),
+        paleta.colorFondoError,
+        paleta.colorError,
+        Icons.cancel_outlined,
+      );
+    }
+    return (
+      context.tr('Rechazada', 'Declined'),
+      paleta.colorSuperficieElevada,
+      paleta.colorTextoSecundario,
+      Icons.highlight_off_rounded,
+    );
+  }
+
+  Future<void> _abrirDetalleCompletoCita(CitaPaciente cita) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaDetalleCitaPaciente(
+          idCita: cita.idCita,
+          citaInicial: cita,
+          obtenerCitaActual: () {
+            for (final item in _controlador.citasPropias) {
+              if (item.idCita == cita.idCita) {
+                return item;
+              }
+            }
+            return null;
+          },
+          obtenerReferenciaUtc: _controlador.obtenerAhoraUtc,
+          obtenerAdelantoActual: () => _adelantosPorCita[cita.idCita],
+          obtenerErrorAdelantos: () => _errorAdelantos,
+          estaCargandoAdelantos: () => _cargandoAdelantos,
+          obtenerPagoCompletoActual: () =>
+              _controladorPagosCompletos.pagoDeCita(cita.idCita),
+          obtenerFotoProfesional: (idProf) => _fotosPorProfesional[idProf],
+          puedeCancelarCita: _puedeCancelarCita,
+          construirResumenCita: _construirResumenCita,
+          servicioAdelantos: widget.servicioAdelantos,
+          alRecargar: _recargarTodo,
+          alAbrirDetalleAdelanto: (citaActual, {required permiteCancelar}) =>
+              _abrirDetalleAdelanto(
+                citaActual.idCita,
+                permiteCancelarReserva: permiteCancelar,
+                resumenCita: _construirResumenCita(citaActual),
+              ),
+          alAbrirPagoCompleto: _abrirPagoCompleto,
+          alDescargarCitas:
+              (_estaExportando || _controlador.estaCargandoCitasPropias)
+              ? null
+              : _exportarMisCitasPaciente,
+          alAbrirNotificaciones: () => unawaited(
+            NavegacionLateralPaciente.abrirCentroNotificaciones(
+              context,
+              servicioNotificaciones: widget.servicioNotificaciones,
+              perfilActual: widget.perfilInicial,
+              servicioSesion: widget.servicioSesion,
+              repositorio: widget.repositorio,
+              servicioCitas: widget.servicioCitas,
+            ),
+          ),
+          obtenerCalificacionProfesional: _debeConsultarCalificaciones
+              ? _controladorCalificaciones.calificacionDeProfesional
+              : null,
+          esCitaCalificable: _debeConsultarCalificaciones
+              ? _controladorCalificaciones.esCitaCalificable
+              : null,
+          alCalificarCita: _debeConsultarCalificaciones
+              ? (citaActual) {
+                  final calif = _controladorCalificaciones
+                      .calificacionDeProfesional(citaActual.idProfesional);
+                  return _abrirDialogoCalificacion(
+                    citaActual,
+                    tieneValoracionPrevia: calif?.tieneValoracion == true,
+                  );
+                }
+              : null,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Widget _construirTarjetaCita(
     CitaPaciente cita, {
     required DateTime referenciaUtc,
   }) {
-    final esVencida = cita.esSolicitudPendienteVencida(
-      referenciaUtc: referenciaUtc,
-    );
+    final paleta = context.paleta;
     final estaEnCurso = cita.estaEnCursoEnEcuador(referenciaUtc: referenciaUtc);
-    final etiquetaEstado = cita.etiquetaEstadoEnEcuador(
+    final seccionCita = cita.clasificarSeccion(referenciaUtc: referenciaUtc);
+    final adelanto = _adelantosPorCita[cita.idCita];
+    final pagoCompleto = adelanto == null
+        ? _controladorPagosCompletos.pagoDeCita(cita.idCita)
+        : null;
+
+    final (
+      etiquetaEstado,
+      colorFondoEstado,
+      colorTextoEstado,
+      iconoEstado,
+    ) = _resolverInsigniaEstadoTarjeta(
+      cita,
       referenciaUtc: referenciaUtc,
+      adelanto: adelanto,
+    );
+    final (iconoModalidad, colorIconoModalidad) = _resolverIconoYColorModalidad(
+      cita,
     );
 
-    final Color colorFondoEstado;
-    final Color colorTextoEstado;
-    final IconData iconoEstado;
-    if (esVencida) {
-      colorFondoEstado = context.paleta.colorSuperficieElevada;
-      colorTextoEstado = context.paleta.colorTextoSecundario;
-      iconoEstado = Icons.event_busy_rounded;
-    } else if (cita.esPendiente) {
-      colorFondoEstado = context.paleta.colorFondoAdvertencia;
-      colorTextoEstado = context.paleta.colorAdvertencia;
-      iconoEstado = Icons.hourglass_top_rounded;
-    } else if (cita.esFinalizada) {
-      colorFondoEstado = context.paleta.colorFondoExito;
-      colorTextoEstado = context.paleta.colorExito;
-      iconoEstado = Icons.task_alt_rounded;
-    } else if (cita.esConfirmada) {
-      colorFondoEstado = context.paleta.colorFondoExito;
-      colorTextoEstado = context.paleta.colorExito;
-      iconoEstado = Icons.check_circle_outline_rounded;
-    } else {
-      colorFondoEstado = context.paleta.colorFondoError;
-      colorTextoEstado = context.paleta.colorError;
-      iconoEstado = Icons.cancel_outlined;
-    }
+    final mostrarRealizarAdelantoPendiente =
+        seccionCita == SeccionMisCitas.pendientes &&
+        adelanto != null &&
+        adelanto.requiereAccionPaciente;
+    final mostrarRealizarPagoCompleto =
+        seccionCita == SeccionMisCitas.historial &&
+        cita.esFinalizada &&
+        adelanto == null &&
+        pagoCompleto != null &&
+        !pagoCompleto.tieneComprobante &&
+        pagoCompleto.puedeAdjuntar;
 
-    final IconData iconoModalidad;
-    if (cita.esModalidadVirtual) {
-      iconoModalidad = Icons.videocam_outlined;
-    } else if (cita.esModalidadHibrida) {
-      iconoModalidad = Icons.devices_other_outlined;
-    } else {
-      iconoModalidad = Icons.person_pin_circle_outlined;
-    }
+    final calificacionProf = _debeConsultarCalificaciones
+        ? _controladorCalificaciones.calificacionDeProfesional(
+            cita.idProfesional,
+          )
+        : null;
+    final tieneValoracion =
+        calificacionProf != null && calificacionProf.tieneValoracion;
+    final mostrarCalificar =
+        _debeConsultarCalificaciones &&
+        seccionCita == SeccionMisCitas.historial &&
+        cita.esFinalizada &&
+        _controladorCalificaciones.esCitaCalificable(cita);
 
     return Container(
       key: Key('tarjetaCitaPaciente_${cita.idCita}'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: context.paleta.colorSuperficie,
+        color: paleta.colorSuperficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: estaEnCurso
-              ? context.paleta.colorSecundario.withValues(alpha: 0.45)
-              : context.paleta.colorBorde,
+              ? paleta.colorSecundario.withValues(alpha: 0.45)
+              : paleta.colorBorde,
           width: estaEnCurso ? 1.3 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: context.paleta.colorPrincipal.withValues(alpha: 0.04),
+            color: paleta.colorPrincipal.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AvatarProfesional(
-                key: Key('avatarProfesionalCita_${cita.idCita}'),
-                nombre: cita.nombreProfesional,
-                fotoUrl: _fotosPorProfesional[cita.idProfesional.trim()],
-                tamano: 52,
-                radio: 13,
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: AvatarProfesional(
+                  key: Key('avatarProfesionalCita_${cita.idCita}'),
+                  nombre: cita.nombreProfesional,
+                  fotoUrl: _fotosPorProfesional[cita.idProfesional.trim()],
+                  tamano: 48,
+                  radio: 13,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      cita.nombreProfesional,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorTexto,
-                      ),
+                    // Fila 1: Nombre completo + badge de estado + X roja
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                cita.nombreProfesional,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: paleta.colorTexto,
+                                ),
+                              ),
+                              Semantics(
+                                label: context.tr(
+                                  'Estado de la cita: $etiquetaEstado',
+                                  'Appointment status: $etiquetaEstado',
+                                ),
+                                child: Container(
+                                  key: Key('chipEstadoCita_${cita.idCita}'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorFondoEstado,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        iconoEstado,
+                                        size: 12.5,
+                                        color: colorTextoEstado,
+                                      ),
+                                      const SizedBox(width: 3.5),
+                                      Text(
+                                        etiquetaEstado,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: colorTextoEstado,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (estaEnCurso)
+                                Container(
+                                  key: Key(
+                                    'insigniaCitaEnCurso_${cita.idCita}',
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: paleta.colorMenta,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        size: 6.5,
+                                        color: paleta.colorSecundario,
+                                      ),
+                                      const SizedBox(width: 3.5),
+                                      Text(
+                                        context.tr('En curso', 'In progress'),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: paleta.colorSecundario,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (cita.puedeOcultarseEnEcuador(
+                          referenciaUtc: referenciaUtc,
+                        )) ...[
+                          const SizedBox(width: 6),
+                          _construirBotonOcultarCita(cita),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      cita.especialidadProfesional,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: context.paleta.colorPrincipal,
-                      ),
+                    const SizedBox(height: 5),
+                    // Filas 2 y 3 a la izquierda + "Ver mas ->" y boton secundario apilado a la derecha
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Fila 2: Especialidad sin truncar + icono real de modalidad con Wrap
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    cita.especialidadProfesional,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: paleta.colorPrincipal,
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        iconoModalidad,
+                                        size: 14,
+                                        color: colorIconoModalidad,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          TraduccionesPsicobloom.etiquetaModalidad(
+                                            cita.modalidadProfesional,
+                                          ),
+                                          softWrap: true,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: paleta.colorTexto,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              // Fila 3: Recuadro lavanda claro con calendario + fecha y reloj + horario/duracion
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: paleta.colorLavanda.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                    color: paleta.colorBorde.withValues(
+                                      alpha: 0.75,
+                                    ),
+                                  ),
+                                ),
+                                child: Wrap(
+                                  spacing: 10,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 13,
+                                          color: paleta.colorPrincipalOscuro,
+                                        ),
+                                        const SizedBox(width: 4.5),
+                                        Flexible(
+                                          child: Text(
+                                            _formatearFechaCompactaTarjeta(
+                                              cita,
+                                            ),
+                                            softWrap: true,
+                                            style: TextStyle(
+                                              fontSize: 11.8,
+                                              fontWeight: FontWeight.w600,
+                                              color:
+                                                  paleta.colorPrincipalOscuro,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.access_time_rounded,
+                                          size: 13.5,
+                                          color: paleta.colorPrincipalOscuro,
+                                        ),
+                                        const SizedBox(width: 4.5),
+                                        Flexible(
+                                          child: Text(
+                                            _formatearHorarioYDuracionCompacto(
+                                              cita,
+                                            ),
+                                            softWrap: true,
+                                            style: TextStyle(
+                                              fontSize: 11.8,
+                                              fontWeight: FontWeight.w600,
+                                              color:
+                                                  paleta.colorPrincipalOscuro,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _construirBotonPildoraVerMas(cita),
+                            if (mostrarRealizarAdelantoPendiente) ...[
+                              const SizedBox(height: 6),
+                              _construirBotonPildoraPagoVerde(
+                                clave: Key(
+                                  'botonRealizarPagoTarjeta_${cita.idCita}',
+                                ),
+                                etiqueta: context.tr(
+                                  'Realizar pago',
+                                  'Make payment',
+                                ),
+                                alPresionar: () => unawaited(
+                                  _abrirDetalleAdelanto(
+                                    cita.idCita,
+                                    permiteCancelarReserva: _puedeCancelarCita(
+                                      cita,
+                                      referenciaUtc,
+                                    ),
+                                    resumenCita: _construirResumenCita(cita),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (mostrarRealizarPagoCompleto) ...[
+                              const SizedBox(height: 6),
+                              _construirBotonPildoraPagoVerde(
+                                clave: Key(
+                                  'botonPagoCompletoPaciente_${cita.idCita}',
+                                ),
+                                etiqueta: context.tr(
+                                  'Realizar pago',
+                                  'Make payment',
+                                ),
+                                alPresionar: () => unawaited(
+                                  _abrirPagoCompleto(cita, pagoCompleto),
+                                ),
+                              ),
+                            ],
+                            if (mostrarCalificar) ...[
+                              const SizedBox(height: 6),
+                              _construirBotonPildoraCalificar(
+                                cita,
+                                tieneValoracionPrevia: tieneValoracion,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Semantics(
-                    label: context.tr(
-                      'Estado de la cita: $etiquetaEstado',
-                      'Appointment status: $etiquetaEstado',
-                    ),
-                    child: Container(
-                      key: Key('chipEstadoCita_${cita.idCita}'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorFondoEstado,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(iconoEstado, size: 14, color: colorTextoEstado),
-                          const SizedBox(width: 4),
-                          Text(
-                            etiquetaEstado,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: colorTextoEstado,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (estaEnCurso) ...[
-                    const SizedBox(height: 5),
-                    Container(
-                      key: Key('insigniaCitaEnCurso_${cita.idCita}'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.paleta.colorMenta,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.circle,
-                            size: 7,
-                            color: context.paleta.colorSecundario,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            context.tr('En curso', 'In progress'),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: context.paleta.colorSecundario,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: context.paleta.colorFondo,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: context.paleta.colorBorde.withValues(alpha: 0.7),
-              ),
-            ),
-            child: Wrap(
-              spacing: 14,
-              runSpacing: 8,
-              children: [
-                _construirDatoCompacto(
-                  icono: Icons.event_outlined,
-                  texto: cita.fechaLegible,
-                  resaltado: true,
-                ),
-                _construirDatoCompacto(
-                  icono: Icons.schedule_rounded,
-                  texto: cita.duracionMinutos > 0
-                      ? '${cita.rangoHorarioTexto} · ${cita.duracionMinutos} min'
-                      : cita.rangoHorarioTexto,
-                  resaltado: true,
-                ),
-                _construirDatoCompacto(
-                  icono: iconoModalidad,
-                  texto: TraduccionesPsicobloom.etiquetaModalidad(
-                    cita.modalidadProfesional,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (cita.debeMostrarDireccionConsultorio) ...[
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: Icon(
-                    Icons.location_on_outlined,
-                    size: 16,
-                    color: context.paleta.colorTextoSecundario,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    cita.esModalidadHibrida
-                        ? context.tr(
-                            'Consultorio (si es presencial): ${cita.direccionConsultorio}',
-                            'Office (if in-person): ${cita.direccionConsultorio}',
-                          )
-                        : cita.direccionConsultorio,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: context.paleta.colorTextoSecundario,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
           if (_errorAdelantos != null) ...[
             const SizedBox(height: 10),
             Container(
               key: Key('avisoErrorAdelantoPaciente_${cita.idCita}'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: context.paleta.colorFondoAdvertencia,
+                color: paleta.colorFondoAdvertencia,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1841,7 +2673,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ),
                       style: TextStyle(
                         fontSize: 12,
-                        color: context.paleta.colorAdvertencia,
+                        color: paleta.colorAdvertencia,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1851,7 +2683,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                         ? null
                         : () => unawaited(_recargarTodo()),
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(44, 44),
+                      minimumSize: const Size(44, 38),
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.refresh_rounded, size: 17),
@@ -1860,192 +2692,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 ],
               ),
             ),
-          ] else if (_adelantosPorCita[cita.idCita] != null) ...[
-            const SizedBox(height: 10),
-            _construirResumenAdelantoPaciente(
-              _adelantosPorCita[cita.idCita]!,
-              permiteCancelarReserva: _puedeCancelarCita(cita, referenciaUtc),
-              resumenCita: _construirResumenCita(cita),
-            ),
           ],
-          if (cita.esPendiente ||
-              cita.esConfirmada ||
-              cita.esFinalizada ||
-              cita.esCancelada ||
-              cita.esRechazada)
-            AccionesHistorialYCancelacion(
-              idCita: cita.idCita,
-              servicioAdelantos: widget.servicioAdelantos,
-              permiteCancelar: _puedeCancelarCita(cita, referenciaUtc),
-              resumenCita: _construirResumenCita(cita),
-              alActualizar: () {
-                if (mounted) unawaited(_recargarTodo());
-              },
-            ),
           if (_debeConsultarCalificaciones &&
-              cita.clasificarSeccion(referenciaUtc: referenciaUtc) ==
-                  SeccionMisCitas.historial)
-            _construirBloqueCalificacionHistorial(cita),
-          if (esVencida) ...[
+              seccionCita == SeccionMisCitas.historial &&
+              tieneValoracion) ...[
             const SizedBox(height: 8),
-            Text(
-              context.tr(
-                'El horario venció sin confirmación.',
-                'This time slot expired without confirmation.',
-              ),
-              style: TextStyle(
-                fontSize: 12,
-                color: context.paleta.colorTextoSecundario,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _construirResumenAdelantoPaciente(
-    ResumenAdelantoCita adelanto, {
-    required bool permiteCancelarReserva,
-    required ResumenCitaParaHistorial resumenCita,
-  }) {
-    return Container(
-      key: Key('resumenAdelantoPaciente_${adelanto.idCita}'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: context.paleta.colorLavanda.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: context.paleta.colorPrincipal.withValues(alpha: 0.35),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.payments_outlined,
-                size: 16,
-                color: context.paleta.colorPrincipal,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  context.tr(
-                    'Adelanto: ${adelanto.textoMontoAdelanto} • ${adelanto.etiquetaEstado}',
-                    'Deposit: ${adelanto.textoMontoAdelanto} • ${adelanto.etiquetaEstado}',
-                  ),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
-                    color: context.paleta.colorTexto,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (adelanto.textoLimitePagoEcuador != null &&
-              adelanto.estadoAdelanto == 'pendiente_adelanto') ...[
-            const SizedBox(height: 4),
-            Text(
-              context.tr(
-                'Límite de pago: ${adelanto.textoLimitePagoEcuador}',
-                'Payment deadline: ${adelanto.textoLimitePagoEcuador}',
-              ),
-              style: TextStyle(
-                fontSize: 12,
-                color: context.paleta.colorTextoSecundario,
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: Key('botonVerAdelantoPaciente_${adelanto.idCita}'),
-            onPressed: () => _abrirDetalleAdelanto(
-              adelanto.idCita,
-              permiteCancelarReserva: permiteCancelarReserva,
-              resumenCita: resumenCita,
-            ),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(44, 44),
-              tapTargetSize: MaterialTapTargetSize.padded,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            ),
-            icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-            label: Text(
-              adelanto.requiereAccionPaciente
-                  ? context.tr(
-                      'Ver QR y enviar comprobante',
-                      'View QR & send receipt',
-                    )
-                  : context.tr(
-                      'Ver estado del adelanto',
-                      'View deposit status',
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _construirDatoCompacto({
-    required IconData icono,
-    required String texto,
-    bool resaltado = false,
-  }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icono,
-          size: 16,
-          color: resaltado
-              ? context.paleta.colorPrincipal
-              : context.paleta.colorTextoSecundario,
-        ),
-        const SizedBox(width: 5),
-        Flexible(
-          child: Text(
-            texto,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: resaltado ? FontWeight.w600 : FontWeight.w500,
-              color: resaltado
-                  ? context.paleta.colorTexto
-                  : context.paleta.colorTextoSecundario,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _construirBloqueCalificacionHistorial(CitaPaciente cita) {
-    final calificacionProf = _controladorCalificaciones
-        .calificacionDeProfesional(cita.idProfesional);
-    final tieneValoracion =
-        calificacionProf != null && calificacionProf.tieneValoracion;
-    final esCalificable = _controladorCalificaciones.esCitaCalificable(cita);
-
-    if (!tieneValoracion && !esCalificable) {
-      return const SizedBox.shrink();
-    }
-
-    final paleta = context.paleta;
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (tieneValoracion)
             Container(
               key: Key('calificacionVigenteProfesional_${cita.idCita}'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: paleta.colorLavanda.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: paleta.colorPrincipal.withValues(alpha: 0.28),
                 ),
@@ -2054,7 +2711,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 children: [
                   const Icon(
                     Icons.star_rounded,
-                    size: 18,
+                    size: 16,
                     color: Color(0xFFFACC15),
                   ),
                   const SizedBox(width: 6),
@@ -2062,7 +2719,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                     child: Text(
                       'Tu calificación del profesional: ${calificacionProf.estrellas} de 5 (valoración vigente)',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: paleta.colorPrincipalOscuro,
                       ),
@@ -2071,37 +2728,183 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                 ],
               ),
             ),
-          if (esCalificable) ...[
-            if (tieneValoracion) const SizedBox(height: 8),
-            ElevatedButton.icon(
-              key: Key('botonCalificarAtencion_${cita.idCita}'),
-              onPressed: _controladorCalificaciones.estaEnviando
-                  ? null
-                  : () => unawaited(
-                      _abrirDialogoCalificacion(
-                        cita,
-                        tieneValoracionPrevia: tieneValoracion,
-                      ),
-                    ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: paleta.colorPrincipal,
-                foregroundColor: paleta.colorSobrePrincipal,
-                disabledBackgroundColor: paleta.colorBorde,
-                disabledForegroundColor: paleta.colorTextoSecundario,
-                minimumSize: const Size(44, 44),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
-              icon: const Icon(Icons.star_outline_rounded, size: 18),
-              label: Text(
-                tieneValoracion
-                    ? context.tr('Actualizar calificación', 'Update rating')
-                    : context.tr('Calificar atención', 'Rate care'),
-              ),
-            ),
           ],
         ],
       ),
     );
+  }
+
+  Widget _construirBotonPildoraVerMas(CitaPaciente cita) {
+    final paleta = context.paleta;
+    return ElevatedButton(
+      key: Key('botonVerMasDetalleCita_${cita.idCita}'),
+      onPressed: () => unawaited(_abrirDetalleCompletoCita(cita)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: paleta.colorPrincipal,
+        foregroundColor: paleta.colorSobrePrincipal,
+        elevation: 0,
+        minimumSize: const Size(92, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            context.tr('Ver más', 'See more'),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: 4),
+          const Icon(Icons.arrow_forward_rounded, size: 14),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirBotonPildoraPagoVerde({
+    required Key clave,
+    required String etiqueta,
+    required VoidCallback alPresionar,
+  }) {
+    final paleta = context.paleta;
+    return ElevatedButton(
+      key: clave,
+      onPressed: alPresionar,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: paleta.colorExito,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(92, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        etiqueta,
+        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  Widget _construirBotonPildoraCalificar(
+    CitaPaciente cita, {
+    required bool tieneValoracionPrevia,
+  }) {
+    return OutlinedButton.icon(
+      key: Key('botonCalificarAtencion_${cita.idCita}'),
+      onPressed: _controladorCalificaciones.estaEnviando
+          ? null
+          : () => unawaited(
+              _abrirDialogoCalificacion(
+                cita,
+                tieneValoracionPrevia: tieneValoracionPrevia,
+              ),
+            ),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: const Color(0xFFFEF9C3),
+        foregroundColor: const Color(0xFF854D0E),
+        side: const BorderSide(color: Color(0xFFFACC15), width: 1.1),
+        minimumSize: const Size(92, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+      ),
+      icon: const Icon(Icons.star_rounded, size: 14, color: Color(0xFFEAB308)),
+      label: Text(
+        context.tr('Calificar', 'Rate'),
+        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  Widget _construirBotonOcultarCita(CitaPaciente cita) {
+    final estaOcultando = _controlador.estaOcultandoCita(cita.idCita);
+    final paleta = context.paleta;
+    final etiqueta = context.tr(
+      'Ocultar cita de mi vista',
+      'Hide appointment from my view',
+    );
+
+    return Semantics(
+      button: true,
+      enabled: !estaOcultando,
+      label: etiqueta,
+      child: IconButton(
+        key: Key('botonOcultarCitaPaciente_${cita.idCita}'),
+        tooltip: etiqueta,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          backgroundColor: paleta.colorFondoError.withValues(alpha: 0.85),
+          foregroundColor: paleta.colorError,
+          side: BorderSide(color: paleta.colorError.withValues(alpha: 0.28)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        onPressed: estaOcultando ? null : () => unawaited(_ocultarCita(cita)),
+        icon: estaOcultando
+            ? SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: paleta.colorError,
+                ),
+              )
+            : Icon(Icons.close_rounded, size: 17, color: paleta.colorError),
+      ),
+    );
+  }
+
+  Future<void> _ocultarCita(CitaPaciente cita) async {
+    if (!cita.puedeOcultarseEnEcuador(
+          referenciaUtc: _controlador.obtenerAhoraUtc(),
+        ) ||
+        _controlador.estaOcultandoCita(cita.idCita)) {
+      return;
+    }
+
+    final ocultada = await _controlador.ocultarCitaPropia(cita.idCita);
+    if (!mounted) {
+      return;
+    }
+
+    if (!ocultada) {
+      AvisoTemporalBloom.mostrarError(
+        context,
+        clave: const Key('avisoErrorOcultarCita'),
+        mensaje:
+            _controlador.mensajeErrorOcultarCita ??
+            context.tr(
+              'No se pudo ocultar la cita. Inténtalo nuevamente.',
+              'Could not hide the appointment. Please try again.',
+            ),
+      );
+    }
+  }
+
+  Future<void> _abrirPagoCompleto(
+    CitaPaciente cita,
+    PagoCompletoCita pago,
+  ) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => HojaPagoCompletoCita(
+          idCita: cita.idCita,
+          esProfesional: false,
+          controlador: _controladorPagosCompletos,
+          pagoInicial: pago,
+          alActualizar: () => unawaited(_recargarTodo()),
+        ),
+      ),
+    );
+    if (mounted) {
+      unawaited(_recargarTodo());
+    }
   }
 
   Future<void> _abrirDialogoCalificacion(
@@ -2136,14 +2939,43 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      tieneValoracionPrevia
-                          ? 'Elige tu nueva puntuación vigente para ${cita.nombreProfesional}.'
-                          : 'Evalúa tu atención con ${cita.nombreProfesional}.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: paletaDialogo.colorTextoSecundario,
-                      ),
+                    Row(
+                      children: [
+                        AvatarProfesional(
+                          key: Key('avatarProfesionalCalificar_${cita.idCita}'),
+                          nombre: cita.nombreProfesional,
+                          fotoUrl:
+                              _fotosPorProfesional[cita.idProfesional.trim()],
+                          tamano: 46,
+                          radio: 13,
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                cita.nombreProfesional,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: paletaDialogo.colorTexto,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                tieneValoracionPrevia
+                                    ? 'Elige tu nueva puntuación vigente.'
+                                    : 'Evalúa tu atención recibida.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: paletaDialogo.colorTextoSecundario,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -2301,48 +3133,17 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
     );
 
     if (resultado != null && mounted) {
-      NotificacionFlotanteBloom.mostrar(
+      unawaited(
+        NavegacionLateralPaciente.refrescarConteoNotificaciones(
+          widget.servicioNotificaciones,
+        ),
+      );
+      AvisoTemporalBloom.mostrarExito(
         context,
         clave: const Key('avisoCalificacionGuardadaPaciente'),
         mensaje:
-            'Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
-        tipo: TipoNotificacionFlotante.exito,
-        icono: Icons.star_rounded,
+            '¡Gracias por calificar! Tu calificación del profesional: ${resultado.estrellas} de 5 guardada.',
       );
     }
-  }
-}
-
-/// Representacion vectorial nitida de la bandera de Ecuador para la insignia de horario.
-class _BanderaEcuadorPaciente extends StatelessWidget {
-  const _BanderaEcuadorPaciente();
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(2.5),
-        child: SizedBox(
-          width: 18,
-          height: 12,
-          child: Column(
-            children: [
-              Expanded(
-                flex: 2,
-                child: Container(color: const Color(0xFFFFDD00)),
-              ),
-              Expanded(
-                flex: 1,
-                child: Container(color: const Color(0xFF034EA2)),
-              ),
-              Expanded(
-                flex: 1,
-                child: Container(color: const Color(0xFFED1C24)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

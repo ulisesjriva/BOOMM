@@ -11,6 +11,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
   final VoidCallback alAbrirEspecialidades;
   final VoidCallback alAbrirProfesionalesDeshabilitados;
   final VoidCallback alAbrirUsuariosParaCorreccion;
+  final VoidCallback? alAbrirReportesSoporte;
   final ServicioNotificacionesSistema servicioNotificaciones;
 
   const PantallaMantenimientoAdministracion({
@@ -18,10 +19,12 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
     required this.alAbrirEspecialidades,
     required this.alAbrirProfesionalesDeshabilitados,
     required this.alAbrirUsuariosParaCorreccion,
+    this.alAbrirReportesSoporte,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
   });
 
-  void _mostrarGestionEstados(BuildContext context) {
+  /// Muestra el dialogo de referencia con las transiciones validas del sistema.
+  static void mostrarGestionEstados(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
@@ -77,7 +80,8 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
     );
   }
 
-  void _mostrarRegistrosDePrueba(BuildContext context) {
+  /// Muestra el aviso de integridad sobre registros de prueba.
+  static void mostrarRegistrosDePrueba(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
@@ -140,7 +144,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             colorFondo: context.paleta.colorMenta.withValues(alpha: 0.75),
             titulo: 'Gestión de estados',
             subtitulo: 'Consultar las transiciones válidas de citas y cuentas.',
-            alPresionar: () => _mostrarGestionEstados(context),
+            alPresionar: () => mostrarGestionEstados(context),
           ),
           const SizedBox(height: 12),
           _TarjetaMantenimiento(
@@ -150,7 +154,7 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
             colorFondo: context.paleta.colorFondoAdvertencia,
             titulo: 'Registros de prueba',
             subtitulo: 'Requiere marca explícita en servidor antes de depurar.',
-            alPresionar: () => _mostrarRegistrosDePrueba(context),
+            alPresionar: () => mostrarRegistrosDePrueba(context),
           ),
           const SizedBox(height: 12),
           _TarjetaMantenimiento(
@@ -178,6 +182,21 @@ class PantallaMantenimientoAdministracion extends StatelessWidget {
               alAbrirUsuariosParaCorreccion();
             },
           ),
+          if (alAbrirReportesSoporte != null) ...[
+            const SizedBox(height: 12),
+            _TarjetaMantenimiento(
+              key: const Key('mantenimiento_reportesSoporte'),
+              icono: Icons.support_agent_rounded,
+              colorIcono: context.paleta.colorPrincipal,
+              colorFondo: context.paleta.colorLavanda.withValues(alpha: 0.72),
+              titulo: 'Reportes y soporte',
+              subtitulo: 'Revisar y resolver reportes enviados por pacientes y profesionales.',
+              alPresionar: () {
+                Navigator.pop(context);
+                alAbrirReportesSoporte!();
+              },
+            ),
+          ],
           const SizedBox(height: 16),
           TarjetaPreferenciasNotificaciones(
             key: const Key('tarjetaPreferenciasNotificacionesAdmin'),

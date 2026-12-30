@@ -76,6 +76,7 @@ class NavegadorRoles {
           servicioSesion: servicioSesion,
           pestanaInicial: pestanaProfesional,
           fechaInicialAgenda: fechaAgenda,
+          destinoNotificacionInicial: destinoNotificacionInicial,
         );
       case 'administrador':
         return PantallaInicioAdministrador(
@@ -84,6 +85,7 @@ class NavegadorRoles {
           pestanaInicial: _mapearPestanaAdministrador(
             destinoNotificacionInicial?.ruta,
           ),
+          destinoNotificacionInicial: destinoNotificacionInicial,
         );
       default:
         return PantallaEstadoCuenta(

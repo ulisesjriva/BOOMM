@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -41,6 +42,16 @@ class ServicioCitasPaciente {
   final EjecutorRpcCitasPaciente? ejecutorRpc;
   final LectorUsuarioActualIdCitasPaciente? lectorUsuarioActualId;
   final ProveedorAhoraUtcCitasPaciente? proveedorAhoraUtc;
+
+  static final ValueNotifier<int> versionCitasActualizadas = ValueNotifier<int>(
+    0,
+  );
+
+  /// Notifica a otras vistas activas del paciente (por ejemplo Inicio) que sus
+  /// citas cambiaron en el servidor y deben sincronizarse.
+  static void notificarCambioCitasPropias() {
+    versionCitasActualizadas.value++;
+  }
 
   SupabaseClient get _supabase => cliente ?? Supabase.instance.client;
 
@@ -296,5 +307,40 @@ class ServicioCitasPaciente {
         .toList();
 
     return _ordenarCitas(citas);
+  }
+
+  /// Oculta visual y persistentemente una cita cerrada propia del paciente
+  /// mediante la RPC `ocultar_cita_paciente_propia`, sin borrar registros.
+  Future<bool> ocultarCitaPropia({required String idCita}) async {
+    _obtenerIdUsuarioActualExigido();
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) {
+      throw const ErrorCitasPaciente(
+        'Debes indicar una cita válida para ocultarla.',
+        codigo: '22023',
+      );
+    }
+
+    final respuesta = await _invocarRpc(
+      'ocultar_cita_paciente_propia',
+      <String, dynamic>{'p_id_cita': idLimpio},
+    );
+
+    if (respuesta is bool) {
+      return respuesta;
+    }
+    if (respuesta is List && respuesta.isNotEmpty && respuesta.first is bool) {
+      return respuesta.first as bool;
+    }
+    if (respuesta is Map) {
+      final valor = respuesta['ocultar_cita_paciente_propia'];
+      if (valor is bool) {
+        return valor;
+      }
+    }
+
+    throw const ErrorCitasPaciente(
+      'El servidor devolvió una respuesta inesperada al ocultar la cita.',
+    );
   }
 }

@@ -6,19 +6,25 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/modelos/reporte_soporte.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
 import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
+import 'package:boom/nucleo/vistas/pantalla_ayuda_soporte.dart';
 import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
 import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
@@ -62,6 +68,8 @@ class PantallaInicioPaciente extends StatefulWidget {
   final GuardadorArchivoExportacion guardadorArchivo;
   final DestinoNotificacionPush? destinoNotificacionInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioChat servicioChat;
+  final ServicioSoporteReportes servicioSoporte;
 
   const PantallaInicioPaciente({
     super.key,
@@ -74,13 +82,16 @@ class PantallaInicioPaciente extends StatefulWidget {
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.destinoNotificacionInicial,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioChat = const ServicioChat(),
+    this.servicioSoporte = const ServicioSoporteReportes(),
   });
 
   @override
   State<PantallaInicioPaciente> createState() => _PantallaInicioPacienteState();
 }
 
-class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
+class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
+    with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
   final int _indicePestana = 0;
   bool _estaCerrandoSesion = false;
@@ -106,6 +117,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.addListener(_alRecibirFcm);
+    NavegacionLateralPaciente.contadorNoLeidas.addListener(
+      _alCambiarContadorCompartido,
+    );
     _perfilActual = widget.perfilInicial;
     final sincronizado = ServicioSesion.perfilPacienteSincronizado.value;
     if (sincronizado != null &&
@@ -119,6 +135,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       _controladorCitas = ControladorCitasPaciente(
         servicio: widget.servicioCitas,
       )..addListener(_alCambiarCitasInicio);
+      ServicioCitasPaciente.versionCitasActualizadas.addListener(
+        _alActualizarCitasExternamente,
+      );
       final hoyEcuador = HorarioDisponibilidad.normalizarFechaSoloDia(
         HorarioDisponibilidad.obtenerAhoraEnEcuador(
           referenciaUtc: _controladorCitas!.obtenerAhoraUtc(),
@@ -152,6 +171,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     if (widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarConteoNotificacionesPaciente());
     }
+    if (widget.servicioChat.estaDisponible) {
+      unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+    }
     if (widget.destinoNotificacionInicial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -166,6 +188,12 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   void _alCambiarCitasInicio() {
     if (mounted) {
       setState(() {});
+    }
+  }
+
+  void _alActualizarCitasExternamente() {
+    if (mounted && _controladorCitas != null) {
+      unawaited(_controladorCitas!.cargarCitasPropias());
     }
   }
 
@@ -216,11 +244,52 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarConteoNotificacionesPaciente());
+      }
+      if (widget.servicioChat.estaDisponible) {
+        unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+      }
+    }
+  }
+
+  void _alRecibirFcm() {
+    if (!mounted) return;
+    if (widget.servicioNotificaciones.estaDisponible) {
+      unawaited(_cargarConteoNotificacionesPaciente());
+    }
+    if (widget.servicioChat.estaDisponible) {
+      unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+    }
+    if (_controladorCitas != null) {
+      unawaited(_controladorCitas!.cargarCitasPropias());
+    }
+  }
+
+  void _alCambiarContadorCompartido() {
+    if (!mounted) return;
+    final nuevo = NavegacionLateralPaciente.contadorNoLeidas.value;
+    if (nuevo != _notificacionesNoLeidas) {
+      setState(() => _notificacionesNoLeidas = nuevo);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.removeListener(_alRecibirFcm);
+    NavegacionLateralPaciente.contadorNoLeidas.removeListener(
+      _alCambiarContadorCompartido,
+    );
     RepositorioProfesionalesSupabase.versionResumenesCalificaciones
         .removeListener(_alActualizarResumenesCalificaciones);
     ServicioSesion.perfilPacienteSincronizado.removeListener(
       _alCambiarPerfilSincronizado,
+    );
+    ServicioCitasPaciente.versionCitasActualizadas.removeListener(
+      _alActualizarCitasExternamente,
     );
     _controladorCitas?.removeListener(_alCambiarCitasInicio);
     _controladorCitas?.dispose();
@@ -317,6 +386,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     SeccionMisCitas? seccionInicial,
     DateTime? fechaSeleccionada,
     String? idCitaCalificarInicial,
+    String? idCitaDetalleInicial,
   }) async {
     await Navigator.push(
       context,
@@ -326,9 +396,11 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
           perfilInicial: _perfilActual,
           servicioSesion: widget.servicioSesion,
           repositorio: widget.repositorio,
+          servicioNotificaciones: widget.servicioNotificaciones,
           seccionInicial: seccionInicial,
           fechaInicialSeleccionada: fechaSeleccionada,
           idCitaCalificarInicial: idCitaCalificarInicial,
+          idCitaDetalleInicial: idCitaDetalleInicial,
           guardadorArchivo: widget.guardadorArchivo,
         ),
       ),
@@ -344,9 +416,8 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
   Future<void> _cargarConteoNotificacionesPaciente() async {
     if (!widget.servicioNotificaciones.estaDisponible) return;
     try {
-      final lista = await widget.servicioNotificaciones.listarNotificaciones();
+      final noLeidas = await widget.servicioNotificaciones.contarNoLeidas();
       if (!mounted) return;
-      final noLeidas = lista.where((n) => !n.leida).length;
       NavegacionLateralPaciente.contadorNoLeidas.value = noLeidas;
       if (noLeidas != _notificacionesNoLeidas) {
         setState(() => _notificacionesNoLeidas = noLeidas);
@@ -356,31 +427,32 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     }
   }
 
-  Future<void> _abrirCentroNotificacionesPaciente() async {
+  Future<void> _abrirCentroNotificacionesPaciente({
+    GlobalKey? claveAncla,
+    BuildContext? contextoAncla,
+  }) async {
     NotificacionFlotanteBloom.cerrarActual(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => HojaNotificacionesSistema(
-        servicio: widget.servicioNotificaciones,
-        descripcionSinNotificaciones: context.tr(
-          'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
-          'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
-        ),
-        notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
-            ? null
-            : const <NotificacionSistema>[],
-        alCambiarNoLeidas: (total) {
-          NavegacionLateralPaciente.contadorNoLeidas.value = total;
-          if (mounted) {
-            setState(() => _notificacionesNoLeidas = total);
-          }
-        },
-        alSeleccionarNotificacion: (item) {
-          unawaited(_navegarADestinoNotificacion(item.destino));
-        },
+    await HojaNotificacionesSistema.mostrarPopover(
+      context,
+      claveAncla: claveAncla,
+      contextoAncla: contextoAncla,
+      servicio: widget.servicioNotificaciones,
+      descripcionSinNotificaciones: context.tr(
+        'Cuando un profesional confirme o actualice tus citas, o recibas un recordatorio, aparecerá aquí.',
+        'When a professional confirms or updates your appointments, or you receive a reminder, it will appear here.',
       ),
+      notificacionesIniciales: widget.servicioNotificaciones.estaDisponible
+          ? null
+          : const <NotificacionSistema>[],
+      alCambiarNoLeidas: (total) {
+        NavegacionLateralPaciente.contadorNoLeidas.value = total;
+        if (mounted) {
+          setState(() => _notificacionesNoLeidas = total);
+        }
+      },
+      alSeleccionarNotificacion: (item) {
+        unawaited(_navegarADestinoNotificacion(item.destino));
+      },
     );
     if (mounted && widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarConteoNotificacionesPaciente());
@@ -391,6 +463,31 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
     DestinoNotificacionPush destino,
   ) async {
     if (!mounted) return;
+    if (destino.esDestinoSoporteUsuario) {
+      await _abrirAyudaSoportePaciente(
+        pestanaInicial: 1,
+        idReporteInicial: destino.idReporte,
+      );
+      if (mounted && widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarConteoNotificacionesPaciente());
+      }
+      return;
+    }
+    if (destino.esDestinoChat) {
+      await CoordinadorChatPsicobloom.abrirConversacionDesdeNotificacion(
+        context,
+        destino: destino,
+        servicioChat: widget.servicioChat,
+        servicioNotificaciones: widget.servicioNotificaciones,
+      );
+      if (mounted && widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarConteoNotificacionesPaciente());
+      }
+      if (mounted && widget.servicioChat.estaDisponible) {
+        unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+      }
+      return;
+    }
     if (destino.ruta == 'estado_cuenta') {
       final motivo = destino.motivo?.trim();
       await Navigator.push(
@@ -423,21 +520,25 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
       return;
     }
 
-    final seccion =
-        destino.filtro == 'rechazadas' || destino.tipoEvento == 'cita_rechazada'
-        ? SeccionMisCitas.historial
-        : (destino.ruta == 'detalle_cita_paciente' ||
-              destino.tipoEvento == 'cita_confirmada' ||
-              destino.tipoEvento == 'recordatorio_cita_24h' ||
-              destino.tipoEvento == 'recordatorio_cita_1h')
-        ? SeccionMisCitas.proximas
-        : SeccionMisCitas.pendientes;
-
+    final seccion = NavegacionLateralPaciente.resolverSeccionDestinoPaciente(
+      destino,
+    );
     final fecha = (destino.fechaIso != null && destino.fechaIso!.isNotEmpty)
         ? DateTime.tryParse(destino.fechaIso!)
         : null;
+    final abrirDetalleCita =
+        (destino.esEventoAdelanto ||
+            destino.ruta == 'detalle_cita_paciente' ||
+            destino.tipoEvento == 'cita_confirmada' ||
+            destino.tipoEvento == 'cita_cancelada' ||
+            destino.tipoEvento == 'cita_cancelada_profesional') &&
+        (destino.idCita?.trim().isNotEmpty ?? false);
 
-    await _abrirMisCitas(seccionInicial: seccion, fechaSeleccionada: fecha);
+    await _abrirMisCitas(
+      seccionInicial: seccion,
+      fechaSeleccionada: fecha,
+      idCitaDetalleInicial: abrirDetalleCita ? destino.idCita : null,
+    );
   }
 
   Future<void> _exportarCitasDesdeInicioPaciente() async {
@@ -700,6 +801,7 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
         alAbrirApoyoCrisis: () => Navigator.of(context).push<void>(
           MaterialPageRoute<void>(builder: (_) => const PantallaApoyoCrisis()),
         ),
+        alAbrirAyudaSoporte: () => unawaited(_abrirAyudaSoportePaciente()),
         alAbrirAjustes: _abrirAjustesPaciente,
         alSolicitarCierreSesion: () =>
             unawaited(_confirmarYCerrarSesionPaciente()),
@@ -1161,9 +1263,44 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente> {
 
   /// Barra superior con menu hamburguesa izquierdo, logo oficial de PsicoBloom
   /// y campana de notificaciones a la derecha.
+  Future<void> _abrirAyudaSoportePaciente({
+    int pestanaInicial = 0,
+    String? idReporteInicial,
+  }) async {
+    final citasOpcionales =
+        (_controladorCitas?.citasPropias ?? const <CitaPaciente>[])
+            .map(
+              (c) => CitaOpcionalSoporte(
+                idCita: c.idCita,
+                etiqueta:
+                    '${c.nombreProfesional} · ${c.fechaLegible} ${c.horaInicioNormalizada}',
+              ),
+            )
+            .toList(growable: false);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaAyudaSoporte(
+          servicio: widget.servicioSoporte,
+          correoUsuario: _perfilActual?.correo,
+          citasOpcionales: citasOpcionales,
+          pestanaInicial: pestanaInicial,
+          idReporteInicial: idReporteInicial,
+        ),
+      ),
+    );
+  }
+
   Widget _construirCabeceraSuperior() {
     return CabeceraMarcaPaciente(
       alAbrirMenu: _abrirMenuPaciente,
+      alAbrirMensajes: () => unawaited(
+        CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+          context,
+          servicioChat: widget.servicioChat,
+          servicioNotificaciones: widget.servicioNotificaciones,
+        ),
+      ),
+      servicioChat: widget.servicioChat,
       alAbrirNotificaciones: () =>
           unawaited(_abrirCentroNotificacionesPaciente()),
       notificacionesNoLeidas: _notificacionesNoLeidas,

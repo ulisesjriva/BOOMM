@@ -39,6 +39,7 @@ class TarjetaKpiAdministracion extends StatelessWidget {
             border: Border.all(color: context.paleta.colorBorde),
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
@@ -61,12 +62,16 @@ class TarjetaKpiAdministracion extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                '$valor',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: context.paleta.colorTexto,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '$valor',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: context.paleta.colorTexto,
+                  ),
                 ),
               ),
             ],
@@ -135,7 +140,9 @@ class GraficoDonutCitas extends StatelessWidget {
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, restricciones) {
-              final compacto = restricciones.maxWidth < 310;
+              final escalaTexto = MediaQuery.textScalerOf(context).scale(1.0);
+              final compacto =
+                  restricciones.maxWidth < 340 || escalaTexto > 1.1;
               final grafico = SizedBox(
                 width: 118,
                 height: 118,
@@ -150,25 +157,31 @@ class GraficoDonutCitas extends StatelessWidget {
                         colorVacio: context.paleta.colorBorde,
                       ),
                     ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${resumen.totalCitas}',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: context.paleta.colorTexto,
-                          ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${resumen.totalCitas}',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: context.paleta.colorTexto,
+                              ),
+                            ),
+                            Text(
+                              'citas',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: context.paleta.colorTextoSecundario,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'citas',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: context.paleta.colorTextoSecundario,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -193,12 +206,15 @@ class GraficoDonutCitas extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 s.etiqueta,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: context.paleta.colorTexto,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 6),
                             Text(
                               '${s.cantidad}',
                               style: TextStyle(
@@ -332,6 +348,35 @@ class EtiquetaEstadoAdministracion extends StatelessWidget {
   }) : colorTexto = null,
        colorFondo = null,
        _tipoSemantico = tipo;
+
+  factory EtiquetaEstadoAdministracion.desdeProfesional({
+    required bool cuentaActiva,
+    required String aprobacion,
+  }) {
+    if (!cuentaActiva) {
+      return const EtiquetaEstadoAdministracion._semantica(
+        texto: 'Deshabilitado',
+        tipo: _TipoEtiquetaAdministracion.error,
+      );
+    }
+    switch (aprobacion.trim().toLowerCase()) {
+      case 'aprobado':
+        return const EtiquetaEstadoAdministracion._semantica(
+          texto: 'Aprobado',
+          tipo: _TipoEtiquetaAdministracion.exito,
+        );
+      case 'rechazado':
+        return const EtiquetaEstadoAdministracion._semantica(
+          texto: 'Rechazado',
+          tipo: _TipoEtiquetaAdministracion.error,
+        );
+      default:
+        return const EtiquetaEstadoAdministracion._semantica(
+          texto: 'Pendiente',
+          tipo: _TipoEtiquetaAdministracion.advertencia,
+        );
+    }
+  }
 
   factory EtiquetaEstadoAdministracion.desdeCuenta({
     required bool activa,

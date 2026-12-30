@@ -260,20 +260,28 @@ void main() {
 
         final servicio = ServicioNotificacionesSistema(
           ejecutorRpc: (nombreFuncion, {parametros}) async {
-            if (nombreFuncion == 'listar_notificaciones_propias') {
+            if (nombreFuncion == 'listar_notificaciones_propias_v2') {
               return <Map<String, dynamic>>[
                 <String, dynamic>{
                   'id_evento': 'ev-admin-1',
                   'tipo_evento': 'nuevo_profesional_pendiente',
                   'titulo': 'Nuevo profesional por revisar',
+                  'titulo_corto': 'Nuevo profesional por revisar',
                   'cuerpo': 'Laura Gómez espera aprobación.',
+                  'detalle_completo': 'Laura Gómez espera aprobación en el panel de administración.',
+                  'categoria': 'general',
                   'datos_json': <String, dynamic>{
                     'ruta': 'admin_profesionales',
                   },
                   'es_critico': false,
                   'leida': false,
+                  'oculta_at': null,
+                  'cita_id': null,
                 },
               ];
+            }
+            if (nombreFuncion == 'contar_notificaciones_no_leidas_propias') {
+              return 1;
             }
             if (nombreFuncion == 'marcar_todas_notificaciones_leidas_propias') {
               marcoTodas = true;
@@ -465,7 +473,10 @@ void main() {
         var devolverNoLeidas = false;
         final servicioNotif = ServicioNotificacionesSistema(
           ejecutorRpc: (nombreFuncion, {parametros}) async {
-            if (nombreFuncion == 'listar_notificaciones_propias') {
+            if (nombreFuncion == 'contar_notificaciones_no_leidas_propias') {
+              return devolverNoLeidas ? 2 : 0;
+            }
+            if (nombreFuncion == 'listar_notificaciones_propias_v2') {
               if (!devolverNoLeidas) return const <Map<String, dynamic>>[];
               return <Map<String, dynamic>>[
                 <String, dynamic>{
@@ -580,8 +591,11 @@ void main() {
         final servicioNotif = ServicioNotificacionesSistema(
           ejecutorRpc: (nombreFuncion, {parametros}) async {
             llamadasRpcNotif.add(nombreFuncion);
-            if (nombreFuncion == 'listar_notificaciones_propias') {
+            if (nombreFuncion == 'listar_notificaciones_propias_v2') {
               return const <Map<String, dynamic>>[];
+            }
+            if (nombreFuncion == 'contar_notificaciones_no_leidas_propias') {
+              return 0;
             }
             return null;
           },

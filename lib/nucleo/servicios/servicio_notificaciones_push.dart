@@ -45,6 +45,16 @@ class ServicioNotificacionesPush {
   static final ServicioNotificacionesPush instancia =
       ServicioNotificacionesPush();
 
+  /// Notificador global para sincronizar bandejas y contadores al recibir
+  /// eventos FCM en primer plano o al abrir una notificacion.
+  static final ValueNotifier<int> versionEventosFcm = ValueNotifier<int>(0);
+
+  /// Incrementa la version de eventos FCM para que las pantallas escuchantes
+  /// refresquen su bandeja y contador real desde Supabase.
+  void notificarEventoFcmRecibido([Map<String, dynamic>? datos]) {
+    versionEventosFcm.value++;
+  }
+
   final ServicioNotificacionesSistema _servicioSistema;
   final Future<String?> Function()? _lectorToken;
   final Future<bool> Function()? _solicitantePermiso;
@@ -116,6 +126,7 @@ class ServicioNotificacionesPush {
       }
 
       _subscripcionPrimerPlano = FirebaseMessaging.onMessage.listen((mensaje) {
+        notificarEventoFcmRecibido(Map<String, dynamic>.from(mensaje.data));
         final contexto = navegador?.currentContext;
         if (contexto == null || !contexto.mounted) {
           return;
@@ -136,6 +147,7 @@ class ServicioNotificacionesPush {
       _subscripcionApertura = FirebaseMessaging.onMessageOpenedApp.listen((
         mensaje,
       ) {
+        notificarEventoFcmRecibido(Map<String, dynamic>.from(mensaje.data));
         final destino = _extraerDestinoDeMensaje(mensaje);
         if (destino != null) {
           _alAbrirDestino?.call(destino);
@@ -297,13 +309,23 @@ class ServicioNotificacionesPush {
   TipoNotificacionFlotante _tipoAvisoPorEvento(String? tipoEvento) {
     switch (tipoEvento) {
       case 'cita_confirmada':
+      case 'adelanto_verificado':
       case 'resultado_revision_profesional':
         return TipoNotificacionFlotante.exito;
       case 'cita_rechazada':
       case 'cita_cancelada_paciente':
+      case 'adelanto_observado':
+      case 'adelanto_vencido':
+      case 'adelanto_incidencia':
       case 'alerta_moderacion':
       case 'cambio_estado_cuenta':
         return TipoNotificacionFlotante.advertencia;
+      case 'adelanto_pendiente':
+      case 'adelanto_comprobante_en_revision':
+      case 'cita_finalizada_calificar':
+      case 'nuevo_mensaje':
+      case 'soporte_nuevo_reporte':
+      case 'soporte_reporte_resuelto':
       default:
         return TipoNotificacionFlotante.informacion;
     }

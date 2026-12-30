@@ -49,6 +49,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
     required this.alSolicitarCierreSesion,
     this.alAbrirHistorialCitas,
     this.alAbrirApoyoCrisis,
+    this.alAbrirAyudaSoporte,
     this.estaCerrandoSesion = false,
   });
 
@@ -68,6 +69,7 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
   final VoidCallback alSolicitarCierreSesion;
   final VoidCallback? alAbrirHistorialCitas;
   final VoidCallback? alAbrirApoyoCrisis;
+  final VoidCallback? alAbrirAyudaSoporte;
   final bool estaCerrandoSesion;
 
   @override
@@ -278,6 +280,28 @@ class PanelMenuDesplegableProfesional extends StatelessWidget {
                       }
                     },
                   ),
+                  if (alAbrirAyudaSoporte != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: paleta.colorLavanda.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: paleta.colorPrincipal.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: _ElementoMenuProfesional(
+                        key: const Key('menuProf_ayudaSoporte'),
+                        icono: Icons.support_agent_rounded,
+                        titulo: context.tr('Ayuda y soporte', 'Help & support'),
+                        subtitulo: 'adminpsicobloom@gmail.com',
+                        alTocar: () {
+                          Navigator.of(context).pop();
+                          alAbrirAyudaSoporte!();
+                        },
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

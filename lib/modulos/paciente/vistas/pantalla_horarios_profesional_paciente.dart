@@ -140,8 +140,8 @@ class _PantallaHorariosProfesionalPacienteState
       idProfesional: _idProfesionalEfectivo,
       aceptaCondicionesAdelanto: exigeAdelanto
           ? _aceptaCondicionesAdelanto
-          : null,
-      versionOfertaAdelanto: exigeAdelanto ? info.versionOferta : null,
+          : false,
+      versionOfertaAdelanto: info?.versionOferta,
     );
     if (!mounted) return;
     if (enviada) {

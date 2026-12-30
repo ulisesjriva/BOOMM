@@ -31,10 +31,12 @@ class ControladorCitasPaciente extends ChangeNotifier {
   bool _estaCargandoHorarios = false;
   bool _estaEnviandoSolicitud = false;
   bool _estaCargandoCitasPropias = false;
+  final Set<String> _citasOcultando = <String>{};
 
   String? _mensajeErrorHorarios;
   String? _mensajeErrorSolicitud;
   String? _mensajeErrorCitasPropias;
+  String? _mensajeErrorOcultarCita;
   String? _mensajeExitoSolicitud;
   String? _claveIdempotenciaActiva;
   String? _horarioClaveIdempotencia;
@@ -51,12 +53,16 @@ class ControladorCitasPaciente extends ChangeNotifier {
   bool get estaCargandoHorarios => _estaCargandoHorarios;
   bool get estaEnviandoSolicitud => _estaEnviandoSolicitud;
   bool get estaCargandoCitasPropias => _estaCargandoCitasPropias;
+  bool estaOcultandoCita(String idCita) =>
+      _citasOcultando.contains(idCita.trim());
+  bool get tieneOcultacionEnProceso => _citasOcultando.isNotEmpty;
   bool get ofertaDesactualizada => _ofertaDesactualizada;
   String? get claveIdempotenciaActiva => _claveIdempotenciaActiva;
 
   String? get mensajeErrorHorarios => _mensajeErrorHorarios;
   String? get mensajeErrorSolicitud => _mensajeErrorSolicitud;
   String? get mensajeErrorCitasPropias => _mensajeErrorCitasPropias;
+  String? get mensajeErrorOcultarCita => _mensajeErrorOcultarCita;
   String? get mensajeExitoSolicitud => _mensajeExitoSolicitud;
 
   DateTime obtenerAhoraUtc() => _servicio.obtenerAhoraUtc();
@@ -433,6 +439,78 @@ class ControladorCitasPaciente extends ChangeNotifier {
           'No se pudieron cargar tus solicitudes de cita. Inténtalo de nuevo.';
     } finally {
       _estaCargandoCitasPropias = false;
+      notifyListeners();
+    }
+  }
+
+  /// Oculta una cita cerrada propia del paciente en el servidor y recarga la
+  /// lista actualizada para mantener sincronizados contadores y calendario.
+  Future<bool> ocultarCitaPropia(String idCita) async {
+    final idLimpio = idCita.trim();
+    if (idLimpio.isEmpty) {
+      _mensajeErrorOcultarCita =
+          'Debes indicar una cita válida para ocultarla.';
+      notifyListeners();
+      return false;
+    }
+
+    // Evita solicitudes duplicadas mientras la RPC sigue en ejecucion.
+    if (_citasOcultando.contains(idLimpio)) {
+      return false;
+    }
+
+    CitaPaciente? citaActual;
+    for (final cita in _citasPropias) {
+      if (cita.idCita == idLimpio) {
+        citaActual = cita;
+        break;
+      }
+    }
+    if (citaActual != null &&
+        !citaActual.puedeOcultarseEnEcuador(
+          referenciaUtc: _servicio.obtenerAhoraUtc(),
+        )) {
+      _mensajeErrorOcultarCita = 'Solo puedes ocultar citas finalizadas, canceladas, rechazadas o cuyo horario ya terminó.';
+      notifyListeners();
+      return false;
+    }
+
+    _citasOcultando.add(idLimpio);
+    _mensajeErrorOcultarCita = null;
+    notifyListeners();
+
+    try {
+      final confirmada = await _servicio.ocultarCitaPropia(idCita: idLimpio);
+      if (!confirmada) {
+        _mensajeErrorOcultarCita = 'Solo puedes ocultar citas finalizadas, canceladas, rechazadas o cuyo horario ya terminó.';
+        return false;
+      }
+
+      try {
+        final listaActualizada = await _servicio.listarCitasPropias();
+        _citasPropias = List<CitaPaciente>.unmodifiable(listaActualizada);
+        _huellaTemporalClasificacion = _calcularHuellaTemporal();
+        _mensajeErrorCitasPropias = null;
+      } catch (_) {
+        // El servidor ya confirmo la ocultacion; se retira de la vista local
+        // hasta el siguiente refresco si falla solo la recarga posterior.
+        _citasPropias = List<CitaPaciente>.unmodifiable(
+          _citasPropias.where((cita) => cita.idCita != idLimpio).toList(),
+        );
+        _huellaTemporalClasificacion = _calcularHuellaTemporal();
+      }
+
+      ServicioCitasPaciente.notificarCambioCitasPropias();
+      return true;
+    } on ErrorCitasPaciente catch (error) {
+      _mensajeErrorOcultarCita = error.mensaje;
+      return false;
+    } catch (_) {
+      _mensajeErrorOcultarCita =
+          'No se pudo ocultar la cita. Inténtalo nuevamente.';
+      return false;
+    } finally {
+      _citasOcultando.remove(idLimpio);
       notifyListeners();
     }
   }

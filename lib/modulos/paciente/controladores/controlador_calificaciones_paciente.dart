@@ -66,10 +66,18 @@ class ControladorCalificacionesPaciente extends ChangeNotifier {
   }
 
   bool esCitaCalificable(CitaPaciente cita) {
-    if (_errorCarga != null) {
+    if (_errorCarga != null || !cita.esFinalizada) {
       return false;
     }
     return _estado.esCitaCalificable(cita.idProfesional, cita.idCita);
+  }
+
+  /// Cuenta cuantas citas visibles son realmente elegibles para calificar.
+  int contarCitasCalificables(Iterable<CitaPaciente> citasVisibles) {
+    if (_errorCarga != null) {
+      return 0;
+    }
+    return citasVisibles.where(esCitaCalificable).length;
   }
 
   Future<void> cargarCalificacionesPropias() async {

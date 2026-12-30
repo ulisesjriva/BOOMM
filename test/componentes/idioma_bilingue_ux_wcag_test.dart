@@ -382,7 +382,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('My profile'), findsOneWidget);
-        expect(find.text('Save'), findsOneWidget);
+        final botonGuardarPac = tester.widget<IconButton>(
+          find.byKey(const Key('botonGuardarRapidoPerfilPaciente')),
+        );
+        expect(botonGuardarPac.tooltip, 'Save');
         expect(tester.takeException(), isNull);
 
         // Inicio Profesional
