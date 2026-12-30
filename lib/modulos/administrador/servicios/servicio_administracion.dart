@@ -534,6 +534,45 @@ class ServicioAdministracion {
         .toList();
   }
 
+  static const Set<String> estadosProfesionalesCsvPermitidos = {
+    'todos',
+    'pendiente',
+    'aprobado',
+    'rechazado',
+    'deshabilitado',
+  };
+
+  /// Exporta los profesionales desde Supabase usando la RPC `exportar_profesionales_csv`.
+  /// El servidor aplica las reglas de rol administrador activo y escapa el CSV.
+  Future<String> exportarProfesionalesCsv({
+    String estado = 'todos',
+    String? especialidadId,
+  }) async {
+    final estadoLimpio = estado.trim().toLowerCase();
+    if (!estadosProfesionalesCsvPermitidos.contains(estadoLimpio)) {
+      throw const ErrorAdministracion(
+        'Estado de filtro no válido para exportar profesionales.',
+      );
+    }
+    final especialidadLimpia = (especialidadId?.trim().isNotEmpty ?? false)
+        ? especialidadId!.trim()
+        : null;
+
+    final respuesta = await _invocarRpc(
+      'exportar_profesionales_csv',
+      parametros: {
+        'p_estado': estadoLimpio,
+        'p_especialidad_id': especialidadLimpia,
+      },
+    );
+    if (respuesta is String && respuesta.trim().isNotEmpty) {
+      return respuesta;
+    }
+    throw const ErrorAdministracion(
+      'No se recibió el archivo CSV de profesionales del servidor.',
+    );
+  }
+
   /// Genera un CSV RFC-4180 de las citas visibles y autorizadas sin modificar estados.
   String exportarCitasCsv(List<CitaAdministracion> citas) {
     String escapar(String valor) {

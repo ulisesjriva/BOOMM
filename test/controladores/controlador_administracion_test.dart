@@ -601,6 +601,12 @@ void main() {
 
         expect(find.text('Valeria Naranjo'), findsOneWidget);
 
+        // Abrir detalle de la cuenta desde la tarjeta compacta
+        await probador.tap(
+          find.byKey(const Key('botonVerDetalleUsuarioAdmin_usr-pac-ui')),
+        );
+        await probador.pumpAndSettle();
+
         // Desactivar cuenta
         await probador.tap(find.text('Desactivar'));
         await probador.pumpAndSettle();

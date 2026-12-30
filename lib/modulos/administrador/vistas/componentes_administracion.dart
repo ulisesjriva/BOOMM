@@ -333,6 +333,35 @@ class EtiquetaEstadoAdministracion extends StatelessWidget {
        colorFondo = null,
        _tipoSemantico = tipo;
 
+  factory EtiquetaEstadoAdministracion.desdeProfesional({
+    required bool cuentaActiva,
+    required String aprobacion,
+  }) {
+    if (!cuentaActiva) {
+      return const EtiquetaEstadoAdministracion._semantica(
+        texto: 'Deshabilitado',
+        tipo: _TipoEtiquetaAdministracion.error,
+      );
+    }
+    switch (aprobacion.trim().toLowerCase()) {
+      case 'aprobado':
+        return const EtiquetaEstadoAdministracion._semantica(
+          texto: 'Aprobado',
+          tipo: _TipoEtiquetaAdministracion.exito,
+        );
+      case 'rechazado':
+        return const EtiquetaEstadoAdministracion._semantica(
+          texto: 'Rechazado',
+          tipo: _TipoEtiquetaAdministracion.error,
+        );
+      default:
+        return const EtiquetaEstadoAdministracion._semantica(
+          texto: 'Pendiente',
+          tipo: _TipoEtiquetaAdministracion.advertencia,
+        );
+    }
+  }
+
   factory EtiquetaEstadoAdministracion.desdeCuenta({
     required bool activa,
     String? rol,

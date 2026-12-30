@@ -288,6 +288,15 @@ void main() {
         expect(find.text('Citas'), findsOneWidget);
 
         expect(
+          find.byKey(const Key('botonVerDetalleProfesionalAdmin_usr-prof-1')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('botonVerDetalleProfesionalAdmin_usr-prof-1')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
           find.byKey(const Key('botonEditarProfesionalAdmin_usr-prof-1')),
           findsOneWidget,
         );

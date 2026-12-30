@@ -317,8 +317,19 @@ void main() {
         // Tab Profesionales
         await probador.tap(find.byKey(const Key('navAdmin_profesionales')));
         await probador.pumpAndSettle();
-        // Botón de estado de cuenta (ahora dice "Desactivar" o "Reactivar" según estado)
+        expect(
+          find.byKey(const Key('botonVerDetalleProfesionalAdmin_u-1')),
+          findsOneWidget,
+        );
+        await probador.tap(
+          find.byKey(const Key('botonVerDetalleProfesionalAdmin_u-1')),
+        );
+        await probador.pumpAndSettle();
         expect(find.text('Desactivar'), findsOneWidget);
+        await probador.tap(
+          find.byKey(const Key('botonCerrarDetalleProfesionalAdmin')),
+        );
+        await probador.pumpAndSettle();
 
         // Tab Especialidades
         await probador.tap(find.byKey(const Key('navAdmin_especialidades')));

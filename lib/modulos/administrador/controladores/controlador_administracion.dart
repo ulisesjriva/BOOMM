@@ -321,6 +321,24 @@ class ControladorAdministracion extends ChangeNotifier {
               item.idProfesional != profesionalId,
         ),
       );
+      _usuarios = List.unmodifiable(
+        _usuarios.map((u) {
+          if (u.id != profesionalId) return u;
+          return UsuarioAdministracion(
+            id: u.id,
+            nombre: u.nombre,
+            apellido: u.apellido,
+            correo: u.correo,
+            rol: u.rol,
+            cuentaActiva: u.cuentaActiva,
+            aprobacion: aprobar ? 'aprobado' : 'rechazado',
+            fotoUrl: u.fotoUrl,
+            motivoEstadoCuenta: u.motivoEstadoCuenta,
+            creadoEn: u.creadoEn,
+            totalRegistros: u.totalRegistros,
+          );
+        }),
+      );
       _profesionales = List.unmodifiable(
         _profesionales.map((p) {
           if (p.idUsuario != profesionalId &&
@@ -344,6 +362,7 @@ class ControladorAdministracion extends ChangeNotifier {
             direccionConsultorio: p.direccionConsultorio,
             fotoUrl: p.fotoUrl,
             motivoRechazo: aprobar ? null : motivo?.trim(),
+            motivoEstadoCuenta: p.motivoEstadoCuenta,
             creadoEn: p.creadoEn,
           );
         }),
@@ -384,6 +403,7 @@ class ControladorAdministracion extends ChangeNotifier {
       );
       if (_cerrado) return false;
 
+      final motivoLimpio = motivo.trim();
       _usuarios = List.unmodifiable(
         _usuarios.map(
           (u) => u.id == usuarioId
@@ -396,6 +416,7 @@ class ControladorAdministracion extends ChangeNotifier {
                   cuentaActiva: activo,
                   aprobacion: u.aprobacion,
                   fotoUrl: u.fotoUrl,
+                  motivoEstadoCuenta: motivoLimpio,
                   creadoEn: u.creadoEn,
                   totalRegistros: u.totalRegistros,
                 )
@@ -422,6 +443,7 @@ class ControladorAdministracion extends ChangeNotifier {
                   direccionConsultorio: p.direccionConsultorio,
                   fotoUrl: p.fotoUrl,
                   motivoRechazo: p.motivoRechazo,
+                  motivoEstadoCuenta: motivoLimpio,
                   creadoEn: p.creadoEn,
                 )
               : p,
@@ -756,6 +778,37 @@ class ControladorAdministracion extends ChangeNotifier {
       );
     } catch (error) {
       throw ErrorAdministracion(ServicioAdministracion.explicarError(error));
+    }
+  }
+
+  /// Solicita al servidor el CSV de profesionales filtrado por estado y especialidad opcional.
+  Future<String?> exportarProfesionalesCsv({
+    String? estado,
+    String? especialidadId,
+  }) async {
+    if (_cerrado || ocupado) return null;
+    _estaProcesando = true;
+    _mensajeError = null;
+    _mensajeExito = null;
+    _notifySafe();
+
+    try {
+      final csv = await servicio.exportarProfesionalesCsv(
+        estado: estado ?? _filtroEstadoProfesional,
+        especialidadId: especialidadId,
+      );
+      if (_cerrado) return null;
+      return csv;
+    } catch (error) {
+      if (!_cerrado) {
+        _mensajeError = ServicioAdministracion.explicarError(error);
+      }
+      return null;
+    } finally {
+      if (!_cerrado) {
+        _estaProcesando = false;
+        _notifySafe();
+      }
     }
   }
 

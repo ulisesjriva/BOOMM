@@ -1,0 +1,566 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:boom/modelos/perfil_usuario.dart';
+import 'package:boom/modulos/administrador/controladores/controlador_administracion.dart';
+import 'package:boom/modulos/administrador/servicios/servicio_administracion.dart';
+import 'package:boom/modulos/administrador/vistas/hoja_detalle_cuenta_admin.dart';
+import 'package:boom/modulos/administrador/vistas/pantalla_inicio_administrador.dart';
+import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_citas_profesional.dart';
+import 'package:boom/modulos/profesional/servicios/servicio_disponibilidad_profesional.dart';
+import 'package:boom/modulos/profesional/vistas/pantalla_inicio_profesional.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+
+class _ServicioSesionDummy extends ServicioSesion {
+  const _ServicioSesionDummy();
+}
+
+void main() {
+  const adminAutorizado = PerfilUsuario(
+    id: 'adm-62',
+    nombre: 'Sara',
+    apellido: 'Altamirano',
+    correo: 'admin@psicobloom.ec',
+    rol: 'administrador',
+    aprobacion: 'no_aplica',
+    cuentaActiva: true,
+  );
+
+  ServicioNotificacionesSistema crearNotifVacio() {
+    return ServicioNotificacionesSistema(
+      ejecutorRpc: (nombre, {parametros}) async =>
+          const <Map<String, dynamic>>[],
+    );
+  }
+
+  group('Etapa 6.2 - Exportacion CSV de profesionales', () {
+    test('invoca exportar_profesionales_csv con estado y especialidad opcional y valida errores', () async {
+      final llamadas = <Map<String, dynamic>>[];
+      var simularError = '';
+
+      final servicio = ServicioAdministracion(
+        ejecutorRpc: (nombreFuncion, {parametros}) async {
+          llamadas.add({
+            'funcion': nombreFuncion,
+            'parametros': Map<String, dynamic>.from(parametros ?? const {}),
+          });
+          if (simularError == '42501') {
+            throw const PostgrestException(
+              message: 'Se requiere administrador activo.',
+              code: '42501',
+            );
+          }
+          if (simularError == '22023') {
+            throw const PostgrestException(
+              message: 'Estado de filtro no válido: otro.',
+              code: '22023',
+            );
+          }
+          return 'ID Usuario;ID Profesional;Nombre;Apellido;Correo;Especialidad;Aprobación;Cuenta Activa;N° Registro;Experiencia (años);Teléfono;Modalidad;Dirección;Fecha Creación\n'
+              '"u-1";"p-1";"Ana";"Torres";"ana@correo.ec";"Psicología Clínica";"aprobado";"Sí";"MSP-1";"5";"0991234567";"Virtual";"";"2026-12-20 09:30:00"\n';
+        },
+      );
+
+      final csv = await servicio.exportarProfesionalesCsv(
+        estado: 'aprobado',
+        especialidadId: 'esp-123',
+      );
+      expect(csv, contains('ID Usuario;ID Profesional;Nombre;Apellido'));
+      expect(csv, contains('Psicología Clínica'));
+      expect(llamadas.single['funcion'], 'exportar_profesionales_csv');
+      expect(llamadas.single['parametros'], {
+        'p_estado': 'aprobado',
+        'p_especialidad_id': 'esp-123',
+      });
+
+      await expectLater(
+        () => servicio.exportarProfesionalesCsv(estado: 'invalido'),
+        throwsA(isA<ErrorAdministracion>()),
+      );
+      expect(llamadas, hasLength(1));
+
+      final controlador = ControladorAdministracion(servicio: servicio);
+      addTearDown(controlador.dispose);
+
+      simularError = '42501';
+      final csvSinPermiso = await controlador.exportarProfesionalesCsv(
+        estado: 'todos',
+      );
+      expect(csvSinPermiso, isNull);
+      expect(controlador.mensajeError, contains('administrador activo'));
+
+      simularError = '22023';
+      final csvFiltroMal = await controlador.exportarProfesionalesCsv(
+        estado: 'rechazado',
+      );
+      expect(csvFiltroMal, isNull);
+      expect(controlador.mensajeError, contains('no válido'));
+    });
+
+    test('formatearFechaHoraEcuadorAdmin convierte UTC a America/Guayaquil (UTC-5)', () {
+      final fechaUtc = DateTime.utc(2026, 12, 29, 15, 45);
+      expect(formatearFechaHoraEcuadorAdmin(fechaUtc), '29/12/2026 · 10:45');
+    });
+  });
+
+  group('Etapa 6.2 - Tarjetas compactas, detalle y acciones admin', () {
+    testWidgets(
+      'tarjeta compacta de Usuarios solo muestra nombre, avatar/iniciales, rol, estado y Ver detalle; detalle no inventa telefono',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final servicio = ServicioAdministracion(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            switch (nombreFuncion) {
+              case 'listar_profesionales_pendientes':
+                return const <Map<String, dynamic>>[];
+              case 'listar_usuarios_administracion':
+                return <Map<String, dynamic>>[
+                  {
+                    'id': 'pac-62',
+                    'nombre': 'María',
+                    'apellido': 'Salazar',
+                    'correo': 'maria.salazar@correo.ec',
+                    'rol': 'paciente',
+                    'cuenta_activa': true,
+                    'aprobacion': 'no_aplica',
+                    'foto_url': null,
+                    'creado_en': '2026-12-20T17:15:00Z',
+                    'total_registros': 1,
+                  },
+                ];
+              default:
+                return const <Map<String, dynamic>>[];
+            }
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioAdministrador(
+              perfilInicial: adminAutorizado,
+              pestanaInicial: 1,
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioAdministracion: servicio,
+              servicioNotificaciones: crearNotifVacio(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final tarjeta = find.byKey(const Key('tarjetaUsuarioAdmin_pac-62'));
+        expect(tarjeta, findsOneWidget);
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('María Salazar')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('MS')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Paciente')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Activo')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Ver detalle')),
+          findsOneWidget,
+        );
+        // No se satura la tarjeta con correo ni botones inline
+        expect(
+          find.descendant(
+            of: tarjeta,
+            matching: find.text('maria.salazar@correo.ec'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Corregir datos')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Desactivar')),
+          findsNothing,
+        );
+
+        // Al abrir Ver detalle muestra correo y fecha en hora de Ecuador sin inventar teléfono
+        await tester.tap(
+          find.byKey(const Key('botonVerDetalleUsuarioAdmin_pac-62')),
+        );
+        await tester.pumpAndSettle();
+
+        final hoja = find.byKey(const Key('hojaDetalleUsuarioAdmin_pac-62'));
+        expect(hoja, findsOneWidget);
+        expect(
+          find.descendant(
+            of: hoja,
+            matching: find.text('maria.salazar@correo.ec'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: hoja, matching: find.text('20/12/2026 · 12:15')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: hoja, matching: find.text('Teléfono')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'Profesionales muestra tarjeta compacta, motivo_rechazo real solo en rechazado, especialidad sin ellipsis, acciones en detalle y exportacion CSV',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        String aprobacionPend = 'pendiente';
+        String? motivoPend;
+        bool activoPend = true;
+        final llamadas = <String>[];
+
+        final servicio = ServicioAdministracion(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            llamadas.add(nombreFuncion);
+            switch (nombreFuncion) {
+              case 'listar_profesionales_pendientes':
+                return const <Map<String, dynamic>>[];
+              case 'listar_profesionales_administracion':
+                return <Map<String, dynamic>>[
+                  {
+                    'id_usuario': 'prof-rej',
+                    'id_profesional': 'p-rej',
+                    'nombre': 'Diego',
+                    'apellido': 'Cueva',
+                    'correo': 'diego.cueva@correo.ec',
+                    'aprobacion': 'rechazado',
+                    'cuenta_activa': true,
+                    'especialidad':
+                        'Psicología Clínica, Psicoterapia Familiar y de Pareja',
+                    'numero_registro': 'SENESCYT-9988',
+                    'anios_experiencia': 7,
+                    'telefono_contacto': '0987654321',
+                    'modalidad': 'Híbrida',
+                    'direccion_consultorio': 'Av. 10 de Agosto 450, Quito',
+                    'motivo_rechazo': 'Certificado ilegible en el registro.',
+                    'creado_en': '2026-12-18T14:00:00Z',
+                  },
+                  {
+                    'id_usuario': 'prof-pend',
+                    'id_profesional': 'p-pend',
+                    'nombre': 'Elena',
+                    'apellido': 'Paredes',
+                    'correo': 'elena.paredes@correo.ec',
+                    'aprobacion': aprobacionPend,
+                    'cuenta_activa': activoPend,
+                    'especialidad': 'Neuropsicología',
+                    'motivo_rechazo': motivoPend,
+                    'creado_en': '2026-12-19T16:00:00Z',
+                  },
+                ];
+              case 'aprobar_profesional':
+                final decision = parametros?['p_decision'] as String;
+                aprobacionPend = decision;
+                motivoPend = decision == 'rechazado'
+                    ? (parametros?['p_motivo'] as String?)
+                    : null;
+                return null;
+              case 'cambiar_estado_cuenta':
+                activoPend = parametros?['p_activo'] as bool;
+                return null;
+              case 'obtener_historial_auditoria_profesional':
+                return <Map<String, dynamic>>[
+                  {
+                    'id_auditoria': 'aud-1',
+                    'id_administrador': 'adm-62',
+                    'nombre_administrador': 'Sara Altamirano',
+                    'accion': 'Rechazo registrado',
+                    'entidad': 'Profesionales',
+                    'id_objetivo': 'prof-rej',
+                    'detalle': 'Motivo guardado',
+                    'creado_en': '2026-12-18T15:00:00Z',
+                  },
+                ];
+              case 'exportar_profesionales_csv':
+                return 'ID Usuario;ID Profesional;Nombre;Apellido\n"prof-rej";"p-rej";"Diego";"Cueva"\n';
+              default:
+                return const <Map<String, dynamic>>[];
+            }
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioAdministrador(
+              perfilInicial: adminAutorizado,
+              pestanaInicial: 2,
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioAdministracion: servicio,
+              servicioNotificaciones: crearNotifVacio(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tarjeta compacta de prof-rej NO muestra correo, teléfono, dirección ni motivo
+        final tarjetaRech = find.byKey(
+          const Key('tarjetaProfesionalAdmin_prof-rej'),
+        );
+        expect(tarjetaRech, findsOneWidget);
+        expect(
+          find.descendant(of: tarjetaRech, matching: find.text('Diego Cueva')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tarjetaRech, matching: find.text('Rechazado')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: tarjetaRech,
+            matching: find.text('diego.cueva@correo.ec'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: tarjetaRech, matching: find.text('0987654321')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: tarjetaRech,
+            matching: find.text('Certificado ilegible en el registro.'),
+          ),
+          findsNothing,
+        );
+
+        // Exportación CSV desde cabecera
+        await tester.tap(
+          find.byKey(const Key('botonExportarProfesionalesCsv')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('dialogoCsvProfesionalesAdmin')),
+          findsOneWidget,
+        );
+        expect(llamadas, contains('exportar_profesionales_csv'));
+        await tester.tap(find.text('Cerrar'));
+        await tester.pumpAndSettle();
+
+        // Abrir detalle de prof-rej: muestra motivo_rechazo real y especialidad sin ellipsis
+        await tester.tap(
+          find.byKey(const Key('botonVerDetalleProfesionalAdmin_prof-rej')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('motivoRechazoDetalle_prof-rej')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Certificado ilegible en el registro.'),
+          findsOneWidget,
+        );
+        expect(find.text('0987654321'), findsOneWidget);
+        expect(find.text('18/12/2026 · 09:00'), findsOneWidget);
+
+        final textoEsp = tester.widget<Text>(
+          find.text('Psicología Clínica, Psicoterapia Familiar y de Pareja'),
+        );
+        expect(textoEsp.overflow, isNot(TextOverflow.ellipsis));
+
+        // Abrir historial de cambios desde el detalle
+        await tester.tap(
+          find.byKey(const Key('botonAuditoriaProfesionalAdmin_prof-rej')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Rechazo registrado'), findsOneWidget);
+        await tester.tap(find.text('Cerrar'));
+        await tester.pumpAndSettle();
+
+        // Cerrar detalle de prof-rej y abrir detalle de prof-pend
+        await tester.tap(
+          find.byKey(const Key('botonCerrarDetalleProfesionalAdmin')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('botonVerDetalleProfesionalAdmin_prof-pend')),
+        );
+        await tester.pumpAndSettle();
+
+        // No debe mostrar motivo_rechazo si no está rechazado
+        expect(
+          find.byKey(const Key('motivoRechazoDetalle_prof-pend')),
+          findsNothing,
+        );
+
+        // Rechazar valida motivo >= 5 caracteres
+        await tester.tap(find.byKey(const Key('botonRechazarProf_prof-pend')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, 'no');
+        await tester.tap(find.text('Confirmar rechazo'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Indica un motivo de rechazo de al menos 5 caracteres.'),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Falta documento actualizado de respaldo.',
+        );
+        await tester.tap(find.text('Confirmar rechazo'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('motivoRechazoDetalle_prof-pend')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Falta documento actualizado de respaldo.'),
+          findsOneWidget,
+        );
+
+        // Aprobar con confirmación previa limpia motivo_rechazo
+        await tester.tap(find.byKey(const Key('botonAprobarProf_prof-pend')));
+        await tester.pumpAndSettle();
+        expect(find.text('Confirmar aprobación'), findsNWidgets(2));
+        await tester.tap(
+          find.byKey(const Key('botonConfirmarAprobacionProfAdmin')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('motivoRechazoDetalle_prof-pend')),
+          findsNothing,
+        );
+
+        // Desactivar valida motivo y actualiza estado en el detalle
+        await tester.tap(
+          find.byKey(const Key('botonEstadoCuentaProf_prof-pend')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Suspensión temporal preventiva',
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(ElevatedButton, 'Desactivar'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Deshabilitado'), findsWidgets);
+        expect(
+          find.byKey(const Key('motivoEstadoProfesional_prof-pend')),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('Etapa 6.2 - Regresion del modulo Profesional', () {
+    testWidgets(
+      'conserva 4 pestanas, iconos independientes de Mensajes y Notificaciones, y Ayuda y soporte en menu lateral',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioProfesional(
+              perfilInicial: const PerfilUsuario(
+                id: 'prof-62',
+                nombre: 'Carlos',
+                apellido: 'Pérez',
+                correo: 'carlos@psicobloom.ec',
+                rol: 'profesional',
+                aprobacion: 'aprobado',
+                cuentaActiva: true,
+              ),
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioCitas: ServicioCitasProfesional(
+                lectorUsuarioActualId: () => 'prof-62',
+                ejecutorRpc: (nombre, [parametros]) async =>
+                    const <Map<String, dynamic>>[],
+              ),
+              servicioDisponibilidad: ServicioDisponibilidadProfesional(
+                lectorUsuarioActualId: () => 'prof-62',
+                ejecutorRpc: (nombre, [parametros]) async =>
+                    const <Map<String, dynamic>>[],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('barraNavegacionProfesional')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('pestanaProfesional_inicio')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('pestanaProfesional_solicitudes')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('pestanaProfesional_agenda')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('pestanaProfesional_perfil')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonMensajesProfesional')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonNotificacionesProfesional')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('botonMenuProfesional')));
+        await tester.pumpAndSettle();
+        final itemAyudaSoporte = find.byKey(const Key('menuProf_ayudaSoporte'));
+        await tester.scrollUntilVisible(
+          itemAyudaSoporte,
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const Key('panelMenuDesplegableProfesional')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(itemAyudaSoporte, findsOneWidget);
+      },
+    );
+  });
+}
