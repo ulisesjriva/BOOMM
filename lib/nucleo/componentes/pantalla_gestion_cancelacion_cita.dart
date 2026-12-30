@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/gestion_cancelacion_cita.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/chat_mensajeria.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_cancelaciones_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -185,12 +190,14 @@ class PantallaGestionCancelacionCita extends StatefulWidget {
     super.key,
     required this.idCita,
     this.servicio = const ServicioCancelacionesCitas(),
+    this.servicioChat = const ServicioChat(),
     this.resumenCita,
     this.modo = ModoGestionReserva.completo,
   });
 
   final String idCita;
   final ServicioCancelacionesCitas servicio;
+  final ServicioChat servicioChat;
   final ResumenCitaParaHistorial? resumenCita;
   final ModoGestionReserva modo;
 
@@ -706,6 +713,30 @@ class _PantallaGestionCancelacionCitaState
                     height: 1.4,
                   ),
                 ),
+                if (yaCancelada && g.rol == 'paciente') ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('botonEnviarMensajeTrasCancelacion'),
+                    onPressed: _ocupada
+                        ? null
+                        : () => unawaited(
+                            CoordinadorChatPsicobloom.abrirConversacionDesdeCita(
+                              context,
+                              idCita: widget.idCita,
+                              borradorInicial:
+                                  BorradoresMensajeChat.trasCancelacionCita,
+                              nombreOtroUsuario:
+                                  widget.resumenCita?.nombrePersona,
+                              servicioChat: widget.servicioChat,
+                            ),
+                          ),
+                    icon: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 18,
+                    ),
+                    label: const Text('Enviar mensaje'),
+                  ),
+                ],
               ],
             ),
           ),

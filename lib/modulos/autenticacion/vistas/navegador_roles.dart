@@ -76,6 +76,7 @@ class NavegadorRoles {
           servicioSesion: servicioSesion,
           pestanaInicial: pestanaProfesional,
           fechaInicialAgenda: fechaAgenda,
+          destinoNotificacionInicial: destinoNotificacionInicial,
         );
       case 'administrador':
         return PantallaInicioAdministrador(

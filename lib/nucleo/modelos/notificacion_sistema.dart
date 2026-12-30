@@ -50,6 +50,8 @@ class DestinoNotificacionPush {
   final String? motivo;
   final String? accion;
   final String? estadoAdelanto;
+  final String? idConversacion;
+  final String? idMensaje;
   final bool mostrarQr;
 
   const DestinoNotificacionPush({
@@ -64,6 +66,8 @@ class DestinoNotificacionPush {
     this.motivo,
     this.accion,
     this.estadoAdelanto,
+    this.idConversacion,
+    this.idMensaje,
     this.mostrarQr = false,
   });
 
@@ -71,6 +75,11 @@ class DestinoNotificacionPush {
       (tipoEvento ?? '').startsWith('adelanto_') ||
       (estadoAdelanto ?? '').isNotEmpty ||
       ruta == 'detalle_adelanto_cita';
+
+  bool get esDestinoChat =>
+      ruta.trim().toLowerCase() == 'chat' ||
+      ruta.trim().toLowerCase() == 'mensaje' ||
+      tipoEvento?.trim().toLowerCase() == 'nuevo_mensaje';
 
   factory DestinoNotificacionPush.desdeMapa(Map<String, dynamic> datos) {
     String? leerTexto(String clave) {
@@ -109,6 +118,8 @@ class DestinoNotificacionPush {
       motivo: leerTexto('motivo'),
       accion: leerTexto('accion'),
       estadoAdelanto: leerTexto('estado_adelanto'),
+      idConversacion: leerTexto('id_conversacion'),
+      idMensaje: leerTexto('id_mensaje'),
       mostrarQr: leerBooleano('mostrar_qr'),
     );
   }
@@ -138,6 +149,8 @@ class DestinoNotificacionPush {
         return 'mis_citas_paciente';
       case 'cita_finalizada_calificar':
         return 'calificar_atencion';
+      case 'nuevo_mensaje':
+        return 'chat';
       case 'nuevo_profesional_pendiente':
         return 'admin_profesionales';
       case 'alerta_moderacion':
@@ -299,6 +312,11 @@ class NotificacionSistema {
     }
     if (normalizado.contains('soporte')) {
       return 'soporte';
+    }
+    if (normalizado == 'nuevo_mensaje' ||
+        normalizado.contains('mensaje') ||
+        normalizado.contains('chat')) {
+      return 'mensaje';
     }
     return 'general';
   }

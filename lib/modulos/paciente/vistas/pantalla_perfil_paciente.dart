@@ -13,9 +13,11 @@ import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.da
 import 'package:boom/modulos/paciente/controladores/controlador_perfil_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_perfil_paciente.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/dialogo_camara_web.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -543,6 +545,22 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                       onPressed: _controlador.ocupado ? null : _guardarCambios,
                       icon: const Icon(Icons.save_outlined, size: 18),
                       label: Text(context.tr('Guardar', 'Save')),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: ServicioChat.contadorNoLeidos,
+                      builder: (context, mensajesNoLeidos, _) =>
+                          BotonMensajesBarra(
+                            claveBoton: const Key('botonMensajesPaciente'),
+                            claveBadge: const Key('badgeMensajesPaciente'),
+                            noLeidos: mensajesNoLeidos,
+                            alPresionar: () => unawaited(
+                              CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+                                context,
+                                servicioNotificaciones:
+                                    widget.servicioNotificaciones,
+                              ),
+                            ),
+                          ),
                     ),
                     ValueListenableBuilder<int>(
                       valueListenable:

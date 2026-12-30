@@ -15,10 +15,12 @@ import 'package:boom/modulos/paciente/vistas/pantalla_inicio_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mis_citas_paciente.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_perfil_paciente.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
@@ -157,11 +159,15 @@ class CabeceraMarcaPaciente extends StatelessWidget {
     required this.alAbrirMenu,
     required this.alAbrirNotificaciones,
     required this.notificacionesNoLeidas,
+    this.alAbrirMensajes,
+    this.servicioChat = const ServicioChat(),
   });
 
   final VoidCallback alAbrirMenu;
   final VoidCallback alAbrirNotificaciones;
   final int notificacionesNoLeidas;
+  final VoidCallback? alAbrirMensajes;
+  final ServicioChat servicioChat;
 
   @override
   Widget build(BuildContext context) {
@@ -218,9 +224,30 @@ class CabeceraMarcaPaciente extends StatelessWidget {
             ],
           ),
         ),
-        BotonNotificacionesPaciente(
-          noLeidas: notificacionesNoLeidas,
-          alPresionar: alAbrirNotificaciones,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ValueListenableBuilder<int>(
+              valueListenable: ServicioChat.contadorNoLeidos,
+              builder: (context, mensajesNoLeidos, _) => BotonMensajesBarra(
+                claveBoton: const Key('botonMensajesPaciente'),
+                claveBadge: const Key('badgeMensajesPaciente'),
+                noLeidos: mensajesNoLeidos,
+                alPresionar:
+                    alAbrirMensajes ??
+                    () => unawaited(
+                      CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+                        context,
+                        servicioChat: servicioChat,
+                      ),
+                    ),
+              ),
+            ),
+            BotonNotificacionesPaciente(
+              noLeidas: notificacionesNoLeidas,
+              alPresionar: alAbrirNotificaciones,
+            ),
+          ],
         ),
       ],
     );
@@ -339,8 +366,21 @@ class NavegacionLateralPaciente {
     ServicioAdelantosCitas? servicioAdelantos,
     ServicioCalificacionesPaciente? servicioCalificaciones,
     ServicioPagosCompletosCitas? servicioPagosCompletos,
+    ServicioChat servicioChat = const ServicioChat(),
   }) async {
     if (!context.mounted) return;
+    if (destino.esDestinoChat) {
+      await CoordinadorChatPsicobloom.abrirConversacionDesdeNotificacion(
+        context,
+        destino: destino,
+        servicioChat: servicioChat,
+        servicioNotificaciones: servicioNotificaciones,
+      );
+      if (servicioNotificaciones.estaDisponible) {
+        unawaited(refrescarConteoNotificaciones(servicioNotificaciones));
+      }
+      return;
+    }
     if (destino.ruta == 'estado_cuenta') {
       final motivo = destino.motivo?.trim();
       await Navigator.push(

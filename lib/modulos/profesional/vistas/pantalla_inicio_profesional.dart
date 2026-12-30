@@ -25,14 +25,18 @@ import 'package:boom/modulos/profesional/vistas/pantalla_citas_profesional.dart'
 import 'package:boom/modulos/profesional/vistas/pantalla_disponibilidad_profesional.dart';
 import 'package:boom/modulos/profesional/vistas/pantalla_perfil_profesional.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
+import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_importacion_horarios.dart';
+import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -59,6 +63,8 @@ class PantallaInicioProfesional extends StatefulWidget {
   final SelectorArchivosHorarios selectorArchivos;
   final GuardadorArchivoExportacion guardadorArchivo;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioChat servicioChat;
+  final DestinoNotificacionPush? destinoNotificacionInicial;
 
   const PantallaInicioProfesional({
     super.key,
@@ -77,6 +83,8 @@ class PantallaInicioProfesional extends StatefulWidget {
     this.guardadorArchivo =
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioChat = const ServicioChat(),
+    this.destinoNotificacionInicial,
   });
 
   @override
@@ -106,6 +114,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.addListener(
+      _alRecibirEventoFcmProfesional,
+    );
     _perfil = widget.perfilInicial;
     _indicePestana = widget.pestanaInicial.clamp(0, 3);
     if (widget.fechaInicialAgenda != null) {
@@ -128,12 +139,38 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
     );
 
     _cargarDatosInicialesResumen();
+    if (widget.servicioChat.estaDisponible) {
+      unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+    }
+    if (widget.destinoNotificacionInicial?.esDestinoChat == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          CoordinadorChatPsicobloom.abrirConversacionDesdeNotificacion(
+            context,
+            destino: widget.destinoNotificacionInicial!,
+            servicioChat: widget.servicioChat,
+            servicioNotificaciones: widget.servicioNotificaciones,
+          ),
+        );
+      });
+    }
+  }
+
+  void _alRecibirEventoFcmProfesional() {
+    if (!mounted) return;
+    if (widget.servicioChat.estaDisponible) {
+      unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       _revisarActualizacionDeFechaActual(recargarCitas: true);
+      if (widget.servicioChat.estaDisponible) {
+        unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+      }
       if (_indicePestana == 2 &&
           _tieneServicioDisponibilidadDisponible &&
           !_controladorDisponibilidad.estaCargando &&
@@ -184,6 +221,9 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    ServicioNotificacionesPush.versionEventosFcm.removeListener(
+      _alRecibirEventoFcmProfesional,
+    );
     _controladorCitas.removeListener(_actualizarVista);
     _controladorDisponibilidad.removeListener(_actualizarVista);
     _controladorCitas.dispose();
@@ -756,11 +796,50 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
   }
 
   /// Acciones de la esquina superior derecha del profesional:
-  /// Unicamente campana de notificaciones (el engranaje vive en el menu lateral).
+  /// Icono independiente de mensajes y campana de notificaciones.
+  Widget _construirBotonMensajesProfesional({double tamanoIcono = 22}) {
+    final paleta = TemaPsicobloom.paleta(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: ServicioChat.contadorNoLeidos,
+      builder: (context, noLeidos, _) => BotonMensajesBarra(
+        claveBoton: const Key('botonMensajesProfesional'),
+        claveBadge: const Key('badgeMensajesProfesional'),
+        noLeidos: noLeidos,
+        colorIcono: paleta.colorPrincipalOscuro,
+        colorBordeBadge: Colors.white,
+        tamanoIcono: tamanoIcono,
+        alPresionar: () => unawaited(
+          CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+            context,
+            servicioChat: widget.servicioChat,
+            servicioNotificaciones: widget.servicioNotificaciones,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _construirParBotonesDerechaProfesional({double tamanoIcono = 24}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _construirBotonMensajesProfesional(
+          tamanoIcono: (tamanoIcono - 2).clamp(20, 24),
+        ),
+        _construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono),
+      ],
+    );
+  }
+
   List<Widget> _construirAccionesCabeceraProfesional({
     double tamanoIcono = 24,
   }) {
-    return [_construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono)];
+    return [
+      _construirBotonMensajesProfesional(
+        tamanoIcono: (tamanoIcono - 2).clamp(20, 24),
+      ),
+      _construirBotonNotificacionesProfesional(tamanoIcono: tamanoIcono),
+    ];
   }
 
   bool _esMismoDia(DateTime a, DateTime b) {
@@ -1103,8 +1182,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           esVistaIntegrada: true,
           alCambiarCitas: _sincronizarAgendaTrasCambioCitas,
           botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
-          botonNotificacionesDerecho:
-              _construirBotonNotificacionesProfesional(),
+          botonNotificacionesDerecho: _construirParBotonesDerechaProfesional(),
         );
       case 2:
         return PantallaDisponibilidadProfesional(
@@ -1116,8 +1194,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           esVistaIntegrada: true,
           alIrASolicitudes: () => _irASolicitudes(),
           botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
-          botonNotificacionesDerecho:
-              _construirBotonNotificacionesProfesional(),
+          botonNotificacionesDerecho: _construirParBotonesDerechaProfesional(),
           selectorArchivos: widget.selectorArchivos,
           guardadorArchivo: widget.guardadorArchivo,
         );
@@ -1140,8 +1217,7 @@ class _PantallaInicioProfesionalState extends State<PantallaInicioProfesional>
           alIrAAgendaConFecha: (fecha) => _irAAgenda(fecha: fecha),
           esVistaIntegrada: true,
           botonMenuIzquierdo: _construirBotonMenuIzquierdoProfesional(),
-          botonNotificacionesDerecho:
-              _construirBotonNotificacionesProfesional(),
+          botonNotificacionesDerecho: _construirParBotonesDerechaProfesional(),
           seccionUnica: SeccionPerfilProfesional.datosProfesionales,
           versionSincronizacion: _versionPerfilSincronizado,
           alActualizarPerfil: _sincronizarPerfilActualizado,

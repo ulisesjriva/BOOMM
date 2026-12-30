@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:boom/modelos/pago_completo_cita.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/dialogo_confirmar_envio_comprobante.dart';
 import 'package:boom/nucleo/controladores/controlador_pagos_completos_citas.dart';
+import 'package:boom/nucleo/modelos/chat_mensajeria.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_pagos_completos_citas.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -21,6 +24,7 @@ class HojaPagoCompletoCita extends StatefulWidget {
     required this.controlador,
     this.pagoInicial,
     this.alActualizar,
+    this.servicioChat = const ServicioChat(),
   });
 
   final String idCita;
@@ -28,6 +32,7 @@ class HojaPagoCompletoCita extends StatefulWidget {
   final ControladorPagosCompletosCitas controlador;
   final PagoCompletoCita? pagoInicial;
   final VoidCallback? alActualizar;
+  final ServicioChat servicioChat;
 
   @override
   State<HojaPagoCompletoCita> createState() => _HojaPagoCompletoCitaState();
@@ -251,6 +256,29 @@ class _HojaPagoCompletoCitaState extends State<HojaPagoCompletoCita> {
                       _mensajeError!,
                       esError: true,
                       clave: const Key('bannerErrorPagoCompleto'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (!widget.esProfesional &&
+                      (_mensajeError != null || rutaPendiente != null)) ...[
+                    OutlinedButton.icon(
+                      key: const Key('botonEnviarMensajeErrorPagoCompleto'),
+                      onPressed: _procesando
+                          ? null
+                          : () => unawaited(
+                              CoordinadorChatPsicobloom.abrirConversacionDesdeCita(
+                                context,
+                                idCita: widget.idCita,
+                                borradorInicial:
+                                    BorradoresMensajeChat.trasIncidenciaPago,
+                                servicioChat: widget.servicioChat,
+                              ),
+                            ),
+                      icon: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 18,
+                      ),
+                      label: const Text('Enviar mensaje'),
                     ),
                     const SizedBox(height: 12),
                   ],

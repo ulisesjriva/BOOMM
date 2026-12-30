@@ -18,6 +18,7 @@ import 'package:boom/modulos/paciente/modelos/cita_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_citas_paciente.dart';
 import 'package:boom/modulos/profesional/modelos/horario_disponibilidad.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
@@ -29,6 +30,7 @@ import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/ilustracion_adaptativa_bloom.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
@@ -642,6 +644,20 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                   ? null
                   : _exportarMisCitasPaciente,
               icon: Icon(Icons.download_rounded, color: paleta.colorPrincipal),
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: ServicioChat.contadorNoLeidos,
+              builder: (context, mensajesNoLeidos, _) => BotonMensajesBarra(
+                claveBoton: const Key('botonMensajesPaciente'),
+                claveBadge: const Key('badgeMensajesPaciente'),
+                noLeidos: mensajesNoLeidos,
+                alPresionar: () => unawaited(
+                  CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+                    context,
+                    servicioNotificaciones: widget.servicioNotificaciones,
+                  ),
+                ),
+              ),
             ),
             ValueListenableBuilder<int>(
               valueListenable: NavegacionLateralPaciente.contadorNoLeidas,

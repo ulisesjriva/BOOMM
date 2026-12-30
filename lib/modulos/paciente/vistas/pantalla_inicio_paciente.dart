@@ -6,12 +6,14 @@ import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_estado_cuenta.dart';
 import 'package:boom/modulos/autenticacion/vistas/pantalla_opciones_acceso.dart';
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
+import 'package:boom/nucleo/componentes/boton_mensajes_barra.dart';
 import 'package:boom/nucleo/componentes/calendario_mensual_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/hoja_exportacion_horarios_citas.dart';
 import 'package:boom/nucleo/componentes/hoja_notificaciones_sistema.dart';
 import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_chat.dart';
 import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_push.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
@@ -63,6 +65,7 @@ class PantallaInicioPaciente extends StatefulWidget {
   final GuardadorArchivoExportacion guardadorArchivo;
   final DestinoNotificacionPush? destinoNotificacionInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
+  final ServicioChat servicioChat;
 
   const PantallaInicioPaciente({
     super.key,
@@ -75,6 +78,7 @@ class PantallaInicioPaciente extends StatefulWidget {
         ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.destinoNotificacionInicial,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
+    this.servicioChat = const ServicioChat(),
   });
 
   @override
@@ -162,6 +166,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
     if (widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarConteoNotificacionesPaciente());
     }
+    if (widget.servicioChat.estaDisponible) {
+      unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+    }
     if (widget.destinoNotificacionInicial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -233,9 +240,13 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        widget.servicioNotificaciones.estaDisponible) {
-      unawaited(_cargarConteoNotificacionesPaciente());
+    if (state == AppLifecycleState.resumed) {
+      if (widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarConteoNotificacionesPaciente());
+      }
+      if (widget.servicioChat.estaDisponible) {
+        unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+      }
     }
   }
 
@@ -243,6 +254,9 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
     if (!mounted) return;
     if (widget.servicioNotificaciones.estaDisponible) {
       unawaited(_cargarConteoNotificacionesPaciente());
+    }
+    if (widget.servicioChat.estaDisponible) {
+      unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
     }
     if (_controladorCitas != null) {
       unawaited(_controladorCitas!.cargarCitasPropias());
@@ -444,6 +458,21 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
     DestinoNotificacionPush destino,
   ) async {
     if (!mounted) return;
+    if (destino.esDestinoChat) {
+      await CoordinadorChatPsicobloom.abrirConversacionDesdeNotificacion(
+        context,
+        destino: destino,
+        servicioChat: widget.servicioChat,
+        servicioNotificaciones: widget.servicioNotificaciones,
+      );
+      if (mounted && widget.servicioNotificaciones.estaDisponible) {
+        unawaited(_cargarConteoNotificacionesPaciente());
+      }
+      if (mounted && widget.servicioChat.estaDisponible) {
+        unawaited(ServicioChat.refrescarContadorGlobal(widget.servicioChat));
+      }
+      return;
+    }
     if (destino.ruta == 'estado_cuenta') {
       final motivo = destino.motivo?.trim();
       await Navigator.push(
@@ -1221,6 +1250,14 @@ class _PantallaInicioPacienteState extends State<PantallaInicioPaciente>
   Widget _construirCabeceraSuperior() {
     return CabeceraMarcaPaciente(
       alAbrirMenu: _abrirMenuPaciente,
+      alAbrirMensajes: () => unawaited(
+        CoordinadorChatPsicobloom.abrirBandejaConversaciones(
+          context,
+          servicioChat: widget.servicioChat,
+          servicioNotificaciones: widget.servicioNotificaciones,
+        ),
+      ),
+      servicioChat: widget.servicioChat,
       alAbrirNotificaciones: () =>
           unawaited(_abrirCentroNotificacionesPaciente()),
       notificacionesNoLeidas: _notificacionesNoLeidas,
