@@ -1371,6 +1371,7 @@ class _PantallaInicioAdministradorState
         alAbrirCorreccionesInformacion: () => _cambiarPestana(1),
         alAbrirPreferenciasNotificaciones:
             _mostrarPreferenciasNotificacionesAdmin,
+        alAbrirMantenimiento: _abrirMantenimiento,
         alCerrarSesion: () => unawaited(_cerrarSesion()),
       ),
       body: FondoDecorativoBloom(
@@ -1442,7 +1443,7 @@ class _PantallaInicioAdministradorState
 
   Widget _construirCabecera() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 12, 12, 6),
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
       child: Row(
         children: [
           Semantics(
@@ -1460,36 +1461,28 @@ class _PantallaInicioAdministradorState
               ),
             ),
           ),
-          const SizedBox(width: 2),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: context.paleta.colorLavanda,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.admin_panel_settings_outlined,
-              color: context.paleta.colorPrincipal,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 4),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.tr(
-                    'Administración PsicoBloom',
-                    'PsicoBloom Administration',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.bold,
-                    color: context.paleta.colorPrincipal,
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      context.tr(
+                        'Administración PsicoBloom',
+                        'PsicoBloom Administration',
+                      ),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: context.paleta.colorPrincipal,
+                      ),
+                    ),
                   ),
                 ),
                 Text(
@@ -1510,6 +1503,7 @@ class _PantallaInicioAdministradorState
             builder: (context, pendientes, _) => IconButton(
               key: const Key('botonReportesSoporteAdmin'),
               tooltip: context.tr('Reportes y soporte', 'Reports & support'),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: () => unawaited(_abrirReportesSoporteAdmin()),
               icon: Stack(
                 clipBehavior: Clip.none,
@@ -1546,21 +1540,6 @@ class _PantallaInicioAdministradorState
                 ],
               ),
             ),
-          ),
-          IconButton(
-            key: const Key('botonMantenimientoAdmin'),
-            tooltip: context.tr(
-              'Mantenimiento de información',
-              'Data maintenance',
-            ),
-            onPressed: _abrirMantenimiento,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          IconButton(
-            key: const Key('botonCerrarSesionAdministrador'),
-            tooltip: context.tr('Cerrar sesión', 'Sign out'),
-            onPressed: _estaCerrandoSesion ? null : _cerrarSesion,
-            icon: const Icon(Icons.logout_rounded),
           ),
         ],
       ),
@@ -1730,61 +1709,93 @@ class _PantallaInicioAdministradorState
           ),
           const SizedBox(height: 14),
           if (resumen != null) ...[
-            GridView.count(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.25,
+            Column(
               children: [
-                TarjetaKpiAdministracion(
-                  icono: Icons.people_outline_rounded,
-                  colorIcono: context.paleta.colorPrincipal,
-                  colorFondoIcono: context.paleta.colorLavanda,
-                  etiqueta: 'Usuarios registrados',
-                  valor: resumen.usuariosRegistrados,
-                  alTocar: () => _cambiarPestana(1),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: TarjetaKpiAdministracion(
+                          icono: Icons.people_outline_rounded,
+                          colorIcono: context.paleta.colorPrincipal,
+                          colorFondoIcono: context.paleta.colorLavanda,
+                          etiqueta: 'Usuarios registrados',
+                          valor: resumen.usuariosRegistrados,
+                          alTocar: () => _cambiarPestana(1),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TarjetaKpiAdministracion(
+                          icono: Icons.verified_user_outlined,
+                          colorIcono: context.paleta.colorSecundario,
+                          colorFondoIcono: context.paleta.colorMenta,
+                          etiqueta: 'Profesionales activos',
+                          valor: resumen.profesionalesActivosAprobados,
+                          alTocar: () => _cambiarPestana(2),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                TarjetaKpiAdministracion(
-                  icono: Icons.verified_user_outlined,
-                  colorIcono: context.paleta.colorSecundario,
-                  colorFondoIcono: context.paleta.colorMenta,
-                  etiqueta: 'Profesionales activos',
-                  valor: resumen.profesionalesActivosAprobados,
-                  alTocar: () => _cambiarPestana(2),
+                const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: TarjetaKpiAdministracion(
+                          icono: Icons.pending_actions_outlined,
+                          colorIcono: context.paleta.colorAdvertencia,
+                          colorFondoIcono: context.paleta.colorFondoAdvertencia,
+                          etiqueta: 'Prof. pendientes',
+                          valor: resumen.profesionalesPendientes,
+                          alTocar: () => _cambiarPestana(2),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TarjetaKpiAdministracion(
+                          icono: Icons.flag_outlined,
+                          colorIcono: context.paleta.colorPrincipalOscuro,
+                          colorFondoIcono: context.paleta.colorLavanda,
+                          etiqueta: 'Solicitudes de cita',
+                          valor: resumen.citasPendientes,
+                          alTocar: () => _cambiarPestana(4),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                TarjetaKpiAdministracion(
-                  icono: Icons.pending_actions_outlined,
-                  colorIcono: context.paleta.colorAdvertencia,
-                  colorFondoIcono: context.paleta.colorFondoAdvertencia,
-                  etiqueta: 'Prof. pendientes',
-                  valor: resumen.profesionalesPendientes,
-                  alTocar: () => _cambiarPestana(2),
-                ),
-                TarjetaKpiAdministracion(
-                  icono: Icons.flag_outlined,
-                  colorIcono: context.paleta.colorPrincipalOscuro,
-                  colorFondoIcono: context.paleta.colorLavanda,
-                  etiqueta: 'Solicitudes de cita',
-                  valor: resumen.citasPendientes,
-                  alTocar: () => _cambiarPestana(4),
-                ),
-                TarjetaKpiAdministracion(
-                  icono: Icons.check_rounded,
-                  colorIcono: context.paleta.colorExito,
-                  colorFondoIcono: context.paleta.colorFondoExito,
-                  etiqueta: 'Citas confirmadas',
-                  valor: resumen.citasConfirmadas,
-                  alTocar: () => _cambiarPestana(4),
-                ),
-                TarjetaKpiAdministracion(
-                  icono: Icons.close_rounded,
-                  colorIcono: context.paleta.colorError,
-                  colorFondoIcono: context.paleta.colorFondoError,
-                  etiqueta: 'Citas canceladas',
-                  valor: resumen.citasCanceladas,
-                  alTocar: () => _cambiarPestana(4),
+                const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: TarjetaKpiAdministracion(
+                          icono: Icons.check_rounded,
+                          colorIcono: context.paleta.colorExito,
+                          colorFondoIcono: context.paleta.colorFondoExito,
+                          etiqueta: 'Citas confirmadas',
+                          valor: resumen.citasConfirmadas,
+                          alTocar: () => _cambiarPestana(4),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TarjetaKpiAdministracion(
+                          icono: Icons.close_rounded,
+                          colorIcono: context.paleta.colorError,
+                          colorFondoIcono: context.paleta.colorFondoError,
+                          etiqueta: 'Citas canceladas',
+                          valor: resumen.citasCanceladas,
+                          alTocar: () => _cambiarPestana(4),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1885,8 +1896,10 @@ class _PantallaInicioAdministradorState
                     const SizedBox(height: 4),
                     Text(
                       solicitud.correo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         color: context.paleta.colorTextoSecundario,
                       ),
                     ),
@@ -2075,8 +2088,10 @@ class _PantallaInicioAdministradorState
                                 const SizedBox(height: 2),
                                 Text(
                                   usuario.correo,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 12,
                                     color: context.paleta.colorTextoSecundario,
                                   ),
                                 ),
@@ -2250,32 +2265,33 @@ class _PantallaInicioAdministradorState
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           // --- CABECERA CON TÍTULO, EXPORTACIÓN Y BUSCADOR ---
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Profesionales',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorTexto,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Profesionales',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: context.paleta.colorTexto,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Gestiona aprobación, activación y datos de profesionales.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.paleta.colorTextoSecundario,
-                      ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Gestiona aprobación, activación y datos de profesionales.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: context.paleta.colorTextoSecundario,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
               OutlinedButton.icon(
                 key: const Key('botonExportarProfesionalesCsv'),
                 onPressed: _controlador.ocupado
@@ -2385,26 +2401,32 @@ class _PantallaInicioAdministradorState
         // Contador
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: [
-              Text(
-                'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: context.paleta.colorTextoSecundario,
-                ),
-              ),
-              const Spacer(),
-              if (_busquedaProfesionalLocal.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => _filtrarProfesionalesLocal(''),
-                  icon: const Icon(Icons.clear_rounded, size: 16),
-                  label: const Text('Limpiar búsqueda'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.paleta.colorTextoSecundario,
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Mostrando ${_profesionalesFiltrados.length} de ${_controlador.profesionales.length} profesionales',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.paleta.colorTextoSecundario,
                   ),
                 ),
-            ],
+                if (_busquedaProfesionalLocal.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => _filtrarProfesionalesLocal(''),
+                    icon: const Icon(Icons.clear_rounded, size: 16),
+                    label: const Text('Limpiar búsqueda'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.paleta.colorTextoSecundario,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
 
@@ -2508,69 +2530,92 @@ class _PantallaInicioAdministradorState
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: context.paleta.colorBorde),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: context.paleta.colorLavanda,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.menu_book_outlined,
-                        color: context.paleta.colorPrincipal,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            esp.nombre,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14.5,
-                            ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: context.paleta.colorLavanda,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          if (esp.descripcion.isNotEmpty)
-                            Text(
-                              esp.descripcion,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: context.paleta.colorTextoSecundario,
+                          child: Icon(
+                            Icons.menu_book_outlined,
+                            color: context.paleta.colorPrincipal,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                esp.nombre,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14.5,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                              if (esp.descripcion.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  esp.descripcion,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: context.paleta.colorTextoSecundario,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Switch(
+                          key: Key('switchEspecialidad_${esp.id}'),
+                          value: esp.activa,
+                          onChanged: _controlador.ocupado
+                              ? null
+                              : (nuevo) =>
+                                    _controlador.cambiarEstadoEspecialidad(
+                                      idEspecialidad: esp.id,
+                                      activa: nuevo,
+                                    ),
+                        ),
+                      ],
                     ),
-                    EtiquetaEstadoAdministracion(
-                      texto: esp.activa ? 'Activo' : 'Desactivado',
-                      colorTexto: esp.activa
-                          ? context.paleta.colorExito
-                          : context.paleta.colorError,
-                      colorFondo: esp.activa
-                          ? context.paleta.colorFondoExito
-                          : context.paleta.colorFondoError,
-                    ),
-                    IconButton(
-                      tooltip: 'Editar especialidad',
-                      onPressed: _controlador.ocupado
-                          ? null
-                          : () => _mostrarDialogoEspecialidad(esp),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                    ),
-                    Switch(
-                      key: Key('switchEspecialidad_${esp.id}'),
-                      value: esp.activa,
-                      onChanged: _controlador.ocupado
-                          ? null
-                          : (nuevo) => _controlador.cambiarEstadoEspecialidad(
-                              idEspecialidad: esp.id,
-                              activa: nuevo,
-                            ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        EtiquetaEstadoAdministracion(
+                          texto: esp.activa ? 'Activo' : 'Desactivado',
+                          colorTexto: esp.activa
+                              ? context.paleta.colorExito
+                              : context.paleta.colorError,
+                          colorFondo: esp.activa
+                              ? context.paleta.colorFondoExito
+                              : context.paleta.colorFondoError,
+                        ),
+                        TextButton.icon(
+                          onPressed: _controlador.ocupado
+                              ? null
+                              : () => _mostrarDialogoEspecialidad(esp),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          label: const Text('Editar'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -2632,29 +2677,31 @@ class _PantallaInicioAdministradorState
         physics: ContenedorRecargaBloom.fisicaDesplazamiento,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Citas',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorTexto,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Citas',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: context.paleta.colorTexto,
                     ),
-                    Text(
-                      'Consulta y supervisa todas las citas registradas.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.paleta.colorTextoSecundario,
-                      ),
+                  ),
+                  Text(
+                    'Consulta y supervisa todas las citas registradas.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: context.paleta.colorTextoSecundario,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               OutlinedButton.icon(
                 key: const Key('botonExportarCitasCsv'),
@@ -3155,10 +3202,9 @@ class _DatoCompactoTarjetaAdmin extends StatelessWidget {
         Flexible(
           child: Text(
             texto,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: paleta.colorTextoSecundario,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: paleta.colorTextoSecundario),
           ),
         ),
       ],

@@ -20,6 +20,7 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
     required this.alAbrirProfesionalesDeshabilitados,
     required this.alAbrirCorreccionesInformacion,
     required this.alAbrirPreferenciasNotificaciones,
+    this.alAbrirMantenimiento,
     required this.alCerrarSesion,
     this.estaCerrandoSesion = false,
   });
@@ -33,6 +34,7 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
   final VoidCallback alAbrirProfesionalesDeshabilitados;
   final VoidCallback alAbrirCorreccionesInformacion;
   final VoidCallback alAbrirPreferenciasNotificaciones;
+  final VoidCallback? alAbrirMantenimiento;
   final VoidCallback alCerrarSesion;
   final bool estaCerrandoSesion;
 
@@ -186,6 +188,18 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                       alAbrirPreferenciasNotificaciones();
                     },
                   ),
+                  if (alAbrirMantenimiento != null)
+                    _ElementoMenuAdministrador(
+                      key: const Key('botonMantenimientoAdmin'),
+                      paleta: paleta,
+                      icono: Icons.tune_rounded,
+                      titulo: 'Mantenimiento de información',
+                      subtitulo: 'Ver todas las herramientas de configuración',
+                      alTocar: () {
+                        Navigator.of(context).pop();
+                        alAbrirMantenimiento!();
+                      },
+                    ),
                 ],
               ),
             ),
@@ -236,12 +250,12 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
           alAbrirPerfilCuenta();
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AvatarInicialesOFotoAdmin(nombre: nombreMostrar, diametro: 52),
-              const SizedBox(width: 12),
+              AvatarInicialesOFotoAdmin(nombre: nombreMostrar, diametro: 46),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,7 +265,7 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.bold,
                         color: paleta.colorTexto,
                       ),
@@ -263,7 +277,7 @@ class PanelMenuDesplegableAdministrador extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.5,
                           color: paleta.colorTextoSecundario,
                         ),
                       ),

@@ -619,15 +619,21 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
-                  context.tr('Mis citas', 'My appointments'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                    color: paleta.colorTexto,
-                    letterSpacing: -0.3,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      context.tr('Mis citas', 'My appointments'),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: paleta.colorTexto,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -957,7 +963,7 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
               decoration: BoxDecoration(
                 color: seleccionada
                     ? context.paleta.colorPrincipal
@@ -975,27 +981,28 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                       ]
                     : null,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    seccion == SeccionMisCitas.proximas
-                        ? Icons.event_available_rounded
-                        : seccion == SeccionMisCitas.pendientes
-                        ? Icons.hourglass_top_rounded
-                        : Icons.history_rounded,
-                    size: 14,
-                    color: seleccionada
-                        ? context.paleta.colorSobrePrincipal
-                        : context.paleta.colorTextoSecundario,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      seccion == SeccionMisCitas.proximas
+                          ? Icons.event_available_rounded
+                          : seccion == SeccionMisCitas.pendientes
+                          ? Icons.hourglass_top_rounded
+                          : Icons.history_rounded,
+                      size: 13,
+                      color: seleccionada
+                          ? context.paleta.colorSobrePrincipal
+                          : context.paleta.colorTextoSecundario,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
                       etiqueta,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: seleccionada
@@ -1006,33 +1013,33 @@ class _PantallaMisCitasPacienteState extends State<PantallaMisCitasPaciente>
                             : context.paleta.colorTextoSecundario,
                       ),
                     ),
-                  ),
-                  if (cantidad > 0) ...[
-                    const SizedBox(width: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: seleccionada
-                            ? Colors.white.withValues(alpha: 0.22)
-                            : context.paleta.colorSuperficie,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '$cantidad',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                    if (cantidad > 0) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
                           color: seleccionada
-                              ? context.paleta.colorSobrePrincipal
-                              : context.paleta.colorPrincipalOscuro,
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : context.paleta.colorSuperficie,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$cantidad',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: seleccionada
+                                ? context.paleta.colorSobrePrincipal
+                                : context.paleta.colorPrincipalOscuro,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

@@ -902,14 +902,29 @@ class _FilaDatoDetalleAdmin extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 1),
-              Text(
-                valor,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: paleta.colorTexto,
-                  height: 1.3,
+              if (etiqueta == 'Correo')
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    valor,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: paleta.colorTexto,
+                      height: 1.3,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  valor,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: paleta.colorTexto,
+                    height: 1.3,
+                  ),
                 ),
-              ),
             ],
           ),
         ),

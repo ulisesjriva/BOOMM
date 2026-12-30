@@ -287,13 +287,13 @@ void main() {
         expect(barra.destinations, hasLength(5));
         expect(find.text('Citas'), findsOneWidget);
 
-        expect(
-          find.byKey(const Key('botonVerDetalleProfesionalAdmin_usr-prof-1')),
-          findsOneWidget,
+        final botonDetalle = find.byKey(
+          const Key('botonVerDetalleProfesionalAdmin_usr-prof-1'),
         );
-        await tester.tap(
-          find.byKey(const Key('botonVerDetalleProfesionalAdmin_usr-prof-1')),
-        );
+        await tester.ensureVisible(botonDetalle);
+        await tester.pumpAndSettle();
+        expect(botonDetalle, findsOneWidget);
+        await tester.tap(botonDetalle);
         await tester.pumpAndSettle();
 
         expect(

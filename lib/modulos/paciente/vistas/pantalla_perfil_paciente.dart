@@ -519,32 +519,39 @@ class _PantallaPerfilPacienteState extends State<PantallaPerfilPaciente> {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(
-                          context.tr('Mi perfil', 'My profile'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: paleta.colorTexto,
-                            letterSpacing: -0.3,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              context.tr('Mi perfil', 'My profile'),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: paleta.colorTexto,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    TextButton.icon(
+                    IconButton(
                       key: const Key('botonGuardarRapidoPerfilPaciente'),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                        tapTargetSize: MaterialTapTargetSize.padded,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
+                      tooltip: context.tr('Guardar', 'Save'),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
                       ),
                       onPressed: _controlador.ocupado ? null : _guardarCambios,
-                      icon: const Icon(Icons.save_outlined, size: 18),
-                      label: Text(context.tr('Guardar', 'Save')),
+                      icon: Icon(
+                        Icons.save_outlined,
+                        color: _controlador.ocupado
+                            ? paleta.colorTextoSecundario
+                            : paleta.colorPrincipal,
+                      ),
                     ),
                     ValueListenableBuilder<int>(
                       valueListenable: ServicioChat.contadorNoLeidos,
