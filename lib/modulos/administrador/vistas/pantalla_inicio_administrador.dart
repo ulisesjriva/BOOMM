@@ -25,6 +25,7 @@ import 'package:boom/nucleo/componentes/notificacion_flotante_bloom.dart';
 import 'package:boom/nucleo/modelos/notificacion_sistema.dart';
 import 'package:boom/nucleo/servicios/servicio_adelantos_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
+import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
@@ -39,6 +40,7 @@ class PantallaInicioAdministrador extends StatefulWidget {
   final int pestanaInicial;
   final ServicioNotificacionesSistema servicioNotificaciones;
   final ServicioSoporteReportes servicioSoporte;
+  final GuardadorArchivoExportacion guardadorArchivo;
   final DestinoNotificacionPush? destinoNotificacionInicial;
 
   const PantallaInicioAdministrador({
@@ -50,6 +52,8 @@ class PantallaInicioAdministrador extends StatefulWidget {
     this.pestanaInicial = 0,
     this.servicioNotificaciones = const ServicioNotificacionesSistema(),
     this.servicioSoporte = const ServicioSoporteReportes(),
+    this.guardadorArchivo =
+        ServicioExportacionAgendaCitas.guardarArchivoEnDispositivo,
     this.destinoNotificacionInicial,
   });
 
@@ -545,10 +549,11 @@ class _PantallaInicioAdministradorState
     );
   }
 
+  /// Pide el CSV al servidor, lo convierte en un archivo `.csv` real (UTF-8 con
+  /// BOM) y abre el guardado/compartido nativo. Si falla, ofrece el respaldo.
   Future<void> _exportarProfesionalesCsv() async {
-    final csv = await _controlador.exportarProfesionalesCsv(
-      estado: _controlador.filtroEstadoProfesional,
-    );
+    final estado = _controlador.filtroEstadoProfesional;
+    final csv = await _controlador.exportarProfesionalesCsv(estado: estado);
     if (!mounted) return;
     if (csv == null) {
       NotificacionFlotanteBloom.mostrar(
@@ -560,8 +565,43 @@ class _PantallaInicioAdministradorState
       );
       return;
     }
-    unawaited(Clipboard.setData(ClipboardData(text: csv)).catchError((_) {}));
-    await showDialog<void>(
+    final archivo = ServicioAdministracion.construirArchivoProfesionalesCsv(
+      csv: csv,
+      estado: estado,
+    );
+    await _guardarArchivoProfesionalesCsv(archivo, csv);
+  }
+
+  Future<void> _guardarArchivoProfesionalesCsv(
+    ArchivoCsvProfesionales archivo,
+    String csv,
+  ) async {
+    try {
+      final destino = await widget.guardadorArchivo(
+        nombreArchivo: archivo.nombreArchivo,
+        bytes: archivo.bytes,
+        tipoMime: 'text/csv',
+        tituloDialogo: 'Guardar CSV de profesionales',
+      );
+      if (!mounted) return;
+      // Si el usuario cancela el guardado no se muestra ningún aviso.
+      if (destino == null) return;
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: 'Archivo ${archivo.nombreArchivo} generado correctamente.',
+        clave: const Key('avisoCsvProfesionalesGenerado'),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await _mostrarRespaldoCsvProfesionales(archivo, csv);
+    }
+  }
+
+  Future<void> _mostrarRespaldoCsvProfesionales(
+    ArchivoCsvProfesionales archivo,
+    String csv,
+  ) async {
+    final accion = await showDialog<String>(
       context: context,
       builder: (contextoDialogo) => AlertDialog(
         key: const Key('dialogoCsvProfesionalesAdmin'),
@@ -572,9 +612,10 @@ class _PantallaInicioAdministradorState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Se generó el archivo CSV desde el servidor y se intentó copiar al portapapeles.',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              Text(
+                'No se pudo abrir el guardado del archivo ${archivo.nombreArchivo}. '
+                'Puedes reintentar o copiar el texto.',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 10),
               Container(
@@ -593,13 +634,36 @@ class _PantallaInicioAdministradorState
           ),
         ),
         actions: [
+          TextButton(
+            key: const Key('botonCopiarTextoCsvProfesionales'),
+            onPressed: () => Navigator.pop(contextoDialogo, 'copiar'),
+            child: const Text('Copiar texto'),
+          ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(contextoDialogo),
+            key: const Key('botonGuardarCompartirCsvProfesionales'),
+            onPressed: () => Navigator.pop(contextoDialogo, 'guardar'),
+            child: const Text('Guardar / Compartir archivo'),
+          ),
+          TextButton(
+            key: const Key('botonCerrarCsvProfesionales'),
+            onPressed: () => Navigator.pop(contextoDialogo, 'cerrar'),
             child: const Text('Cerrar'),
           ),
         ],
       ),
     );
+    if (!mounted) return;
+    if (accion == 'copiar') {
+      await Clipboard.setData(ClipboardData(text: csv)).catchError((_) {});
+      if (!mounted) return;
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: 'Texto CSV copiado al portapapeles.',
+        clave: const Key('avisoCsvProfesionalesCopiado'),
+      );
+    } else if (accion == 'guardar') {
+      await _guardarArchivoProfesionalesCsv(archivo, csv);
+    }
   }
 
   Future<void> _rechazar({

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -312,6 +314,13 @@ void main() {
               servicioSesion: const _ServicioSesionDummy(),
               servicioAdministracion: servicio,
               servicioNotificaciones: crearNotifVacio(),
+              // Sin plugins nativos: fuerza el respaldo con Guardar/Copiar.
+              guardadorArchivo: ({
+                required nombreArchivo,
+                required bytes,
+                required tipoMime,
+                tituloDialogo,
+              }) async => throw StateError('sin soporte nativo'),
             ),
           ),
         );
@@ -359,6 +368,14 @@ void main() {
           findsOneWidget,
         );
         expect(llamadas, contains('exportar_profesionales_csv'));
+        expect(
+          find.byKey(const Key('botonGuardarCompartirCsvProfesionales')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('botonCopiarTextoCsvProfesionales')),
+          findsOneWidget,
+        );
         await tester.tap(find.text('Cerrar'));
         await tester.pumpAndSettle();
 
@@ -472,6 +489,112 @@ void main() {
           find.byKey(const Key('motivoEstadoProfesional_prof-pend')),
           findsOneWidget,
         );
+      },
+    );
+  });
+
+  group('Etapa 6.2 - Archivo .csv real de profesionales', () {
+    test('nombre en hora de Ecuador y BOM UTF-8 con tildes y ñ intactas', () {
+      // 2026-12-30 02:05 UTC equivale a 29/12/2026 21:05 en Ecuador (UTC-5).
+      final archivo = ServicioAdministracion.construirArchivoProfesionalesCsv(
+        csv: 'Nombre;Especialidad\n"Álvarez";"Psicología Niñez"\n',
+        estado: 'aprobado',
+        ahoraUtc: DateTime.utc(2026, 12, 30, 2, 5),
+      );
+      expect(
+        archivo.nombreArchivo,
+        'profesionales_psicobloom_aprobado_20261229_2105.csv',
+      );
+      expect(archivo.bytes.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
+      final texto = utf8.decode(archivo.bytes.sublist(3));
+      expect(texto, contains('Álvarez'));
+      expect(texto, contains('Psicología Niñez'));
+    });
+
+    test('no duplica el BOM si el contenido ya lo trae', () {
+      final archivo = ServicioAdministracion.construirArchivoProfesionalesCsv(
+        csv: '\uFEFFa;b\n',
+        ahoraUtc: DateTime.utc(2026, 1, 1, 12, 0),
+      );
+      expect(archivo.bytes.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
+      expect(archivo.bytes.sublist(3, 5), [0x61, 0x3B]);
+      expect(
+        archivo.nombreArchivo,
+        'profesionales_psicobloom_todos_20260101_0700.csv',
+      );
+    });
+
+    testWidgets(
+      'Exportar CSV entrega el archivo al guardador sin diálogo y muestra aviso flotante',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        String? nombreGuardado;
+        List<int>? bytesGuardados;
+        String? mimeGuardado;
+
+        final servicio = ServicioAdministracion(
+          ejecutorRpc: (nombreFuncion, {parametros}) async {
+            switch (nombreFuncion) {
+              case 'exportar_profesionales_csv':
+                return 'Nombre;Especialidad\n"Álvarez";"Psicología"\n';
+              default:
+                return const <Map<String, dynamic>>[];
+            }
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TemaPsicobloom.obtenerTema(),
+            home: PantallaInicioAdministrador(
+              perfilInicial: adminAutorizado,
+              pestanaInicial: 2,
+              servicioSesion: const _ServicioSesionDummy(),
+              servicioAdministracion: servicio,
+              servicioNotificaciones: crearNotifVacio(),
+              guardadorArchivo:
+                  ({
+                    required nombreArchivo,
+                    required bytes,
+                    required tipoMime,
+                    tituloDialogo,
+                  }) async {
+                    nombreGuardado = nombreArchivo;
+                    bytesGuardados = bytes;
+                    mimeGuardado = tipoMime;
+                    return '/descargas/$nombreArchivo';
+                  },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('botonExportarProfesionalesCsv')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          nombreGuardado,
+          matches(RegExp(r'^profesionales_psicobloom_todos_\d{8}_\d{4}\.csv$')),
+        );
+        expect(mimeGuardado, 'text/csv');
+        expect(bytesGuardados!.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
+        expect(utf8.decode(bytesGuardados!.sublist(3)), contains('Álvarez'));
+        expect(
+          find.byKey(const Key('dialogoCsvProfesionalesAdmin')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('avisoCsvProfesionalesGenerado')),
+          findsOneWidget,
+        );
+        await tester.pumpAndSettle(const Duration(seconds: 6));
       },
     );
   });

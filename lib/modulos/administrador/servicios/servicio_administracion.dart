@@ -16,6 +16,17 @@ class ErrorAdministracion implements Exception {
   String toString() => mensaje;
 }
 
+/// Archivo `.csv` de profesionales listo para guardarse o compartirse.
+class ArchivoCsvProfesionales {
+  final String nombreArchivo;
+  final Uint8List bytes;
+
+  const ArchivoCsvProfesionales({
+    required this.nombreArchivo,
+    required this.bytes,
+  });
+}
+
 typedef EjecutorRpcAdministracion = Future<dynamic> Function(
   String nombreFuncion, {
   Map<String, dynamic>? parametros,
@@ -541,6 +552,36 @@ class ServicioAdministracion {
     'rechazado',
     'deshabilitado',
   };
+
+  /// Convierte el CSV del servidor en un archivo real: UTF-8 con BOM (para que
+  /// Excel muestre tildes y ñ) y nombre con la fecha en hora de Ecuador.
+  static ArchivoCsvProfesionales construirArchivoProfesionalesCsv({
+    required String csv,
+    String estado = 'todos',
+    DateTime? ahoraUtc,
+  }) {
+    final ecuador = (ahoraUtc ?? DateTime.now()).toUtc().subtract(
+      const Duration(hours: 5),
+    );
+    String dos(int valor) => valor.toString().padLeft(2, '0');
+    final marca =
+        '${ecuador.year}${dos(ecuador.month)}${dos(ecuador.day)}_'
+        '${dos(ecuador.hour)}${dos(ecuador.minute)}';
+    final estadoLimpio = estado.trim().toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]+'),
+      '_',
+    );
+    final contenido = csv.startsWith('\uFEFF') ? csv.substring(1) : csv;
+    return ArchivoCsvProfesionales(
+      nombreArchivo: 'profesionales_psicobloom_${estadoLimpio}_$marca.csv',
+      bytes: Uint8List.fromList(<int>[
+        0xEF,
+        0xBB,
+        0xBF,
+        ...utf8.encode(contenido),
+      ]),
+    );
+  }
 
   /// Exporta los profesionales desde Supabase usando la RPC `exportar_profesionales_csv`.
   /// El servidor aplica las reglas de rol administrador activo y escapa el CSV.
