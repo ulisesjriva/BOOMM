@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/modelos/especialidad.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/componentes/burbuja_ayuda_mapa.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_calificaciones_paciente.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
@@ -13,6 +15,7 @@ import 'package:boom/repositorios/repositorio_profesionales_simulado.dart';
 import 'package:boom/repositorios/repositorio_profesionales_supabase.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_buscar_profesionales.dart';
+import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 
 class _ServicioUbicacionPruebaBuscar extends ServicioUbicacionConsultorio {
@@ -295,6 +298,8 @@ void main() {
   testWidgets(
     'Navegacion entre pestanas abre la pantalla preliminar del mapa',
     (WidgetTester probador) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      EstadoAyudaMapaLocal.restablecerCachePruebas();
       probador.view.physicalSize = const Size(1080, 2400);
       probador.view.devicePixelRatio = 2.0;
       addTearDown(probador.view.resetPhysicalSize);
@@ -307,16 +312,20 @@ void main() {
       await probador.tap(find.text('Mapa'));
       await probador.pumpAndSettle();
 
+      expect(find.byType(PantallaMapaProfesionales), findsOneWidget);
       expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
       expect(
-        find.byKey(const Key('mensajeSeleccionUbicacionMapa')),
+        find.byKey(const Key('encabezadoBusquedaUbicacionMapa')),
         findsOneWidget,
       );
+      // El aviso estatico inferior fue reemplazado por la burbuja flotante de primera visita.
       expect(
         find.text('Toca un punto del mapa para ver quién atiende ahí.'),
-        findsOneWidget,
+        findsNothing,
       );
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsOneWidget);
+      expect(find.text('¿A quién puedes encontrar cerca?'), findsOneWidget);
     },
   );
 

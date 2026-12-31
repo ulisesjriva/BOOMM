@@ -34,6 +34,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
     this.seccionAdicionalRol,
     this.pieNotificacionesRol,
     this.alCompletarEliminacionCuenta,
+    this.mostrarZonaCuenta = true,
   });
 
   final String rol;
@@ -45,6 +46,7 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
   final Widget? seccionAdicionalRol;
   final Widget? pieNotificacionesRol;
   final VoidCallback? alCompletarEliminacionCuenta;
+  final bool mostrarZonaCuenta;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +82,10 @@ class PantallaAjustesPsicobloom extends StatelessWidget {
               ],
               const SizedBox(height: 16),
               _construirTarjetaInformacionLegal(context, paleta),
-              const SizedBox(height: 16),
-              _construirTarjetaZonaCuenta(context, paleta),
+              if (mostrarZonaCuenta) ...[
+                const SizedBox(height: 16),
+                _construirTarjetaZonaCuenta(context, paleta),
+              ],
             ],
           ),
         ),

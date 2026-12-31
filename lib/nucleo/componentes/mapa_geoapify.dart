@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
@@ -31,6 +32,8 @@ class MapaGeoapify extends StatefulWidget {
   final TileProvider? proveedorTeselas;
   final VoidCallback? alAmpliar;
   final VoidCallback? onMapReady;
+  final VoidCallback? alInteractuarConMapa;
+  final Widget? superposicionSuperiorIzquierda;
   final int versionEncuadre;
   const MapaGeoapify({
     super.key,
@@ -50,6 +53,8 @@ class MapaGeoapify extends StatefulWidget {
     this.proveedorTeselas,
     this.alAmpliar,
     this.onMapReady,
+    this.alInteractuarConMapa,
+    this.superposicionSuperiorIzquierda,
     this.versionEncuadre = 0,
   });
   @override
@@ -280,6 +285,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     onPositionChanged: (camera, hasGesture) {
                       _notificarCambioZoom(camera.zoom);
                       if (!_movimientoProgramaticoEnCurso) {
+                        if (hasGesture) {
+                          widget.alInteractuarConMapa?.call();
+                        }
                         widget.alCambiarZonaVisible?.call(
                           camera.visibleBounds,
                           hasGesture,
@@ -296,9 +304,17 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                       });
                     },
                     onTap:
-                        widget.alTocar != null &&
-                            (_tieneAcceso || widget.permitirTocarSinAcceso)
-                        ? (_, punto) => widget.alTocar!(punto)
+                        widget.alInteractuarConMapa != null ||
+                            (widget.alTocar != null &&
+                                (_tieneAcceso || widget.permitirTocarSinAcceso))
+                        ? (_, punto) {
+                            widget.alInteractuarConMapa?.call();
+                            if (widget.alTocar != null &&
+                                (_tieneAcceso ||
+                                    widget.permitirTocarSinAcceso)) {
+                              widget.alTocar!(punto);
+                            }
+                          }
                         : null,
                   ),
                   children: [
@@ -371,6 +387,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                     child: Column(
                       children: [
                         _boton(Icons.add, 'Acercar mapa', () {
+                          widget.alInteractuarConMapa?.call();
                           final destino = (_camara.camera.zoom + 1)
                               .clamp(10.0, 19.0)
                               .toDouble();
@@ -379,6 +396,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                           _notificarZonaVisible(porUsuario: true);
                         }),
                         _boton(Icons.remove, 'Alejar mapa', () {
+                          widget.alInteractuarConMapa?.call();
                           final destino = (_camara.camera.zoom - 1)
                               .clamp(10.0, 19.0)
                               .toDouble();
@@ -386,11 +404,10 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                           _notificarCambioZoom(destino);
                           _notificarZonaVisible(porUsuario: true);
                         }),
-                        _boton(
-                          Icons.center_focus_strong,
-                          'Centrar mapa',
-                          () => _encuadrar(ajustarZoomObjetivo: false),
-                        ),
+                        _boton(Icons.center_focus_strong, 'Centrar mapa', () {
+                          widget.alInteractuarConMapa?.call();
+                          _encuadrar(ajustarZoomObjetivo: false);
+                        }),
                         _boton(
                           _moverMapa
                               ? Icons.lock_open
@@ -398,9 +415,22 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                           _moverMapa
                               ? 'Bloquear mapa para desplazar la página'
                               : 'Activar movimiento del mapa',
-                          () => setState(() => _moverMapa = !_moverMapa),
+                          () {
+                            widget.alInteractuarConMapa?.call();
+                            setState(() => _moverMapa = !_moverMapa);
+                          },
                         ),
                       ],
+                    ),
+                  ),
+                if (widget.superposicionSuperiorIzquierda != null)
+                  Positioned(
+                    left: 8,
+                    right: 52,
+                    top: 8,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: widget.superposicionSuperiorIzquierda!,
                     ),
                   ),
                 if (_tieneAcceso)
@@ -431,7 +461,9 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                         _clienteTeselas.aviso.value = null;
                                         _reinicio.add(null);
                                       },
-                                      child: const Text('Reintentar'),
+                                      child: Text(
+                                        context.tr('Reintentar', 'Retry'),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -472,7 +504,7 @@ class _MapaGeoapifyState extends State<MapaGeoapify> {
                                 size: 15,
                                 color: context.paleta.colorPrincipal,
                               ),
-                              SizedBox(width: 5),
+                              const SizedBox(width: 5),
                               Text(
                                 'Ampliar mapa',
                                 style: TextStyle(

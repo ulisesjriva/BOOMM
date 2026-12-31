@@ -32,7 +32,11 @@ import 'package:boom/nucleo/servicios/servicio_exportacion_agenda_citas.dart';
 import 'package:boom/nucleo/servicios/servicio_soporte_reportes.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_ajustes_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apariencia_psicobloom.dart';
+import 'package:boom/nucleo/vistas/pantalla_apoyo_crisis.dart';
 import 'package:boom/nucleo/vistas/pantalla_cambiar_clave.dart';
+import 'package:boom/nucleo/vistas/pantalla_idioma_psicobloom.dart';
 
 /// Modulo completo de Administracion de PsicoBloom con navegacion en 5 pestanas:
 /// Inicio (Panel general), Usuarios, Profesionales, Especialidades y Citas.
@@ -1354,9 +1358,22 @@ class _PantallaInicioAdministradorState
       backgroundColor: context.paleta.colorFondo,
       drawer: PanelMenuDesplegableAdministrador(
         perfil: widget.perfilInicial,
+        totalProfesionalesPendientes:
+            _controlador.resumen?.profesionalesPendientes ??
+            _controlador.pendientes.length,
+        totalCitasPendientes: _controlador.resumen?.citasPendientes ?? 0,
+        notificacionesNoLeidas: _totalNotificacionesNoLeidasAdmin,
         estaCerrandoSesion: _estaCerrandoSesion,
         alAbrirPerfilCuenta: _mostrarCuentaAdministrador,
+        alAbrirApariencia: _abrirAparienciaAdmin,
+        alAbrirIdioma: _abrirIdiomaAdmin,
+        alCambiarContrasena: () =>
+            unawaited(PantallaCambiarClave.abrir(context)),
         alAbrirReportesSoporte: () => unawaited(_abrirReportesSoporteAdmin()),
+        alAbrirSolicitudesProfesionales: () {
+          setState(() => _indicePestana = 2);
+          unawaited(_controlador.cargarProfesionales(estado: 'pendiente'));
+        },
         alAbrirEspecialidades: () => _cambiarPestana(3),
         alAbrirGestionEstados: () =>
             PantallaMantenimientoAdministracion.mostrarGestionEstados(context),
@@ -1369,9 +1386,13 @@ class _PantallaInicioAdministradorState
           unawaited(_controlador.cargarProfesionales(estado: 'deshabilitado'));
         },
         alAbrirCorreccionesInformacion: () => _cambiarPestana(1),
+        alAbrirNotificaciones: () =>
+            unawaited(_abrirCentroNotificacionesAdmin()),
         alAbrirPreferenciasNotificaciones:
             _mostrarPreferenciasNotificacionesAdmin,
         alAbrirMantenimiento: _abrirMantenimiento,
+        alAbrirApoyoCrisis: _abrirApoyoCrisisAdmin,
+        alAbrirAjustes: _abrirAjustesAdmin,
         alCerrarSesion: () => unawaited(_cerrarSesion()),
       ),
       body: FondoDecorativoBloom(
@@ -1441,27 +1462,87 @@ class _PantallaInicioAdministradorState
     );
   }
 
+  void _abrirAparienciaAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const PantallaAparienciaPsicobloom(),
+      ),
+    );
+  }
+
+  void _abrirIdiomaAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PantallaIdiomaPsicobloom()),
+    );
+  }
+
+  void _abrirApoyoCrisisAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const PantallaApoyoCrisis()),
+    );
+  }
+
+  void _abrirAjustesAdmin() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaAjustesPsicobloom(
+          rol: 'administrador',
+          titulo: 'Ajustes de administración',
+          perfil: widget.perfilInicial,
+          servicioNotificaciones: widget.servicioNotificaciones,
+          mostrarZonaCuenta: false,
+        ),
+      ),
+    );
+  }
+
   Widget _construirCabecera() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
       child: Row(
         children: [
           Semantics(
             button: true,
-            label: 'Abrir menú lateral de administración',
+            label: context.tr(
+              'Abrir menú de administración',
+              'Open administration menu',
+            ),
             child: IconButton(
               key: const Key('botonMenuAdministrador'),
-              tooltip: 'Menú',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              tooltip: context.tr('Abrir menú', 'Open menu'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: () => _claveScaffold.currentState?.openDrawer(),
               icon: Icon(
                 Icons.menu_rounded,
                 color: context.paleta.colorPrincipalOscuro,
-                size: 25,
+                size: 26,
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/imagenes/icono_psicobloom.png',
+              width: 34,
+              height: 34,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: context.paleta.colorLavanda,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: context.paleta.colorPrincipal,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1480,7 +1561,7 @@ class _PantallaInicioAdministradorState
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: context.paleta.colorPrincipal,
+                        color: context.paleta.colorPrincipalOscuro,
                       ),
                     ),
                   ),

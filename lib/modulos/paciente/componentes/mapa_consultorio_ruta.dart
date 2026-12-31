@@ -9,6 +9,7 @@ import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio
 import 'package:boom/modulos/paciente/modelos/ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 
 /// Marcador individual o agrupado de consultorios con coordenadas validas.
@@ -55,6 +56,9 @@ class MapaConsultorioRuta extends StatelessWidget {
   final bool permitirTocarSinAcceso;
   final TileProvider? proveedorTeselas;
   final VoidCallback? alAmpliar;
+  final VoidCallback? onMapReady;
+  final VoidCallback? alInteractuarConMapa;
+  final Widget? superposicionSuperiorIzquierda;
   final double altura;
   final double zoomInicial;
   final CoordenadaMapa? centroInicial;
@@ -76,6 +80,9 @@ class MapaConsultorioRuta extends StatelessWidget {
     this.permitirTocarSinAcceso = false,
     this.proveedorTeselas,
     this.alAmpliar,
+    this.onMapReady,
+    this.alInteractuarConMapa,
+    this.superposicionSuperiorIzquierda,
     this.altura = 220,
     this.zoomInicial = 15,
     this.centroInicial,
@@ -118,6 +125,9 @@ class MapaConsultorioRuta extends StatelessWidget {
       permitirTocarSinAcceso: permitirTocarSinAcceso,
       proveedorTeselas: proveedorTeselas,
       alAmpliar: alAmpliar,
+      onMapReady: onMapReady,
+      alInteractuarConMapa: alInteractuarConMapa,
+      superposicionSuperiorIzquierda: superposicionSuperiorIzquierda,
       alCambiarZoom: alCambiarZoom,
       ruta: rutaActiva?.esRutaCalleValida == true
           ? rutaActiva!.puntosPolilinea
@@ -626,54 +636,99 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
     final ruta = controlador.ruta;
     final mensaje = controlador.mensajeEstado;
 
+    final paleta = TemaPsicobloom.paleta(context);
     final botonCalcular = alVerPerfil != null
-        ? Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('botonVerPerfilMapa'),
-                  onPressed: alVerPerfil,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              final textoEscalado = MediaQuery.textScalerOf(context).scale(13);
+              final apilar = constraints.maxWidth < 250 || textoEscalado > 16.5;
+              final botonPerfil = OutlinedButton(
+                key: const Key('botonVerPerfilMapa'),
+                onPressed: alVerPerfil,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: paleta.colorLavanda.withValues(alpha: 0.45),
+                  foregroundColor: paleta.colorPrincipalOscuro,
+                  side: BorderSide(
+                    color: paleta.colorPrincipal.withValues(alpha: 0.4),
                   ),
-                  child: const Text('Ver perfil'),
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  shape: const StadiumBorder(),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton.icon(
-                  key:
-                      claveBotonCalcular ??
-                      const Key('botonCalcularRutaConsultorio'),
-                  onPressed: controlador.estaCalculando
-                      ? null
-                      : alSolicitarRuta,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        context.tr('Ver perfil', 'View profile'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Icon(Icons.arrow_forward_rounded, size: 15),
+                  ],
+                ),
+              );
+              final botonRuta = ElevatedButton.icon(
+                key:
+                    claveBotonCalcular ??
+                    const Key('botonCalcularRutaConsultorio'),
+                onPressed: controlador.estaCalculando ? null : alSolicitarRuta,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: paleta.colorPrincipal,
+                  foregroundColor: paleta.colorSobrePrincipal,
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  icon: controlador.estaCalculando
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.directions_outlined, size: 18),
-                  label: Text(
-                    controlador.estaCalculando
-                        ? 'Calculando...'
-                        : ruta != null
-                        ? 'Actualizar ruta'
-                        : 'Cómo llegar',
-                    overflow: TextOverflow.ellipsis,
+                  shape: const StadiumBorder(),
+                  elevation: 0,
+                ),
+                icon: controlador.estaCalculando
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.directions_outlined, size: 17),
+                label: Text(
+                  controlador.estaCalculando
+                      ? 'Calculando...'
+                      : ruta != null
+                      ? 'Actualizar ruta'
+                      : 'Cómo llegar',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-            ],
+              );
+              if (apilar) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [botonPerfil, const SizedBox(height: 8), botonRuta],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: botonPerfil),
+                  const SizedBox(width: 8),
+                  Expanded(child: botonRuta),
+                ],
+              );
+            },
           )
         : OutlinedButton.icon(
             key:
@@ -708,11 +763,13 @@ class PanelResultadoRutaConsultorio extends StatelessWidget {
       children: [
         Wrap(
           spacing: 8,
-          runSpacing: 6,
+          runSpacing: 4,
           children: [
             for (final medio in MedioTransporte.values)
               ChoiceChip(
                 key: Key('transporte_${medio.valorApi}'),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 selectedColor: context.paleta.colorPrincipal,
                 backgroundColor: medio == MedioTransporte.auto
                     ? context.paleta.colorMenta.withValues(alpha: 0.6)

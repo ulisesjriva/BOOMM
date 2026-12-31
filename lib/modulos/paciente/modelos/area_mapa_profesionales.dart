@@ -787,6 +787,120 @@ class AgrupadorMapaProfesionales {
     return List<Profesional>.unmodifiable(lista);
   }
 
+  /// Indica si el profesional cuenta con al menos una calificacion real valida.
+  static bool tieneCalificacionesReales(Profesional profesional) {
+    final promedio = profesional.calificacion;
+    final cantidad = profesional.cantidadCalificaciones ?? 0;
+    return promedio != null && promedio.isFinite && cantidad > 0;
+  }
+
+  /// Calcula la distancia geografica en metros entre [puntoReferencia] y
+  /// [profesional], o devuelve `null` si falta una referencia o coordenadas validas.
+  static double? calcularDistanciaDesdeReferencia({
+    required Profesional profesional,
+    required CoordenadaMapa? puntoReferencia,
+  }) {
+    if (puntoReferencia == null ||
+        !puntoReferencia.esValida ||
+        !profesional.tieneCoordenadasValidas) {
+      return null;
+    }
+    final metros = calcularDistanciaMetros(
+      puntoReferencia.latitud,
+      puntoReferencia.longitud,
+      profesional.latitud,
+      profesional.longitud,
+    );
+    if (!metros.isFinite || metros < 0) return null;
+    return metros;
+  }
+
+  /// Formatea la distancia para las tarjetas del mapa respecto a [puntoReferencia].
+  /// Si falta referencia valida o coordenadas, devuelve «Distancia no disponible».
+  static String formatearDistanciaTarjetaMapa({
+    required Profesional profesional,
+    required CoordenadaMapa? puntoReferencia,
+  }) {
+    final metros = calcularDistanciaDesdeReferencia(
+      profesional: profesional,
+      puntoReferencia: puntoReferencia,
+    );
+    if (metros == null) {
+      return 'Distancia no disponible';
+    }
+    if (metros < 1000) {
+      return 'A ${metros.round()} m';
+    }
+    final km = (metros / 1000.0).toStringAsFixed(1).replaceAll('.', ',');
+    return 'A $km km';
+  }
+
+  /// Devuelve una direccion breve y legible para las tarjetas del mapa.
+  static String formatearDireccionBreveMapa(Profesional profesional) {
+    final direccion = profesional.direccionConsultorio.trim();
+    if (direccion.isEmpty) {
+      if (profesional.modalidad.trim().toLowerCase() == 'virtual') {
+        return 'Modalidad virtual';
+      }
+      return 'Ubicación de consultorio por confirmar';
+    }
+    final formateada = formatearTituloUbicacion(direccion, respaldo: direccion);
+    return formateada.trim().isNotEmpty ? formateada : direccion;
+  }
+
+  /// Ordena un grupo completo de profesionales del mapa antes de paginar:
+  /// 1) Mayor calificacion promedio real (sin redondear).
+  /// 2) En empate, menor distancia geografica al [puntoReferencia].
+  /// 3) En empate o sin distancia, orden alfabetico por nombre completo.
+  /// 4) Al final, quienes aun no tienen resenas, ordenados por distancia y nombre.
+  static List<Profesional> ordenarProfesionalesGrupoMapa(
+    Iterable<Profesional> profesionales, {
+    CoordenadaMapa? puntoReferencia,
+  }) {
+    final lista = profesionales.toList(growable: false);
+    final distanciasPorClave = <String, double?>{
+      for (final p in lista)
+        _claveCanonProfesional(p): calcularDistanciaDesdeReferencia(
+          profesional: p,
+          puntoReferencia: puntoReferencia,
+        ),
+    };
+
+    lista.sort((a, b) {
+      final tieneA = tieneCalificacionesReales(a);
+      final tieneB = tieneCalificacionesReales(b);
+      if (tieneA != tieneB) {
+        return tieneA ? -1 : 1;
+      }
+
+      if (tieneA && tieneB) {
+        final compCalif = b.calificacion!.compareTo(a.calificacion!);
+        if (compCalif != 0) return compCalif;
+      }
+
+      final distA = distanciasPorClave[_claveCanonProfesional(a)];
+      final distB = distanciasPorClave[_claveCanonProfesional(b)];
+      if (distA != null && distB != null) {
+        if ((distA - distB).abs() > 1e-6) {
+          return distA.compareTo(distB);
+        }
+      } else if (distA != null) {
+        return -1;
+      } else if (distB != null) {
+        return 1;
+      }
+
+      final compNombre = compararAlfabeticamente(a.nombre, b.nombre);
+      if (compNombre != 0) return compNombre;
+      final compIdCanon = _claveCanonProfesional(a)
+          .compareTo(_claveCanonProfesional(b));
+      if (compIdCanon != 0) return compIdCanon;
+      return a.id.trim().compareTo(b.id.trim());
+    });
+
+    return List<Profesional>.unmodifiable(lista);
+  }
+
   /// Limpia una direccion para mostrar un titulo de ubicacion claro y legible
   /// (sin guiones vacios, codigos postales ni geografia redundante), sin
   /// alterar la direccion completa original del profesional.
