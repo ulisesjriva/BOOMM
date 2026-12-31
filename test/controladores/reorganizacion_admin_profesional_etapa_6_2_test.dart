@@ -602,7 +602,7 @@ void main() {
         await tester.tap(find.byKey(const Key('barreraPopoverNotificaciones')));
         await tester.pumpAndSettle();
 
-        // Abrir menu lateral y verificar las 9 opciones + badge
+        // Abrir menu lateral y verificar las secciones combinadas + badge
         await tester.tap(find.byKey(const Key('botonMenuAdministrador')));
         await tester.pumpAndSettle();
 
@@ -610,33 +610,53 @@ void main() {
           find.byKey(const Key('panelMenuDesplegableAdministrador')),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('menuAdmin_perfilCuenta')), findsOneWidget);
-        expect(
-          find.byKey(const Key('menuAdmin_reportesSoporte')),
-          findsOneWidget,
+        final scrollMenu = find.descendant(
+          of: find.byKey(const Key('panelMenuDesplegableAdministrador')),
+          matching: find.byType(Scrollable),
         );
-        expect(find.byKey(const Key('badgeReportesMenuAdmin')), findsOneWidget);
-        expect(
-          find.byKey(const Key('menuAdmin_especialidades')),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('menuAdmin_estados')), findsOneWidget);
-        expect(
-          find.byKey(const Key('menuAdmin_registrosPrueba')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('menuAdmin_profDeshabilitados')),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('menuAdmin_correcciones')), findsOneWidget);
-        expect(
-          find.byKey(const Key('menuAdmin_preferenciasNotificaciones')),
-          findsOneWidget,
-        );
+
+        Future<void> verificarVisible(Key clave) async {
+          await tester.scrollUntilVisible(
+            find.byKey(clave),
+            180,
+            scrollable: scrollMenu,
+          );
+          expect(find.byKey(clave), findsOneWidget);
+        }
+
+        // Pie fijo del menu (Ajustes y Cerrar sesion siempre visibles)
+        expect(find.byKey(const Key('menuAdmin_ajustes')), findsOneWidget);
         expect(find.byKey(const Key('menuAdmin_cerrarSesion')), findsOneWidget);
 
-        // Abrir Perfil / cuenta del administrador
+        // Mi cuenta
+        expect(find.byKey(const Key('menuAdmin_perfilCuenta')), findsOneWidget);
+        expect(find.byKey(const Key('menuAdmin_apariencia')), findsOneWidget);
+        expect(find.byKey(const Key('menuAdmin_idioma')), findsOneWidget);
+        expect(find.byKey(const Key('menuAdmin_cambiarClave')), findsOneWidget);
+
+        // Administracion (incluyendo Reportes y soporte con badge)
+        await verificarVisible(const Key('menuAdmin_reportesSoporte'));
+        expect(find.byKey(const Key('badgeReportesMenuAdmin')), findsOneWidget);
+        await verificarVisible(const Key('menuAdmin_profPendientes'));
+        await verificarVisible(const Key('menuAdmin_especialidades'));
+        await verificarVisible(const Key('menuAdmin_profDeshabilitados'));
+        await verificarVisible(const Key('menuAdmin_correcciones'));
+
+        // Sistema
+        await verificarVisible(const Key('menuAdmin_notificaciones'));
+        await verificarVisible(
+          const Key('menuAdmin_preferenciasNotificaciones'),
+        );
+        await verificarVisible(const Key('menuAdmin_estados'));
+        await verificarVisible(const Key('menuAdmin_registrosPrueba'));
+        await verificarVisible(const Key('menuAdmin_apoyoCrisis'));
+
+        // Volver arriba para abrir Perfil / cuenta del administrador
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuAdmin_perfilCuenta')),
+          -200,
+          scrollable: scrollMenu,
+        );
         await tester.tap(find.byKey(const Key('menuAdmin_perfilCuenta')));
         await tester.pumpAndSettle();
         expect(
@@ -650,6 +670,14 @@ void main() {
         // Abrir Gestion de estados
         await tester.tap(find.byKey(const Key('botonMenuAdministrador')));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuAdmin_estados')),
+          180,
+          scrollable: find.descendant(
+            of: find.byKey(const Key('panelMenuDesplegableAdministrador')),
+            matching: find.byType(Scrollable),
+          ),
+        );
         await tester.tap(find.byKey(const Key('menuAdmin_estados')));
         await tester.pumpAndSettle();
         expect(find.text('Estados válidos del sistema'), findsOneWidget);
@@ -659,6 +687,14 @@ void main() {
         // Ir a Especialidades desde el menu lateral
         await tester.tap(find.byKey(const Key('botonMenuAdministrador')));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('menuAdmin_especialidades')),
+          180,
+          scrollable: find.descendant(
+            of: find.byKey(const Key('panelMenuDesplegableAdministrador')),
+            matching: find.byType(Scrollable),
+          ),
+        );
         await tester.tap(find.byKey(const Key('menuAdmin_especialidades')));
         await tester.pumpAndSettle();
         final barra = tester.widget<NavigationBar>(find.byType(NavigationBar));

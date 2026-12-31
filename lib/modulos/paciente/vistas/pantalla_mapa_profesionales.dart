@@ -3,18 +3,21 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:boom/configuracion/configuracion_supabase.dart';
 import 'package:boom/modelos/perfil_usuario.dart';
 import 'package:boom/modelos/profesional.dart';
 import 'package:boom/modulos/autenticacion/servicios/servicio_sesion.dart';
 import 'package:boom/modulos/paciente/componentes/barra_navegacion_paciente.dart';
+import 'package:boom/modulos/paciente/componentes/burbuja_ayuda_mapa.dart';
 import 'package:boom/modulos/paciente/componentes/navegacion_lateral_paciente.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
-import 'package:boom/modulos/paciente/componentes/resumen_calificacion_profesional.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
+import 'package:boom/modulos/paciente/componentes/ventana_flotante_seleccion_mapa.dart';
 import 'package:boom/modulos/paciente/controladores/controlador_ruta_consultorio.dart';
 import 'package:boom/modulos/paciente/controladores/gestor_favoritos.dart';
 import 'package:boom/modulos/paciente/modelos/area_mapa_profesionales.dart';
@@ -24,6 +27,7 @@ import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultori
 import 'package:boom/nucleo/componentes/aviso_temporal_bloom.dart';
 import 'package:boom/nucleo/componentes/contenedor_recarga_bloom.dart';
 import 'package:boom/nucleo/componentes/fondo_decorativo_bloom.dart';
+import 'package:boom/nucleo/servicios/gestor_ubicacion_sesion_paciente.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_notificaciones_sistema.dart';
 import 'package:boom/nucleo/idioma/traducciones_psicobloom.dart';
@@ -46,6 +50,8 @@ class PantallaMapaProfesionales extends StatefulWidget {
   final ServicioRutasConsultorio servicioRutas;
   final ServicioGeoapify servicioGeoapify;
   final TileProvider? proveedorTeselas;
+  final String? idCuentaAyudaMapa;
+  final bool mostrarAyudaPrimeraVisita;
 
   const PantallaMapaProfesionales({
     super.key,
@@ -57,6 +63,8 @@ class PantallaMapaProfesionales extends StatefulWidget {
     this.servicioRutas = const ServicioRutasConsultorio(),
     this.servicioGeoapify = const ServicioGeoapify(),
     this.proveedorTeselas,
+    this.idCuentaAyudaMapa,
+    this.mostrarAyudaPrimeraVisita = true,
   });
 
   @override
@@ -68,7 +76,9 @@ enum _OpcionAccionMapa { cercaDeMi, seleccionarEnMapa, verTodos }
 
 class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   final GlobalKey<ScaffoldState> _claveScaffold = GlobalKey<ScaffoldState>();
+  final ScrollController _controladorScrollPantalla = ScrollController();
   static const double _zoomInicialPorDefecto = 15.0;
+  static const Duration _duracionAyudaMapa = Duration(seconds: 10);
   static const CoordenadaMapa _centroRiobamba = CoordenadaMapa(
     latitud: ServicioUbicacionConsultorio.latitudReferenciaRiobamba,
     longitud: ServicioUbicacionConsultorio.longitudReferenciaRiobamba,
@@ -78,10 +88,13 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   List<AreaMapaProfesionales> _areasMapa = const <AreaMapaProfesionales>[];
   String? _idProfesionalSeleccionadoMapa;
   String? _idAreaSeleccionadaMapa;
+  String? _idGrupoAbiertoMapa;
+  List<String> _idsIntegrantesGrupoAbierto = const <String>[];
+  int _paginaGrupoAbierto = 0;
+  int _versionSeleccionGrupo = 0;
   double _zoomActualMapa = _zoomInicialPorDefecto;
   CoordenadaMapa? _centroObjetivoCamara = _centroRiobamba;
   int _versionEncuadreCamara = 0;
-  CoordenadaMapa? _ultimoCentroAcercado;
   CoordenadaMapa? _ubicacionPacienteOpcional;
   EstadoUbicacionDispositivo? _estadoPermisoUbicacion;
   CoordenadaMapa? _puntoBusqueda;
@@ -99,8 +112,16 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   bool _esBusquedaCercaDeMi = false;
   bool _mostrarFranjaResultados = false;
   bool _encuadrarTodosAlVerTodos = false;
+  bool _mapaListo = false;
+  bool _ayudaMapaVisible = false;
+  bool _ayudaMapaYaEvaluada = false;
+  bool _evaluandoAyudaMapa = false;
+  Timer? _temporizadorAyudaMapa;
   _OpcionAccionMapa? _opcionSeleccionadaMapa;
   VoidCallback? _refrescarDialogoAbierto;
+  bool _dialogoSeleccionAbierto = false;
+  VoidCallback? _refrescarDialogoSeleccion;
+  VoidCallback? _cerrarDialogoSeleccion;
   bool _estaCargando = true;
   bool _mapaAmpliado = false;
   String? _mensajeError;
@@ -117,6 +138,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   bool get _mostrandoAlternativaExterior =>
       _resultadoBusquedaRadio?.esAlternativaExterior == true;
+
+  bool get _tieneVentanaFlotanteAbierta =>
+      _profesionalSeleccionadoEnMapa != null || _areaGrupoAbiertoActual != null;
 
   List<Profesional> get _profesionalesConUbicacion => _profesionales
       .where(
@@ -216,24 +240,194 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     return null;
   }
 
-  AreaMapaProfesionales? get _areaDelProfesionalSeleccionado {
-    if (_areasMapa.isEmpty) return null;
-    final seleccionado = _profesionalSeleccionadoEnMapa;
-    if (seleccionado != null) {
-      for (final area in _areasMapa) {
-        if (area.contieneProfesional(seleccionado.id)) {
-          return area;
-        }
+  /// Punto de referencia geografico para ordenar empates y mostrar distancia en
+  /// las tarjetas del mapa segun el modo activo.
+  CoordenadaMapa? get _puntoReferenciaDistanciaTarjeta {
+    if (_esBusquedaCercaDeMi ||
+        _opcionSeleccionadaMapa == _OpcionAccionMapa.cercaDeMi) {
+      return _ubicacionPacienteActiva;
+    }
+    if (_modoBusquedaPorRadio && !_esBusquedaCercaDeMi) {
+      final centroRadio = _centroBusquedaRadioActivo;
+      if (centroRadio != null && centroRadio.esValida) {
+        return centroRadio;
       }
     }
-    if (_idAreaSeleccionadaMapa != null) {
-      for (final area in _areasMapa) {
-        if (area.id == _idAreaSeleccionadaMapa) {
-          return area;
+    if (_puntoBusqueda != null && _puntoBusqueda!.esValida) {
+      return _puntoBusqueda;
+    }
+    return _ubicacionPacienteActiva;
+  }
+
+  /// Integrantes exactos de la burbuja numerada abierta por el paciente.
+  AreaMapaProfesionales? get _areaGrupoAbiertoActual {
+    final idGrupo = _idGrupoAbiertoMapa;
+    if (idGrupo == null || _idsIntegrantesGrupoAbierto.isEmpty) {
+      return null;
+    }
+    final visibles = _profesionalesVisiblesEnMapa;
+    if (visibles.isEmpty) return null;
+    final conjuntoIds = _idsIntegrantesGrupoAbierto.toSet();
+    final integrantes = visibles
+        .where(
+          (p) =>
+              conjuntoIds.contains(p.id) ||
+              conjuntoIds.contains(p.idProfesionalEfectivo),
+        )
+        .toList(growable: false);
+    if (integrantes.isEmpty) return null;
+
+    final existente = _areasMapa
+        .where((area) => area.id == idGrupo)
+        .firstOrNull;
+    if (existente != null &&
+        existente.profesionales.length == integrantes.length &&
+        existente.profesionales.every(
+          (p) =>
+              conjuntoIds.contains(p.id) ||
+              conjuntoIds.contains(p.idProfesionalEfectivo),
+        )) {
+      return existente;
+    }
+
+    final latPromedio =
+        integrantes.fold<double>(0.0, (acc, p) => acc + p.latitud) /
+        integrantes.length;
+    final lngPromedio =
+        integrantes.fold<double>(0.0, (acc, p) => acc + p.longitud) /
+        integrantes.length;
+    return AreaMapaProfesionales(
+      id: idGrupo,
+      titulo: existente?.titulo ?? 'Profesionales del área',
+      latitud: latPromedio,
+      longitud: lngPromedio,
+      ubicaciones:
+          existente?.ubicaciones ?? const <UbicacionProfesionalesMapa>[],
+      profesionales: integrantes,
+    );
+  }
+
+  String _resolverIdCuentaAyudaMapa() {
+    final explicito = widget.idCuentaAyudaMapa?.trim();
+    if (explicito != null && explicito.isNotEmpty) {
+      return explicito;
+    }
+    final perfilWidget = widget.perfilInicial?.id.trim();
+    if (perfilWidget != null && perfilWidget.isNotEmpty) {
+      return perfilWidget;
+    }
+    final perfilSincronizado = ServicioSesion
+        .perfilPacienteSincronizado
+        .value
+        ?.id
+        .trim();
+    if (perfilSincronizado != null && perfilSincronizado.isNotEmpty) {
+      return perfilSincronizado;
+    }
+    if (ConfiguracionSupabase.estaConfigurado) {
+      try {
+        final uid = Supabase.instance.client.auth.currentUser?.id.trim();
+        if (uid != null && uid.isNotEmpty) {
+          return uid;
         }
+      } catch (_) {
+        // Continua con respaldo local si el cliente no esta inicializado.
       }
     }
-    return null;
+    return 'paciente_local';
+  }
+
+  bool _esLectorPantallaActivo(BuildContext contexto) {
+    final media = MediaQuery.maybeAccessibleNavigationOf(contexto) ?? false;
+    final plataforma = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .accessibleNavigation;
+    return media || plataforma;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ayudaMapaVisible && _esLectorPantallaActivo(context)) {
+      _temporizadorAyudaMapa?.cancel();
+      _temporizadorAyudaMapa = null;
+    }
+    if (_mapaListo && !_ayudaMapaYaEvaluada && !_evaluandoAyudaMapa) {
+      unawaited(_intentarMostrarAyudaPrimeraVisita());
+    }
+  }
+
+  void _alEstarMapaListo() {
+    if (_mapaListo) return;
+    _mapaListo = true;
+    unawaited(_intentarMostrarAyudaPrimeraVisita());
+  }
+
+  Future<void> _intentarMostrarAyudaPrimeraVisita() async {
+    if (!mounted ||
+        !widget.mostrarAyudaPrimeraVisita ||
+        !_mapaListo ||
+        _mapaAmpliado ||
+        _ayudaMapaYaEvaluada ||
+        _evaluandoAyudaMapa ||
+        _usuarioInteractuoMapa ||
+        _tieneVentanaFlotanteAbierta) {
+      return;
+    }
+    final pestanaVisible =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    if (!pestanaVisible) return;
+
+    _evaluandoAyudaMapa = true;
+    final idCuenta = _resolverIdCuentaAyudaMapa();
+    try {
+      final yaMostrada = await EstadoAyudaMapaLocal.yaFueMostrada(idCuenta);
+      if (!mounted) return;
+      _ayudaMapaYaEvaluada = true;
+      if (yaMostrada ||
+          _usuarioInteractuoMapa ||
+          _mapaAmpliado ||
+          _tieneVentanaFlotanteAbierta ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
+      unawaited(EstadoAyudaMapaLocal.marcarComoMostrada(idCuenta));
+      setState(() {
+        _ayudaMapaVisible = true;
+      });
+      if (!_esLectorPantallaActivo(context)) {
+        _temporizadorAyudaMapa?.cancel();
+        _temporizadorAyudaMapa = Timer(_duracionAyudaMapa, _cerrarAyudaMapa);
+      }
+    } finally {
+      _evaluandoAyudaMapa = false;
+    }
+  }
+
+  void _cerrarAyudaMapa() {
+    _temporizadorAyudaMapa?.cancel();
+    _temporizadorAyudaMapa = null;
+    if (!_ayudaMapaVisible || !mounted) return;
+    setState(() {
+      _ayudaMapaVisible = false;
+    });
+  }
+
+  void _cerrarGrupoAbiertoSinSetState() {
+    _versionSeleccionGrupo++;
+    _idGrupoAbiertoMapa = null;
+    _idsIntegrantesGrupoAbierto = const <String>[];
+    _paginaGrupoAbierto = 0;
+  }
+
+  void _limpiarSeleccionSinSetState() {
+    _cerrarGrupoAbiertoSinSetState();
+    _idProfesionalSeleccionadoMapa = null;
+    _idAreaSeleccionadaMapa = null;
+    _controladorRuta.limpiarRuta();
   }
 
   @override
@@ -245,7 +439,17 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       servicioRutas: widget.servicioRutas,
     )..addListener(_actualizarVistaRuta);
     unawaited(_cargarProfesionalesDisponibles());
-    unawaited(_obtenerUbicacionPacienteOpcional());
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones.addListener(
+      _alActualizarCalificacionesMapa,
+    );
+    GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.addListener(
+      _alCambiarPreferenciaUbicacionSesion,
+    );
+    if (GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value) {
+      unawaited(_obtenerUbicacionPacienteOpcional());
+    } else {
+      _obteniendoUbicacionInicial = false;
+    }
     unawaited(GestorFavoritos.instancia.cargarFavoritos());
     unawaited(
       NavegacionLateralPaciente.refrescarConteoNotificaciones(
@@ -273,12 +477,48 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   void _marcarInteraccionUsuario() {
     _usuarioInteractuoMapa = true;
     _solicitoCentrarCercaDeMiPendiente = false;
+    _cerrarAyudaMapa();
+  }
+
+  void _alCambiarPreferenciaUbicacionSesion() {
+    if (!mounted) return;
+    final habilitada =
+        GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value;
+    if (!habilitada) {
+      setState(() {
+        _ubicacionPacienteOpcional = null;
+        _esBusquedaCercaDeMi = false;
+        if (_opcionSeleccionadaMapa == _OpcionAccionMapa.cercaDeMi) {
+          _opcionSeleccionadaMapa = null;
+        }
+        _obteniendoUbicacionInicial = false;
+      });
+      _refrescarDialogoAbierto?.call();
+    } else if (_ubicacionPacienteOpcional == null &&
+        !_obteniendoUbicacionInicial) {
+      _ubicacionInicialConsultada = false;
+      unawaited(_obtenerUbicacionPacienteOpcional());
+    }
+  }
+
+  void _alActualizarCalificacionesMapa() {
+    if (!mounted) return;
+    unawaited(_cargarProfesionalesDisponibles());
   }
 
   @override
   void dispose() {
+    RepositorioProfesionalesSupabase.versionResumenesCalificaciones
+        .removeListener(_alActualizarCalificacionesMapa);
+    GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.removeListener(
+      _alCambiarPreferenciaUbicacionSesion,
+    );
     _refrescarDialogoAbierto = null;
+    _refrescarDialogoSeleccion = null;
+    _cerrarDialogoSeleccion = null;
+    _temporizadorAyudaMapa?.cancel();
     _temporizadorDebounceDireccion?.cancel();
+    _controladorScrollPantalla.dispose();
     _controladorDireccion.dispose();
     _controladorRuta.removeListener(_actualizarVistaRuta);
     _controladorRuta.dispose();
@@ -349,6 +589,13 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         }
       });
       _refrescarDialogoAbierto?.call();
+      if (_dialogoSeleccionAbierto) {
+        if (_tieneVentanaFlotanteAbierta) {
+          _refrescarDialogoSeleccion?.call();
+        } else {
+          _cerrarDialogoSeleccion?.call();
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       final habiaSolicitudCercaDeMi = _solicitoCentrarCercaDeMiPendiente;
@@ -367,6 +614,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   }
 
   void _limpiarFiltroSinSeleccion() {
+    _limpiarSeleccionSinSetState();
     _puntoBusqueda = null;
     _etiquetaPuntoBusqueda = null;
     _centroBusquedaRadioActivo = null;
@@ -375,6 +623,152 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     _elegirPuntoEnMapa = false;
     _zonaPendienteAplicar = false;
     _recalcularAgrupacionesSinSetState();
+  }
+
+  Future<void> _alternarUbicacionDesdeMapa({
+    VoidCallback? alActualizarDialogo,
+    bool centrarCercaDeMiAlActivar = false,
+  }) async {
+    final activa =
+        GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value &&
+        _ubicacionPacienteActiva != null;
+
+    if (activa && !centrarCercaDeMiAlActivar) {
+      GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+      setState(() {
+        _ubicacionPacienteOpcional = null;
+        _esBusquedaCercaDeMi = false;
+        if (_opcionSeleccionadaMapa == _OpcionAccionMapa.cercaDeMi) {
+          _opcionSeleccionadaMapa = null;
+          _limpiarFiltroSinSeleccion();
+        }
+      });
+      alActualizarDialogo?.call();
+      AvisoTemporalBloom.mostrarInformacion(
+        context,
+        mensaje: context.tr(
+          'Ubicación desactivada en la app. Puedes volver a activarla cuando quieras.',
+          'Location disabled in the app. You can enable it again anytime.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(true);
+    setState(() {
+      _obteniendoUbicacionInicial = true;
+      _ubicacionInicialConsultada = true;
+      if (centrarCercaDeMiAlActivar) {
+        _solicitoCentrarCercaDeMiPendiente = true;
+        _opcionSeleccionadaMapa = _OpcionAccionMapa.cercaDeMi;
+      }
+    });
+    alActualizarDialogo?.call();
+
+    final resultado = await widget.servicioUbicacion.obtenerUbicacionActual();
+    if (!mounted) return;
+    _estadoPermisoUbicacion = resultado.estado;
+
+    if (resultado.estado == EstadoUbicacionDispositivo.obtenida &&
+        resultado.latitud != null &&
+        resultado.longitud != null) {
+      final coord = CoordenadaMapa(
+        latitud: resultado.latitud!,
+        longitud: resultado.longitud!,
+      );
+      setState(() {
+        _obteniendoUbicacionInicial = false;
+        _ubicacionPacienteOpcional = coord;
+        _solicitoCentrarCercaDeMiPendiente = false;
+        if (centrarCercaDeMiAlActivar) {
+          _esBusquedaCercaDeMi = true;
+          _mostrarFranjaResultados = true;
+          _opcionSeleccionadaMapa = _OpcionAccionMapa.cercaDeMi;
+          _marcarInteraccionUsuario();
+          _aplicarBusquedaPorRadioSinSetState(
+            referencia: coord,
+            actualizarPuntoBusqueda: false,
+          );
+        } else {
+          _centroObjetivoCamara = coord;
+          _versionEncuadreCamara++;
+          _recalcularAgrupacionesSinSetState();
+        }
+      });
+      alActualizarDialogo?.call();
+      AvisoTemporalBloom.mostrarExito(
+        context,
+        mensaje: context.tr(
+          'Ubicación activada correctamente.',
+          'Location enabled successfully.',
+        ),
+      );
+      return;
+    }
+
+    GestorUbicacionSesionPaciente.instancia.establecerHabilitada(false);
+    setState(() {
+      _obteniendoUbicacionInicial = false;
+      _solicitoCentrarCercaDeMiPendiente = false;
+      if (centrarCercaDeMiAlActivar) {
+        _mostrarFranjaResultados = false;
+        _opcionSeleccionadaMapa = null;
+        _limpiarFiltroSinSeleccion();
+      }
+    });
+    alActualizarDialogo?.call();
+
+    final esGpsApagado =
+        resultado.estado == EstadoUbicacionDispositivo.servicioDesactivado;
+    final esPermanente =
+        resultado.estado ==
+        EstadoUbicacionDispositivo.permisoRechazadoPermanente;
+
+    final mensaje = switch (resultado.estado) {
+      EstadoUbicacionDispositivo.permisoRechazado ||
+      EstadoUbicacionDispositivo.permisoRechazadoPermanente => context.tr(
+        'No tenemos permiso de ubicación. Actívalo en ajustes o busca por dirección en el mapa.',
+        'Location permission is not granted. Enable it in settings or search by address on the map.',
+      ),
+      EstadoUbicacionDispositivo.servicioDesactivado => context.tr(
+        'El GPS está desactivado. Actívalo o busca por dirección en el mapa.',
+        'GPS is turned off. Enable it or search by address on the map.',
+      ),
+      _ => context.tr(
+        'No pudimos obtener tu ubicación actual. Busca por dirección o elige una zona en el mapa.',
+        'We couldn\'t get your current location. Search by address or pick an area on the map.',
+      ),
+    };
+
+    AvisoTemporalBloom.mostrar(
+      context,
+      tipo: TipoAvisoTemporal.informacion,
+      mensaje: mensaje,
+      etiquetaAccion: (esGpsApagado || esPermanente)
+          ? context.tr('Ajustes', 'Settings')
+          : null,
+      alPulsarAccion: esGpsApagado
+          ? () => unawaited(_abrirConfiguracionUbicacion())
+          : (esPermanente
+                ? () => unawaited(_abrirConfiguracionAplicacion())
+                : null),
+    );
+  }
+
+  Future<bool> _abrirConfiguracionUbicacion() async {
+    try {
+      return await Geolocator.openLocationSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _abrirConfiguracionAplicacion() async {
+    try {
+      return await Geolocator.openAppSettings();
+    } catch (_) {
+      return false;
+    }
   }
 
   void _alPulsarCercaDeMi({VoidCallback? alActualizarDialogo}) {
@@ -388,7 +782,19 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         alActualizarDialogo?.call();
         AvisoTemporalBloom.mostrarInformacion(
           context,
-          mensaje: 'Buscando tu ubicación…',
+          mensaje: context.tr(
+            'Buscando tu ubicación…',
+            'Finding your location…',
+          ),
+        );
+        return;
+      }
+      if (!GestorUbicacionSesionPaciente.instancia.ubicacionHabilitada.value) {
+        unawaited(
+          _alternarUbicacionDesdeMapa(
+            alActualizarDialogo: alActualizarDialogo,
+            centrarCercaDeMiAlActivar: true,
+          ),
         );
         return;
       }
@@ -398,13 +804,40 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         _limpiarFiltroSinSeleccion();
       });
       alActualizarDialogo?.call();
+      final esGpsApagado =
+          _estadoPermisoUbicacion ==
+          EstadoUbicacionDispositivo.servicioDesactivado;
+      final esPermanente =
+          _estadoPermisoUbicacion ==
+          EstadoUbicacionDispositivo.permisoRechazadoPermanente;
       final mensaje = switch (_estadoPermisoUbicacion) {
         EstadoUbicacionDispositivo.permisoRechazado ||
-        EstadoUbicacionDispositivo.permisoRechazadoPermanente => 'No tenemos permiso de ubicación. Busca por dirección o elige una zona en el mapa.',
-        EstadoUbicacionDispositivo.servicioDesactivado => 'El GPS está desactivado. Puedes buscar por dirección o elegir una zona en el mapa.',
-        _ => 'No pudimos obtener tu ubicación actual. Busca por dirección o elige una zona en el mapa.',
+        EstadoUbicacionDispositivo.permisoRechazadoPermanente => context.tr(
+          'No tenemos permiso de ubicación. Busca por dirección o elige una zona en el mapa.',
+          'Location permission is not granted. Search by address or pick an area on the map.',
+        ),
+        EstadoUbicacionDispositivo.servicioDesactivado => context.tr(
+          'El GPS está desactivado. Puedes buscar por dirección o elegir una zona en el mapa.',
+          'GPS is turned off. You can search by address or pick an area on the map.',
+        ),
+        _ => context.tr(
+          'No pudimos obtener tu ubicación actual. Busca por dirección o elige una zona en el mapa.',
+          'We couldn\'t get your current location. Search by address or pick an area on the map.',
+        ),
       };
-      AvisoTemporalBloom.mostrarInformacion(context, mensaje: mensaje);
+      AvisoTemporalBloom.mostrar(
+        context,
+        tipo: TipoAvisoTemporal.informacion,
+        mensaje: mensaje,
+        etiquetaAccion: (esGpsApagado || esPermanente)
+            ? context.tr('Ajustes', 'Settings')
+            : null,
+        alPulsarAccion: esGpsApagado
+            ? () => unawaited(_abrirConfiguracionUbicacion())
+            : (esPermanente
+                  ? () => unawaited(_abrirConfiguracionAplicacion())
+                  : null),
+      );
       return;
     }
 
@@ -571,6 +1004,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   void _alternarModoElegirEnMapa({VoidCallback? alActualizarDialogo}) {
     _marcarInteraccionUsuario();
     setState(() {
+      _limpiarSeleccionSinSetState();
       _elegirPuntoEnMapa = !_elegirPuntoEnMapa;
       if (_elegirPuntoEnMapa) {
         _opcionSeleccionadaMapa = _OpcionAccionMapa.seleccionarEnMapa;
@@ -597,6 +1031,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     if (!coordenada.esValida) return;
     _marcarInteraccionUsuario();
     setState(() {
+      _limpiarSeleccionSinSetState();
       _puntoBusqueda = coordenada;
       _etiquetaPuntoBusqueda = 'Punto elegido en el mapa';
       _centroBusquedaRadioActivo = null;
@@ -625,6 +1060,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     _limitesVisiblesActuales = nuevosLimites;
     if (porUsuario) {
       _marcarInteraccionUsuario();
+      _encuadrarTodosAlVerTodos = false;
       if (!_zonaPendienteAplicar) {
         setState(() {
           _zonaPendienteAplicar = true;
@@ -684,6 +1120,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     String? etiquetaBusqueda,
     bool actualizarPuntoBusqueda = true,
   }) {
+    _limpiarSeleccionSinSetState();
     final resultado = AgrupadorMapaProfesionales.buscarPorRadioProgresivo(
       profesionales: _profesionales,
       puntoReferencia: referencia,
@@ -740,6 +1177,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     _consultaDireccionSeq++;
     _controladorDireccion.clear();
     setState(() {
+      _limpiarSeleccionSinSetState();
       _mostrarFranjaResultados = true;
       _encuadrarTodosAlVerTodos = true;
       _opcionSeleccionadaMapa = _OpcionAccionMapa.verTodos;
@@ -799,7 +1237,26 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         _controladorRuta.limpiarRuta();
       }
       _idAreaSeleccionadaMapa = null;
+      _cerrarGrupoAbiertoSinSetState();
       return;
+    }
+
+    if (_idGrupoAbiertoMapa != null) {
+      final idsVisibles = visibles.map((p) => p.id).toSet();
+      final idsEfectivosVisibles = visibles
+          .map((p) => p.idProfesionalEfectivo)
+          .toSet();
+      final vigentes = _idsIntegrantesGrupoAbierto
+          .where(
+            (id) =>
+                idsVisibles.contains(id) || idsEfectivosVisibles.contains(id),
+          )
+          .toList(growable: false);
+      if (vigentes.isEmpty) {
+        _cerrarGrupoAbiertoSinSetState();
+      } else {
+        _idsIntegrantesGrupoAbierto = vigentes;
+      }
     }
 
     final seleccionado = _idProfesionalSeleccionadoMapa;
@@ -816,6 +1273,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         _idAreaSeleccionadaMapa = areaActiva?.id;
       }
     } else if (_idAreaSeleccionadaMapa != null &&
+        _idGrupoAbiertoMapa == null &&
         !_areasMapa.any((area) => area.id == _idAreaSeleccionadaMapa)) {
       _idAreaSeleccionadaMapa = null;
     }
@@ -828,9 +1286,6 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     if (!mounted) return;
     final zoomAcotado = nuevoZoom.clamp(10.0, 19.0).toDouble();
     if ((zoomAcotado - _zoomActualMapa).abs() < 0.25) return;
-    if (zoomAcotado < _zoomActualMapa) {
-      _ultimoCentroAcercado = null;
-    }
     setState(() {
       _zoomActualMapa = zoomAcotado;
       _recalcularAgrupacionesSinSetState();
@@ -838,78 +1293,11 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     alActualizarDialogo?.call();
   }
 
-  bool _puedeAcercarArea(AreaMapaProfesionales area) {
-    if (!area.agrupaMultiplesUbicaciones) return false;
-    final zoomObjetivo = math
-        .max(
-          _zoomActualMapa + 2.0,
-          AgrupadorMapaProfesionales.zoomSeparacionUbicaciones,
-        )
-        .clamp(10.0, 19.0)
-        .toDouble();
-    if ((zoomObjetivo - _zoomActualMapa).abs() >= 0.25) {
-      return true;
-    }
-    final areasSiguientes = AgrupadorMapaProfesionales.agrupar(
-      profesionales: _profesionalesVisiblesEnMapa,
-      zoomActual: zoomObjetivo,
-      ubicacionPaciente: _ubicacionPacienteActiva,
-    );
-    return areasSiguientes.length != _areasMapa.length ||
-        areasSiguientes.any((a) => a.id != area.id);
-  }
-
-  bool _acercarAreaEnMapa(
-    AreaMapaProfesionales area, {
-    VoidCallback? alActualizarDialogo,
-  }) {
-    if (!area.agrupaMultiplesUbicaciones) return false;
-    final zoomObjetivo = math
-        .max(
-          _zoomActualMapa + 2.0,
-          AgrupadorMapaProfesionales.zoomSeparacionUbicaciones,
-        )
-        .clamp(10.0, 19.0)
-        .toDouble();
-    final cambioZoom = (zoomObjetivo - _zoomActualMapa).abs() >= 0.25;
-    final areasSiguientes = AgrupadorMapaProfesionales.agrupar(
-      profesionales: _profesionalesVisiblesEnMapa,
-      zoomActual: zoomObjetivo,
-      ubicacionPaciente: _ubicacionPacienteActiva,
-    );
-    final cambiaAgrupacion =
-        areasSiguientes.length != _areasMapa.length ||
-        areasSiguientes.any((a) => a.id != area.id);
-    final ultimo = _ultimoCentroAcercado;
-    final mismoCentro =
-        ultimo != null &&
-        (ultimo.latitud - area.latitud).abs() < 1e-5 &&
-        (ultimo.longitud - area.longitud).abs() < 1e-5;
-
-    if ((!cambioZoom && !cambiaAgrupacion) || (!cambioZoom && mismoCentro)) {
-      return false;
-    }
-
-    final centro = CoordenadaMapa(
-      latitud: area.latitud,
-      longitud: area.longitud,
-    );
-    _marcarInteraccionUsuario();
-    _ultimoCentroAcercado = centro;
-    setState(() {
-      _zoomActualMapa = zoomObjetivo;
-      _centroObjetivoCamara = centro;
-      _versionEncuadreCamara++;
-      _recalcularAgrupacionesSinSetState();
-    });
-    alActualizarDialogo?.call();
-    return true;
-  }
-
   void _seleccionarProfesionalEnMapa(String idProfesional) {
     final yaSeleccionado = _idProfesionalSeleccionadoMapa == idProfesional;
     _marcarInteraccionUsuario();
     setState(() {
+      _cerrarGrupoAbiertoSinSetState();
       _idProfesionalSeleccionadoMapa = idProfesional;
       final areaAsociada = _areasMapa
           .where((area) => area.contieneProfesional(idProfesional))
@@ -923,116 +1311,120 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     }
   }
 
+  void _abrirGrupoEnPanel(
+    AreaMapaProfesionales area, {
+    VoidCallback? alActualizarDialogo,
+  }) {
+    _marcarInteraccionUsuario();
+    final idsExactos = area.profesionales
+        .map((p) => p.id)
+        .toList(growable: false);
+    setState(() {
+      _idProfesionalSeleccionadoMapa = null;
+      _controladorRuta.limpiarRuta();
+      _versionSeleccionGrupo++;
+      _idAreaSeleccionadaMapa = area.id;
+      _idGrupoAbiertoMapa = area.id;
+      _idsIntegrantesGrupoAbierto = idsExactos;
+      _paginaGrupoAbierto = 0;
+    });
+    alActualizarDialogo?.call();
+  }
+
   void _gestionarSeleccionMarcador(
     String idMarcador, {
     BuildContext? contextoPanel,
     VoidCallback? alActualizarDialogo,
     bool cerrarDialogoAlAbrirPerfil = false,
   }) {
+    _cerrarAyudaMapa();
     final area = _areasMapa.where((a) => a.id == idMarcador).firstOrNull;
     if (area == null) return;
 
-    if (area.agrupaMultiplesUbicaciones &&
-        _acercarAreaEnMapa(area, alActualizarDialogo: alActualizarDialogo)) {
+    if (area.esAgrupada) {
+      // Al tocar una burbuja numerada se abre directamente el dialogo flotante
+      // con todos sus integrantes, conservando centro, radio y zoom actuales.
+      _abrirGrupoEnPanel(area, alActualizarDialogo: alActualizarDialogo);
+    } else {
+      // Al tocar una foto individual se abre el dialogo flotante con su ficha.
+      final profesional = area.profesionales.first;
+      _seleccionarProfesionalEnMapa(profesional.id);
+      alActualizarDialogo?.call();
+    }
+
+    unawaited(
+      _abrirDialogoSeleccionMapa(
+        ampliado: cerrarDialogoAlAbrirPerfil,
+        dialogContextAmpliado: contextoPanel,
+        alActualizarDialogoAmpliado: alActualizarDialogo,
+      ),
+    );
+  }
+
+  Future<void> _abrirDialogoSeleccionMapa({
+    required bool ampliado,
+    BuildContext? dialogContextAmpliado,
+    VoidCallback? alActualizarDialogoAmpliado,
+  }) async {
+    if (!_tieneVentanaFlotanteAbierta) return;
+    if (_dialogoSeleccionAbierto) {
+      _refrescarDialogoSeleccion?.call();
       return;
     }
 
-    _marcarInteraccionUsuario();
-    setState(() {
-      _idAreaSeleccionadaMapa = area.id;
-      _centroObjetivoCamara = CoordenadaMapa(
-        latitud: area.latitud,
-        longitud: area.longitud,
+    _dialogoSeleccionAbierto = true;
+    try {
+      await mostrarDialogoSeleccionMapa(
+        context: dialogContextAmpliado ?? context,
+        constructorContenido: (dialogoContext, cerrarDialogo) {
+          return StatefulBuilder(
+            builder: (modalContext, setStateModal) {
+              _refrescarDialogoSeleccion = () {
+                if (dialogoContext.mounted) {
+                  setStateModal(() {});
+                }
+              };
+              _cerrarDialogoSeleccion = cerrarDialogo;
+
+              return ListenableBuilder(
+                listenable: Listenable.merge(<Listenable>[
+                  _controladorRuta,
+                  GestorFavoritos.instancia.favoritos,
+                  GestorFavoritos.instancia.enProceso,
+                ]),
+                builder: (contextoContenido, _) {
+                  final contenido = _construirContenidoDialogoSeleccion(
+                    ampliado: ampliado,
+                    dialogoContext: dialogoContext,
+                    dialogContextAmpliado: dialogContextAmpliado,
+                    cerrarDialogo: cerrarDialogo,
+                    alRefrescarModal: () {
+                      if (dialogoContext.mounted) {
+                        setStateModal(() {});
+                      }
+                      alActualizarDialogoAmpliado?.call();
+                    },
+                  );
+                  return contenido ?? const SizedBox.shrink();
+                },
+              );
+            },
+          );
+        },
       );
-      _versionEncuadreCamara++;
-    });
-    alActualizarDialogo?.call();
-
-    _abrirPanelProfesionalesArea(
-      area,
-      contextoPanel: contextoPanel,
-      alActualizarDialogo: alActualizarDialogo,
-      cerrarDialogoAlAbrirPerfil: cerrarDialogoAlAbrirPerfil,
-    );
-  }
-
-  void _abrirUbicacionCercanaEnPanel(
-    UbicacionProfesionalesMapa ubicacion, {
-    BuildContext? contextoPanel,
-    VoidCallback? alActualizarDialogo,
-    bool cerrarDialogoAlAbrirPerfil = false,
-  }) {
-    final areaExistente = _areasMapa
-        .where(
-          (a) =>
-              a.ubicaciones.length == 1 &&
-              a.ubicaciones.first.id == ubicacion.id,
-        )
-        .firstOrNull;
-    final area =
-        areaExistente ??
-        AgrupadorMapaProfesionales.crearAreaDesdeUbicacion(
-          ubicacion: ubicacion,
-          ubicacionPaciente: _ubicacionPacienteActiva,
-        );
-
-    _marcarInteraccionUsuario();
-    setState(() {
-      _idAreaSeleccionadaMapa = area.id;
-      _centroObjetivoCamara = CoordenadaMapa(
-        latitud: area.latitud,
-        longitud: area.longitud,
-      );
-      _versionEncuadreCamara++;
-    });
-    alActualizarDialogo?.call();
-
-    _abrirPanelProfesionalesArea(
-      area,
-      contextoPanel: contextoPanel,
-      alActualizarDialogo: alActualizarDialogo,
-      cerrarDialogoAlAbrirPerfil: cerrarDialogoAlAbrirPerfil,
-    );
-  }
-
-  void _abrirPanelProfesionalesArea(
-    AreaMapaProfesionales area, {
-    BuildContext? contextoPanel,
-    VoidCallback? alActualizarDialogo,
-    bool cerrarDialogoAlAbrirPerfil = false,
-  }) {
-    final contextoObjetivo = contextoPanel ?? context;
-    unawaited(
-      PanelProfesionalesAreaMapa.mostrar(
-        context: contextoObjetivo,
-        area: area,
-        idProfesionalSeleccionado: _idProfesionalSeleccionadoMapa,
-        alSeleccionarProfesional: (profesional) {
-          _seleccionarProfesionalEnMapa(profesional.id);
-          alActualizarDialogo?.call();
-        },
-        alVerPerfil: (profesional) {
-          _seleccionarProfesionalEnMapa(profesional.id);
-          if (cerrarDialogoAlAbrirPerfil &&
-              contextoPanel != null &&
-              Navigator.of(contextoPanel).canPop()) {
-            Navigator.of(contextoPanel).pop();
-          }
-          _abrirPerfilPublico(profesional);
-        },
-        alComoLlegar: (profesional) {
-          _seleccionarProfesionalEnMapa(profesional.id);
-          alActualizarDialogo?.call();
-          unawaited(_calcularRutaSeleccionada());
-        },
-        alAcercarArea: _puedeAcercarArea(area)
-            ? () => _acercarAreaEnMapa(
-                area,
-                alActualizarDialogo: alActualizarDialogo,
-              )
-            : null,
-      ),
-    );
+    } finally {
+      _dialogoSeleccionAbierto = false;
+      _refrescarDialogoSeleccion = null;
+      _cerrarDialogoSeleccion = null;
+      if (mounted) {
+        setState(() {
+          _cerrarGrupoAbiertoSinSetState();
+          _idProfesionalSeleccionadoMapa = null;
+          _idAreaSeleccionadaMapa = null;
+        });
+        alActualizarDialogoAmpliado?.call();
+      }
+    }
   }
 
   Future<void> _calcularRutaSeleccionada() async {
@@ -1045,6 +1437,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
 
   Future<void> _cargarProfesionalesDisponibles() async {
     if (!mounted) return;
+    final versionGrupoAlIniciar = _versionSeleccionGrupo;
     setState(() {
       _estaCargando = true;
       _mensajeError = null;
@@ -1067,9 +1460,24 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       if (!mounted) return;
       setState(() {
         _profesionales = resultados;
+        // Una respuesta tardia nunca debe reabrir un grupo cerrado ni sobrescribir
+        // una seleccion posterior del paciente.
+        if (versionGrupoAlIniciar != _versionSeleccionGrupo &&
+            _idGrupoAbiertoMapa == null) {
+          _idsIntegrantesGrupoAbierto = const <String>[];
+          _paginaGrupoAbierto = 0;
+        }
         _recalcularAgrupacionesSinSetState();
         _estaCargando = false;
       });
+      _refrescarDialogoAbierto?.call();
+      if (_dialogoSeleccionAbierto) {
+        if (_tieneVentanaFlotanteAbierta) {
+          _refrescarDialogoSeleccion?.call();
+        } else {
+          _cerrarDialogoSeleccion?.call();
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -1077,6 +1485,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         _mensajeError =
             'No pudimos cargar los profesionales. Inténtalo otra vez.';
       });
+      _refrescarDialogoAbierto?.call();
     }
   }
 
@@ -1120,6 +1529,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           child: ContenedorRecargaBloom(
             alRecargar: _cargarProfesionalesDisponibles,
             child: SingleChildScrollView(
+              controller: _controladorScrollPantalla,
               physics: ContenedorRecargaBloom.fisicaDesplazamiento,
               padding: const EdgeInsets.symmetric(
                 horizontal: 20.0,
@@ -1240,13 +1650,6 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     );
   }
 
-  String _etiquetaVerProfesionalesArea(AreaMapaProfesionales area) {
-    if (area.agrupaMultiplesUbicaciones) {
-      return 'Ver los ${area.cantidadProfesionales} profesionales en ${area.cantidadUbicaciones} ubicaciones';
-    }
-    return 'Ver los ${area.cantidadProfesionales} profesionales de esta ubicación';
-  }
-
   List<MarcadorConsultorioMapa> _construirMarcadoresMapa() {
     final seleccionado = _profesionalSeleccionadoEnMapa;
     return _areasMapa
@@ -1319,9 +1722,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                 ]),
                 builder: (context, _) {
                   final seleccionado = _profesionalSeleccionadoEnMapa;
-                  final areaSeleccionada = _areaDelProfesionalSeleccionado;
                   final ruta = _controladorRuta.ruta;
-                  final mensajeRuta = _controladorRuta.mensajeEstado;
 
                   return Scaffold(
                     backgroundColor: context.paleta.colorFondo,
@@ -1364,26 +1765,22 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                               color: context.paleta.colorTexto,
                                             ),
                                           ),
-                                          Text(
-                                            seleccionado != null
-                                                ? seleccionado.nombre
-                                                : _elegirPuntoEnMapa
-                                                ? context.tr(
-                                                    'Toca el mapa para elegir dónde buscar.',
-                                                    'Tap the map to pick where to search.',
-                                                  )
-                                                : context.tr(
-                                                    'Toca un punto del mapa para ver quién atiende ahí.',
-                                                    'Tap a map pin to see who practices there.',
-                                                  ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              color: TemaPsicobloom
-                                                  .colorTextoSecundario,
+                                          if (_elegirPuntoEnMapa &&
+                                              seleccionado == null)
+                                            Text(
+                                              context.tr(
+                                                'Toca el mapa para elegir dónde buscar.',
+                                                'Tap the map to pick where to search.',
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: context
+                                                    .paleta
+                                                    .colorTextoSecundario,
+                                              ),
                                             ),
-                                          ),
                                         ],
                                       ),
                                     ),
@@ -1557,21 +1954,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                               ),
                             ),
                           ),
-                          if (seleccionado != null)
-                            _construirBarraRutaMapaAmpliado(
-                              dialogContext: dialogContext,
-                              seleccionado: seleccionado,
-                              areaSeleccionada: areaSeleccionada,
-                              ruta: ruta,
-                              mensajeRuta: mensajeRuta,
-                              alActualizarDialogo: () => setStateDialog(() {}),
-                            )
-                          else if (_mostrandoAlternativaExterior)
+                          if (_mostrandoAlternativaExterior)
                             _construirPanelAlternativaExterior(
                               compacto: true,
-                              contextoPanel: dialogContext,
                               alActualizarDialogo: () => setStateDialog(() {}),
-                              cerrarDialogoAlAbrirPerfil: true,
                             )
                           else if (_modoBusquedaPorRadio &&
                               _resultadoBusquedaRadio?.radioEfectivoKm != null)
@@ -1621,28 +2007,11 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                                       Icons.restart_alt_rounded,
                                       size: 16,
                                     ),
-                                    label: const Text('Ver todos'),
+                                    label: Text(
+                                      context.tr('Ver todos', 'View all'),
+                                    ),
                                   ),
                                 ],
-                              ),
-                            )
-                          else if (_profesionalesVisiblesEnMapa.isNotEmpty)
-                            Container(
-                              key: const Key('avisoSeleccionMapaAmpliado'),
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              color: context.paleta.colorSuperficie,
-                              child: Text(
-                                'Toca un punto del mapa para ver quién atiende ahí.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: context.paleta.colorTextoSecundario,
-                                  fontWeight: FontWeight.w500,
-                                ),
                               ),
                             ),
                         ],
@@ -1665,13 +2034,88 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     }
   }
 
-  Widget _construirBarraRutaMapaAmpliado({
-    required BuildContext dialogContext,
+  Widget? _construirContenidoDialogoSeleccion({
+    required bool ampliado,
+    required BuildContext dialogoContext,
+    BuildContext? dialogContextAmpliado,
+    required VoidCallback cerrarDialogo,
+    required VoidCallback alRefrescarModal,
+  }) {
+    final seleccionado = _profesionalSeleccionadoEnMapa;
+    final grupoAbierto = _areaGrupoAbiertoActual;
+
+    void abrirPerfilDesdeDialogo(Profesional profesional) {
+      if (dialogoContext.mounted &&
+          Navigator.of(dialogoContext, rootNavigator: true).canPop()) {
+        Navigator.of(dialogoContext, rootNavigator: true).pop();
+      }
+      if (ampliado &&
+          dialogContextAmpliado != null &&
+          dialogContextAmpliado.mounted &&
+          Navigator.of(dialogContextAmpliado).canPop()) {
+        Navigator.of(dialogContextAmpliado).pop();
+      }
+      _abrirPerfilPublico(profesional);
+    }
+
+    if (seleccionado != null) {
+      return SingleChildScrollView(
+        child: ampliado
+            ? _construirTarjetaFlotanteMapaAmpliado(
+                seleccionado: seleccionado,
+                ruta: _controladorRuta.ruta,
+                mensajeRuta: _controladorRuta.mensajeEstado,
+                alCerrar: cerrarDialogo,
+                alVerPerfil: () => abrirPerfilDesdeDialogo(seleccionado),
+              )
+            : _construirTarjetaProfesionalSeleccionado(
+                seleccionado: seleccionado,
+                alCerrar: cerrarDialogo,
+                alVerPerfil: () => abrirPerfilDesdeDialogo(seleccionado),
+              ),
+      );
+    }
+
+    if (grupoAbierto != null) {
+      return PanelProfesionalesAreaMapa(
+        area: grupoAbierto,
+        puntoReferenciaDistancia: _puntoReferenciaDistanciaTarjeta,
+        idProfesionalSeleccionado: _idProfesionalSeleccionadoMapa,
+        paginaActual: _paginaGrupoAbierto,
+        flotante: true,
+        compacto: ampliado,
+        alCambiarPagina: (nuevaPagina) {
+          setState(() {
+            _paginaGrupoAbierto = nuevaPagina;
+          });
+          alRefrescarModal();
+        },
+        alCerrar: cerrarDialogo,
+        alSeleccionarProfesional: (profesional) {
+          _seleccionarProfesionalEnMapa(profesional.id);
+          alRefrescarModal();
+        },
+        alVerPerfil: (profesional) {
+          _seleccionarProfesionalEnMapa(profesional.id);
+          abrirPerfilDesdeDialogo(profesional);
+        },
+        alComoLlegar: (profesional) {
+          _seleccionarProfesionalEnMapa(profesional.id);
+          alRefrescarModal();
+          unawaited(_calcularRutaSeleccionada());
+        },
+      );
+    }
+
+    return null;
+  }
+
+  Widget _construirTarjetaFlotanteMapaAmpliado({
     required Profesional seleccionado,
-    required AreaMapaProfesionales? areaSeleccionada,
     required RutaConsultorio? ruta,
     required String? mensajeRuta,
-    required VoidCallback alActualizarDialogo,
+    required VoidCallback alCerrar,
+    required VoidCallback alVerPerfil,
   }) {
     final esFavorito = GestorFavoritos.instancia.esFavoritoProfesional(
       seleccionado,
@@ -1680,177 +2124,134 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       seleccionado.id,
       idAlterno: seleccionado.idProfesionalEfectivo,
     );
+    final referencia = _puntoReferenciaDistanciaTarjeta;
+    final distanciaMetros =
+        AgrupadorMapaProfesionales.calcularDistanciaDesdeReferencia(
+          profesional: seleccionado,
+          puntoReferencia: referencia,
+        );
+    final textoDistancia =
+        AgrupadorMapaProfesionales.formatearDistanciaTarjetaMapa(
+          profesional: seleccionado,
+          puntoReferencia: referencia,
+        );
+    final textoUbicacion =
+        AgrupadorMapaProfesionales.formatearDireccionBreveMapa(seleccionado);
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.44,
-      ),
-      child: SingleChildScrollView(
-        child: Container(
-          key: const Key('panelRutaMapaAmpliado'),
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-          decoration: BoxDecoration(
-            color: context.paleta.colorSuperficie,
-            border: Border(top: BorderSide(color: context.paleta.colorBorde)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  AvatarFotoProfesional(
-                    nombre: seleccionado.nombre,
-                    fotoUrl: seleccionado.fotoUrl,
-                    diametro: 40,
-                    colorBorde: context.paleta.colorPrincipal,
-                    anchoBorde: 1.8,
+    return KeyedSubtree(
+      key: const Key('panelRutaMapaAmpliado'),
+      child: TarjetaProfesionalMapa(
+        profesional: seleccionado,
+        textoUbicacion: textoUbicacion,
+        textoDistancia: textoDistancia,
+        distanciaDisponible: distanciaMetros != null,
+        seleccionado: true,
+        esFavorito: esFavorito,
+        estaProcesandoFavorito: estaProcesandoFavorito,
+        alAlternarFavorito: () => _alternarFavorito(seleccionado),
+        alCerrar: alCerrar,
+        claveBotonFavorito: Key('botonFavoritoAmpliado_${seleccionado.id}'),
+        mostrarAccionesPorDefecto: false,
+        fondoTransparente: true,
+        relleno: const EdgeInsets.all(14.0),
+        seccionInferiorExtra: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final medio in MedioTransporte.values)
+                  ChoiceChip(
+                    key: Key('transporteAmpliado_${medio.valorApi}'),
+                    selectedColor: context.paleta.colorPrincipal,
+                    backgroundColor: medio == MedioTransporte.auto
+                        ? context.paleta.colorMenta.withValues(alpha: 0.72)
+                        : context.paleta.colorLavanda.withValues(alpha: 0.72),
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _controladorRuta.medioTransporte == medio
+                          ? Colors.white
+                          : context.paleta.colorTexto,
+                    ),
+                    avatar: Icon(
+                      medio == MedioTransporte.auto
+                          ? Icons.directions_car_outlined
+                          : Icons.directions_walk,
+                      size: 16,
+                      color: _controladorRuta.medioTransporte == medio
+                          ? Colors.white
+                          : context.paleta.colorTexto,
+                    ),
+                    label: Text(medio.etiqueta),
+                    selected: _controladorRuta.medioTransporte == medio,
+                    onSelected: _controladorRuta.estaCalculando
+                        ? null
+                        : (_) {
+                            if (_controladorRuta.cambiarMedioTransporte(
+                              medio,
+                            )) {
+                              unawaited(_calcularRutaSeleccionada());
+                            }
+                          },
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('botonVerPerfilMapaAmpliado'),
+                    onPressed: alVerPerfil,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: context.paleta.colorSuperficie,
+                      foregroundColor: context.paleta.colorPrincipalOscuro,
+                      side: BorderSide(
+                        color: context.paleta.colorPrincipal.withValues(
+                          alpha: 0.45,
+                        ),
+                      ),
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          seleccionado.nombre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: context.paleta.colorTexto,
+                        Flexible(
+                          child: Text(
+                            context.tr('Ver perfil', 'View profile'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        Text(
-                          seleccionado.especialidades.isNotEmpty
-                              ? seleccionado.especialidades.join(', ')
-                              : seleccionado.especialidad,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.paleta.colorTextoSecundario,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        ResumenCalificacionProfesional(
-                          promedio: seleccionado.calificacion,
-                          cantidad: seleccionado.cantidadCalificaciones,
-                          compacto: true,
-                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_forward_rounded, size: 15),
                       ],
                     ),
                   ),
-                  BotonFavoritoProfesional(
-                    claveBoton: Key('botonFavoritoAmpliado_${seleccionado.id}'),
-                    profesional: seleccionado,
-                    esFavorito: esFavorito,
-                    estaProcesando: estaProcesandoFavorito,
-                    alAlternar: () => _alternarFavorito(seleccionado),
-                    tamanoIcono: 21,
-                    compacto: true,
-                  ),
-                  const SizedBox(width: 6),
-                  OutlinedButton(
-                    key: const Key('botonVerPerfilMapaAmpliado'),
-                    onPressed: () {
-                      if (Navigator.of(dialogContext).canPop()) {
-                        Navigator.of(dialogContext).pop();
-                      }
-                      _abrirPerfilPublico(seleccionado);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: Text(
-                      context.tr('Ver perfil', 'View profile'),
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-              if (areaSeleccionada != null && areaSeleccionada.esAgrupada) ...[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const Key('botonVerTodosProfesionalesMapaAmpliado'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () => _abrirPanelProfesionalesArea(
-                      areaSeleccionada,
-                      contextoPanel: dialogContext,
-                      alActualizarDialogo: alActualizarDialogo,
-                      cerrarDialogoAlAbrirPerfil: true,
-                    ),
-                    icon: const Icon(Icons.groups_2_outlined, size: 16),
-                    label: Text(
-                      _etiquetaVerProfesionalesArea(areaSeleccionada),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
                 ),
-              ],
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final medio in MedioTransporte.values)
-                    ChoiceChip(
-                      key: Key('transporteAmpliado_${medio.valorApi}'),
-                      selectedColor: context.paleta.colorPrincipal,
-                      backgroundColor: medio == MedioTransporte.auto
-                          ? context.paleta.colorMenta.withValues(alpha: 0.6)
-                          : context.paleta.colorLavanda.withValues(alpha: 0.6),
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: _controladorRuta.medioTransporte == medio
-                            ? Colors.white
-                            : context.paleta.colorTexto,
-                      ),
-                      avatar: Icon(
-                        medio == MedioTransporte.auto
-                            ? Icons.directions_car_outlined
-                            : Icons.directions_walk,
-                        size: 16,
-                        color: _controladorRuta.medioTransporte == medio
-                            ? Colors.white
-                            : context.paleta.colorTexto,
-                      ),
-                      label: Text(medio.etiqueta),
-                      selected: _controladorRuta.medioTransporte == medio,
-                      onSelected: _controladorRuta.estaCalculando
-                          ? null
-                          : (_) {
-                              if (_controladorRuta.cambiarMedioTransporte(
-                                medio,
-                              )) {
-                                unawaited(_calcularRutaSeleccionada());
-                              }
-                            },
-                    ),
-                  ElevatedButton.icon(
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
                     key: const Key('botonCalcularRutaMapaAmpliado'),
                     onPressed: _controladorRuta.estaCalculando
                         ? null
                         : () => unawaited(_calcularRutaSeleccionada()),
                     style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: context.paleta.colorPrincipal,
+                      foregroundColor: context.paleta.colorSobrePrincipal,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: const StadiumBorder(),
+                      elevation: 0,
                     ),
                     icon: const Icon(Icons.directions_outlined, size: 16),
                     label: Text(
@@ -1859,115 +2260,118 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                           : ruta != null
                           ? 'Actualizar ruta'
                           : 'Cómo llegar',
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                ],
-              ),
-              if (_controladorRuta.estaCalculando) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: context.paleta.colorPrincipal,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Calculando ruta hacia el consultorio...',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: context.paleta.colorTextoSecundario,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ] else if (ruta != null &&
-                  _controladorRuta.estado ==
-                      EstadoCalculoRuta.rutaObtenida) ...[
-                const SizedBox(height: 8),
-                Container(
-                  key: const Key('resumenRutaMapaAmpliado'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.paleta.colorLavanda.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: context.paleta.colorPrincipal.withValues(
-                        alpha: 0.25,
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        ruta.medioTransporte == MedioTransporte.auto
-                            ? Icons.directions_car_rounded
-                            : Icons.directions_walk_rounded,
-                        color: context.paleta.colorPrincipal,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${ruta.medioTransporte.etiqueta} · ${ruta.tiempoEstimadoTexto}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: context.paleta.colorTexto,
-                              ),
-                            ),
-                            Text(
-                              'Recorrido: ${ruta.distanciaTexto}',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: context.paleta.colorTextoSecundario,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else if (mensajeRuta != null && mensajeRuta.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Container(
-                  key: const Key('avisoErrorRutaMapaAmpliado'),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: context.paleta.colorFondoAdvertencia,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: context.paleta.colorAdvertencia.withValues(
-                        alpha: 0.4,
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    mensajeRuta,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: context.paleta.colorTexto,
                     ),
                   ),
                 ),
               ],
+            ),
+            if (_controladorRuta.estaCalculando) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.paleta.colorPrincipal,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Calculando ruta hacia el consultorio...',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.paleta.colorTextoSecundario,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (ruta != null &&
+                _controladorRuta.estado == EstadoCalculoRuta.rutaObtenida) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('resumenRutaMapaAmpliado'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: context.paleta.colorLavanda.withValues(alpha: 0.78),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: context.paleta.colorPrincipal.withValues(
+                      alpha: 0.25,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      ruta.medioTransporte == MedioTransporte.auto
+                          ? Icons.directions_car_rounded
+                          : Icons.directions_walk_rounded,
+                      color: context.paleta.colorPrincipal,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${ruta.medioTransporte.etiqueta} · ${ruta.tiempoEstimadoTexto}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: context.paleta.colorTexto,
+                            ),
+                          ),
+                          Text(
+                            'Recorrido: ${ruta.distanciaTexto}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.paleta.colorTextoSecundario,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (mensajeRuta != null && mensajeRuta.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('avisoErrorRutaMapaAmpliado'),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: context.paleta.colorFondoAdvertencia,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: context.paleta.colorAdvertencia.withValues(
+                      alpha: 0.4,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  mensajeRuta,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.paleta.colorTexto,
+                  ),
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -1977,11 +2381,15 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
   Widget _construirAreaPreliminarMapa() {
     final conUbicacion = _profesionalesConUbicacion;
     final visibles = _profesionalesVisiblesEnMapa;
-    final seleccionado = _profesionalSeleccionadoEnMapa;
-    final areaSeleccionada = _areaDelProfesionalSeleccionado;
     final marcadores = _construirMarcadoresMapa();
     final tamanoPantalla = MediaQuery.sizeOf(context);
-    final alturaMapa = (tamanoPantalla.height * 0.40).clamp(240.0, 390.0);
+    final alturaMapa = (tamanoPantalla.height * 0.44).clamp(260.0, 420.0);
+    final panelInferior = _mapaAmpliado
+        ? null
+        : _construirPanelEstadoMapa(
+            conUbicacion: conUbicacion,
+            visibles: visibles,
+          );
 
     return Container(
       key: const Key('areaPreliminarMapa'),
@@ -2023,6 +2431,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               movimientoInicialHabilitado: _elegirPuntoEnMapa,
               permitirTocarSinAcceso: _elegirPuntoEnMapa,
               proveedorTeselas: widget.proveedorTeselas,
+              onMapReady: _alEstarMapaListo,
+              alInteractuarConMapa: _marcarInteraccionUsuario,
+              superposicionSuperiorIzquierda:
+                  (_ayudaMapaVisible && !_dialogoSeleccionAbierto)
+                  ? BurbujaAyudaMapa(alCerrar: _cerrarAyudaMapa)
+                  : null,
               alTocarMapa: _alTocarMapaParaBuscar,
               alCambiarZonaVisible: _alCambiarZonaVisible,
               alCambiarZoom: _actualizarZoomMapa,
@@ -2035,13 +2449,16 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               key: const Key('botonBuscarEnEstaZona'),
               onPressed: _aplicarBusquedaEnZonaVisible,
               icon: const Icon(Icons.manage_search_rounded, size: 18),
-              label: const Text('Buscar aquí'),
+              label: Text(context.tr('Buscar aquí', 'Search here')),
             ),
           ],
           if (_etiquetaPuntoBusqueda != null && !_elegirPuntoEnMapa) ...[
             const SizedBox(height: 6),
             Text(
-              'Referencia de búsqueda: $_etiquetaPuntoBusqueda',
+              context.tr(
+                'Referencia de búsqueda: $_etiquetaPuntoBusqueda',
+                'Search reference: $_etiquetaPuntoBusqueda',
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -2050,13 +2467,10 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          _construirPanelEstadoMapa(
-            conUbicacion: conUbicacion,
-            visibles: visibles,
-            seleccionado: seleccionado,
-            areaSeleccionada: areaSeleccionada,
-          ),
+          if (panelInferior != null) ...[
+            const SizedBox(height: 12),
+            panelInferior,
+          ],
         ],
       ),
     );
@@ -2329,7 +2743,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
                 : _controladorDireccion.text.isNotEmpty
                 ? IconButton(
                     key: const Key('botonLimpiarDireccionMapa'),
-                    tooltip: 'Limpiar dirección',
+                    tooltip: context.tr('Limpiar dirección', 'Clear address'),
                     onPressed: _limpiarCampoDireccion,
                     icon: Icon(
                       Icons.close_rounded,
@@ -2384,6 +2798,32 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               seleccionado:
                   _opcionSeleccionadaMapa == _OpcionAccionMapa.verTodos,
               alPulsar: _limpiarBusquedaZona,
+            ),
+            _construirBotonOpcionMapa(
+              clave: const Key('botonAlternarUbicacionMapa'),
+              etiqueta:
+                  (GestorUbicacionSesionPaciente
+                          .instancia
+                          .ubicacionHabilitada
+                          .value &&
+                      _ubicacionPacienteActiva != null)
+                  ? context.tr('GPS activo', 'GPS on')
+                  : context.tr('Activar GPS', 'Enable GPS'),
+              icono:
+                  (GestorUbicacionSesionPaciente
+                          .instancia
+                          .ubicacionHabilitada
+                          .value &&
+                      _ubicacionPacienteActiva != null)
+                  ? Icons.location_on_rounded
+                  : Icons.location_off_outlined,
+              seleccionado:
+                  GestorUbicacionSesionPaciente
+                      .instancia
+                      .ubicacionHabilitada
+                      .value &&
+                  _ubicacionPacienteActiva != null,
+              alPulsar: () => unawaited(_alternarUbicacionDesdeMapa()),
             ),
           ],
         ),
@@ -2549,11 +2989,9 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     );
   }
 
-  Widget _construirPanelEstadoMapa({
+  Widget? _construirPanelEstadoMapa({
     required List<Profesional> conUbicacion,
     required List<Profesional> visibles,
-    required Profesional? seleccionado,
-    required AreaMapaProfesionales? areaSeleccionada,
   }) {
     if (_estaCargando) {
       return Container(
@@ -2567,7 +3005,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         child: Column(
           children: [
             CircularProgressIndicator(color: context.paleta.colorPrincipal),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             Text(
               context.tr(
                 'Cargando profesionales disponibles en Riobamba...',
@@ -2616,7 +3054,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             OutlinedButton.icon(
               onPressed: _cargarProfesionalesDisponibles,
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Volver a intentar'),
+              label: Text(context.tr('Volver a intentar', 'Try again')),
             ),
           ],
         ),
@@ -2663,38 +3101,12 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
     }
 
     if (_mostrandoAlternativaExterior) {
-      if (seleccionado != null) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _construirTarjetaProfesionalSeleccionado(
-              seleccionado: seleccionado,
-              areaSeleccionada: areaSeleccionada,
-            ),
-            const SizedBox(height: 12),
-            _construirPanelAlternativaExterior(compacto: false),
-          ],
-        );
-      }
       return _construirPanelAlternativaExterior(compacto: false);
     }
 
     if (_modoBusquedaPorRadio &&
         _resultadoBusquedaRadio?.radioEfectivoKm != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _construirBannerEstadoRadio(resultado: _resultadoBusquedaRadio!),
-          const SizedBox(height: 10),
-          if (seleccionado != null)
-            _construirTarjetaProfesionalSeleccionado(
-              seleccionado: seleccionado,
-              areaSeleccionada: areaSeleccionada,
-            )
-          else
-            _construirMensajeSeleccionUbicacion(),
-        ],
-      );
+      return _construirBannerEstadoRadio(resultado: _resultadoBusquedaRadio!);
     }
 
     if (visibles.isEmpty) {
@@ -2728,27 +3140,35 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
               key: const Key('botonLimpiarZonaVaciaMapa'),
               onPressed: _limpiarBusquedaZona,
               icon: const Icon(Icons.restart_alt_rounded, size: 17),
-              label: const Text('Ver todos'),
+              label: Text(context.tr('Ver todos', 'View all')),
             ),
           ],
         ),
       );
     }
 
-    if (seleccionado == null) {
-      return _construirMensajeSeleccionUbicacion();
-    }
-
-    return _construirTarjetaProfesionalSeleccionado(
-      seleccionado: seleccionado,
-      areaSeleccionada: areaSeleccionada,
-    );
+    return null;
   }
 
   Widget _construirTarjetaProfesionalSeleccionado({
     required Profesional seleccionado,
-    required AreaMapaProfesionales? areaSeleccionada,
+    required VoidCallback alCerrar,
+    required VoidCallback alVerPerfil,
   }) {
+    final referencia = _puntoReferenciaDistanciaTarjeta;
+    final distanciaMetros =
+        AgrupadorMapaProfesionales.calcularDistanciaDesdeReferencia(
+          profesional: seleccionado,
+          puntoReferencia: referencia,
+        );
+    final textoDistancia =
+        AgrupadorMapaProfesionales.formatearDistanciaTarjetaMapa(
+          profesional: seleccionado,
+          puntoReferencia: referencia,
+        );
+    final textoUbicacion =
+        AgrupadorMapaProfesionales.formatearDireccionBreveMapa(seleccionado);
+
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[
         GestorFavoritos.instancia.favoritos,
@@ -2763,162 +3183,28 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
           idAlterno: seleccionado.idProfesionalEfectivo,
         );
 
-        return Container(
-          key: const Key('tarjetaProfesionalSeleccionadoMapa'),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: context.paleta.colorFondo,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.paleta.colorBorde),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AvatarFotoProfesional(
-                    nombre: seleccionado.nombre,
-                    fotoUrl: seleccionado.fotoUrl,
-                    diametro: 52,
-                    colorBorde: context.paleta.colorPrincipal,
-                    anchoBorde: 2.0,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          seleccionado.nombre,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.bold,
-                            color: context.paleta.colorTexto,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          seleccionado.especialidades.isNotEmpty
-                              ? seleccionado.especialidades.join(', ')
-                              : seleccionado.especialidad,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.paleta.colorTextoSecundario,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        ResumenCalificacionProfesional(
-                          promedio: seleccionado.calificacion,
-                          cantidad: seleccionado.cantidadCalificaciones,
-                          compacto: true,
-                        ),
-                        if (seleccionado.direccionConsultorio
-                            .trim()
-                            .isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.only(top: 2),
-                                child: Icon(
-                                  Icons.location_on_outlined,
-                                  size: 14,
-                                  color: context.paleta.colorPrincipal,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  seleccionado.direccionConsultorio.trim(),
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: context.paleta.colorTextoSecundario,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  BotonFavoritoProfesional(
-                    profesional: seleccionado,
-                    esFavorito: esFavorito,
-                    estaProcesando: estaProcesandoFavorito,
-                    alAlternar: () => _alternarFavorito(seleccionado),
-                    tamanoIcono: 22,
-                    compacto: true,
-                  ),
-                ],
-              ),
-              if (areaSeleccionada != null && areaSeleccionada.esAgrupada) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const Key('botonVerTodosProfesionalesArea'),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () =>
-                        _abrirPanelProfesionalesArea(areaSeleccionada),
-                    icon: const Icon(Icons.groups_2_outlined, size: 17),
-                    label: Text(
-                      _etiquetaVerProfesionalesArea(areaSeleccionada),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              PanelResultadoRutaConsultorio(
-                claveBotonCalcular: const Key('botonCalcularRutaMapa'),
-                controlador: _controladorRuta,
-                alSolicitarRuta: () => unawaited(_calcularRutaSeleccionada()),
-                alVerPerfil: () => _abrirPerfilPublico(seleccionado),
-              ),
-            ],
+        return TarjetaProfesionalMapa(
+          claveTarjeta: const Key('tarjetaProfesionalSeleccionadoMapa'),
+          profesional: seleccionado,
+          textoUbicacion: textoUbicacion,
+          textoDistancia: textoDistancia,
+          distanciaDisponible: distanciaMetros != null,
+          seleccionado: true,
+          esFavorito: esFavorito,
+          estaProcesandoFavorito: estaProcesandoFavorito,
+          alAlternarFavorito: () => _alternarFavorito(seleccionado),
+          alCerrar: alCerrar,
+          mostrarAccionesPorDefecto: false,
+          fondoTransparente: true,
+          relleno: const EdgeInsets.all(14.0),
+          seccionInferiorExtra: PanelResultadoRutaConsultorio(
+            claveBotonCalcular: const Key('botonCalcularRutaMapa'),
+            controlador: _controladorRuta,
+            alSolicitarRuta: () => unawaited(_calcularRutaSeleccionada()),
+            alVerPerfil: alVerPerfil,
           ),
         );
       },
-    );
-  }
-
-  Widget _construirMensajeSeleccionUbicacion() {
-    return Padding(
-      key: Key('mensajeSeleccionUbicacionMapa'),
-      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            color: context.paleta.colorPrincipal,
-            size: 18,
-          ),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Toca un punto del mapa para ver quién atiende ahí.',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-                color: context.paleta.colorTextoSecundario,
-                height: 1.3,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -2967,7 +3253,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             const SizedBox(height: 4),
             Text(
               'Ampliamos la búsqueda para darte opciones.',
-              key: Key('avisoAmpliacionRadioMapa'),
+              key: const Key('avisoAmpliacionRadioMapa'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -2994,46 +3280,17 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
         color: context.paleta.colorSuperficie,
         border: Border(top: BorderSide(color: context.paleta.colorBorde)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _construirBannerEstadoRadio(
-            resultado: resultado,
-            alActualizarDialogo: alActualizarDialogo,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Toca un punto del mapa para ver quién atiende ahí.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: context.paleta.colorTextoSecundario,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+      child: _construirBannerEstadoRadio(
+        resultado: resultado,
+        alActualizarDialogo: alActualizarDialogo,
       ),
     );
   }
 
   Widget _construirPanelAlternativaExterior({
     required bool compacto,
-    BuildContext? contextoPanel,
     VoidCallback? alActualizarDialogo,
-    bool cerrarDialogoAlAbrirPerfil = false,
   }) {
-    final resultadoRadio = _resultadoBusquedaRadio;
-    final cercanos =
-        resultadoRadio?.resultados ?? const <ProfesionalCercanoMapa>[];
-    final ubicaciones =
-        resultadoRadio?.ubicaciones ?? const <UbicacionCercanaMapa>[];
-    final cercanosPorId = <String, ProfesionalCercanoMapa>{
-      for (final item in cercanos) item.profesional.id: item,
-    };
-    final alturaMaximaLista = compacto
-        ? (MediaQuery.sizeOf(context).height * 0.24).clamp(112.0, 175.0)
-        : 260.0;
-
     return Container(
       key: Key(
         compacto ? 'estadoVacioZonaMapaAmpliado' : 'estadoVacioZonaMapa',
@@ -3041,7 +3298,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: compacto ? 12 : 14,
-        vertical: compacto ? 10 : 14,
+        vertical: compacto ? 10 : 12,
       ),
       decoration: BoxDecoration(
         color: compacto
@@ -3060,7 +3317,7 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: EdgeInsets.only(top: 1),
+                padding: const EdgeInsets.only(top: 1),
                 child: Icon(
                   Icons.near_me_outlined,
                   color: context.paleta.colorPrincipal,
@@ -3096,429 +3353,22 @@ class _PantallaMapaProfesionalesState extends State<PantallaMapaProfesionales> {
             ],
           ),
           const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: alturaMaximaLista),
-            child: ListenableBuilder(
-              listenable: Listenable.merge(<Listenable>[
-                GestorFavoritos.instancia.favoritos,
-                GestorFavoritos.instancia.enProceso,
-              ]),
-              builder: (context, _) {
-                final tarjetas = <Widget>[];
-                if (ubicaciones.isNotEmpty) {
-                  for (final ubicacionCercana in ubicaciones) {
-                    if (ubicacionCercana.cantidadProfesionales > 5) {
-                      tarjetas.add(
-                        _construirTarjetaUbicacionCercanaAgrupada(
-                          ubicacionCercana: ubicacionCercana,
-                          contextoPanel: contextoPanel,
-                          alActualizarDialogo: alActualizarDialogo,
-                          cerrarDialogoAlAbrirPerfil:
-                              cerrarDialogoAlAbrirPerfil,
-                        ),
-                      );
-                    } else {
-                      final ordenados =
-                          ubicacionCercana.ubicacion.profesionales.toList(
-                            growable: false,
-                          )..sort((a, b) {
-                            final distA =
-                                cercanosPorId[a.id]?.distanciaMetros ??
-                                ubicacionCercana.distanciaMetros;
-                            final distB =
-                                cercanosPorId[b.id]?.distanciaMetros ??
-                                ubicacionCercana.distanciaMetros;
-                            final compDist = distA.compareTo(distB);
-                            if (compDist != 0) return compDist;
-                            return AgrupadorMapaProfesionales.compararProfesionalesPorNombre(
-                              a,
-                              b,
-                            );
-                          });
-                      for (final profesional in ordenados) {
-                        final cercano =
-                            cercanosPorId[profesional.id] ??
-                            ProfesionalCercanoMapa(
-                              profesional: profesional,
-                              distanciaMetros: ubicacionCercana.distanciaMetros,
-                            );
-                        tarjetas.add(
-                          _construirTarjetaProfesionalCercano(
-                            cercano: cercano,
-                            contextoPanel: contextoPanel,
-                            alActualizarDialogo: alActualizarDialogo,
-                            cerrarDialogoAlAbrirPerfil:
-                                cerrarDialogoAlAbrirPerfil,
-                          ),
-                        );
-                      }
-                    }
-                  }
-                } else {
-                  for (final cercano in cercanos) {
-                    tarjetas.add(
-                      _construirTarjetaProfesionalCercano(
-                        cercano: cercano,
-                        contextoPanel: contextoPanel,
-                        alActualizarDialogo: alActualizarDialogo,
-                        cerrarDialogoAlAbrirPerfil: cerrarDialogoAlAbrirPerfil,
-                      ),
-                    );
-                  }
-                }
-
-                return SingleChildScrollView(
-                  key: Key(
-                    compacto
-                        ? 'listaCercanosAlternativaAmpliado'
-                        : 'listaCercanosAlternativaMapa',
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (
-                        var indice = 0;
-                        indice < tarjetas.length;
-                        indice++
-                      ) ...[
-                        if (indice > 0) const SizedBox(height: 8),
-                        tarjetas[indice],
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                key: Key(
-                  compacto
-                      ? 'botonLimpiarZonaVaciaAmpliado'
-                      : 'botonLimpiarZonaVaciaMapa',
-                ),
-                onPressed: () => _limpiarBusquedaZona(
-                  alActualizarDialogo: alActualizarDialogo,
-                ),
-                icon: const Icon(Icons.public_rounded, size: 16),
-                label: const Text('Ver todos'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: Key(
+                compacto
+                    ? 'botonLimpiarZonaVaciaAmpliado'
+                    : 'botonLimpiarZonaVaciaMapa',
               ),
-            ],
+              onPressed: () => _limpiarBusquedaZona(
+                alActualizarDialogo: alActualizarDialogo,
+              ),
+              icon: const Icon(Icons.public_rounded, size: 16),
+              label: Text(context.tr('Ver todos', 'View all')),
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _construirTarjetaUbicacionCercanaAgrupada({
-    required UbicacionCercanaMapa ubicacionCercana,
-    BuildContext? contextoPanel,
-    VoidCallback? alActualizarDialogo,
-    bool cerrarDialogoAlAbrirPerfil = false,
-  }) {
-    final ubicacion = ubicacionCercana.ubicacion;
-    final estaSeleccionada =
-        _idAreaSeleccionadaMapa == ubicacion.id ||
-        (_idProfesionalSeleccionadoMapa != null &&
-            ubicacion.profesionales.any(
-              (p) => p.id == _idProfesionalSeleccionadoMapa,
-            ));
-
-    return Material(
-      color: estaSeleccionada
-          ? context.paleta.colorLavanda.withValues(alpha: 0.45)
-          : context.paleta.colorSuperficie,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        key: Key('itemUbicacionCercana_${ubicacion.id}'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _abrirUbicacionCercanaEnPanel(
-          ubicacion,
-          contextoPanel: contextoPanel,
-          alActualizarDialogo: alActualizarDialogo,
-          cerrarDialogoAlAbrirPerfil: cerrarDialogoAlAbrirPerfil,
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: estaSeleccionada
-                  ? context.paleta.colorPrincipal
-                  : context.paleta.colorBorde,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: context.paleta.colorLavanda,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '${ubicacion.cantidadProfesionales}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: context.paleta.colorPrincipalOscuro,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ubicacion.titulo,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: context.paleta.colorTexto,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          ubicacion.cantidadProfesionales == 1
-                              ? '1 profesional atiende aquí.'
-                              : '${ubicacion.cantidadProfesionales} profesionales atienden aquí.',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.paleta.colorTextoSecundario,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: context.paleta.colorLavanda,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  ubicacionCercana.textoDistanciaLugarBuscado,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.paleta.colorPrincipalOscuro,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  OutlinedButton.icon(
-                    key: Key(
-                      'botonVerProfesionalesUbicacionCercana_${ubicacion.id}',
-                    ),
-                    onPressed: () => _abrirUbicacionCercanaEnPanel(
-                      ubicacion,
-                      contextoPanel: contextoPanel,
-                      alActualizarDialogo: alActualizarDialogo,
-                      cerrarDialogoAlAbrirPerfil: cerrarDialogoAlAbrirPerfil,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    icon: const Icon(Icons.groups_2_outlined, size: 15),
-                    label: const Text(
-                      'Ver profesionales',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _construirTarjetaProfesionalCercano({
-    required ProfesionalCercanoMapa cercano,
-    BuildContext? contextoPanel,
-    VoidCallback? alActualizarDialogo,
-    bool cerrarDialogoAlAbrirPerfil = false,
-  }) {
-    final profesional = cercano.profesional;
-    final seleccionado = _idProfesionalSeleccionadoMapa == profesional.id;
-    final esFavorito = GestorFavoritos.instancia.esFavoritoProfesional(
-      profesional,
-    );
-    final procesandoFav = GestorFavoritos.instancia.estaProcesando(
-      profesional.id,
-      idAlterno: profesional.idProfesionalEfectivo,
-    );
-    final direccion = profesional.direccionConsultorio.trim();
-    final especialidad = profesional.especialidades.isNotEmpty
-        ? profesional.especialidades.join(', ')
-        : profesional.especialidad;
-
-    return Material(
-      color: seleccionado
-          ? context.paleta.colorLavanda.withValues(alpha: 0.45)
-          : context.paleta.colorSuperficie,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        key: Key('itemProfesionalCercano_${profesional.id}'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          _seleccionarProfesionalEnMapa(profesional.id);
-          alActualizarDialogo?.call();
-        },
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: seleccionado
-                  ? context.paleta.colorPrincipal
-                  : context.paleta.colorBorde,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profesional.nombre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: context.paleta.colorTexto,
-                          ),
-                        ),
-                        Text(
-                          especialidad,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.paleta.colorTextoSecundario,
-                          ),
-                        ),
-                        if (direccion.isNotEmpty)
-                          Text(
-                            direccion,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: context.paleta.colorTextoSecundario,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  BotonFavoritoProfesional(
-                    claveBoton: Key('botonFavoritoCercano_${profesional.id}'),
-                    profesional: profesional,
-                    esFavorito: esFavorito,
-                    estaProcesando: procesandoFav,
-                    alAlternar: () => _alternarFavorito(profesional),
-                    tamanoIcono: 20,
-                    compacto: true,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: context.paleta.colorLavanda,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  cercano.textoDistanciaLugarBuscado,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.paleta.colorPrincipalOscuro,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  OutlinedButton(
-                    key: Key('botonVerPerfilCercano_${profesional.id}'),
-                    onPressed: () {
-                      _seleccionarProfesionalEnMapa(profesional.id);
-                      if (cerrarDialogoAlAbrirPerfil &&
-                          contextoPanel != null &&
-                          Navigator.of(contextoPanel).canPop()) {
-                        Navigator.of(contextoPanel).pop();
-                      }
-                      _abrirPerfilPublico(profesional);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: Text(
-                      context.tr('Ver perfil', 'View profile'),
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    key: Key('botonComoLlegarCercano_${profesional.id}'),
-                    onPressed: () {
-                      _seleccionarProfesionalEnMapa(profesional.id);
-                      alActualizarDialogo?.call();
-                      unawaited(_calcularRutaSeleccionada());
-                    },
-                    style: ElevatedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    icon: const Icon(Icons.directions_outlined, size: 15),
-                    label: const Text(
-                      'Cómo llegar',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

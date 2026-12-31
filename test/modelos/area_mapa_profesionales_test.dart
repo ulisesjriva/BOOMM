@@ -851,5 +851,172 @@ void main() {
       expect(areaTreinta.cantidadUbicaciones, 1);
       expect(areaTreinta.profesionales, hasLength(30));
     });
+
+    test('ordenarProfesionalesGrupoMapa ordena por promedio sin redondear, distancia, nombre y deja sin resenas al final', () {
+      const referencia = CoordenadaMapa(latitud: -1.67000, longitud: -78.64700);
+      const lista = <Profesional>[
+        Profesional(
+          id: 'sin-b',
+          nombre: 'Zacarías Sin Reseñas',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67100,
+          longitud: -78.64700,
+          calificacion: null,
+          cantidadCalificaciones: 0,
+        ),
+        Profesional(
+          id: 'sin-a',
+          nombre: 'Ana Sin Reseñas',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67100,
+          longitud: -78.64700,
+          calificacion: null,
+          cantidadCalificaciones: 0,
+        ),
+        Profesional(
+          id: 'sin-cerca',
+          nombre: 'Bruno Más Cercano Sin Reseñas',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67020,
+          longitud: -78.64700,
+          calificacion: null,
+          cantidadCalificaciones: 0,
+        ),
+        Profesional(
+          id: 'cal-481',
+          nombre: 'Elena 4.81',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67010,
+          longitud: -78.64700,
+          calificacion: 4.81,
+          cantidadCalificaciones: 8,
+        ),
+        Profesional(
+          id: 'cal-486',
+          nombre: 'Carlos 4.86',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67300,
+          longitud: -78.64700,
+          calificacion: 4.86,
+          cantidadCalificaciones: 4,
+        ),
+        Profesional(
+          id: 'empate-lejos',
+          nombre: 'Alberto Empate Lejos',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67500,
+          longitud: -78.64700,
+          calificacion: 4.5,
+          cantidadCalificaciones: 2,
+        ),
+        Profesional(
+          id: 'empate-cerca-b',
+          nombre: 'Sofía Empate Cerca',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67100,
+          longitud: -78.64700,
+          calificacion: 4.5,
+          cantidadCalificaciones: 2,
+        ),
+        Profesional(
+          id: 'empate-cerca-a',
+          nombre: 'Beatriz Empate Cerca',
+          especialidad: 'Psicología Clínica',
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal, Riobamba',
+          latitud: -1.67100,
+          longitud: -78.64700,
+          calificacion: 4.5,
+          cantidadCalificaciones: 2,
+        ),
+      ];
+
+      final ordenados =
+          AgrupadorMapaProfesionales.ordenarProfesionalesGrupoMapa(
+            lista,
+            puntoReferencia: referencia,
+          );
+
+      expect(ordenados.map((p) => p.id).toList(), <String>[
+        'cal-486', // 4.86 > 4.81 sin redondear
+        'cal-481',
+        'empate-cerca-a', // 4.5 empate -> menor distancia -> Beatriz antes que Sofía
+        'empate-cerca-b',
+        'empate-lejos', // 4.5 empate -> más lejos
+        'sin-cerca', // sin reseñas -> más cercano primero
+        'sin-a', // sin reseñas misma distancia -> Ana antes que Zacarías
+        'sin-b',
+      ]);
+    });
+
+    test('formatearDistanciaTarjetaMapa muestra metros, kilometros y Distancia no disponible sin referencia', () {
+      const profesional = Profesional(
+        id: 'dist-1',
+        nombre: 'Dra. Distancia',
+        especialidad: 'Psicología Clínica',
+        modalidad: 'Presencial',
+        disponibilidadTexto: 'Disponible',
+        distanciaTexto: '',
+        direccionConsultorio: 'Av. Principal, Riobamba',
+        latitud: -1.67000,
+        longitud: -78.64700,
+      );
+
+      expect(
+        AgrupadorMapaProfesionales.formatearDistanciaTarjetaMapa(
+          profesional: profesional,
+          puntoReferencia: null,
+        ),
+        'Distancia no disponible',
+      );
+
+      final cerca = AgrupadorMapaProfesionales.formatearDistanciaTarjetaMapa(
+        profesional: profesional,
+        puntoReferencia: const CoordenadaMapa(
+          latitud: -1.67200,
+          longitud: -78.64700,
+        ),
+      );
+      expect(cerca, matches(RegExp(r'^A \d+ m$')));
+
+      final lejos = AgrupadorMapaProfesionales.formatearDistanciaTarjetaMapa(
+        profesional: profesional,
+        puntoReferencia: const CoordenadaMapa(
+          latitud: -1.68500,
+          longitud: -78.64700,
+        ),
+      );
+      expect(lejos, matches(RegExp(r'^A \d+,\d km$')));
+    });
   });
 }

@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:boom/modelos/filtro_profesional.dart';
 import 'package:boom/modelos/profesional.dart';
+import 'package:boom/modulos/paciente/componentes/burbuja_ayuda_mapa.dart';
 import 'package:boom/modulos/paciente/componentes/mapa_consultorio_ruta.dart';
 import 'package:boom/modulos/paciente/componentes/panel_profesionales_area_mapa.dart';
 import 'package:boom/modulos/paciente/componentes/tarjeta_profesional.dart';
@@ -19,6 +21,7 @@ import 'package:boom/modulos/paciente/servicios/servicio_favoritos_paciente.dart
 import 'package:boom/modulos/paciente/servicios/servicio_rutas_consultorio.dart';
 import 'package:boom/modulos/paciente/vistas/pantalla_mapa_profesionales.dart';
 import 'package:boom/modulos/profesional/servicios/servicio_ubicacion_consultorio.dart';
+import 'package:boom/nucleo/componentes/mapa_geoapify.dart';
 import 'package:boom/nucleo/servicios/servicio_geoapify.dart';
 import 'package:boom/nucleo/tema/tema_psicobloom.dart';
 import 'package:boom/repositorios/repositorio_profesionales.dart';
@@ -117,17 +120,20 @@ void main() {
   ];
 
   setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    EstadoAyudaMapaLocal.restablecerCachePruebas();
     GestorFavoritos.instancia.limpiar();
     GestorFavoritos.instancia.restablecerServicio();
   });
 
   tearDown(() {
+    EstadoAyudaMapaLocal.restablecerCachePruebas();
     GestorFavoritos.instancia.limpiar();
     GestorFavoritos.instancia.restablecerServicio();
   });
 
   testWidgets(
-    'Al entrar no muestra nombres ni ficha ni listado duplicado, y al tocar una ubicacion individual abre el panel y su perfil',
+    'Al entrar no muestra nombres ni ficha ni aviso estatico, muestra ayuda flotante y al tocar una foto individual abre su ficha y perfil',
     (WidgetTester probador) async {
       probador.view.physicalSize = const Size(1080, 2400);
       probador.view.devicePixelRatio = 2.0;
@@ -146,7 +152,7 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // A. Encabezado e indicador inicial
+      // A. Encabezado, ayuda flotante y retiro del aviso estatico inferior
       expect(find.byKey(const Key('bannerMapaProfesionales')), findsOneWidget);
       expect(find.text('Encuentra atención cerca de ti'), findsOneWidget);
       expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
@@ -154,10 +160,18 @@ void main() {
       expect(find.byKey(const Key('botonAmpliarMapa')), findsOneWidget);
       expect(
         find.text('Toca un punto del mapa para ver quién atiende ahí.'),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsOneWidget);
+      expect(find.text('¿A quién puedes encontrar cerca?'), findsOneWidget);
+      expect(
+        find.text(
+          'Explora el mapa y toca una foto para conocer al profesional.',
+        ),
         findsOneWidget,
       );
 
-      // B. Sin carrusel horizontal, sin listado duplicado y sin ficha preseleccionada
+      // B. Sin listado duplicado y sin ficha ni panel de grupo preabierto
       expect(find.byType(TarjetaProfesional), findsNothing);
       expect(find.text('Profesionales disponibles'), findsNothing);
       expect(find.byKey(const Key('tarjetaSelectorMapa_prof-1')), findsNothing);
@@ -165,43 +179,41 @@ void main() {
         find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
         findsNothing,
       );
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
       expect(find.text('Dra. Valeria Andrade'), findsNothing);
       expect(find.text('Dr. Mateo Salazar'), findsNothing);
 
-      // C. Tocar ubicacion individual abre el panel con el profesional y sin buscador (<= 5)
+      // C. El primer toque sobre una foto individual cierra la ayuda y abre su ficha unificada
       await probador.tap(find.byKey(const Key('marcadorConsultorio_prof-1')));
       await probador.pumpAndSettle();
 
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsNothing);
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
       expect(
-        find.byKey(const Key('panelProfesionalesAreaMapa')),
+        find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
         findsOneWidget,
       );
-      expect(find.text('1 profesional'), findsOneWidget);
-      expect(find.byKey(const Key('buscadorPanelAreaMapa')), findsNothing);
       expect(find.text('Dra. Valeria Andrade'), findsOneWidget);
-      // Un unico control de favorito por profesional en la fila del panel.
-      expect(find.byKey(const Key('botonFavoritoArea_prof-1')), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byKey(const Key('itemProfesionalArea_prof-1')),
+          of: find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
           matching: find.byType(BotonFavoritoProfesional),
         ),
         findsOneWidget,
       );
 
       // D. Barra de navegacion inferior conservada
-      await probador.tap(find.byKey(const Key('botonCerrarPanelAreaMapa')));
-      await probador.pumpAndSettle();
       expect(find.text('Inicio'), findsOneWidget);
       expect(find.text('Buscar'), findsOneWidget);
       expect(find.text('Mapa'), findsOneWidget);
       expect(find.text('Citas'), findsOneWidget);
       expect(find.text('Perfil'), findsOneWidget);
 
-      // E. Volver a abrir y entrar al perfil publico
-      await probador.tap(find.byKey(const Key('marcadorConsultorio_prof-1')));
+      // E. Entrar al perfil publico desde la tarjeta individual
+      final botonVerPerfil = find.byKey(const Key('botonVerPerfilMapa'));
+      await probador.ensureVisible(botonVerPerfil);
       await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonVerPerfilArea_prof-1')));
+      await probador.tap(botonVerPerfil);
       await probador.pumpAndSettle();
 
       expect(find.text('Perfil del profesional'), findsOneWidget);
@@ -265,9 +277,10 @@ void main() {
       await probador.pumpAndSettle();
 
       expect(find.byKey(const Key('franjaResultadosMapa')), findsNothing);
+      expect(find.byKey(const Key('estadoErrorMapa')), findsNothing);
       expect(
         find.text('Toca un punto del mapa para ver quién atiende ahí.'),
-        findsOneWidget,
+        findsNothing,
       );
     },
   );
@@ -336,17 +349,19 @@ void main() {
         findsNothing,
       );
 
-      // 1. Tocar marcador 1 abre el panel y muestra iniciales DV ante foto ausente.
+      // 1. Tocar marcador 1 abre directamente la ficha unificada (avatar VA de Buscar) sin calcular ruta aun.
       await probador.tap(find.byKey(const Key('marcadorConsultorio_prof-1')));
-      await probador.pumpAndSettle();
-      expect(find.text('DV'), findsWidgets);
-
-      // Elegir explicitamente a prof-1 abre su ficha detallada sin calcular ruta aun.
-      await probador.tap(find.byKey(const Key('itemProfesionalArea_prof-1')));
       await probador.pumpAndSettle();
       expect(modosSolicitados, isEmpty);
       expect(
         find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
+          matching: find.text('VA'),
+        ),
         findsOneWidget,
       );
       expect(
@@ -391,14 +406,16 @@ void main() {
       expect(modosSolicitados, <String>['auto', 'caminando']);
       expect(find.text('Caminando · 15 min aprox.'), findsOneWidget);
 
-      // 4. Cambiar a prof-2 desde su ubicacion limpia la ruta anterior y actualiza la ficha.
+      // 4. Cerrar dialogo y cambiar a prof-2 desde su ubicacion limpia la ruta anterior y actualiza la ficha.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
+
       final marcadorProf2 = find.byKey(const Key('marcadorConsultorio_prof-2'));
       await probador.ensureVisible(marcadorProf2);
       await probador.pumpAndSettle();
       await probador.tap(marcadorProf2);
-      await probador.pumpAndSettle();
-      expect(find.text('DM'), findsWidgets);
-      await probador.tap(find.byKey(const Key('itemProfesionalArea_prof-2')));
       await probador.pumpAndSettle();
 
       expect(
@@ -413,7 +430,12 @@ void main() {
         findsOneWidget,
       );
 
-      // 5. Abrir mapa ampliado conserva la seleccion, muestra Ver perfil/Como llegar y atribuciones.
+      // 5. Cerrar dialogo, abrir mapa ampliado y tocar prof-2 muestra Ver perfil/Como llegar y atribuciones.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
+
       final botonAmpliar = find.byKey(const Key('botonAmpliarMapa'));
       await probador.ensureVisible(botonAmpliar);
       await probador.pumpAndSettle();
@@ -421,6 +443,16 @@ void main() {
       await probador.pumpAndSettle();
 
       expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
+      expect(find.text('Powered by Geoapify'), findsOneWidget);
+      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+
+      await probador.tap(
+        find.descendant(
+          of: find.byKey(const Key('vistaMapaAmpliado')),
+          matching: marcadorProf2,
+        ),
+      );
+      await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('botonVerPerfilMapaAmpliado')),
         findsOneWidget,
@@ -429,9 +461,11 @@ void main() {
         find.byKey(const Key('botonCalcularRutaMapaAmpliado')),
         findsOneWidget,
       );
-      expect(find.text('Powered by Geoapify'), findsOneWidget);
-      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
 
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonCerrarMapaAmpliado')));
       await probador.pumpAndSettle();
       expect(find.byKey(const Key('vistaMapaAmpliado')), findsNothing);
@@ -440,7 +474,7 @@ void main() {
   );
 
   testWidgets(
-    'Con 30 profesionales en una ubicacion: no satura el mapa, busca sin tildes/mayusculas, limpia filtros y llega hasta el ultimo',
+    'Con 30 profesionales en una ubicacion: no satura el mapa, pagina 5 por pagina (6 paginas) y llega hasta el ultimo',
     (WidgetTester probador) async {
       probador.view.physicalSize = const Size(1080, 2400);
       probador.view.devicePixelRatio = 2.0;
@@ -486,13 +520,14 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // Al entrar: sin nombres ni 30 tarjetas en la pantalla principal.
+      // Al entrar: sin nombres ni 30 tarjetas ni aviso estatico.
       expect(find.byKey(const Key('franjaResultadosMapa')), findsNothing);
       expect(
         find.text('Toca un punto del mapa para ver quién atiende ahí.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.byType(TarjetaProfesional), findsNothing);
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
       expect(find.text('Especialista 01'), findsNothing);
       expect(find.text('Especialista 30'), findsNothing);
 
@@ -504,7 +539,7 @@ void main() {
         findsOneWidget,
       );
 
-      // Tocar la ubicacion abre el panel con 30 profesionales y buscador local (> 5).
+      // Tocar la burbuja numerada abre el panel debajo del mapa con 5 por pagina (1-5 de 30).
       await probador.tap(marcador30);
       await probador.pumpAndSettle();
 
@@ -513,68 +548,23 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('30 profesionales'), findsOneWidget);
-      expect(find.textContaining('Ver más'), findsNothing);
-      expect(find.byKey(const Key('buscadorPanelAreaMapa')), findsOneWidget);
+      expect(find.text('1–5 de 30'), findsOneWidget);
+      expect(find.byType(TarjetaProfesionalMapa), findsNWidgets(5));
 
-      // Buscar por nombre ignorando mayusculas y tildes ("sofia nunez").
-      await probador.enterText(
-        find.byKey(const Key('buscadorPanelAreaMapa')),
-        'SOFIA NUNEZ',
-      );
-      await probador.pumpAndSettle();
-      expect(
-        find.byKey(const Key('conteoFiltradoPanelAreaMapa')),
-        findsOneWidget,
-      );
-      expect(find.text('Mostrando 1 de 30 profesionales'), findsOneWidget);
-      expect(find.text('Dra. Sofía Núñez 17'), findsOneWidget);
+      // Navegar hasta la ultima pagina (pagina 6: 26-30 de 30) usando Siguiente.
+      for (var paso = 0; paso < 5; paso++) {
+        final botonSiguiente = find.byKey(
+          const Key('botonPaginaSiguienteGrupoMapa'),
+        );
+        await probador.ensureVisible(botonSiguiente);
+        await probador.pumpAndSettle();
+        await probador.tap(botonSiguiente);
+        await probador.pumpAndSettle();
+      }
 
-      // Buscar por especialidad sin tildes ("INFANTIL").
-      await probador.enterText(
-        find.byKey(const Key('buscadorPanelAreaMapa')),
-        'infantil',
-      );
-      await probador.pumpAndSettle();
-      expect(find.text('Mostrando 1 de 30 profesionales'), findsOneWidget);
-
-      // Cero coincidencias y boton Limpiar busqueda.
-      await probador.enterText(
-        find.byKey(const Key('buscadorPanelAreaMapa')),
-        'inexistente_xyz',
-      );
-      await probador.pumpAndSettle();
-      expect(
-        find.byKey(const Key('estadoVacioBusquedaPanelAreaMapa')),
-        findsOneWidget,
-      );
-      expect(find.text('Mostrando 0 de 30 profesionales'), findsOneWidget);
-      expect(
-        find.text(
-          'No encontramos coincidencias. Prueba con otro nombre o especialidad.',
-        ),
-        findsOneWidget,
-      );
-
-      await probador.tap(find.byKey(const Key('limpiarBusquedaPanelAreaMapa')));
-      await probador.pumpAndSettle();
-      expect(find.text('30 profesionales'), findsOneWidget);
-      expect(
-        find.byKey(const Key('conteoFiltradoPanelAreaMapa')),
-        findsNothing,
-      );
-
-      // Desplazar hasta el ultimo (#30) y abrir su perfil.
-      final listaPanel = find.descendant(
-        of: find.byKey(const Key('listaProfesionalesAreaMapa')),
-        matching: find.byType(Scrollable),
-      );
+      expect(find.text('26–30 de 30'), findsOneWidget);
       final ultimo = find.byKey(const Key('itemProfesionalArea_ed-prof-30'));
-      await probador.scrollUntilVisible(
-        ultimo,
-        280,
-        scrollable: listaPanel,
-        maxScrolls: 45,
-      );
+      await probador.ensureVisible(ultimo);
       await probador.pumpAndSettle();
       expect(ultimo, findsOneWidget);
 
@@ -660,22 +650,23 @@ void main() {
         find.byKey(const Key('panelProfesionalesAreaMapa')),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('buscadorPanelAreaMapa')), findsOneWidget);
-      await probador.enterText(
-        find.byKey(const Key('buscadorPanelAreaMapa')),
-        'inexistente',
+      expect(find.text('10 profesionales'), findsOneWidget);
+      expect(find.text('1–5 de 10'), findsOneWidget);
+      await probador.ensureVisible(
+        find.byKey(const Key('botonPaginaSiguienteGrupoMapa')),
       );
       await probador.pumpAndSettle();
-      expect(
-        find.byKey(const Key('estadoVacioBusquedaPanelAreaMapa')),
-        findsOneWidget,
+      await probador.tap(
+        find.byKey(const Key('botonPaginaSiguienteGrupoMapa')),
       );
+      await probador.pumpAndSettle();
+      expect(find.text('6–10 de 10'), findsOneWidget);
       expect(probador.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'Soporta 50 profesionales en una ubicacion con scroll diferido y sin ubicacion del paciente',
+    'Soporta 50 profesionales en una ubicacion con paginacion y sin ubicacion del paciente',
     (WidgetTester probador) async {
       probador.view.physicalSize = const Size(820, 1800);
       probador.view.devicePixelRatio = 2.0;
@@ -727,25 +718,28 @@ void main() {
       await probador.pumpAndSettle();
 
       expect(find.text('50 profesionales'), findsOneWidget);
-      final listaPanel = find.descendant(
-        of: find.byKey(const Key('listaProfesionalesAreaMapa')),
-        matching: find.byType(Scrollable),
+      expect(find.text('1–5 de 50'), findsOneWidget);
+      expect(find.text('Distancia no disponible'), findsWidgets);
+      for (var paso = 0; paso < 9; paso++) {
+        final botonSiguiente = find.byKey(
+          const Key('botonPaginaSiguienteGrupoMapa'),
+        );
+        await probador.ensureVisible(botonSiguiente);
+        await probador.pumpAndSettle();
+        await probador.tap(botonSiguiente);
+        await probador.pumpAndSettle();
+      }
+      expect(find.text('46–50 de 50'), findsOneWidget);
+      expect(
+        find.byKey(const Key('itemProfesionalArea_p50-50')),
+        findsOneWidget,
       );
-      final item50 = find.byKey(const Key('itemProfesionalArea_p50-50'));
-      await probador.scrollUntilVisible(
-        item50,
-        360,
-        scrollable: listaPanel,
-        maxScrolls: 60,
-      );
-      await probador.pumpAndSettle();
-      expect(item50, findsOneWidget);
       expect(probador.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'Tocar un grupo de multiples ubicaciones acerca el mapa para distinguirlas sin seleccionar profesional',
+    'Tocar un grupo de multiples ubicaciones abre el panel debajo del mapa sin hacer zoom y muestra ambas direcciones',
     (WidgetTester probador) async {
       probador.view.physicalSize = const Size(1080, 2400);
       probador.view.devicePixelRatio = 2.0;
@@ -770,7 +764,7 @@ void main() {
           nombre: 'Dr. Andrés Vega',
           especialidad: 'Psicología Educativa',
           especialidades: ['Psicología Educativa'],
-          modalidad: 'Presencial',
+          modalidad: 'Virtual',
           disponibilidadTexto: 'Consulta disponible',
           distanciaTexto: 'Calle Guayaquil 210',
           direccionConsultorio: 'Calle Guayaquil 210',
@@ -793,6 +787,13 @@ void main() {
       await probador.pumpAndSettle();
 
       expect(find.byKey(const Key('franjaResultadosMapa')), findsNothing);
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+
+      final mapa = probador.widget<FlutterMap>(
+        find.byKey(const Key('mapaGeoapify')),
+      );
+      final centroAntes = mapa.mapController!.camera.center;
+      final zoomAntes = mapa.mapController!.camera.zoom;
 
       final marcadorGrupo = find.byWidgetPredicate(
         (w) =>
@@ -803,32 +804,28 @@ void main() {
       );
       expect(marcadorGrupo, findsOneWidget);
 
-      // Tocar el grupo acerca automaticamente, sin abrir ficha ni panel.
+      // Tocar la burbuja numerada conserva centro y zoom y abre el panel debajo del mapa.
       await probador.tap(marcadorGrupo);
       await probador.pumpAndSettle();
 
-      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
-      expect(
-        find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('marcadorConsultorio_ed-a-1')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('marcadorConsultorio_ed-b-1')),
-        findsOneWidget,
-      );
-
-      // Ahora tocar una ubicacion individual ya separada abre su panel.
-      await probador.tap(find.byKey(const Key('marcadorConsultorio_ed-a-1')));
-      await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('panelProfesionalesAreaMapa')),
         findsOneWidget,
       );
+      expect(find.text('2 profesionales'), findsOneWidget);
       expect(find.text('Dra. Beatriz León'), findsOneWidget);
+      expect(find.text('Dr. Andrés Vega'), findsOneWidget);
+      expect(find.text('Calle Olmedo 100'), findsOneWidget);
+      expect(find.text('Calle Guayaquil 210'), findsOneWidget);
+      expect(mapa.mapController!.camera.zoom, closeTo(zoomAntes, 0.01));
+      expect(
+        mapa.mapController!.camera.center.latitude,
+        closeTo(centroAntes.latitude, 1e-4),
+      );
+      expect(
+        mapa.mapController!.camera.center.longitude,
+        closeTo(centroAntes.longitude, 1e-4),
+      );
       expect(probador.takeException(), isNull);
     },
   );
@@ -878,10 +875,13 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // Seleccionar a prof-1 y calcular ruta.
+      // Seleccionar a prof-1 tocando su foto y calcular ruta.
       await probador.tap(find.byKey(const Key('marcadorConsultorio_prof-1')));
       await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonComoLlegarArea_prof-1')));
+      final botonRuta = find.byKey(const Key('botonCalcularRutaMapa'));
+      await probador.ensureVisible(botonRuta);
+      await probador.pumpAndSettle();
+      await probador.tap(botonRuta);
       await probador.pumpAndSettle();
 
       expect(
@@ -893,7 +893,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Primera recarga: prof-1 sigue disponible -> conserva seleccion y ruta.
+      // Cerrar dialogo para recargar mediante gesto de arrastre.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
+
+      // Primera recarga: prof-1 sigue disponible -> conserva su marcador y la ruta trazada.
       await probador.fling(
         find.byType(SingleChildScrollView).first,
         const Offset(0, 350),
@@ -902,15 +908,12 @@ void main() {
       await probador.pumpAndSettle();
 
       expect(
-        find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
+        find.byKey(const Key('marcadorConsultorio_prof-1')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('tarjetaResumenRutaConsultorio')),
-        findsOneWidget,
-      );
+      expect(find.byType(PolylineLayer), findsOneWidget);
 
-      // Segunda recarga: prof-1 deja de estar disponible -> limpia seleccion y ruta sin elegir a prof-2.
+      // Segunda recarga: prof-1 deja de estar disponible -> limpia su marcador sin abrir ficha de prof-2.
       repositorio.profesionalesRespaldo = [profesionalesAprobadosPrueba[1]];
       await probador.fling(
         find.byType(SingleChildScrollView).first,
@@ -920,17 +923,14 @@ void main() {
       await probador.pumpAndSettle();
 
       expect(find.byKey(const Key('franjaResultadosMapa')), findsNothing);
+      expect(find.byKey(const Key('marcadorConsultorio_prof-1')), findsNothing);
       expect(
         find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
         findsNothing,
       );
       expect(
-        find.byKey(const Key('tarjetaResumenRutaConsultorio')),
-        findsNothing,
-      );
-      expect(
         find.text('Toca un punto del mapa para ver quién atiende ahí.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(probador.takeException(), isNull);
     },
@@ -1020,7 +1020,12 @@ void main() {
 
       expect(invocacionesRuta, 0);
 
-      await probador.tap(find.byKey(const Key('botonComoLlegarArea_ruta-b')));
+      final botonRutaPanel = find.byKey(
+        const Key('botonComoLlegarArea_ruta-b'),
+      );
+      await probador.ensureVisible(botonRutaPanel);
+      await probador.pumpAndSettle();
+      await probador.tap(botonRutaPanel);
       await probador.pumpAndSettle();
 
       expect(invocacionesRuta, 1);
@@ -1121,8 +1126,8 @@ void main() {
       await probador.pumpAndSettle();
       expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
       expect(
-        find.byKey(const Key('avisoSeleccionMapaAmpliado')),
-        findsOneWidget,
+        find.text('Toca un punto del mapa para ver quién atiende ahí.'),
+        findsNothing,
       );
 
       final marcadorAmpliado = find.byKey(
@@ -1131,7 +1136,12 @@ void main() {
       await probador.tap(marcadorAmpliado);
       await probador.pumpAndSettle();
 
-      await probador.tap(find.byKey(const Key('botonComoLlegarArea_amp-b')));
+      final botonRutaAmpliadoGrupo = find.byKey(
+        const Key('botonComoLlegarArea_amp-b'),
+      );
+      await probador.ensureVisible(botonRutaAmpliadoGrupo);
+      await probador.pumpAndSettle();
+      await probador.tap(botonRutaAmpliadoGrupo);
       await probador.pumpAndSettle();
 
       expect(invocacionesRuta, 1);
@@ -1155,12 +1165,14 @@ void main() {
         findsOneWidget,
       );
 
+      // Cerrar dialogo de perfil y luego mapa ampliado conserva la ruta trazada en el mapa normal.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonCerrarMapaAmpliado')));
       await probador.pumpAndSettle();
-      expect(
-        find.byKey(const Key('tarjetaResumenRutaConsultorio')),
-        findsOneWidget,
-      );
+      expect(find.byType(PolylineLayer), findsOneWidget);
       expect(probador.takeException(), isNull);
     },
   );
@@ -1338,7 +1350,10 @@ void main() {
       // Elegir a prof-2 y calcular ruta: origen sigue siendo la ubicacion REAL (-1.6725, -78.6460), no Parque Maldonado (-1.6711, -78.6476).
       await probador.tap(find.byKey(const Key('marcadorConsultorio_prof-2')));
       await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonComoLlegarArea_prof-2')));
+      final botonRutaProf2 = find.byKey(const Key('botonCalcularRutaMapa'));
+      await probador.ensureVisible(botonRutaProf2);
+      await probador.pumpAndSettle();
+      await probador.tap(botonRutaProf2);
       await probador.pumpAndSettle();
 
       expect(origenesRuta, hasLength(1));
@@ -1346,6 +1361,10 @@ void main() {
       expect(origenesRuta.first.longitude, closeTo(-78.6460, 0.0001));
 
       // Buscar error en direccion muestra mensaje amigable y sin resultados tras limpiar.
+      await probador.ensureVisible(
+        find.byKey(const Key('botonLimpiarDireccionMapa')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonLimpiarDireccionMapa')));
       await probador.pumpAndSettle();
       await probador.enterText(
@@ -1463,19 +1482,21 @@ void main() {
         findsNothing,
       );
 
-      // Seleccionar a prof-centro dentro de la zona.
+      // Seleccionar a prof-centro dentro de la zona tocando su foto individual.
       await probador.tap(
         find.byKey(const Key('marcadorConsultorio_prof-centro')),
-      );
-      await probador.pumpAndSettle();
-      await probador.tap(
-        find.byKey(const Key('itemProfesionalArea_prof-centro')),
       );
       await probador.pumpAndSettle();
       expect(
         find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
         findsOneWidget,
       );
+
+      // Cerrar dialogo antes de abrir mapa ampliado.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
 
       // Abrir mapa ampliado, mover manualmente la camara sin recalcular hasta confirmar y explorar todo el directorio.
       await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
@@ -1517,10 +1538,14 @@ void main() {
         find.text('2 profesionales encontrados en Riobamba'),
         findsOneWidget,
       );
-      // Como prof-centro siguio siendo valido dentro del radio ampliado y al volver al directorio, conserva su seleccion.
+      // Cambiar de zona/modo en el mapa limpia la seleccion y cierra la ventana flotante.
       expect(
         find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+        findsNothing,
       );
       expect(probador.takeException(), isNull);
     },
@@ -1781,7 +1806,7 @@ void main() {
       );
       await probador.pumpAndSettle();
 
-      // Acercar primero el grupo de 2 ubicaciones para seleccionar a Dra. Sara Prueba.
+      // Abrir el grupo de 2 ubicaciones y elegir a Dra. Sara Prueba con Como llegar.
       final marcadorGrupo = find.byWidgetPredicate(
         (w) =>
             w.key is ValueKey<String> &&
@@ -1793,39 +1818,71 @@ void main() {
       await probador.tap(marcadorGrupo);
       await probador.pumpAndSettle();
 
-      await probador.tap(find.byKey(const Key('marcadorConsultorio_area-a')));
-      await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonComoLlegarArea_area-a')));
-      await probador.pumpAndSettle();
-
+      // Al tocar la burbuja de 2 ubicaciones se muestran directamente ambos perfiles sin paso intermedio.
       expect(
-        find.byKey(const Key('botonVerTodosProfesionalesArea')),
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsOneWidget,
+      );
+      expect(find.text('2 profesionales'), findsOneWidget);
+      expect(
+        find.byKey(const Key('itemProfesionalArea_area-a')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('itemProfesionalArea_area-b')),
         findsOneWidget,
       );
       expect(
         find.text('Ver los 2 profesionales en 2 ubicaciones'),
+        findsNothing,
+      );
+
+      final botonRutaSara = find.byKey(const Key('botonComoLlegarArea_area-a'));
+      await probador.ensureVisible(botonRutaSara);
+      await probador.pumpAndSettle();
+      await probador.tap(botonRutaSara);
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
         findsOneWidget,
+      );
+      expect(
+        find.text('Ver los 2 profesionales en 2 ubicaciones'),
+        findsNothing,
       );
       expect(
         find.text('Ver los 2 profesionales de esta ubicación'),
         findsNothing,
       );
 
-      // Comprobar también en el mapa ampliado.
+      // Cerrar dialogo y comprobar la misma apertura directa en el mapa ampliado.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
       await probador.ensureVisible(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
       await probador.pumpAndSettle();
+      await probador.tap(
+        find.descendant(
+          of: find.byKey(const Key('vistaMapaAmpliado')),
+          matching: marcadorGrupo,
+        ),
+      );
+      await probador.pumpAndSettle();
+      expect(find.text('2 profesionales'), findsOneWidget);
       expect(
-        find.byKey(const Key('botonVerTodosProfesionalesMapaAmpliado')),
+        find.byKey(const Key('itemProfesionalArea_area-a')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('itemProfesionalArea_area-b')),
         findsOneWidget,
       );
       expect(
         find.text('Ver los 2 profesionales en 2 ubicaciones'),
-        findsWidgets,
-      );
-      expect(
-        find.text('Ver los 2 profesionales de esta ubicación'),
         findsNothing,
       );
       expect(probador.takeException(), isNull);
@@ -2189,12 +2246,19 @@ void main() {
 
       await probador.tap(find.byKey(const Key('marcadorConsultorio_prof-2')));
       await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonComoLlegarArea_prof-2')));
+      final botonRutaDolorosa = find.byKey(const Key('botonCalcularRutaMapa'));
+      await probador.ensureVisible(botonRutaDolorosa);
+      await probador.pumpAndSettle();
+      await probador.tap(botonRutaDolorosa);
       await probador.pumpAndSettle();
       expect(origenesRuta.single.latitude, closeTo(-1.6725, 1e-4));
       expect(origenesRuta.single.longitude, closeTo(-78.6460, 1e-4));
 
       // 4. Cero resultados: estado distinto de error + ofrece "Elegir en el mapa".
+      await probador.ensureVisible(
+        find.byKey(const Key('botonLimpiarDireccionMapa')),
+      );
+      await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonLimpiarDireccionMapa')));
       await probador.pumpAndSettle();
       await probador.enterText(
@@ -2482,58 +2546,13 @@ void main() {
         findsOneWidget,
       );
 
-      // Verifica los 5 elegibles (orden ascendente + desempate alfabetico) y que excluyo no elegibles.
-      await probador.ensureVisible(
-        find.byKey(const Key('listaCercanosAlternativaMapa')),
-      );
-      await probador.pumpAndSettle();
-      expect(find.textContaining('km del lugar elegido.'), findsWidgets);
-
-      final idsOrdenados = <String>[
-        'cerca-1',
-        'cerca-2a',
-        'cerca-2b',
-        'cerca-4',
-        'cerca-5',
-      ];
-      for (final idEsperado in idsOrdenados) {
-        expect(
-          find.byKey(Key('itemProfesionalCercano_$idEsperado')),
-          findsOneWidget,
-        );
-      }
-      for (var i = 1; i < idsOrdenados.length; i++) {
-        final yAnterior = probador
-            .getTopLeft(
-              find.byKey(Key('itemProfesionalCercano_${idsOrdenados[i - 1]}')),
-            )
-            .dy;
-        final yActual = probador
-            .getTopLeft(
-              find.byKey(Key('itemProfesionalCercano_${idsOrdenados[i]}')),
-            )
-            .dy;
-        expect(yAnterior, lessThan(yActual));
-      }
-
+      // No abre ninguna lista automaticamente; los 5 elegibles quedan encuadrados en el mapa.
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
       expect(
-        find.byKey(const Key('itemProfesionalCercano_cerca-6-fuera')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_no-disp')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_coord-invalida')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_quito-fuera')),
+        find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
         findsNothing,
       );
 
-      // Verifica encuadre con el punto buscado y los 5 cercanos + conservacion de marcador del punto buscado.
       final mapaWidget = probador.widget<MapaConsultorioRuta>(
         find.byType(MapaConsultorioRuta),
       );
@@ -2543,40 +2562,82 @@ void main() {
         findsOneWidget,
       );
 
-      // Acciones en resultado cercano: favorito y Como llegar desde GPS real (-1.6725, -78.6460), no -1.64000.
+      // Tocar un profesional en el mapa muestra su ficha unificada; favorito y Como llegar usan GPS real (-1.6725, -78.6460).
+      final marcadorCerca1 = find.byKey(
+        const Key('marcadorConsultorio_cerca-1'),
+      );
+      if (marcadorCerca1.evaluate().isNotEmpty) {
+        await probador.tap(marcadorCerca1);
+        await probador.pumpAndSettle();
+        final botonFav = find.byKey(const Key('botonFavorito_cerca-1'));
+        await probador.ensureVisible(botonFav);
+        await probador.pumpAndSettle();
+        await probador.tap(botonFav);
+        await probador.pumpAndSettle();
+        expect(GestorFavoritos.instancia.esFavorito('cerca-1'), isTrue);
+
+        final botonRutaCerca = find.byKey(const Key('botonCalcularRutaMapa'));
+        await probador.ensureVisible(botonRutaCerca);
+        await probador.pumpAndSettle();
+        await probador.tap(botonRutaCerca);
+        await probador.pumpAndSettle();
+        expect(llamadasRutas, 1);
+        expect(origenesRuta.single.latitude, closeTo(-1.6725, 1e-4));
+        expect(origenesRuta.single.longitude, closeTo(-78.6460, 1e-4));
+      } else {
+        final marcadorGrupo = find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key as ValueKey<String>).value.startsWith(
+                'marcadorConsultorio_',
+              ),
+        );
+        await probador.tap(marcadorGrupo.first);
+        await probador.pumpAndSettle();
+        expect(
+          find.byKey(const Key('panelProfesionalesAreaMapa')),
+          findsOneWidget,
+        );
+        final botonFavGrupo = find.byKey(
+          const Key('botonFavoritoArea_cerca-1'),
+        );
+        await probador.ensureVisible(botonFavGrupo);
+        await probador.pumpAndSettle();
+        await probador.tap(botonFavGrupo);
+        await probador.pumpAndSettle();
+        expect(GestorFavoritos.instancia.esFavorito('cerca-1'), isTrue);
+
+        // Esperar cierre del aviso superior de favorito antes de pulsar Como llegar.
+        await probador.pump(const Duration(seconds: 5));
+        await probador.pumpAndSettle();
+
+        final botonRutaGrupo = find.byKey(
+          const Key('botonComoLlegarArea_cerca-1'),
+        );
+        await probador.ensureVisible(botonRutaGrupo);
+        await probador.pumpAndSettle();
+        await probador.tap(botonRutaGrupo);
+        await probador.pumpAndSettle();
+        expect(llamadasRutas, 1);
+        expect(origenesRuta.single.latitude, closeTo(-1.6725, 1e-4));
+        expect(origenesRuta.single.longitude, closeTo(-78.6460, 1e-4));
+
+        // Cerrar dialogo modal antes de pulsar Ver todos.
+        await probador.tap(
+          find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+        );
+        await probador.pumpAndSettle();
+      }
+
+      // Al restablecer busqueda vuelve a mostrar los 6 elegibles en Riobamba.
       await probador.ensureVisible(
-        find.byKey(const Key('botonFavoritoCercano_cerca-1')),
+        find.byKey(const Key('botonVerTodoRiobambaMapa')),
       );
       await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonFavoritoCercano_cerca-1')));
-      await probador.pumpAndSettle();
-      expect(GestorFavoritos.instancia.esFavorito('cerca-1'), isTrue);
-
-      await probador.ensureVisible(
-        find.byKey(const Key('botonComoLlegarCercano_cerca-1')),
-      );
-      await probador.pumpAndSettle();
-      await probador.tap(
-        find.byKey(const Key('botonComoLlegarCercano_cerca-1')),
-      );
+      await probador.tap(find.byKey(const Key('botonVerTodoRiobambaMapa')));
       await probador.pumpAndSettle();
 
-      expect(llamadasRutas, 1);
-      expect(origenesRuta.single.latitude, closeTo(-1.6725, 1e-4));
-      expect(origenesRuta.single.longitude, closeTo(-78.6460, 1e-4));
-
-      // Al restablecer busqueda se limpian resultados alternativos y vuelve a mostrar los 6 elegibles.
-      await probador.ensureVisible(
-        find.byKey(const Key('botonLimpiarZonaVaciaMapa')),
-      );
-      await probador.pumpAndSettle();
-      await probador.tap(find.byKey(const Key('botonLimpiarZonaVaciaMapa')));
-      await probador.pumpAndSettle();
-
-      expect(
-        find.byKey(const Key('listaCercanosAlternativaMapa')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
       expect(
         find.text('6 profesionales encontrados en Riobamba'),
         findsOneWidget,
@@ -2670,31 +2731,11 @@ void main() {
         find.text('Encontramos 3 profesionales un poco más lejos'),
         findsOneWidget,
       );
-      await probador.ensureVisible(
-        find.byKey(const Key('listaCercanosAlternativaMapa')),
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+      final mapaTres = probador.widget<MapaConsultorioRuta>(
+        find.byType(MapaConsultorioRuta),
       );
-      await probador.pumpAndSettle();
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_tres-2')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_tres-3')),
-        findsOneWidget,
-      );
-      await probador.scrollUntilVisible(
-        find.byKey(const Key('itemProfesionalCercano_tres-1')),
-        120,
-        scrollable: find.descendant(
-          of: find.byKey(const Key('listaCercanosAlternativaMapa')),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      await probador.pumpAndSettle();
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_tres-1')),
-        findsOneWidget,
-      );
+      expect(mapaTres.puntosEncuadre, hasLength(4));
 
       // Caso 2: 0 elegibles (solo inactivo / fuera de Riobamba) muestra estado vacio real.
       const sinElegibles = <Profesional>[
@@ -2746,7 +2787,7 @@ void main() {
   );
 
   testWidgets(
-    'Busqueda por radio progresivo amplia a 3, 5 y 10 km sin llamadas a Geoapify ni rutas, dibuja circulo, agrupa 30 y conserva seleccion vigente',
+    'Busqueda por radio progresivo amplia a 3, 5 y 10 km sin llamadas a Geoapify ni rutas, dibuja circulo, agrupa 30 y limpia seleccion al cambiar de modo',
     (WidgetTester probador) async {
       probador.view.physicalSize = const Size(1080, 2400);
       probador.view.devicePixelRatio = 2.0;
@@ -2899,19 +2940,29 @@ void main() {
       expect(llamadasRutas, 1);
       expect(origenesRuta.single.latitude, closeTo(-1.6725, 1e-4));
 
-      // Confirmar Cerca de mi (GPS en -1.6725, -78.6460 -> 2.5 km de r3-1) mantiene en 3 km y conserva seleccion y ruta.
+      // Cerrar el dialogo de ficha antes de pulsar Cerca de mi.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
+
+      // Confirmar Cerca de mi cambia de modo/referencia, mantiene en 3 km y limpia la seleccion flotante.
       await probador.ensureVisible(find.byKey(const Key('botonCercaDeMiMapa')));
       await probador.pumpAndSettle();
       await probador.tap(find.byKey(const Key('botonCercaDeMiMapa')));
       await probador.pumpAndSettle();
       expect(llamadasGeoapify, 1);
       expect(
+        find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+      expect(
         find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(const Key('tarjetaResumenRutaConsultorio')),
-        findsOneWidget,
+        findsNothing,
       );
 
       // Explorar todo el directorio vuelve a mostrar tambien al profesional lejano de 10 km.
@@ -3043,20 +3094,8 @@ void main() {
         findsOneWidget,
       );
 
-      // No vuelca 30 tarjetas individuales en la lista exterior: muestra una tarjeta compacta agrupada.
-      expect(
-        find.byKey(const Key('itemProfesionalCercano_ext30-1')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(
-          const Key('itemUbicacionCercana_ubicacion_-1.67000_-78.64700'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('30 profesionales atienden aquí.'), findsOneWidget);
-
-      // En el mapa conserva el marcador agrupado con el numero 30.
+      // No abre la lista automaticamente; conserva el marcador agrupado con 30.
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
       final marcador30 = find.byKey(
         const Key('marcadorConsultorio_ubicacion_-1.67000_-78.64700'),
       );
@@ -3066,29 +3105,28 @@ void main() {
         findsOneWidget,
       );
 
-      // Tocar "Ver 30 profesionales" en la tarjeta agrupada abre el panel desplazable y buscable con todos los 30.
-      final botonVer30 = find.byKey(
-        const Key(
-          'botonVerProfesionalesUbicacionCercana_ubicacion_-1.67000_-78.64700',
-        ),
-      );
-      await probador.ensureVisible(botonVer30);
-      await probador.pumpAndSettle();
-      await probador.tap(botonVer30);
+      // Tocar la burbuja numerada 30 abre el panel paginado debajo del mapa con todos los 30.
+      await probador.tap(marcador30);
       await probador.pumpAndSettle();
 
       expect(find.text('30 profesionales'), findsOneWidget);
-      expect(find.byKey(const Key('buscadorPanelAreaMapa')), findsOneWidget);
+      expect(find.text('1–5 de 30'), findsOneWidget);
 
-      // El buscador local del panel encuentra al profesional 30 ("Dra. Exterior 30").
-      await probador.enterText(
-        find.byKey(const Key('buscadorPanelAreaMapa')),
-        'Exterior 30',
-      );
+      // Navegar hasta la ultima pagina (6ta) para seleccionar a "Dra. Exterior 30".
+      for (var paso = 0; paso < 5; paso++) {
+        final botonSiguiente = find.byKey(
+          const Key('botonPaginaSiguienteGrupoMapa'),
+        );
+        await probador.ensureVisible(botonSiguiente);
+        await probador.pumpAndSettle();
+        await probador.tap(botonSiguiente);
+        await probador.pumpAndSettle();
+      }
+
+      final tarjeta30 = find.byKey(const Key('itemProfesionalArea_ext30-30'));
+      await probador.ensureVisible(tarjeta30);
       await probador.pumpAndSettle();
-      expect(find.text('Mostrando 1 de 30 profesionales'), findsOneWidget);
-
-      await probador.tap(find.byKey(const Key('itemProfesionalArea_ext30-30')));
+      await probador.tap(tarjeta30);
       await probador.pumpAndSettle();
 
       expect(
@@ -3674,6 +3712,692 @@ void main() {
       expect(probador.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Ayuda flotante de la mascota se muestra una vez por cuenta, cierra a los 10 s, respeta lector de pantalla y persiste localmente',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      // 1. Primera visita de cuenta-1 sin GPS: conserva titulo/mensaje exacto y mascota 56x56.
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            key: const ValueKey<String>('visita1_c1'),
+            idCuentaAyudaMapa: 'cuenta-1',
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: profesionalesAprobadosPrueba,
+            ),
+            servicioUbicacion: _ServicioUbicacionRechazadaPrueba(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsOneWidget);
+      expect(find.text('¿A quién puedes encontrar cerca?'), findsOneWidget);
+      expect(
+        find.text(
+          'Explora el mapa y toca una foto para conocer al profesional.',
+        ),
+        findsOneWidget,
+      );
+      final imagenMascota = probador.widget<Image>(
+        find.byKey(const Key('imagenMascotaAyudaMapa')),
+      );
+      expect(
+        (imagenMascota.image as AssetImage).assetName,
+        'assets/imagenes/mascota_ayuda_mapa.png',
+      );
+      expect(imagenMascota.width, 56);
+      expect(imagenMascota.height, 56);
+      expect(find.byTooltip('Cerrar ayuda'), findsOneWidget);
+
+      // Cierre automatico a los 10 segundos.
+      await probador.pump(const Duration(seconds: 10));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsNothing);
+
+      // 2. Reiniciar pantalla con la misma cuenta-1: NO vuelve a aparecer.
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            key: const ValueKey<String>('visita2_c1'),
+            idCuentaAyudaMapa: 'cuenta-1',
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: profesionalesAprobadosPrueba,
+            ),
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsNothing);
+
+      // 3. Cuenta distinta (cuenta-2) con lector de pantalla activo: desactiva cierre por tiempo.
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(540, 1200),
+              accessibleNavigation: true,
+            ),
+            child: PantallaMapaProfesionales(
+              key: const ValueKey<String>('visita1_c2'),
+              idCuentaAyudaMapa: 'cuenta-2',
+              repositorio: RepositorioProfesionalesSimulado(
+                fuenteDatos: profesionalesAprobadosPrueba,
+              ),
+              servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+            ),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsOneWidget);
+
+      await probador.pump(const Duration(seconds: 12));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsOneWidget);
+
+      // Pulsar X cierra la ayuda manualmente.
+      await probador.tap(find.byKey(const Key('botonCerrarAyudaMapa')));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsNothing);
+      expect(probador.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Panel de grupo muestra exactamente los integrantes de la burbuja tocada, ordena por estrellas reales antes de paginar, usa diseno de Buscar y cierra al cambiar de modo o tocar foto',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(720, 1760);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+      GestorFavoritos.instancia.configurarServicioParaPruebas(
+        _ServicioFavoritosMapaSimulado(),
+      );
+
+      // 12 profesionales visibles:
+      // - 2 en el edificio Norte (burbuja "2"): calificacion real 4.86 vs 4.81, modalidades Hibrida y Virtual.
+      // - 9 en el edificio Sur (burbuja "9"): distintos promedios reales + sin resenas para probar paginacion 5/pag.
+      // - 1 individual al Este.
+      const grupoDos = <Profesional>[
+        Profesional(
+          id: 'g2-menor',
+          nombre: 'Dra. Elena Prueba Hibrida Nombre Largo',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica', 'Terapia Familiar'],
+          modalidad: 'Híbrida',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Norte 100, Riobamba',
+          latitud: -1.66200,
+          longitud: -78.65400,
+          calificacion: 4.81,
+          cantidadCalificaciones: 5,
+        ),
+        Profesional(
+          id: 'g2-mayor',
+          nombre: 'Dr. Marcos Estrella Virtual',
+          especialidad: 'Psicología Educativa',
+          especialidades: ['Psicología Educativa'],
+          modalidad: 'Virtual',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Norte 100, Riobamba',
+          latitud: -1.66200,
+          longitud: -78.65400,
+          calificacion: 4.86,
+          cantidadCalificaciones: 12,
+        ),
+      ];
+      final grupoNueve = List<Profesional>.generate(9, (i) {
+        final tieneCalif = i < 6;
+        return Profesional(
+          id: 'g9-${i + 1}',
+          nombre: 'Profesional Sur ${(i + 1).toString().padLeft(2, '0')}',
+          especialidad: 'Psicología General',
+          especialidades: const ['Psicología General'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Sur 200, Cons. ${i + 1}, Riobamba',
+          latitud: -1.67800,
+          longitud: -78.64600,
+          calificacion: tieneCalif ? (3.5 + i * 0.25) : null,
+          cantidadCalificaciones: tieneCalif ? (i + 1) : 0,
+        );
+      });
+      const individualEste = Profesional(
+        id: 'ind-este',
+        nombre: 'Dra. Individual Este',
+        especialidad: 'Psicología Infantil',
+        especialidades: ['Psicología Infantil'],
+        modalidad: 'Presencial',
+        disponibilidadTexto: 'Disponible',
+        distanciaTexto: '',
+        direccionConsultorio: 'Av. Este 300, Riobamba',
+        latitud: -1.67000,
+        longitud: -78.64600,
+        calificacion: 5.0,
+        cantidadCalificaciones: 1,
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: <Profesional>[
+                ...grupoDos,
+                ...grupoNueve,
+                individualEste,
+              ],
+            ),
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+            proveedorTeselas: _TeselasPruebaMapa(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Al ingresar y pulsar Ver todos la lista permanece oculta.
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+      await probador.tap(find.byKey(const Key('botonVerTodoRiobambaMapa')));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+      expect(
+        find.text('12 profesionales encontrados en Riobamba'),
+        findsOneWidget,
+      );
+
+      // Tocar la burbuja "2" abre exactamente los 2 integrantes sin paginador.
+      final burbujaDos = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.66200_-78.65400'),
+      );
+      await probador.ensureVisible(burbujaDos);
+      await probador.pumpAndSettle();
+      expect(
+        find.descendant(of: burbujaDos, matching: find.text('2')),
+        findsOneWidget,
+      );
+      await probador.tap(burbujaDos);
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('panelProfesionalesAreaMapa')),
+        findsOneWidget,
+      );
+      expect(find.text('2 profesionales'), findsOneWidget);
+      expect(
+        find.byKey(const Key('barraPaginacionPanelGrupoMapa')),
+        findsNothing,
+      );
+      expect(find.byType(TarjetaProfesionalMapa), findsNWidgets(2));
+      expect(find.byType(InsigniasEspecialidadesProfesional), findsNWidgets(2));
+      expect(find.byType(InsigniaUbicacionProfesional), findsNWidgets(2));
+      expect(find.byType(InsigniaModalidadProfesional), findsNWidgets(2));
+      expect(find.text('Híbrida'), findsOneWidget);
+      expect(find.text('Virtual'), findsOneWidget);
+
+      // Ordenamiento por promedio sin redondear: 4.86 (g2-mayor) aparece arriba de 4.81 (g2-menor).
+      final yMayor = probador
+          .getTopLeft(find.byKey(const Key('itemProfesionalArea_g2-mayor')))
+          .dy;
+      final yMenor = probador
+          .getTopLeft(find.byKey(const Key('itemProfesionalArea_g2-menor')))
+          .dy;
+      expect(yMayor, lessThan(yMenor));
+
+      // Marcar favorito en el mapa sincroniza el estado compartido con Buscar profesional.
+      final favBtn = find.byKey(const Key('botonFavoritoArea_g2-mayor'));
+      await probador.ensureVisible(favBtn);
+      await probador.pumpAndSettle();
+      await probador.tap(favBtn);
+      await probador.pumpAndSettle();
+      expect(GestorFavoritos.instancia.esFavorito('g2-mayor'), isTrue);
+
+      // Esperar cierre del aviso superior de favorito, cerrar dialogo y abrir burbuja "9".
+      await probador.pump(const Duration(seconds: 5));
+      await probador.pumpAndSettle();
+      await probador.tap(find.byKey(const Key('botonCerrarPanelAreaMapa')));
+      await probador.pumpAndSettle();
+
+      // Tocar otro grupo visible (burbuja "9") abre el dialogo con paginacion 1-5 de 9.
+      final burbujaNueve = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.67800_-78.64600'),
+      );
+      await probador.ensureVisible(burbujaNueve);
+      await probador.pumpAndSettle();
+      await probador.tap(burbujaNueve);
+      await probador.pumpAndSettle();
+
+      expect(find.text('9 profesionales'), findsOneWidget);
+      expect(find.text('1–5 de 9'), findsOneWidget);
+      // Mayor promedio del grupo (g9-6 con 4.75) primero en pagina 1; sin resenas en pagina 2.
+      expect(find.byKey(const Key('itemProfesionalArea_g9-6')), findsOneWidget);
+      expect(find.byKey(const Key('itemProfesionalArea_g9-9')), findsNothing);
+
+      final btnSiguiente = find.byKey(
+        const Key('botonPaginaSiguienteGrupoMapa'),
+      );
+      await probador.ensureVisible(btnSiguiente);
+      await probador.pumpAndSettle();
+      await probador.tap(btnSiguiente);
+      await probador.pumpAndSettle();
+      expect(find.text('6–9 de 9'), findsOneWidget);
+      expect(find.byKey(const Key('itemProfesionalArea_g9-9')), findsOneWidget);
+
+      // Cerrar dialogo de grupo y tocar la foto individual muestra solo su tarjeta individual unificada.
+      await probador.tap(find.byKey(const Key('botonCerrarPanelAreaMapa')));
+      await probador.pumpAndSettle();
+
+      final marcadorInd = find.byKey(const Key('marcadorConsultorio_ind-este'));
+      await probador.ensureVisible(marcadorInd);
+      await probador.pumpAndSettle();
+      await probador.tap(marcadorInd);
+      await probador.pumpAndSettle();
+
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+      expect(
+        find.byKey(const Key('tarjetaProfesionalSeleccionadoMapa')),
+        findsOneWidget,
+      );
+      expect(find.text('Dra. Individual Este'), findsOneWidget);
+      expect(probador.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Cambiar de modo cierra el panel de grupo y una recarga tardia no lo reabre',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.0;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+
+      const grupo = <Profesional>[
+        Profesional(
+          id: 'tardio-1',
+          nombre: 'Dra. Uno Tardía',
+          especialidad: 'Psicología Clínica',
+          especialidades: ['Psicología Clínica'],
+          modalidad: 'Presencial',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal 10, Riobamba',
+          latitud: -1.66850,
+          longitud: -78.65120,
+          calificacion: 4.9,
+          cantidadCalificaciones: 3,
+        ),
+        Profesional(
+          id: 'tardio-2',
+          nombre: 'Dr. Dos Tardío',
+          especialidad: 'Psicología Familiar',
+          especialidades: ['Psicología Familiar'],
+          modalidad: 'Virtual',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Principal 10, Riobamba',
+          latitud: -1.66850,
+          longitud: -78.65120,
+          calificacion: 4.5,
+          cantidadCalificaciones: 2,
+        ),
+      ];
+
+      Completer<List<Profesional>>? cargaPendiente;
+      final repoControlado = _RepositorioControladoMapa(() {
+        final pendiente = cargaPendiente;
+        if (pendiente != null) return pendiente.future;
+        return Future<List<Profesional>>.value(grupo);
+      });
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: repoControlado,
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+            proveedorTeselas: _TeselasPruebaMapa(),
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // Abrir grupo tocando la burbuja "2".
+      final burbuja = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.66850_-78.65120'),
+      );
+      await probador.tap(burbuja);
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('panelProfesionalesAreaMapa')),
+        findsOneWidget,
+      );
+
+      // Cerrar el dialogo de grupo, disparar recarga lenta, cambiar de modo ("Ver todos") y resolver la recarga tardia.
+      await probador.tap(find.byKey(const Key('botonCerrarPanelAreaMapa')));
+      await probador.pumpAndSettle();
+
+      cargaPendiente = Completer<List<Profesional>>();
+      await probador.fling(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, 350),
+        900,
+      );
+      await probador.pump();
+
+      await probador.tap(find.byKey(const Key('botonVerTodoRiobambaMapa')));
+      await probador.pump();
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+
+      cargaPendiente.complete(grupo);
+      await probador.pumpAndSettle();
+
+      // La respuesta tardia NO reabre el dialogo de grupo anterior.
+      expect(find.byKey(const Key('panelProfesionalesAreaMapa')), findsNothing);
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+      expect(probador.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Ventana flotante semitransparente aparece sobre el mapa normal y ampliado, respeta Ampliar mapa y atribucion, cierra con X y boton Atras, y oculta ayuda de mascota',
+    (WidgetTester probador) async {
+      probador.view.physicalSize = const Size(1080, 2400);
+      probador.view.devicePixelRatio = 2.625;
+      addTearDown(probador.view.resetPhysicalSize);
+      addTearDown(probador.view.resetDevicePixelRatio);
+      GestorFavoritos.instancia.configurarServicioParaPruebas(
+        _ServicioFavoritosMapaSimulado(),
+      );
+
+      final grupoNueve = List<Profesional>.generate(9, (i) {
+        final tieneCalif = i < 6;
+        return Profesional(
+          id: 'flt-g9-${i + 1}',
+          nombre: 'Dra. Grupo Flotante ${(i + 1).toString().padLeft(2, '0')}',
+          especialidad: 'Psicología Clínica',
+          especialidades: const ['Psicología Clínica'],
+          modalidad: i.isEven ? 'Presencial' : 'Híbrida',
+          disponibilidadTexto: 'Disponible',
+          distanciaTexto: '',
+          direccionConsultorio: 'Av. Daniel León Borja 120, Riobamba',
+          latitud: -1.66350,
+          longitud: -78.65100,
+          calificacion: tieneCalif ? (3.5 + i * 0.25) : null,
+          cantidadCalificaciones: tieneCalif ? (i + 1) : 0,
+        );
+      });
+      const individualNorte = Profesional(
+        id: 'flt-ind-1',
+        nombre: 'Dra. Sara Individual',
+        especialidad: 'Psicología Familiar',
+        especialidades: ['Psicología Clínica', 'Psicología Familiar'],
+        modalidad: 'Virtual',
+        disponibilidadTexto: 'Disponible',
+        distanciaTexto: '',
+        direccionConsultorio: 'Parque Maldonado, Riobamba',
+        latitud: -1.66500,
+        longitud: -78.64100,
+        calificacion: 5.0,
+        cantidadCalificaciones: 2,
+      );
+
+      await probador.pumpWidget(
+        MaterialApp(
+          theme: TemaPsicobloom.obtenerTema(),
+          home: PantallaMapaProfesionales(
+            repositorio: RepositorioProfesionalesSimulado(
+              fuenteDatos: <Profesional>[...grupoNueve, individualNorte],
+            ),
+            servicioUbicacion: _ServicioUbicacionPacientePrueba(),
+            proveedorTeselas: _TeselasPruebaMapa(),
+            idCuentaAyudaMapa: 'cuenta_prueba_flotante',
+          ),
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      // 1. Al entrar permanece cerrada y muestra la burbuja de ayuda de mascota.
+      expect(
+        find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsOneWidget);
+
+      // 2. Pulsar Ver todos tampoco abre la ventana flotante.
+      await probador.tap(find.byKey(const Key('botonVerTodoRiobambaMapa')));
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+
+      // 3. Tocar foto individual abre un Dialog independiente a nivel de pantalla (NO dentro de MapaGeoapify),
+      // con fondo semitransparente sin Opacity sobre contenido, manteniendo el mapa visible detras.
+      final marcadorInd = find.byKey(
+        const Key('marcadorConsultorio_flt-ind-1'),
+      );
+      await probador.ensureVisible(find.byKey(const Key('mapaGeoapify')));
+      await probador.pumpAndSettle();
+      final scrollAntes = probador
+          .widget<SingleChildScrollView>(
+            find.byType(SingleChildScrollView).first,
+          )
+          .controller!
+          .offset;
+      await probador.tap(marcadorInd);
+      await probador.pumpAndSettle();
+
+      expect(find.byKey(const Key('burbujaAyudaMapa')), findsNothing);
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(MapaGeoapify),
+          matching: find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+          matching: find.text('Dra. Sara Individual'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('botonAmpliarMapa')), findsOneWidget);
+      expect(find.text('Powered by Geoapify'), findsOneWidget);
+      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+
+      // Verifica que la transparencia se aplique solo al fondo y no con Opacity sobre el contenido.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+          matching: find.byType(Opacity),
+        ),
+        findsNothing,
+      );
+      final cajasDecoradas = probador
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((caja) {
+            final deco = caja.decoration;
+            return deco is BoxDecoration &&
+                deco.color != null &&
+                deco.color!.a > 0.5 &&
+                deco.color!.a < 0.99;
+          });
+      expect(cajasDecoradas, isNotEmpty);
+
+      // 4. Cerrar con X cierra el dialogo y conserva el desplazamiento y filtros de la pantalla.
+      await probador.tap(
+        find.byKey(const Key('botonCerrarVentanaFlotanteMapa')),
+      );
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+      final scrollDespues = probador
+          .widget<SingleChildScrollView>(
+            find.byType(SingleChildScrollView).first,
+          )
+          .controller!
+          .offset;
+      expect(scrollDespues, closeTo(scrollAntes, 0.5));
+
+      // 5. Tocar la burbuja "9" abre el dialogo de grupo independiente cuya altura supera el rectangulo del mapa,
+      // y permite cerrar tocando fuera o con el boton Atras de Android.
+      final burbujaNueve = find.byKey(
+        const Key('marcadorConsultorio_ubicacion_-1.66350_-78.65100'),
+      );
+      await probador.tap(burbujaNueve);
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+          matching: find.byKey(const Key('panelProfesionalesAreaMapa')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('9 profesionales'), findsOneWidget);
+      final rectMapa = probador.getRect(find.byKey(const Key('mapaGeoapify')));
+      final rectVentanaGrupo = probador.getRect(
+        find.byKey(const Key('ventanaFlotanteSeleccionMapa')),
+      );
+      expect(rectVentanaGrupo.height, greaterThan(rectMapa.height));
+
+      // Tocar fuera del dialogo (esquina superior izquierda de la pantalla) cierra el dialogo modal.
+      await probador.tapAt(const Offset(10, 10));
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+
+      // Volver a abrir y cerrar con el boton Atras de Android.
+      await probador.tap(burbujaNueve);
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsOneWidget,
+      );
+      await probador.binding.handlePopRoute();
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('areaPreliminarMapa')), findsOneWidget);
+
+      // 6. En Ampliar mapa, tocar la burbuja "9" abre el mismo dialogo modal con paginacion y cierre por Atras.
+      await probador.tap(find.byKey(const Key('botonAmpliarMapa')));
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
+
+      await probador.tap(
+        find.descendant(
+          of: find.byKey(const Key('vistaMapaAmpliado')),
+          matching: burbujaNueve,
+        ),
+      );
+      await probador.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsOneWidget,
+      );
+      expect(find.text('9 profesionales'), findsOneWidget);
+      expect(find.text('1–5 de 9'), findsOneWidget);
+      // Mayor promedio (flt-g9-6: 4.75) aparece en pagina 1; sin calificaciones (flt-g9-9) en pagina 2.
+      expect(
+        find.byKey(const Key('itemProfesionalArea_flt-g9-6')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('itemProfesionalArea_flt-g9-9')),
+        findsNothing,
+      );
+
+      await probador.tap(
+        find.byKey(const Key('botonPaginaSiguienteGrupoMapa')),
+      );
+      await probador.pumpAndSettle();
+      expect(find.text('6–9 de 9'), findsOneWidget);
+      expect(
+        find.byKey(const Key('itemProfesionalArea_flt-g9-9')),
+        findsOneWidget,
+      );
+
+      // Primer Atras en Ampliar mapa cierra solo el dialogo de perfiles; el mapa ampliado sigue abierto.
+      await probador.binding.handlePopRoute();
+      await probador.pumpAndSettle();
+      expect(
+        find.byKey(const Key('dialogoFlotanteSeleccionMapa')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('vistaMapaAmpliado')), findsOneWidget);
+
+      // Segundo Atras cierra Ampliar mapa.
+      await probador.binding.handlePopRoute();
+      await probador.pumpAndSettle();
+      expect(find.byKey(const Key('vistaMapaAmpliado')), findsNothing);
+      expect(probador.takeException(), isNull);
+    },
+  );
+}
+
+class _RepositorioControladoMapa implements RepositorioProfesionales {
+  final Future<List<Profesional>> Function() alObtener;
+
+  const _RepositorioControladoMapa(this.alObtener);
+
+  @override
+  Future<List<Profesional>> obtenerProfesionales() => alObtener();
+
+  @override
+  Future<List<Profesional>> buscarProfesionales(FiltroProfesional filtro) =>
+      alObtener();
+
+  @override
+  Future<Profesional?> obtenerProfesionalPorId(String id) async => null;
+
+  @override
+  Future<List<String>> obtenerDisponibilidades() async => const ['Todas'];
+
+  @override
+  Future<List<String>> obtenerEspecialidades() async => const ['Todas'];
+
+  @override
+  Future<List<String>> obtenerModalidades() async => const ['Todas'];
 }
 
 class _ServicioUbicacionControladoPrueba extends ServicioUbicacionConsultorio {
